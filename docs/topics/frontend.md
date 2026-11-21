@@ -40,3 +40,8 @@
 - 名稱依使用者 11/20 要求，避免寫「對沖基金」。NAAIM 不做（改付費）（待確認：主檔待辦仍寫要做）；待做個股空單比例（FINRA）。
 - 市場情緒 `sentHTML()`：VIX、VIX÷VIX3M、CNN 恐懼貪婪（7 子指標）、SKEW，`.sgrid`、`sparkSvg`／`sentHover`。CNN 非官方：本雲端抓不到、Actions 抓得到；抓不到沿用舊檔，全無只顯示 VIX。
 - 資料 `scripts/cftc_funds.py`→`data/funds.json`、`scripts/sentiment.py`→`data/sentiment.json`，各出 `site/`、`site/us/` 兩份（美股走 KV）；update.yml／us.yml／intraday_loop 都跑。
+
+## 我的自選💖（11/22）
+- 股票代號左邊 `.fv` 愛心鈕（`fvBtn`，列表與 K 線視窗標題）：自選＝💖、非自選＝線條愛心；點一下加入、再點取消，不會打開 K 線（capture 階段攔截）。導覽列「我的自選💖」在「我的畫線」右邊（`#myfav`，`myFav()`）：依族群分區、區塊依合計成交值排，每區左上角玫瑰粉毛玻璃族群框 `.fgl`（`window.FGV` 可切 1 薄荷、2 玫瑰粉、3 淡灰），表格欄位同原列表。
+- 儲存：瀏覽器 localStorage `fav_TW`／`fav_US`；管理者（cookie `adm=1`）另存後台 KV `fav/TW|US`，`/api/fav?m=`（`favRoute`，未登入 403）；台股後台還沒有時，第一次用試算表關注清單（`state/watchlist_tw`）當起點，美股從空的開始。
+- 「美股／台股」鈕：電腦版浮在 A＋下方（`#mktrow`，不增加頁首高度，192），手機版在 A＋右邊（頁首高度不變，295）。
