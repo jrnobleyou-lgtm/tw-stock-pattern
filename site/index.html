@@ -708,6 +708,7 @@ let GSK=(()=>{try{return localStorage.getItem("gsk")||"def"}catch(e){return "def
 const GSORTS=[["def","預設（強勢型態比例）"],["name","族群名稱"],["n","檔數"],["strong","轉強檔數"],["good","轉強＋型態好 檔數"],["weakp","走弱比例"],["chg","今日族群漲跌（中位數）"],["tv","族群成交值"],["rb","止跌反彈檔數"],["first","突破第1根檔數"],["custom","自訂順序（可上移／下移）"]];
 let GSO=(()=>{try{return JSON.parse(localStorage.getItem("gso")||"null")}catch(e){return null}})();   /* 自訂族群順序（只存在這台裝置） */
 function gsSave(){try{localStorage.setItem("gso",JSON.stringify(GSO))}catch(e){}}
+if(Array.isArray(GSO)&&GSO.includes("封測")){GSO=GSO.map(n=>n==="封測"?"封裝及測試":n).filter((n,i,a)=>a.indexOf(n)===i);gsSave()}   /* 11/22 族群「封測」改名「封裝及測試」：舊的自訂順序一併改名 */
 let GSE=false, GSW=null;   /* 編輯中（按「儲存」才算數）：GSE＝正在編輯，GSW＝編輯中的暫存順序 */
 function gsRender(){const y=window.scrollY;baseRaw=null;navBack=false;route();window.scrollTo(0,y)}
 function gsSet(k,d){
