@@ -462,6 +462,28 @@ async function drawRoute(req, env, u) {
   return new Response(JSON.stringify({ ok: true, n: clean.length }), { headers: { "content-type": "application/json" } });
 }
 
+// ── 11/22 我的自選💖（管理者登入後存後台，跨裝置同步；沒登入的人只存自己的瀏覽器）。
+//    第一次讀台股、後台還沒有時：把試算表的關注清單（state/watchlist_tw）放進來當起點（使用者 11/22 要求）
+async function favRoute(req, env, u) {
+  const m = u.searchParams.get("m");
+  if (!env.US || !/^(TW|US)$/.test(m)) return new Response("bad", { status: 400 });
+  if (!(await usAuthed(req, env))) return new Response("請先登入管理者專區", { status: 403 });
+  const key = `fav/${m}`, H = { headers: { "content-type": "application/json", "cache-control": "no-store" } };
+  if (req.method === "GET") {
+    let v = await env.US.get(key), seeded = false;
+    if (v == null && m === "TW") {
+      const w = (await env.US.get("state/watchlist_tw")) || "";
+      const list = [...new Set(w.split(/\r?\n/).map(x => x.split(",")[0].trim()).filter(x => /^\d{4,6}$/.test(x)))];
+      if (list.length) { v = JSON.stringify(list); seeded = true; await env.US.put(key, v); }
+    }
+    return new Response(JSON.stringify({ list: JSON.parse(v || "[]"), seeded }), H);
+  }
+  const l = await req.json();
+  if (!Array.isArray(l) || l.length > 500 || !l.every(c => typeof c === "string" && /^[A-Za-z0-9.\-^]{1,12}$/.test(c))) return new Response("bad", { status: 400 });
+  await env.US.put(key, JSON.stringify([...new Set(l)]));
+  return new Response(JSON.stringify({ ok: true, n: l.length }), H);
+}
+
 // ── 排程：GitHub 自己的排程常常不準時或被略過，改由 Cloudflare 每 10 分鐘檢查一次、到點就叫 GitHub 開工（需要 Worker secret GH_TOKEN）
 const REPO = "jrnobleyou-lgtm/tw-stock-pattern";
 function jobsAt(t) {                                       // t 為 UTC 時間；回傳這個時間點要啟動的工作流程
@@ -552,6 +574,7 @@ export default {
       return resp;
     }
     if (u.pathname === "/api/draw") return drawRoute(req, env, u);
+    if (u.pathname === "/api/fav") return favRoute(req, env, u);
     if (u.pathname === "/api/recompare") return recompareRoute(req, env, u);
     if (u.pathname === "/api/targets") return targetsRoute(req, env, u);
     if (u.pathname === "/api/alerts") {                      // 11/19：只給登入的管理者（網頁底部紅色提醒）；不快取

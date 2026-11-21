@@ -35,6 +35,16 @@ html.work body::before{background:linear-gradient(rgba(5,3,14,.35),rgba(5,3,14,.
 /* 11/21 使用者選定 S1：天空藍透明毛玻璃（只有管理者看得到）；手機版放在資料日期那排右邊（見 @media 640） */
 #cmpb{border:1px solid rgba(56,189,248,.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(56,189,248,.26) 100%),rgba(10,40,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(56,189,248,.22),0 0 12px rgba(56,189,248,.45),0 4px 14px rgba(0,0,0,.5);font-weight:700;text-shadow:0 0 8px rgba(56,189,248,.7);font-size:13px;padding:3px 12px;margin-right:6px}
 #cmpb:disabled{opacity:.55;cursor:default}
+/* 11/22 我的自選💖：愛心鈕、族群毛玻璃框（FVV 愛心樣式、FGV 族群框顏色，原型階段可切換） */
+.fv{background:none;border:0;padding:0 5px 0 0;margin:0;cursor:pointer;font-size:15px;line-height:1;vertical-align:middle;-webkit-tap-highlight-color:transparent}
+.fv::before{content:"♡";color:#c4b5fd;font-size:17px}.fv.on::before{content:"💖";font-size:15px;color:inherit}   /* 自選＝💖，不是自選＝線條愛心（使用者 11/22 指定） */
+.mtitle .fv{font-size:18px;padding-right:6px}
+.fgl{--c:45,212,191;display:inline-block;margin:16px 0 6px;padding:3px 14px;border-radius:10px;font-size:13px;font-weight:700;color:#fff;border:1px solid rgba(var(--c),.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(var(--c),.26) 100%),rgba(10,30,40,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(var(--c),.22),0 0 12px rgba(var(--c),.4),0 4px 14px rgba(0,0,0,.5);text-shadow:0 0 8px rgba(var(--c),.7)}
+.fgl small{font-weight:400;opacity:.8;margin-left:4px}
+.fg2{--c:244,114,182}.fg3{--c:214,220,230}
+.fz #n-mkt{margin-right:0}#mktrow:empty{display:none}
+@media(min-width:901px){.fz{position:relative}#mktrow{position:absolute;right:0;top:100%;margin-top:4px}}   /* 電腦版浮在 A＋下方，不增加頁首高度 */
+
 .fz #n-set,.fz #n-mkt{color:var(--fg);text-decoration:none;padding:3px 12px;border:1px solid var(--line-t);border-radius:8px;font-size:13px;margin-right:6px}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(8,4,24,.5),rgba(8,4,24,.5)),url(bg.jpg) center/cover no-repeat,var(--bg)}
 svg text{text-shadow:none}
@@ -426,7 +436,7 @@ html.mc3 .stt td.sn1 .sn,html.mc3 .stt td.sn1 .tvm{font-weight:700}html.mc3 .cv2
 <header>
   <div id="ttl"><h1 id="home-link" style="cursor:pointer" title="回首頁">每日股票型態確認</h1>
   <div class="arow"><span class="mute" id="asof"></span><div class="tl" id="tl"><button class="btn" id="xl" type="button" aria-haspopup="true" aria-expanded="false">🧰 小工具 ▾</button><div class="tlm" id="tlm" hidden><a href="https://timber-quiet-heart-sapphire.grok.me/" target="_blank" rel="noopener noreferrer">🔗 停利停損試算器 ↗<small>算停利、停損價位</small></a><a href="https://taiex-four-schools.vercel.app/" target="_blank" rel="noopener noreferrer">🔗 台股玄學預測回預測 ↗<small>四種玄學回預測走勢</small></a></div></div></div></div><button class="btn" id="work" title="切換成低調的上班背景">上班模式</button>
-  <div class="hr"><form id="sf" class="sf" autocomplete="off"><input id="sq" type="search" enterkeyhint="search" placeholder="自訂搜尋：台積電 2330 聯亞…"><button class="btn" type="submit">搜尋</button></form><div id="idx"></div><nav><a href="#" id="n-home">族群統計</a><a href="#scr" id="n-scr">型態篩選</a><a href="#mix" id="n-mix">綜合篩選</a><a href="#etf" id="n-etf">ETF專區</a><a href="#funds" id="n-funds">專業機構多空比及市場情緒</a><a href="#mydraw" id="n-draw" style="display:none">我的畫線✏️</a><a href="/admin/" id="n-mkt">管理者專區</a></nav><div class="fz"><button class="btn" id="hbk" onclick="goPrev()">← 返回上一頁</button><button class="btn" id="cmpb" type="button" style="display:none" title="畫了線不用等下一次排程：按一下，立刻重算全市場，並把你畫的線和系統的形態比對">🔍 全市場型態比對</button><a href="/admin/settings" id="n-set" style="display:none">設定</a><span class="mute">字體</span><button class="btn" id="fzm" title="縮小字體">A−</button><button class="btn" id="fzp" title="放大字體">A＋</button></div></div>
+  <div class="hr"><form id="sf" class="sf" autocomplete="off"><input id="sq" type="search" enterkeyhint="search" placeholder="自訂搜尋：台積電 2330 聯亞…"><button class="btn" type="submit">搜尋</button></form><div id="idx"></div><nav><a href="#" id="n-home">族群統計</a><a href="#scr" id="n-scr">型態篩選</a><a href="#mix" id="n-mix">綜合篩選</a><a href="#etf" id="n-etf">ETF專區</a><a href="#funds" id="n-funds">專業機構多空比及市場情緒</a><a href="#mydraw" id="n-draw" style="display:none">我的畫線✏️</a><a href="#myfav" id="n-fav">我的自選💖</a><a href="/admin/" id="n-mkt">管理者專區</a></nav><div class="fz"><button class="btn" id="hbk" onclick="goPrev()">← 返回上一頁</button><button class="btn" id="cmpb" type="button" style="display:none" title="畫了線不用等下一次排程：按一下，立刻重算全市場，並把你畫的線和系統的形態比對">🔍 全市場型態比對</button><a href="/admin/settings" id="n-set" style="display:none">設定</a><span class="mute">字體</span><button class="btn" id="fzm" title="縮小字體">A−</button><button class="btn" id="fzp" title="放大字體">A＋</button></div></div>
   <p class="mute" style="flex-basis:100%;margin:0;font-size:13px">每日收盤後自動更新，依族群統計台股有多少檔轉強、弱轉強、型態好、盤整、走弱，並在 K 線圖上標出盤整區間與突破訊號。</p>
 </header>
 <div class="wrap" id="app"></div>
@@ -839,7 +849,7 @@ function stockTable(list,withGroup,showVal,dmiCols,gline,vcols,scols,wcols){
   let h = `<div class="tw"><table class="stt"><thead><tr><th class="sn1">股票</th><th class="chg2">股價<br>漲跌幅</th>${withGroup?'<th class="gp">族群</th>':""}<th class="cc ty-h">型態</th>${dmiCols?'<th class="cc">DMI差值</th><th class="cc">ADX</th>':""}${scols?'<th class="cc">5日漲幅</th><th class="cc">週量比<small style="display:block;font-weight:400">5日÷前20日</small></th><th class="cc">日量比<small style="display:block;font-weight:400">今日÷前5日</small></th>':""}${vcols?'<th class="cc">本益比</th><th class="cc">股價淨值比</th><th class="cc">殖利率</th>':""}${wcols?'<th class="cc wtc">占加權指數<br>比重</th><th class="cc wtc">累計占比<small style="display:block;font-weight:400">第1名加到這檔</small></th><th class="cc wtc">今天貢獻<br>約幾點</th>':""}<th class="tg">標記</th>${showVal?'<th class="cc c-dup">成交值</th>':""}<th class="cc c-dup">收盤</th><th class="cc c-chg">漲跌%</th></tr></thead><tbody>`;
   h=h.replace('<div class="tw">',`<div class="tw cv${window.CHV||2}">`);
   for(const s of list){
-    h += `<tr class="row" data-c="${s.code}"><td class="sn1"><b>${s.code}</b> <span class="sn">${s.name}</span>${gline?`<span class="gl2">${(s.groups||[s.group]).join("<br>")}</span>`:""}${showVal?`<span class="tvm">成交值 ${turnover(s)}</span>`:""}</td>${chgCell(s)}${withGroup?`<td class="gp">${gtxt(s)}</td>`:""}<td class="cc ty"><span class="badge b-${CLS[s.state]}">${s.state}</span></td>${dmiCols?dmiCells(s):""}${scols?strCells(s):""}${vcols?valCells(s):""}${wcols?wtCells(s):""}<td class="tg">${tags(subTags(s))}</td>${showVal?`<td class="cc c-dup">${turnover(s)}</td>`:""}<td class="cc c-dup">${s.close}</td><td class="cc c-chg" style="color:${chgColor(s.chg)}">${s.chg>0?"+":""}${s.chg}</td></tr>`
+    h += `<tr class="row" data-c="${s.code}"><td class="sn1">${fvBtn(s.code)}<b>${s.code}</b> <span class="sn">${s.name}</span>${gline?`<span class="gl2">${(s.groups||[s.group]).join("<br>")}</span>`:""}${showVal?`<span class="tvm">成交值 ${turnover(s)}</span>`:""}</td>${chgCell(s)}${withGroup?`<td class="gp">${gtxt(s)}</td>`:""}<td class="cc ty"><span class="badge b-${CLS[s.state]}">${s.state}</span></td>${dmiCols?dmiCells(s):""}${scols?strCells(s):""}${vcols?valCells(s):""}${wcols?wtCells(s):""}<td class="tg">${tags(subTags(s))}</td>${showVal?`<td class="cc c-dup">${turnover(s)}</td>`:""}<td class="cc c-dup">${s.close}</td><td class="cc c-chg" style="color:${chgColor(s.chg)}">${s.chg>0?"+":""}${s.chg}</td></tr>`
       +`<tr class="row tgr" data-c="${s.code}"><td colspan="20" class="tg2">${wcols?wtMob(s):""}<span class="tgl">標記</span>${tags(subTags(s))}</td></tr>`;   /* 手機版第 3 種：標記放在這一列下面整排（window.MCV=3） */
   }
   return h + `</tbody></table></div>`;
@@ -1010,7 +1020,7 @@ function screener(key,mix){
   if(cur.k==="rb3"||cur.k==="rb"){
     h += `<p class="note">條件：近 20 日自高點跌 10% 以上，最近 3 天內出現 20 日新低，今天收紅或收在當日區間上緣、且比昨天強、離谷底反彈 2% 以上。分數＝收紅＋K線反轉形態＋量增 1.2 倍＋收復昨日高點（≥3 分為強勢）。</p>`;
     h += sortBar([["score","分數"]]) + `<div class="tw"><table class="ctr"><thead><tr><th class="sn1">股票</th><th style="text-align:left">族群</th><th>分數</th><th>前跌%</th><th>反彈%</th><th>量比</th><th style="text-align:left">K線</th><th>成交值</th><th>收盤</th><th>漲跌%</th></tr></thead><tbody>` +
-      list.map(s=>`<tr class="row" data-c="${s.code}"><td class="sn1"><b>${s.code}</b> <span class="sn">${s.name}</span></td><td style="text-align:left">${gtxt(s)}</td><td>${"★".repeat(s.rebound.score)}</td><td>${s.rebound.drop}</td><td style="color:var(--up)">+${s.rebound.bounce}</td><td>${s.rebound.vol_ratio??"-"}</td><td style="text-align:left">${s.rebound.pattern.map(p=>`<span class="tag pat">${p}</span>`).join("")}</td><td>${turnover(s)}</td><td>${s.close}</td><td style="color:${chgColor(s.chg)}">${s.chg>0?"+":""}${s.chg}</td></tr>`).join("") + `</tbody></table></div>`;
+      list.map(s=>`<tr class="row" data-c="${s.code}"><td class="sn1">${fvBtn(s.code)}<b>${s.code}</b> <span class="sn">${s.name}</span></td><td style="text-align:left">${gtxt(s)}</td><td>${"★".repeat(s.rebound.score)}</td><td>${s.rebound.drop}</td><td style="color:var(--up)">+${s.rebound.bounce}</td><td>${s.rebound.vol_ratio??"-"}</td><td style="text-align:left">${s.rebound.pattern.map(p=>`<span class="tag pat">${p}</span>`).join("")}</td><td>${turnover(s)}</td><td>${s.close}</td><td style="color:${chgColor(s.chg)}">${s.chg>0?"+":""}${s.chg}</td></tr>`).join("") + `</tbody></table></div>`;
   } else if(DMI_NOTE[cur.k]) h += sortBar([["dmid","DMI差值"],["adx","ADX"]])+stockTable(list,false,true,true);
   else if(cur.k==="wt"){
     const M=D.wtm||{}, top=list.reduce((a,s)=>a+(s.wc||0),0), cumP=list.reduce((a,s)=>a+s.wt,0), all=M.all, big=Math.abs(all||0)>=50, t2=D.stocks["2330"]&&D.stocks["2330"].wc;
@@ -1231,7 +1241,7 @@ function openStock(code){
     el.addEventListener("click",e=>{ if(e.target===el) goBack(); }); document.body.appendChild(el); modalEl=el;
     return;
   }
-  const head=`<div class="mtitle"><b>${s.code} ${s.name}</b> ${badge(s.state,s.sub)}<span class="mute"> ${glk(s)}・${s.industry}</span><div class="mg">${glk(s)}${s.industry?"・"+s.industry:""}</div></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span>${tags(s.tags)}</div>${valBar(s)?`<div class="pevr">${valBar(s)}</div>`:""}`;
+  const head=`<div class="mtitle">${fvBtn(s.code)}<b>${s.code} ${s.name}</b> ${badge(s.state,s.sub)}<span class="mute"> ${glk(s)}・${s.industry}</span><div class="mg">${glk(s)}${s.industry?"・"+s.industry:""}</div></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span>${tags(s.tags)}</div>${valBar(s)?`<div class="pevr">${valBar(s)}</div>`:""}`;
   mountModal(s, head, {notes:notesHTML(s),news:D.market!=="US"?/^\d/.test(s.code):!!s.fn});
   startLive(chart, D.market==="US"?code:code+(s.market==="TPEX"?".TWO":".TW"), false);
 }
@@ -2300,14 +2310,53 @@ async function fundsPage(){
   document.querySelectorAll(".fch[data-sp]").forEach(sentHover);
   document.querySelectorAll(".fri").forEach(b=>b.onclick=()=>{const c=b.closest(".fcard");let x=c.querySelector(".fhelp");if(x){x.remove();return}x=document.createElement("div");x.className="fhelp";x.innerHTML=fesc(FUNDS_RATIO_HELP).replace(/\n/g,"<br>");c.querySelector(".fkv").after(x)});
 }
+/* ───────── 11/22 我的自選💖：存在這個瀏覽器（localStorage，台股美股分開）；管理者登入後另存後台跨裝置同步 ───────── */
+const FKEY="fav_"+(D.market==="US"?"US":"TW");
+function favGet(){try{const a=JSON.parse(localStorage.getItem(FKEY)||"[]");return Array.isArray(a)?a:[]}catch(_){return[]}}
+function favSet(a){try{localStorage.setItem(FKEY,JSON.stringify(a))}catch(_){}}
+function fvBtn(c){return `<button type="button" class="fv${favGet().includes(c)?" on":""}" data-fv="${c}" aria-label="加入或取消我的自選" title="加入／取消我的自選"></button>`}
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest(".fv"); if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const c=b.dataset.fv, a=favGet(), i=a.indexOf(c); if(i<0)a.push(c); else a.splice(i,1); favSet(a);favPush(a);
+  document.querySelectorAll('.fv[data-fv="'+c+'"]').forEach(x=>x.classList.toggle("on",i<0));
+  if(baseRaw==="myfav"&&i>=0){const y=scrollY;myFav();scrollTo(0,y)}
+},true);
+function myFav(){
+  if(window.__lastScr!=="fav"){SORTK="tv";SORTD=1}   /* 剛進這頁預設依成交值排 */
+  window.__lastScr="fav";
+  const fav=favGet(), list=fav.map(c=>D.stocks[c]).filter(Boolean), tv=s=>s.close*s.vol;
+  let h=`<button class="btn back" onclick="goPrev()">← 返回上一頁</button><h2 style="margin:4px 0 6px">我的自選💖　<span class="mute">${list.length} 檔</span></h2>`;
+  if(!list.length){ $("#app").innerHTML=h+`<p class="note">還沒有加入任何股票。在任何股票列表、或打開 K 線視窗，按股票代號左邊的 🤍 就能加入，再按一次取消。</p>`; return }
+  h+=`<p class="note" style="margin-top:0">依族群分區，區塊依該族群自選股的成交值合計由大到小排；點股票看 K 線，按 💖 取消。資料只存在這個瀏覽器${/(?:^|;\s*)adm=1/.test(document.cookie)?"（你已登入管理者，會另存後台跨裝置同步）":""}。</p>`;
+  const gm=new Map(); for(const s of list){const g=gkey(s)||"其他"; (gm.get(g)||gm.set(g,[]).get(g)).push(s)}
+  const gs=[...gm.entries()].sort((a,b)=>b[1].reduce((x,s)=>x+tv(s),0)-a[1].reduce((x,s)=>x+tv(s),0));
+  for(const [g,arr] of gs){
+    h+=`<div class="fgb"><span class="fgl fg${window.FGV||2}">${g}<small>${arr.length} 檔</small></span>${stockTable(sortList(arr),true,true)}</div>`;
+  }
+  $("#app").innerHTML=h; bindRows();
+}
+/* 管理者登入後：自選另存後台（換手機也在）。後台是準的；後台還是空的、瀏覽器已有時，把瀏覽器的送上去；台股第一次會用試算表關注清單當起點 */
+const FAVADM=/(?:^|;\s*)adm=1/.test(document.cookie), FAVM=D.market==="US"?"US":"TW";
+function favPush(a){if(!FAVADM)return;fetch("/api/fav?m="+FAVM,{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify(a)}).catch(()=>{})}
+if(FAVADM) fetch("/api/fav?m="+FAVM,{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{
+  if(!j||!Array.isArray(j.list)) return;
+  const loc=favGet();
+  if(!j.list.length&&loc.length){favPush(loc);return}
+  if(JSON.stringify(j.list)===JSON.stringify(loc)) return;
+  favSet(j.list);
+  document.querySelectorAll(".fv").forEach(x=>x.classList.toggle("on",j.list.includes(x.dataset.fv)));
+  if(baseRaw==="myfav"){const y=scrollY;myFav();scrollTo(0,y)}
+}).catch(()=>{});
 /* ───────── 路由 ───────── */
 let baseRaw=null;                 // 目前底層頁面的 hash（列表頁）
 function renderBase(h){
   baseRaw=h;
-  $("#n-home").classList.toggle("on", !h.startsWith("scr")&&!h.startsWith("mix")&&h!=="mydraw"&&h!=="learn"&&h!=="etf"&&!h.startsWith("etf-")&&h!=="funds");
+  $("#n-home").classList.toggle("on", !h.startsWith("scr")&&!h.startsWith("mix")&&h!=="mydraw"&&h!=="myfav"&&h!=="learn"&&h!=="etf"&&!h.startsWith("etf-")&&h!=="funds");
   $("#n-scr").classList.toggle("on", h.startsWith("scr")||h==="learn");
   $("#n-mix").classList.toggle("on", h.startsWith("mix"));
   $("#n-draw").classList.toggle("on", h==="mydraw");
+  $("#n-fav").classList.toggle("on", h==="myfav");
   $("#n-etf").classList.toggle("on", h==="etf"||h.startsWith("etf-"));
   $("#n-funds").classList.toggle("on", h==="funds");
   { const lb=h==="learn"; document.documentElement.classList.toggle("lrn",lb); ["lz1","lz2"].forEach((c,i)=>document.documentElement.classList.toggle(c,lb&&(window.LZV||2)===i+1)); ["lb1","lb2","lb3"].forEach((c,i)=>document.documentElement.classList.toggle(c,lb&&(window.LBG||1)===i+1)); const de=document.documentElement; const ltp=window.LTP||"B"; de.classList.toggle("ltA",lb&&ltp==="A"); de.classList.toggle("ltB",lb&&ltp==="B"); const lcv=window.LCV||"X"; de.classList.toggle("lcX",lb&&lcv==="X"); de.classList.toggle("lcY",lb&&lcv==="Y"); if(!lb){const d=document.getElementById("ldock");if(d)d.classList.remove("on")} de.classList.toggle("lmb2",lb&&window.LMB===2) }
@@ -2317,6 +2366,7 @@ function renderBase(h){
   else if(h.startsWith("scr")) screener(h.slice(4));
   else if(h==="mix"||h.startsWith("mix-")) screener(h.slice(4),1);
   else if(h==="mydraw") myDraw();
+  else if(h==="myfav") myFav();
   else if(h==="etf"||h.startsWith("etf-")) etfPage(h.slice(4));
   else if(h==="funds") fundsPage();
   else if(h==="learn") learnPage();
@@ -2326,7 +2376,7 @@ function renderBase(h){
 function goBack(){
   const h = decodeURIComponent(location.hash.slice(1));
   if(h.startsWith("s-")||h.startsWith("i-")||h.startsWith("e-")){ if(navStack.length>1&&navStack[navStack.length-2]===(baseRaw||"")) history.back(); else {window.__navRep=true;location.replace("#"+(baseRaw||""))} }
-  else if(h.startsWith("g-") || h.startsWith("scr-") || h.startsWith("mix") || h.startsWith("find-") || h.startsWith("st-") || h==="mydraw" || h==="learn" || h==="etf" || h.startsWith("etf-") || h==="funds" || h==="about") location.hash = "";
+  else if(h.startsWith("g-") || h.startsWith("scr-") || h.startsWith("mix") || h.startsWith("find-") || h.startsWith("st-") || h==="mydraw" || h==="myfav" || h==="learn" || h==="etf" || h.startsWith("etf-") || h==="funds" || h==="about") location.hash = "";
 }
 document.addEventListener("keydown",e=>{
   if(e.key!=="Escape") return;
@@ -2412,7 +2462,7 @@ if(D.market==="US"){                 // 美股版：同一套頁面，換標題�
 /* 11/18 使用者：美股也有綜合篩選（本週強勢／今日強勢／三率三升；沒有重訊、月營收、本益比、目標價） */
 if(D.market!=="US"&&/(?:^|;\s*)adm=1/.test(document.cookie)){$("#n-mkt").textContent="美股"}
 /* 11/17 使用者：手機版「美股／台股」鈕移到「設定」左邊（上班模式那一列），電腦版維持在導覽列 */
-{const mq=matchMedia("(max-width:900px)"),pl=()=>{const m=$("#n-mkt"),fz=document.querySelector("header .fz"),st=$("#n-set");if(mq.matches)fz.insertBefore(m,st);else document.querySelector("header nav").appendChild(m)};pl();mq.addEventListener&&mq.addEventListener("change",pl)}
+{const m=$("#n-mkt"),fz=document.querySelector("header .fz"),row=document.createElement("div"),mq=matchMedia("(max-width:900px)");row.id="mktrow";row.appendChild(m);fz.appendChild(row);const pl=()=>{if(mq.matches)fz.insertBefore(m,row);else row.appendChild(m)};pl();mq.addEventListener&&mq.addEventListener("change",pl)}   /* 11/22 使用者：「美股／台股」鈕電腦版放 A＋下方、手機版放 A＋右邊（不多一行） */
 if(D.market==="US") $("#n-etf").style.display="none";   /* ETF 專區只有台股 */
 if(D.market==="US"||/(?:^|;\s*)adm=1/.test(document.cookie)) $("#n-set").style.display="";
 if(/(?:^|;\s*)adm=1/.test(document.cookie)){   /* 11/21 使用者：全市場型態比對按鈕（管理者）：叫 GitHub 立刻重算一輪，把畫線和系統形態比對 */

@@ -4,7 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, "..", "..", "site", "worker.js"
 const ctx = { crypto: globalThis.crypto, TextEncoder, URL, Response, Request, fetch: () => { throw new Error("不可連網"); }, console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-vm.runInContext(src + "\nglobalThis.__F={misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep};", ctx);
+vm.runInContext(src + "\nglobalThis.__F={misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute};", ctx);
 const F = ctx.__F;
 let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; }, e => { console.error("失敗：" + name + "\n", e.message); process.exitCode = 1; });
 
@@ -75,6 +75,21 @@ let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; },
     assert.strictEqual(calls.length, 2); assert.ok(!kv.has("recmp/dirty/TW"));
     await F.autoRecmp(env, "US"); assert.ok(calls[2].includes("us_recompare.yml"));
     ctx.fetch = () => { throw new Error("不可連網") };
+  });
+  await t("我的自選：登入才能存取；台股第一次用關注清單當起點", async () => {
+    const store = { auth: { hash: "h1" }, "state/watchlist_tw": "2330,台積電\n2454,\n\nabc,x\n2330,重複" };
+    const env = { US: { get: async (k, ty) => (k in store ? (ty === "json" ? store[k] : typeof store[k] === "string" ? store[k] : JSON.stringify(store[k])) : null), put: async (k, v) => { store[k] = v; } } };
+    const exp = String(Date.now() + 1e6), cookie = `us_auth=${exp}.${await F.hmac("h1", exp)}`;
+    const mk = (method, qs, body, ck) => new Request("https://x/api/fav?" + qs, { method, body, headers: ck ? { cookie: ck } : {} });
+    assert.strictEqual((await F.favRoute(mk("GET", "m=TW"), env, new URL("https://x/api/fav?m=TW"))).status, 403);
+    const g = await (await F.favRoute(mk("GET", "m=TW", null, cookie), env, new URL("https://x/api/fav?m=TW"))).json();
+    assert.strictEqual(JSON.stringify(g), JSON.stringify({ list: ["2330", "2454"], seeded: true }));
+    const p = await F.favRoute(mk("PUT", "m=TW", JSON.stringify(["2330", "3037", "2330"]), cookie), env, new URL("https://x/api/fav?m=TW"));
+    assert.strictEqual(p.status, 200); assert.strictEqual(store["fav/TW"], '["2330","3037"]');
+    const bad = await F.favRoute(mk("PUT", "m=TW", JSON.stringify(["<x>"]), cookie), env, new URL("https://x/api/fav?m=TW"));
+    assert.strictEqual(bad.status, 400);
+    const us = await (await F.favRoute(mk("GET", "m=US", null, cookie), env, new URL("https://x/api/fav?m=US"))).json();
+    assert.strictEqual(JSON.stringify(us), JSON.stringify({ list: [], seeded: false }));   // 美股沒有關注清單，從空的開始
   });
   console.log(process.exitCode ? "有失敗" : `Worker 固定檢查 ${n} 組通過`);
 })();
