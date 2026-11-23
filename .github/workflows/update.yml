@@ -48,6 +48,7 @@ jobs:
         run: |
           python3 scripts/build_prices.py
           python3 scripts/analyze.py all
+          python3 scripts/build_wm.py || echo '週月K舊段產生失敗（略過）'      # 10 年週K／月K 的舊段（site/m，約 40 秒）
       - name: ETF 專區：今天的日 K、清單與網頁檔（失敗略過，不影響個股）
         if: steps.chg.outputs.changed == 'true'
         continue-on-error: true

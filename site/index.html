@@ -1485,9 +1485,21 @@ class Chart{
     this.hist=null;
     fetch("h/"+this.s.code+".json").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.c){this.hist=j;this.ma[MA2Y]=this.ma2y();this.cache={};this.build()}}).catch(()=>{});
   }
+  joinOld(B,tf){   /* 11/23 10 年週K／月K：日K 檔只有最近約 520 根，更早的週／月K 在 m/<代號>.json（點週K／月K 才載入），接在前面；重疊的那一根用 m 的（整週／整月完整） */
+    const O=this.old;if(tf==="D"||!O||!B.length)return B;const A=tf==="W"?O.w:O.m,key=tf==="W"?wkKey:(d=>d.slice(0,7)),k0=key(B[0].s),E=O.e||[],out=[];
+    for(const r of A){const d="20"+String(r[0]).replace(/^(\d\d)(\d\d)(\d\d)$/,"$1-$2-$3");if(key(d)>k0)break;
+      let f=1;if(this.adjOn)for(const e of E)if(e[0]>r[0])f*=e[1];
+      out.push({d,s:tf==="W"?wkKey(d):d.slice(0,7)+"-01",o:r[1]*f,h:r[2]*f,l:r[3]*f,c:r[4]*f,v:r[5]})}
+    return out.length&&key(out[out.length-1].d)===k0?out.concat(B.slice(1)):out.concat(B);
+  }
+  loadOld(){
+    if(this.old!==undefined||this.s.etf||D.market==="US")return;
+    this.old=null;
+    fetch("m/"+this.s.code+".json").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.w){this.old=j;if(this.tf!=="D"){const a=this.active;this.setTF(this.tf)}}}).catch(()=>{});
+  }
   setTF(tf){
-    this.tf=tf;
-    this.bars=aggregate(this.adjOn?adjustBars(this.raw):this.raw,tf);
+    this.tf=tf; if(tf!=="D") this.loadOld();
+    this.bars=this.joinOld(aggregate(this.adjOn?adjustBars(this.raw):this.raw,tf),tf);
     const cl=this.bars.map(b=>b.c);
     this.ma={}; for(const n of MA_ALL) this.ma[n]=sma(cl,n); this.ma[MA2Y]=this.ma2y();
     this.cache={};
@@ -1498,7 +1510,7 @@ class Chart{
   setLive(bar){
     const last=this.raw[this.raw.length-1], atEnd=this.end===this.bars.length, onLast=this.sel===this.bars.length-1;
     if(last&&last.d===bar.d) this.raw[this.raw.length-1]=bar; else if(!last||bar.d>last.d) this.raw.push(bar); else return;
-    this.bars=aggregate(this.adjOn?adjustBars(this.raw):this.raw,this.tf);
+    this.bars=this.joinOld(aggregate(this.adjOn?adjustBars(this.raw):this.raw,this.tf),this.tf);
     const cl=this.bars.map(b=>b.c); for(const n of MA_ALL) this.ma[n]=sma(cl,n); this.ma[MA2Y]=this.ma2y();
     this.cache={}; if(atEnd) this.end=this.bars.length;
     if(onLast) this.sel=this.bars.length-1;          // 原本點在最新那根：即時新增一根時跟著移到新的最新一根
