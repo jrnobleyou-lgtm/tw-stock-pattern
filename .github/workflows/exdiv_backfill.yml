@@ -1,0 +1,22 @@
+name: exdiv_backfill
+# 補 2016～2020 除權息事件（scripts/exdiv_old.py）；結果存 backfill-data 分支 exdiv/，不進 main
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: exdiv
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python3 scripts/exdiv_old.py
+      - name: 存到 backfill-data 分支
+        run: |
+          git config --global user.name github-actions && git config --global user.email actions@users.noreply.github.com
+          mkdir /tmp/ex && cp -r data/exdiv_old /tmp/ex/ && cp data/adjust_old.csv /tmp/ex/
+          git fetch origin backfill-data && git worktree add /tmp/bfd origin/backfill-data
+          cd /tmp/bfd && mkdir -p exdiv && cp -r /tmp/ex/* exdiv/ && git add -A && git commit -qm "exdiv 2016-2024" && git push -q origin HEAD:backfill-data

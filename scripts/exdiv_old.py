@@ -8,7 +8,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, "data", "exdiv_old")
 os.makedirs(RAW, exist_ok=True)
 CUT = "2024-11-11"
-YEARS = range(2021, 2025)
+YEARS = range(2016, 2025)
 
 
 def get(url):
