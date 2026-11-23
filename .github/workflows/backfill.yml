@@ -1,0 +1,31 @@
+name: backfill
+# 補歷史日K（官方資料）：手動執行，填起訖日；結果存在獨立分支 backfill-data，不進 main
+on:
+  workflow_dispatch:
+    inputs:
+      start: { description: '起 YYYY-MM-DD', default: '2021-04-01' }
+      end:   { description: '迄 YYYY-MM-DD', default: '2021-05-31' }
+      sleep: { description: '證交所每次間隔秒數', default: '6' }
+permissions:
+  contents: write
+concurrency: backfill
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: 取回已抓的月份
+        run: |
+          git fetch origin backfill-data 2>/dev/null && git worktree add bfdata origin/backfill-data || (git worktree add --detach bfdata && cd bfdata && git checkout --orphan backfill-data && git rm -rf . -q)
+      - name: 抓資料（每個月存好就推一次）
+        env: { TWSE_SLEEP: '${{ inputs.sleep }}' }
+        run: |
+          cd bfdata && git config user.name github-actions && git config user.email actions@users.noreply.github.com
+          cd ..
+          python3 scripts/backfill_official.py "${{ inputs.start }}" "${{ inputs.end }}" bfdata/bf 2>&1 | while IFS= read -r l; do
+            echo "$l"
+            case "$l" in *交易日*) (cd bfdata && git add -A && git commit -qm "backfill: $l" && (git push -q origin HEAD:backfill-data || (git pull --rebase -q origin backfill-data && git push -q origin HEAD:backfill-data)));; esac
+          done
