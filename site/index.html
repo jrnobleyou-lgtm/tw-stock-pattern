@@ -483,6 +483,10 @@ function pct(n,t){return t? (n/t*100).toFixed(0)+"%":"-"}
 function chgColor(v){return v>0?"var(--up)":v<0?"var(--down)":"var(--fg)"}
 function fmt(v){return v==null?"-":(v>=1000?v.toFixed(0):v>=100?v.toFixed(1):v.toFixed(2))}
 function stockBars(s){const US=D.market==="US"&&s.market==="US";return s.bars.map(r=>({d:typeof r[0]==="string"?r[0]:D.dates[r[0]],o:r[1],h:r[2],l:r[3],c:r[4],v:US?r[5]*1000*r[4]:r[5],f:r[6]==null?1:r[6]}))}   // 美股：成交值（美元）＝千股×1000×收盤
+/* 11/23 大量K棒（與 scripts/bigvol.py 同一套規則；日K：近 20 根內、近 60 根量排前 5、≥ 前 20 根均量 1.5 倍，取量最大那根；近 20 根均量 ≥ 500 張；不滿 80 根不算）。回傳索引，沒有回 -1 */
+function bigBarIdx(B,p){const n=B.length;if(n<p.min)return -1;let s0=0;for(let i=n-20;i<n;i++)s0+=B[i].v;if(s0/20<p.liq)return -1;let best=-1;
+  for(let i=Math.max(n-p.look,p.win);i<n;i++){const v=B[i].v;if(!(v>0))continue;let a=0;for(let k=i-p.avgN;k<i;k++)a+=B[k].v;a/=p.avgN;if(!(a>0)||v<p.mult*a)continue;let g=0;for(let k=i-p.win+1;k<=i;k++)if(B[k].v>v)g++;if(g>=p.top)continue;if(best<0||v>=B[best].v)best=i}return best}
+const BV_D={look:20,win:60,avgN:20,top:5,mult:1.5,liq:500,min:80};
 function fmtUSD(v){return v>=1e8?(v/1e8).toFixed(1)+" 億":v>=1e7?(v/1e7).toFixed(1)+" 千萬":(v/1e6).toFixed(1)+" 百萬"}
 
 /* ───────── 右上角：台股大盤 ───────── */
@@ -1450,7 +1454,7 @@ const textW=(t,fs)=>{let w=0;for(const ch of String(t))w+=/[⺀-鿿＀-￯]/.tes
 class Chart{
   constructor(el, s, opts){
     this.el=el; this.s=s; this.opts=opts||{}; this.raw=stockBars(s);
-    this.tf="D"; this.geo=true; this.sup=true; this.pb=false; this.rb=false; this.adjOn=window.ADJDEF!==false&&this.raw.some(b=>Math.abs(b.f-1)>1e-6);   /* 11/16 使用者同意：有除權息還原資料的股票，打開 K 線預設用還原價（按鈕可切回原始價） */
+    this.tf="D"; this.geo=true; this.sup=true; this.pb=false; this.rb=false; this.bv=!!window.__bvCtx; this.adjOn=window.ADJDEF!==false&&this.raw.some(b=>Math.abs(b.f-1)>1e-6);   /* 11/16 使用者同意：有除權息還原資料的股票，打開 K 線預設用還原價（按鈕可切回原始價） */
     this.maOn={5:1,10:1,20:1,60:1,120:0,250:0,[MA2Y]:0}; this.maOpen=true;
     this.ind={boll:0,dmi:0,kd:0,macd:0,...(s.defInd||{})};
     if(/^scr-kd(lo|hi)$/.test(baseRaw||"")) this.ind.kd=1;
@@ -1500,7 +1504,7 @@ class Chart{
     const row1=[["D","日K"],["W","週K"],["M","月K"]].map(([k,t])=>this.btn("tf-"+k,t,this.tf===k)).join("")+
       this.btn("geo","形態",this.geo,`style="color:${this.geo?"#1E40AF":"#4D7CFF"};font-weight:700"`);      // 開啟（黃底）用深藍、關閉（黑底）用亮一點的藍才看得清楚
     const row2=this.btn("maopen",(MA_ALL.some(n=>this.maOn[n])?"✓ ":"")+"均線"+(this.maOpen?" ▴":" ▾"),MA_ALL.some(n=>this.maOn[n]))+this.btn("boll","布林",this.ind.boll)+this.btn("dmi","DMI趨勢",this.ind.dmi)+this.btn("kd","KD",this.ind.kd)+this.btn("macd","MACD",this.ind.macd);
-    const row3=this.btn("list","自訂區間"+(this.custom.length?`（${this.custom.length}）`:""),this.listOpen)+this.btn("scissor","✂️ 剪刀",!!this.scMode)+this.btn("boxon","區間框",this.boxOn)+((this.s.geo||[]).some(g=>/趨勢通道/.test(g.kind))?this.btn("chn",(()=>{const g=(this.s.geo||[]).find(g=>/趨勢通道/.test(g.kind)),nm=g&&/上升/.test(g.kind)?"上升通道":"下降通道";return this.chn?nm+"："+this.chnWhich():nm})(),!!this.chn):"")+(this.isAdmin?this.btn("draw","✏️ 畫線",!!this.drMode):"")+this.btn("adj","還原價",this.adjOn,hasAdj?"":'disabled title="這檔沒有除權息調整"')+this.btn("sup","支撐",this.sup)+this.btn("pb","回檔%",this.pb)+this.btn("rb","反彈%",this.rb);
+    const row3=this.btn("list","自訂區間"+(this.custom.length?`（${this.custom.length}）`:""),this.listOpen)+this.btn("scissor","✂️ 剪刀",!!this.scMode)+this.btn("boxon","區間框",this.boxOn)+((this.s.geo||[]).some(g=>/趨勢通道/.test(g.kind))?this.btn("chn",(()=>{const g=(this.s.geo||[]).find(g=>/趨勢通道/.test(g.kind)),nm=g&&/上升/.test(g.kind)?"上升通道":"下降通道";return this.chn?nm+"："+this.chnWhich():nm})(),!!this.chn):"")+(this.isAdmin?this.btn("draw","✏️ 畫線",!!this.drMode):"")+this.btn("adj","還原價",this.adjOn,hasAdj?"":'disabled title="這檔沒有除權息調整"')+this.btn("sup","支撐",this.sup)+this.btn("pb","回檔%",this.pb)+this.btn("rb","反彈%",this.rb)+(D.market==="US"?"":this.btn("bv","大量高低",this.bv));
     const row4=this.btn("older","◀ 早",0,'title="看更早"')+this.btn("newer","近 ▶",0,'title="看更近"')+this.btn("out","−",0,'title="縮小"')+this.btn("in","+",0,'title="放大"')+this.btn("reset","重設");
     const allOn=MA_ALL.every(n=>this.maOn[n]);
     const maopts=this.maOpen?`<div class="chips">${this.btn("maall",allOn?"✓ 全選":"全選",allOn)}${MA_ALL.map(n=>`<button class="btn ${this.maOn[n]?"on":""}" data-a="ma-${n}" style="${this.maOn[n]?"":"border-color:"+MA_COL[n]}">${this.maOn[n]?"✓ ":""}${maTxt(n)}</button>`).join("")}</div>`:"";
@@ -1540,6 +1544,7 @@ class Chart{
     if(["boll","dmi","kd","macd"].includes(a)){this.ind[a]^=1;return this.build()}
     if(a==="geo"){this.geo=!this.geo;return this.build()}
     if(a==="sup"){this.sup=!this.sup;return this.build()}
+    if(a==="bv"){this.bv=!this.bv;return this.build()}
     if(a==="pb"){this.pb=!this.pb;return this.build()}
     if(a==="rb"){this.rb=!this.rb;return this.build()}
     if(a==="list"){this.listOpen=!this.listOpen;return this.build()}
@@ -1931,8 +1936,10 @@ class Chart{
         supBlk.push({t1:nm,t2:fmt(it.L),yy:yy2,top:yy2-12,c:col});            // 文字固定放右邊圖外（開著「回檔%」時跟其他線的文字一起排）
       }
     }
-    if(window.__bvCtx&&this.s.bvd&&this.tf==="D"){      // 11/23 大量K棒：只有從「站上日大量高中值／跌破日大量低中值」點進來才畫；三條線橫跨整張圖、淡紫色區間從大量K棒往右
-      const bi=B.findIndex(b=>b.d===this.s.bvd);
+    if(this.bv&&this.tf==="D"&&D.market!=="US"){      // 11/23 大量K棒：按鈕「大量高低」開關；從「站上日大量高中值／跌破日大量低中值」點進來預設開。三條線橫跨整張圖、淡紫色區間從大量K棒往右
+      let bi=this.s.bvd?B.findIndex(b=>b.d===this.s.bvd):bigBarIdx(B,BV_D);
+      if(bi<0&&this.s.bvd)bi=bigBarIdx(B,BV_D);
+      if(bi<0)o+=`<text x="${pl+8}" y="${pt+16}" fill="#c4b5fd" font-size="12">近 20 日沒有符合條件的大量K棒</text>`;
       if(bi>=0&&bi<ve){const bH=B[bi].h,bL=B[bi].l,bM=(bH+bL)/2,x0=bi>=vs?Math.max(pl,x(bi)-4):pl,x1=W-pr,yh=y(bH),yl=y(bL);
         o+=`<rect x="${x0}" y="${Math.max(pt,yh)}" width="${x1-x0}" height="${Math.max(0,Math.min(priceBot,yl)-Math.max(pt,yh))}" fill="#a78bfa" opacity=".13"/>`;
         for(const [v,nm,col,w,da] of [[bH,"大量高","#f5c542",1.6,"7 4"],[bM,"大量中值","#e879f9",2.2,"3 3"],[bL,"大量低","#38bdf8",1.6,"7 4"]]){
