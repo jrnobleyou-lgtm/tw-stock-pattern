@@ -2511,7 +2511,7 @@ if(/(?:^|;\s*)adm=1/.test(document.cookie)){   /* 11/21 使用者：全市場型
       alert(r.ok?`已送出 ✅\n約 ${j.mins} 分鐘後比對完成，請重新整理頁面。`:(j.error||"送出失敗，請稍後再試"))}
     catch(e){alert("送出失敗，請檢查網路")}
     cb.disabled=false;cb.textContent=t0}}   /* 11/17 使用者：設定鈕在最右邊，台股登入後也要有 */   // 登入後顯示「美股」，登入前才顯示「管理者專區」
-renderIdx();if(D.market!=="US")pollIdx();fitHdr();addEventListener("load",fitHdr);document.fonts&&document.fonts.ready.then(fitHdr);
+renderIdx();if(D.market!=="US")pollIdx();fitHdr();addEventListener("load",fitHdr);if(window.ResizeObserver){const ro=new ResizeObserver(()=>fitHdr());["header h1","#ttl","#idx"].forEach(q=>{const e=document.querySelector(q);e&&ro.observe(e)})}   /* 字型晚載入、資料日期那行字數變了，也要重算搜尋框往左補的距離 */document.fonts&&document.fonts.ready.then(fitHdr);
 {const q=new URLSearchParams(location.search).get("q");if(new URLSearchParams(location.search).get("from")==="1"){window.__bounced=true;try{history.replaceState(null,"",location.pathname+location.hash)}catch(_){}}if(q){history.replaceState(null,"",location.pathname+"#find-"+encodeURIComponent(q))}}   // 從另一個市場跳過來的搜尋
 $("#sq").addEventListener("focus",e=>{e.target.value=""});          // 點到搜尋框就清空，可以直接輸入新的
 $("#sf").addEventListener("submit",e=>{e.preventDefault();const q=$("#sq").value.trim();$("#sq").blur();if(q){const nh="find-"+encodeURIComponent(q);if(location.hash.slice(1)===nh){baseRaw=null;route()}else location.hash=nh}});
