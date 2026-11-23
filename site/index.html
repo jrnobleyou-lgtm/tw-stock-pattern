@@ -79,10 +79,12 @@ nav a.on{background:rgba(255,255,255,.1);border-color:var(--mute)}
   header .hr::after{content:"";flex:1 1 0;order:2}
   header #ttl{order:-2}header .sf{order:-1}header #work{order:0}   /* 11/17 使用者：上班模式移到第一列最右邊（搜尋框右邊） */
   header #idx{order:3;flex:0 0 auto}header #idx,header .fz{margin-top:-8px}
-  @media(min-width:1200px){header #ttl{margin-bottom:-24px}header #idx:empty{display:none}header:has(#idx:empty) .fz{order:0;flex:0 0 auto;margin-top:0}header:has(#idx:empty) nav{margin-top:-16px}}   /* 美股沒有指數列：設定＋字體併到第一排，不單獨佔一列 */
+  @media(min-width:1200px){header #ttl{margin-bottom:-24px}html.hdrtall header #ttl{margin-bottom:0}header #idx:empty{display:none}header:has(#idx:empty) .fz{order:0;flex:0 0 auto;margin-top:0}header:has(#idx:empty) nav{margin-top:-16px}}   /* 美股沒有指數列：設定＋字體併到第一排，不單獨佔一列 */
   header .fz{order:4;flex:1 1 0;justify-content:flex-end;margin-left:0}
   header nav{order:5}header>p{order:6}
 }
+@media(min-width:901px) and (max-width:1199px){header .fz{flex:1 1 auto}}   /* 11/23 窄一點的電腦螢幕：設定／字體放不下時整組換到下一行，不要被擠成直排 */
+.fz>*,.fz .btn,.fz a{white-space:nowrap}
 @media(max-width:900px){nav{flex-wrap:wrap;justify-content:center}.hr{justify-content:center}}
 @media(max-width:900px){html.nvA nav{flex-wrap:wrap;gap:5px}html.nvA nav a{padding:5px 6px;font-size:12px;white-space:nowrap}}
 @media(max-width:380px){html.nvA nav{gap:3px}html.nvA nav a{padding:5px 5px;font-size:12px}}   /* 11/18 使用者：手機版「我的畫線」別擠到第二列（window.NVA，預設開） */
@@ -455,7 +457,10 @@ const CLS = {"轉強":"strong","弱轉強":"wstrong","型態好":"good","盤整"
 const $ = s => document.querySelector(s);
 const AM=D.asofM||{};
 /* 13:30 收盤後的那幾輪＝收盤價，別再寫「盤中」（官方日資料隔天早上才會換上） */
-function liveTxt(){const d=D.live.date.slice(5),h=D.live.hms;return h>="13:30"?`型態依 ${d} 收盤價計算（官方資料隔日更新）`:`型態依 ${d} ${h} 盤中價格計算（每 10 分鐘更新）`}
+/* 11/23 使用者：盤中資料日期那行變長會蓋到指數列→放不下時（電腦版）標題多空一行，讓指數列落到下面 */
+function fitHdr(){const r=document.documentElement,x=$("#xl"),i=$("#idx");if(!x||!i||!i.firstChild||innerWidth<1200)return r.classList.remove("hdrtall");r.classList.remove("hdrtall");if(x.getBoundingClientRect().right>i.getBoundingClientRect().left-8)r.classList.add("hdrtall")}
+addEventListener("resize",()=>fitHdr());
+function liveTxt(){const d=D.live.date.slice(5),h=D.live.hms;return h>="13:30"?`型態依 ${d} 收盤價計算（官方資料隔日更新）`:`型態依 ${d} ${h} 盤中價格計算（每 10 分更新）`}
 $("#asof").textContent = D.live ? liveTxt() : (AM.TWSE&&AM.TPEX&&AM.TWSE!==AM.TPEX) ? `資料日期　上市 ${AM.TWSE.slice(5)}・上櫃 ${AM.TPEX.slice(5)}` : "資料日期 " + D.asof;
 
 /* ───────── 共用 ───────── */
@@ -538,7 +543,7 @@ async function pollIdx(){
   renderIdx();
   const t=Object.values(liveIdx).map(q=>q.t).filter(Boolean).sort().pop(), q0=liveIdx.TWII||liveIdx.OTC;
   const base=D.live ? liveTxt() : (AM.TWSE&&AM.TPEX&&AM.TWSE!==AM.TPEX) ? `資料日期　上市 ${AM.TWSE.slice(5)}・上櫃 ${AM.TPEX.slice(5)}` : "資料日期 "+D.asof;
-  $("#asof").innerHTML=base+(q0?`<span style="color:#f0d34a">　${twMarketOpen()?"盤中":"即時"} ${q0.date.slice(5)} ${q0.hms||""}</span>`:"");
+  $("#asof").innerHTML=base+(q0?`<span style="color:#f0d34a">　${twMarketOpen()?"盤中":"即時"} ${q0.hms||q0.date.slice(5)}</span>`:"");fitHdr();
   idxTimer=setTimeout(pollIdx,(twMarketOpen()||txSession())?10000:120000);
 }
 /* 加權指數今天漲跌幅：盤中用頁首的即時報價（liveIdx），否則用日 K 最後兩根 */
@@ -2502,7 +2507,7 @@ if(/(?:^|;\s*)adm=1/.test(document.cookie)){   /* 11/21 使用者：全市場型
       alert(r.ok?`已送出 ✅\n約 ${j.mins} 分鐘後比對完成，請重新整理頁面。`:(j.error||"送出失敗，請稍後再試"))}
     catch(e){alert("送出失敗，請檢查網路")}
     cb.disabled=false;cb.textContent=t0}}   /* 11/17 使用者：設定鈕在最右邊，台股登入後也要有 */   // 登入後顯示「美股」，登入前才顯示「管理者專區」
-renderIdx();if(D.market!=="US")pollIdx();
+renderIdx();if(D.market!=="US")pollIdx();fitHdr();addEventListener("load",fitHdr);document.fonts&&document.fonts.ready.then(fitHdr);
 {const q=new URLSearchParams(location.search).get("q");if(new URLSearchParams(location.search).get("from")==="1"){window.__bounced=true;try{history.replaceState(null,"",location.pathname+location.hash)}catch(_){}}if(q){history.replaceState(null,"",location.pathname+"#find-"+encodeURIComponent(q))}}   // 從另一個市場跳過來的搜尋
 $("#sq").addEventListener("focus",e=>{e.target.value=""});          // 點到搜尋框就清空，可以直接輸入新的
 $("#sf").addEventListener("submit",e=>{e.preventDefault();const q=$("#sq").value.trim();$("#sq").blur();if(q){const nh="find-"+encodeURIComponent(q);if(location.hash.slice(1)===nh){baseRaw=null;route()}else location.hash=nh}});
