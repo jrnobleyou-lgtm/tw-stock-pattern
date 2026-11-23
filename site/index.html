@@ -157,7 +157,7 @@ footer.wrap{background:rgba(0,0,0,.55);border-radius:8px;padding:9px 12px;margin
 .modal{position:fixed;inset:0;z-index:50;background:rgba(6,3,20,.55);display:flex;align-items:center;justify-content:center;padding:8px}
 .mpanel{width:min(96vw,1840px);height:min(97vh,1040px);background:#000;border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-shadow:none;display:flex;flex-direction:column;overflow:hidden}
 .mhead{flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
-.mhead .mtitle{font-size:16px}.mhead .mtags{flex:1 1 360px;min-width:0}   /* 11/23 上班模式視窗較窄時標籤被擠成一直排→放不下就整組換到下一行橫排 */
+.mhead .mtitle{font-size:16px}.mhead .mtags{flex:1 1 260px;min-width:0}   /* 11/23 上班模式視窗較窄時標籤被擠成一直排→放不下就整組換到下一行橫排 */
 #chart{flex:1;min-height:0}
 .cmod{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:12px}
 .cl{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -331,6 +331,8 @@ html.mt2{--mute:#e5e7eb}html.mt3{--mute:#fff}   /* 11/18 使用者：淡灰小�
 .nvb.v2{gap:0;padding:2px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.06));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}.nvb.v2 .btn{border:0;background:transparent;border-radius:999px;padding:4px 12px}.nvb.v2 .btn:hover{background:rgba(255,255,255,.14)}
 .nvb.v3 .btn{border-color:#a78bfa;background:rgba(124,58,237,.28);color:#fff;font-weight:600;padding:4px 14px}.nvb.v3 .btn:hover{background:rgba(124,58,237,.5)}
 @media(max-width:900px){.mhead .nvb{order:2;flex:0 0 100%;justify-content:center;gap:8px}.nvb .btn{padding:3px 12px;font-size:12px}.nvb.v2 .btn{padding:3px 9px}.nvb small{order:2}.nvb .btn:last-child{order:3}}
+.mrt{display:flex;flex-direction:column;align-items:flex-end;gap:6px}@media(max-width:900px){.mrt{display:contents}}   /* 11/23 電腦版：K線圖／消息在上、上一檔／下一檔在下；關閉改右上角 ✕ */
+@media(min-width:901px){.mpanel{position:relative}.mhead{padding-right:46px}#mclose{position:absolute;top:8px;right:10px;font-size:0;padding:0;width:34px;height:30px}#mclose::before{content:"✕";font-size:16px}}
 .mtabs{display:flex;gap:4px}.mtabs .btn.on{background:#4c1d95;border-color:#a78bfa;color:#fff}
 #newsp{flex:1;min-height:0;overflow:auto;display:none;padding:2px 4px 10px;color:#e5e7eb;font-size:14px}
 .nw h4:has(.nbias){display:flex;flex-wrap:wrap;align-items:center;gap:6px 0}.nw .nbs{margin:0 0 6px}.nw .src.nbs{color:#fde68a}.nw .src.nbs .up{color:#f87171}.nw .src.nbs .dn{color:#4ade80}
@@ -1188,6 +1190,7 @@ function mountModal(s, headHTML, opts){
   el.querySelector("#mclose").onclick=goBack;
   {const cx=navCtx(s.code);if(cx){const v=window.NVV||3,pos=`${cx.i+1}/${cx.L.length}`;
     el.querySelector("#mclose").insertAdjacentHTML("beforebegin",`<span class="nvb v${v}"><button class="btn" data-nv="-1" title="切到清單裡的上一檔">◀ 上一檔</button><small>${pos}</small><button class="btn" data-nv="1" title="切到清單裡的下一檔">下一檔 ▶</button></span>`);
+    {const t=el.querySelector(".mtabs"),nb=el.querySelector(".nvb");if(t&&nb){const w=document.createElement("div");w.className="mrt";t.before(w);w.append(t,nb)}}   /* 11/23 使用者：上一檔／下一檔放在 K 線圖／消息下方 */
     el.querySelectorAll("[data-nv]").forEach(b=>b.onclick=()=>navGo(+b.dataset.nv));
     const pl=el.querySelector(".nvb small");if(pl){pl.classList.add("nvp");pl.title="點一下，從清單直接選股票";pl.onclick=e=>{e.stopPropagation();navList(pl,cx)}}}}
   document.body.appendChild(el); modalEl=el;
