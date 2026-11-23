@@ -1,7 +1,5 @@
 # 主題：排程資料與後端
 
-Worker API、KV 額度、資料來源限制。上層索引見 docs/HANDOFF.md。
-
 ## Worker API
 - `/api/quote?s=`：台股走證交所 MIS（重試 3 次）再退 Yahoo；美股 Yahoo 即時。回傳**不含 `src`**（前端用 `q.delay>0` 顯示「延遲約20分」）。
 - `/api/mis`（批次現價）、`/api/tx`（台指期，期交所常回 520 改用 Yahoo 奇摩 `WTX&,WTX00`）、`/api/macro`（匯率／油／美債；`?m=US` 道瓊／標普／那指／費半／VIX）。
