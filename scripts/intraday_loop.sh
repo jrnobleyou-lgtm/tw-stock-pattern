@@ -23,6 +23,7 @@ while [ "$(date +%s)" -lt "$end" ]; do
     fails=0
     if python3 scripts/build_prices.py && python3 scripts/analyze.py all; then
       afails=0
+      [ -d site/m ] || python3 scripts/build_wm.py || echo '週月K舊段產生失敗（略過）'     # 10 年週K／月K 舊段：每個盤中工作只在第一輪產生一次（除權息還原係數盤中不會變）
       python3 scripts/etf.py build || echo 'ETF 清單產生失敗（略過）'
       python3 scripts/sentiment.py || true            # 市場情緒（VIX、CNN）：2 小時內抓過就只複製檔案
       python3 scripts/cftc_funds.py || true          # 專業資金期貨部位：今天抓過就只複製檔案（盤中循環要把它一起發布，否則會被蓋掉）
