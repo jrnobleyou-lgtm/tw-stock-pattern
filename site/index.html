@@ -995,6 +995,8 @@ const FILTERS = [
   {k:"dyhi", m:1, name:"殖利率 5% 以上", f:s=>s.dy>=5},
   {k:"pblo", m:1, name:"股價淨值比 1 以下", f:s=>s.pb>0&&s.pb<=1},
   {k:"pels", m:1, name:"近四季虧損", f:s=>!!s.pl},
+  {k:"bvu", m:1, name:"站上日大量高中值", f:s=>s.bv===1},   /* 11/23 使用者：近 20 日內、近 60 日量排前 5 且 ≥ 前 20 日均量 1.5 倍的大量 K 棒（取量最大那根），收盤站上它的中值 */
+  {k:"bvd", m:1, name:"跌破日大量低中值", f:s=>s.bv===-1},   /* 收盤跌破大量 K 棒的中值 */
   {k:"m3up", m:1, name:"三率三升", f:s=>has(s,/三率三升/)},   /* 11/17 使用者：毛利率、營益率、淨利率都比上一季高 */
 ];
 const KD_UP="KD 的 K 大於 D 或差距在 5 以內，且 K 不到 80（沒過熱）";
@@ -1174,7 +1176,8 @@ function navList(pill,cx){
 }
 function navGo(d){const m=modalEl;const cur=location.hash.replace(/^#s-/,"");const cx=navCtx(decodeURIComponent(cur));if(!cx)return;
   const nx=cx.L[(cx.i+d+cx.L.length)%cx.L.length];const on=m&&m.querySelector('[data-mt="n"].on');window.__keepTab=on?"n":null;window.__navRep=true;location.replace("#s-"+nx)}
-document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("#app tr.row[data-c]");if(!r)return;const L=[];(r.closest("table")||document).querySelectorAll("tr.row[data-c]:not(.tgr)").forEach(x=>{if(!L.includes(x.dataset.c))L.push(x.dataset.c)});window.__navList=L},true);
+document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("#app tr.row[data-c]");if(!r)return;window.__bvCtx=/^#mix-(bvu|bvd)$/.test(location.hash);const L=[];(r.closest("table")||document).querySelectorAll("tr.row[data-c]:not(.tgr)").forEach(x=>{if(!L.includes(x.dataset.c))L.push(x.dataset.c)});window.__navList=L},true);
+addEventListener("hashchange",()=>{if(!/^#s-/.test(location.hash)&&!/^#mix-(bvu|bvd)$/.test(location.hash))window.__bvCtx=false});   /* 離開大量K棒篩選頁就不再自動畫大量線 */
 function mountModal(s, headHTML, opts){
   closeModal();
   document.body.style.overflow="hidden";
@@ -1928,6 +1931,15 @@ class Chart{
         supBlk.push({t1:nm,t2:fmt(it.L),yy:yy2,top:yy2-12,c:col});            // 文字固定放右邊圖外（開著「回檔%」時跟其他線的文字一起排）
       }
     }
+    if(window.__bvCtx&&this.s.bvd&&this.tf==="D"){      // 11/23 大量K棒：只有從「站上日大量高中值／跌破日大量低中值」點進來才畫；三條線橫跨整張圖、淡紫色區間從大量K棒往右
+      const bi=B.findIndex(b=>b.d===this.s.bvd);
+      if(bi>=0&&bi<ve){const bH=B[bi].h,bL=B[bi].l,bM=(bH+bL)/2,x0=bi>=vs?Math.max(pl,x(bi)-4):pl,x1=W-pr,yh=y(bH),yl=y(bL);
+        o+=`<rect x="${x0}" y="${Math.max(pt,yh)}" width="${x1-x0}" height="${Math.max(0,Math.min(priceBot,yl)-Math.max(pt,yh))}" fill="#a78bfa" opacity=".13"/>`;
+        for(const [v,nm,col,w,da] of [[bH,"大量高","#f5c542",1.6,"7 4"],[bM,"大量中值","#e879f9",2.2,"3 3"],[bL,"大量低","#38bdf8",1.6,"7 4"]]){
+          const yy=y(v); if(!(yy>pt&&yy<priceBot)) continue;
+          o+=`<line x1="${pl}" x2="${x1}" y1="${yy}" y2="${yy}" stroke="${col}" stroke-width="${w}" stroke-dasharray="${da}" opacity=".95"/>`;
+          rbk.push({t1:nm,t2:fmt(v),yy,top:yy-12,c:col})}
+        if(bi>=vs)o+=`<text x="${x0-8}" y="${Math.max(pt+12,yh+12)}" text-anchor="end" fill="#f5c542" font-size="12" font-weight="700">◀ ${B[bi].d.slice(5)} 大量K棒</text>`}}
     // 回檔%（按鈕開關，預設關）：目前畫面最高點 → 最高點之後的最低點＝最大回檔幾 %；同時標出最新收盤目前回檔幾 %
     if(this.pb&&ve-vs>=2){
       let hI=vs; for(let i=vs;i<ve;i++) if(B[i].h>=B[hI].h) hI=i;

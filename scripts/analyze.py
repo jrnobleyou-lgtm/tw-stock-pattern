@@ -3,6 +3,7 @@ import time, csv, json, os, sys, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine as E
 import patterns as PT
+from bigvol import bigvol
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHART_BARS = 520
@@ -711,6 +712,13 @@ def main():
             st["stale"] = raw[T]["d"][5:]
             st["chg"], st["pc"], st["r5"] = 0, raw[T]["c"], [0]
             tags.append(f"停牌（資料至{raw[T]['d'][5:]}）")
+        if full and not us and "stale" not in st:           # 11/23 大量K棒：站上日大量高中值（bv=1）／跌破日大量低中值（bv=-1），bvd＝大量那根的日期（前端自己取高低價畫線）
+            try:
+                r_ = bigvol([b["v"] for b in raw], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars])
+                if r_:
+                    st["bv"], st["bvd"] = r_[1], bars[r_[0]]["d"]
+            except Exception:
+                pass
         if full and T >= 25 and "stale" not in st:          # 11/18 本週／今日強勢（Opus 顧問定案）：先記每檔的原始數字，全部跑完再用市場中位數判斷
             try:
                 vs = [b["v"] for b in raw]
