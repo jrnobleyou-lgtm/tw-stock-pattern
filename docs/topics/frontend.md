@@ -35,11 +35,8 @@
 
 ## 消息分頁：左財報右新聞（`site/f/<代號>.json`）；細節見 archive_frontend.md
 
-## 專業機構多空比、市場情緒（`#funds`，台美都有）
-- CFTC 槓桿基金（標普 500／那斯達克 100／VIX 期貨）淨口數、多÷空、52 週百分位、3 年走勢；資料日 >10 天警示；美東週五 15:30＝台灣週六 04:30 公布。
-- 不寫「對沖基金」（使用者 11/20）。NAAIM 不做（改付費）；待做個股空單比例（FINRA）。
-- `sentHTML()`：VIX、VIX÷VIX3M、CNN 恐懼貪婪（7 子指標）、SKEW。CNN 本雲端抓不到、Actions 抓得到；抓不到沿用舊檔，全無只顯示 VIX。
-- `scripts/cftc_funds.py`→`data/funds.json`、`scripts/sentiment.py`→`data/sentiment.json`，各出 `site/`、`site/us/`（美股走 KV）；update／us／intraday 都跑。
+## 專業機構多空比、市場情緒（`#funds`，台美都有）：細節在 archive_frontend.md
+- 腳本 `cftc_funds.py`、`sentiment.py`（CNN 本雲端抓不到、Actions 抓得到）；不寫「對沖基金」；NAAIM 不做。
 
 ## 我的自選💖
 - 代號左 `.fv`（`fvBtn`）：自選💖、否則線條愛心；點加入／再點取消，不開 K 線（capture 攔截）。
