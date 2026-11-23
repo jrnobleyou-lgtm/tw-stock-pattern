@@ -45,3 +45,8 @@
 - 代號左 `.fv`（`fvBtn`）：自選💖、否則線條愛心；點加入／再點取消，不開 K 線（capture 攔截）。
 - 導覽「我的自選💖」在「我的畫線」右（`#myfav`）：依族群分區、依合計成交值排；族群框 `.fgl` 玫瑰粉毛玻璃（`window.FGV` 1 薄荷 2 玫瑰粉 3 淡灰）；欄位同列表。
 - 存 localStorage `fav_TW`／`fav_US`；管理者（cookie `adm=1`）另存 KV `fav/TW|US`，`/api/fav?m=`（`favRoute`，未登入 403）；台股 KV 空時以關注清單 `state/watchlist_tw` 起始，美股從空。
+
+## 大量K棒（11/23）
+- 規則與欄位 `bv`／`bvd` 見 HANDOFF 0d；篩選鈕在綜合篩選（`FILTERS` bvu／bvd，美股隱藏）；K線按鈕 `bv`（`this.bv`），從這兩顆篩選點進來預設開（`window.__bvCtx`，離開篩選頁自動清除）。
+- 畫法：三條橫線橫跨整張圖（大量高黃、中值紫紅、大量低藍），淡紫色區間從大量K棒往右；前端 `bigBarIdx(B,BV_D)`，週K 之後加 `BV_W`。
+
