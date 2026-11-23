@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "site", "m")
 os.makedirs(OUT, exist_ok=True)
 events = collections.defaultdict(list)
-for fn in ("adjust_old.csv", "adjust.csv"):
+for fn in ("adjust_old.csv", "adjust_cap.csv", "adjust.csv"):
     p = os.path.join(ROOT, "data", fn)
     if os.path.exists(p):
         for r in csv.DictReader(open(p, encoding="utf-8")):

@@ -1,0 +1,21 @@
+name: capred_backfill
+# 補 2016～2024-11 減資還原事件（scripts/capred_old.py）；結果存 backfill-data 分支 capred/
+on: workflow_dispatch
+permissions:
+  contents: write
+concurrency: capred
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python3 scripts/capred_old.py
+      - name: 存到 backfill-data 分支
+        run: |
+          git config --global user.name github-actions && git config --global user.email actions@users.noreply.github.com
+          mkdir /tmp/cp && cp -r data/capred /tmp/cp/ && cp data/adjust_cap.csv /tmp/cp/
+          git fetch origin backfill-data && git worktree add /tmp/bfd origin/backfill-data
+          cd /tmp/bfd && mkdir -p capred && cp -r /tmp/cp/* capred/ && git add -A && git commit -qm "capred 2016-2024" && git push -q origin HEAD:backfill-data
