@@ -460,7 +460,8 @@ const $ = s => document.querySelector(s);
 const AM=D.asofM||{};
 /* 13:30 收盤後的那幾輪＝收盤價，別再寫「盤中」（官方日資料隔天早上才會換上） */
 /* 11/23 使用者：盤中資料日期那行變長會蓋到指數列→放不下時（電腦版）標題多空一行，讓指數列落到下面 */
-function fitHdr(){const r=document.documentElement,x=$("#xl"),i=$("#idx");if(!x||!i||!i.firstChild||innerWidth<1200)return r.classList.remove("hdrtall");r.classList.remove("hdrtall");if(x.getBoundingClientRect().right>i.getBoundingClientRect().left-8)r.classList.add("hdrtall")}
+function fitHdr(){const r=document.documentElement,x=$("#xl"),i=$("#idx"),sf=document.querySelector("header .sf");if(sf){sf.style.marginLeft="";if(innerWidth>=1200){const h=document.querySelector("header h1"),t=$("#ttl");if(h&&t){const g=t.getBoundingClientRect().right-h.getBoundingClientRect().right;if(g>20)sf.style.marginLeft=-(g-0)+"px"}}}   /* 11/23 使用者：標題右邊到搜尋框之間的空位也讓搜尋框佔滿 */
+  if(!x||!i||!i.firstChild||innerWidth<1200)return r.classList.remove("hdrtall");r.classList.remove("hdrtall");if(x.getBoundingClientRect().right>i.getBoundingClientRect().left-8)r.classList.add("hdrtall")}
 addEventListener("resize",()=>fitHdr());
 function liveTxt(){const d=D.live.date.slice(5),h=D.live.hms;return h>="13:30"?`型態依 ${d} 收盤價計算（官方資料隔日更新）`:`型態依 ${d} ${h} 盤中價格計算（每 10 分更新）`}
 $("#asof").textContent = D.live ? liveTxt() : (AM.TWSE&&AM.TPEX&&AM.TWSE!==AM.TPEX) ? `資料日期　上市 ${AM.TWSE.slice(5)}・上櫃 ${AM.TPEX.slice(5)}` : "資料日期 " + D.asof;
