@@ -1,0 +1,25 @@
+name: us_intraday
+# 美股盤中更新：開盤期間每 5 分鐘更新個股漲跌與強弱族群（scripts/us_intraday.py）。
+# 美東 09:30～16:00 ＝ 台灣夏令 21:30～04:00、冬令 22:30～05:00；三個排程涵蓋夏冬令，不在時段內的會直接結束。
+on:
+  schedule:
+    - cron: '25 13 * * 1-5'
+    - cron: '25 14 * * 1-5'
+    - cron: '10 19 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: us-intraday
+  cancel-in-progress: false
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/us_intraday.py

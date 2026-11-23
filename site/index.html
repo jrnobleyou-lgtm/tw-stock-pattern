@@ -467,7 +467,8 @@ function fitHdr(){const r=document.documentElement,x=$("#xl"),i=$("#idx"),sf=doc
   if(!x||!i||!i.firstChild||innerWidth<1200)return r.classList.remove("hdrtall");r.classList.remove("hdrtall");if(x.getBoundingClientRect().right>i.getBoundingClientRect().left-8)r.classList.add("hdrtall")}
 addEventListener("resize",()=>fitHdr());
 function liveTxt(){const d=D.live.date.slice(5),h=D.live.hms;return h>="13:30"?`型態依 ${d} 收盤價計算（官方資料隔日更新）`:`型態依 ${d} ${h} 盤中價格計算（每 10 分更新）`}
-$("#asof").textContent = D.live ? liveTxt() : (AM.TWSE&&AM.TPEX&&AM.TWSE!==AM.TPEX) ? `資料日期　上市 ${AM.TWSE.slice(5)}・上櫃 ${AM.TPEX.slice(5)}` : "資料日期 " + D.asof;
+function usLiveTxt(){return D.market==="US"&&D.usLive?`　｜　盤中 美東 ${D.usLive.hms}（個股漲跌與強弱族群每 5 分更新，型態等收盤後）`:""}   /* 11/23 美股盤中更新（us_intraday.py） */
+$("#asof").textContent = (D.live ? liveTxt() : (AM.TWSE&&AM.TPEX&&AM.TWSE!==AM.TPEX) ? `資料日期　上市 ${AM.TWSE.slice(5)}・上櫃 ${AM.TPEX.slice(5)}` : "資料日期 " + D.asof)+usLiveTxt();
 
 /* ───────── 共用 ───────── */
 function badge(s,sub){return `<span class="badge b-${CLS[s]}">${s}</span>` + (sub?`<span class="tag ${sub==="破底走弱"?"bad":""}">${sub}</span>`:"")}
@@ -637,16 +638,17 @@ function mkBtnText(){const el=document.querySelector("#swwrap>.swp:not(.swgrp)")
 /* 盤中同步（使用者 11/15）：台股盤中（週一～五 09:00～13:35）停在首頁時，每 2 分鐘重新讀 data.js，只更新「盤後一眼看懂」要用的數字（個股漲跌幅／成交量、三大法人、外資期貨、盤中時間），不整頁重畫 */
 let swTimer=null;
 function swLiveTick(){
-  if(D.market==="US"||!document.getElementById("swwrap")) return;
-  const tp=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Taipei"})), m=tp.getHours()*60+tp.getMinutes(), wd=tp.getDay();
-  if(wd<1||wd>5||m<540||m>815) return;
+  if(!document.getElementById("swwrap")) return;
+  const US=D.market==="US", tp=new Date(new Date().toLocaleString("en-US",{timeZone:US?"America/New_York":"Asia/Taipei"})), m=tp.getHours()*60+tp.getMinutes(), wd=tp.getDay();
+  if(US?(wd<1||wd>5||m<570||m>965):(wd<1||wd>5||m<540||m>815)) return;     /* 美股：美東 09:30～16:05（11/23 新增，資料由 us_intraday.py 每 5 分更新） */
   if(document.hidden){swPend=true;return}      /* 11/17 Fable：分頁在背景（切到別的分頁／螢幕關閉）就不抓，回到前景再補一次，省手機流量 */
   swPend=false;
   fetch("data.js?t="+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{
     const i=t.indexOf("{"); const nd=JSON.parse(t.slice(i).replace(/;\s*$/,""));
     /* 11/15 使用者：盤中整個首頁都跟著更新（五種型態統計、盤後一眼看懂、強弱族群、族群表），保留捲動位置 */
     for(const k of ["total","groups","stocks","live","asof","asofM","inst","fut","index","dates"]) if(nd[k]!==undefined) D[k]=nd[k];
-    const am=D.asofM||{}; $("#asof").textContent = D.live ? liveTxt() : (am.TWSE&&am.TPEX&&am.TWSE!==am.TPEX) ? `資料日期　上市 ${am.TWSE.slice(5)}・上櫃 ${am.TPEX.slice(5)}` : "資料日期 " + D.asof;
+    if(US) D.usLive=nd.usLive;
+    const am=D.asofM||{}; $("#asof").textContent = (D.live ? liveTxt() : (am.TWSE&&am.TPEX&&am.TWSE!==am.TPEX) ? `資料日期　上市 ${am.TWSE.slice(5)}・上櫃 ${am.TPEX.slice(5)}` : "資料日期 " + D.asof)+usLiveTxt();
     if(!document.getElementById("swwrap")) return;
     const y=scrollY, sx=(document.querySelector("#app .sum")||{}).scrollLeft||0;
     const app=$("#app"); app.style.minHeight=app.offsetHeight+"px";              /* 重畫時先撐住高度，避免捲動位置跳動 */
@@ -672,7 +674,7 @@ async function alertPoll(){
   }catch(e){}
 }
 alertPoll(); setInterval(alertPoll,300000);
-function swLiveStart(){ if(swTimer) clearInterval(swTimer); swTimer=setInterval(swLiveTick,120000); }
+function swLiveStart(){ if(swTimer) clearInterval(swTimer); swTimer=setInterval(swLiveTick,D.market==="US"?300000:120000); }
 /* 11/16 使用者：強弱族群三欄表頭切齊——表頭一律一行，括號說明字自動縮到一行放得下（電腦版）；三欄都在標題列（收合鈕）下方，SWL 1＝中間加橫線 */
 let swRO=null;
 function fitSw(){   /* 11/16 修：表頭寬度一變（展開、A＋A−、盤中重畫、字型載入）就重算；縮到 8px 還放不下才用「…」 */
