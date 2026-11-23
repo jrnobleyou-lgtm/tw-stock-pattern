@@ -257,6 +257,9 @@ footer.wrap{background:rgba(0,0,0,.55);border-radius:8px;padding:9px 12px;margin
 .filters .btn.chf small,.filters .btn.chf.on small{color:#fff}   /* 11/21 使用者定案：上升通道鈕＝通道標記的金褐毛玻璃、下降通道鈕＝亮綠，**永遠亮色**（沒選中也一樣）；選中時外面多一圈白框 */
 .filters .btn.chfu,.filters .btn.chfu.on{background:linear-gradient(180deg,rgba(130,122,100,.95) 0%,rgba(92,82,56,.95) 50%,rgba(128,102,30,.95) 100%);color:#fff;border:1px solid rgba(200,185,130,.95);font-weight:700;box-shadow:inset 0 1px 0 rgba(240,230,190,.65),inset 0 -1px 0 rgba(210,180,90,.7),0 0 12px rgba(150,115,15,.6)}
 .filters .btn.chfd,.filters .btn.chfd.on{background:linear-gradient(180deg,rgba(60,170,110,.95) 0%,rgba(25,120,70,.95) 100%);color:#fff;border:1px solid #2DEB73;font-weight:700;box-shadow:inset 0 1px 0 rgba(200,255,225,.6),0 0 12px rgba(45,235,115,.6)}
+.bvu,.filters .btn.bvu,.filters .btn.bvu.on{color:#fff;font-weight:700;border:1px solid rgba(245,197,66,.8);background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.07) 46%,rgba(245,197,66,.30) 100%),rgba(70,50,5,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(245,197,66,.22),0 0 12px rgba(245,197,66,.5),0 4px 14px rgba(0,0,0,.5);text-shadow:0 0 8px rgba(245,197,66,.7)}
+.bvd,.filters .btn.bvd,.filters .btn.bvd.on{color:#fff;font-weight:700;border:1px solid rgba(56,189,248,.8);background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.07) 46%,rgba(56,189,248,.30) 100%),rgba(10,40,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(56,189,248,.22),0 0 12px rgba(56,189,248,.5),0 4px 14px rgba(0,0,0,.5);text-shadow:0 0 8px rgba(56,189,248,.7)}
+.filters .btn.bvg small,.filters .btn.bvg.on small{color:#fff}.filters .btn.bvg.on{outline:2px solid rgba(255,255,255,.9);outline-offset:1px}   /* 11/23 站上日大量高中值＝金、跌破日大量低中值＝天藍毛玻璃，永遠亮色，選中多一圈白框 */
 .filters .btn.chfu.on{outline:2px solid rgba(255,255,255,.9);outline-offset:1px}
 .filters .btn.chfd.on{outline:2px solid rgba(255,255,255,.9);outline-offset:1px}
 .filters .btn.flb{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-weight:700}.filters .btn.flb::before{content:"🔥";margin-right:3px}.filters .btn.flbd::before{content:"🔥🔥";letter-spacing:-2px}
@@ -471,6 +474,8 @@ function badge(s,sub){return `<span class="badge b-${CLS[s]}">${s}</span>` + (su
 function tagCls(x){
   if(/下降趨勢通道/.test(x)) return "chn chd";   /* 11/21 使用者：下降通道標記要跟型態篩選鈕一樣是綠色 */
   if(/趨勢通道/.test(x)) return "chn";   /* 11/21 使用者：通道標記用橘底、白字、毛玻璃 */
+  if(/^站上日大量高中值/.test(x)) return "bvg bvu";
+  if(/^跌破日大量低中值/.test(x)) return "bvg bvd";   /* 11/23 使用者選 B：金／天藍毛玻璃（跟圖上大量高、大量低線同色） */
   if(/^本週強勢/.test(x)) return "fl flw";
   if(/^今日強勢/.test(x)) return "fl fld";   /* 11/18 使用者：本週／今日強勢要分開底色、火焰感（window.FLV 切版本） */
   if(/突破第1根|準備突破|強勢止跌反彈|蓄勢待發/.test(x)) return "hot";
@@ -1033,7 +1038,7 @@ function screener(key,mix){
   const subs=SUBF[cur.k], sb=subs&&subs.find(x=>x[0]===sk);
   /* 小分類：電腦版放在所有按鈕下面（subf-o）；手機版接在被選的按鈕正下方（subf-i，11/16 使用者） */
   const subH=c=>subs?`<div class="subf ${c}"><button class="btn ${sb?"":"on"}" data-k="${cur.k}">全部<small>${list.length}</small></button>`+subs.map(([k,n,f])=>`<button class="btn ${sb&&sb[0]===k?"on":""}" data-k="${cur.k}.${k}">${n}<small>${list.filter(s=>s.geo.some(f)).length}</small></button>`).join("")+`</div>`:"";
-  let h = (mix?`<p class="note" style="margin-top:0">綜合篩選：看消息與基本面（非型態）。之後會陸續放更多非技術面的條件。點股票看 K 線，切到「消息」看內容。</p>`:`<button class="btn learnb" onclick="location.hash='learn'">📖 什麼是股票型態？</button>`)+`<div class="filters">` + GF.map(x=>`<button class="btn ${x.k===cur.k?"on":""}${x.k==="wk"?" flb flbw":x.k==="td"?" flb flbd":x.k==="chup"?" chf chfu":x.k==="chdn"?" chf chfd":""}" data-k="${x.k}">${x.name}<small>${all.filter(x.f).length}</small></button>`+(x.k===cur.k?subH("subf-i"):"")).join("") + `</div>` + subH("subf-o");
+  let h = (mix?`<p class="note" style="margin-top:0">綜合篩選：看消息與基本面（非型態）。之後會陸續放更多非技術面的條件。點股票看 K 線，切到「消息」看內容。</p>`:`<button class="btn learnb" onclick="location.hash='learn'">📖 什麼是股票型態？</button>`)+`<div class="filters">` + GF.map(x=>`<button class="btn ${x.k===cur.k?"on":""}${x.k==="wk"?" flb flbw":x.k==="td"?" flb flbd":x.k==="chup"?" chf chfu":x.k==="chdn"?" chf chfd":x.k==="bvu"?" bvg bvu":x.k==="bvd"?" bvg bvd":""}" data-k="${x.k}">${x.name}<small>${all.filter(x.f).length}</small></button>`+(x.k===cur.k?subH("subf-i"):"")).join("") + `</div>` + subH("subf-o");
   if(sb) list=list.filter(s=>s.geo.some(sb[2]));
   const tv=s=>s.close*s.vol;            // 成交值（收盤×成交張數）
   sortList(list);            // 預設依成交值由大到小，右上角可改排序
@@ -1944,7 +1949,7 @@ class Chart{
         o+=`<rect x="${x0}" y="${Math.max(pt,yh)}" width="${x1-x0}" height="${Math.max(0,Math.min(priceBot,yl)-Math.max(pt,yh))}" fill="#a78bfa" opacity=".13"/>`;
         for(const [v,nm,col,w,da] of [[bH,"大量高","#f5c542",1.6,"7 4"],[bM,"大量中值","#e879f9",2.2,"3 3"],[bL,"大量低","#38bdf8",1.6,"7 4"]]){
           const yy=y(v); if(!(yy>pt&&yy<priceBot)) continue;
-          o+=`<line x1="${pl}" x2="${x1}" y1="${yy}" y2="${yy}" stroke="${col}" stroke-width="${w}" stroke-dasharray="${da}" opacity=".95"/>`;
+          o+=`<line x1="${x0}" x2="${x1}" y1="${yy}" y2="${yy}" stroke="${col}" stroke-width="${w}" stroke-dasharray="${da}" opacity=".95"/>`;
           rbk.push({t1:nm,t2:fmt(v),yy,top:yy-12,c:col})}
         if(bi>=vs)o+=`<text x="${x0-8}" y="${Math.max(pt+12,yh+12)}" text-anchor="end" fill="#f5c542" font-size="12" font-weight="700">◀ ${B[bi].d.slice(5)} 大量K棒</text>`}}
     // 回檔%（按鈕開關，預設關）：目前畫面最高點 → 最高點之後的最低點＝最大回檔幾 %；同時標出最新收盤目前回檔幾 %

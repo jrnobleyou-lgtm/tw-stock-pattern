@@ -717,6 +717,7 @@ def main():
                 r_ = bigvol([b["v"] for b in raw], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars])
                 if r_:
                     st["bv"], st["bvd"] = r_[1], bars[r_[0]]["d"]
+                    st["tags"].append("站上日大量高中值" if r_[1] == 1 else "跌破日大量低中值")
             except Exception:
                 pass
         if full and T >= 25 and "stale" not in st:          # 11/18 本週／今日強勢（Opus 顧問定案）：先記每檔的原始數字，全部跑完再用市場中位數判斷
