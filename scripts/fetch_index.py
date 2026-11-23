@@ -22,14 +22,24 @@ def num(x):
     except ValueError:
         return None
 
-def merge_old(name, rows):
+def merge_old(name, rows, keep_old=False):
     p = os.path.join(ROOT, "data", name)
     old = json.load(open(p)) if os.path.exists(p) else []
+    if keep_old:                                      # 補歷史：已有的日期一律保留舊列
+        return sorted({r[0]: r for r in (rows + old)}.values())
     return sorted({r[0]: r for r in (old + rows)}.values())
 
 FULL = not os.path.exists(os.path.join(ROOT, "data", "index_TWII.json"))
+# 11/23 使用者要看月K 60／120 月線：指數歷史要 10 年。檔案最早日期晚於 2017-01 就自動補一次（只補沒有的日期，不動已有成交值）
+def _first(name):
+    try:
+        return json.load(open(os.path.join(ROOT, "data", name)))[0][0]
+    except Exception:
+        return "9999"
+BF_TWII = (not FULL) and _first("index_TWII.json") > "2017-01-31"
+BF_OTC = (not FULL) and _first("index_OTC.json") > "2017-01-31"
 # 加權指數
-j = get("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=" + ("2y" if FULL else "1mo") + "&interval=1d")
+j = get("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=" + ("10y" if (FULL or BF_TWII) else "1mo") + "&interval=1d")
 rows = []
 if j and j["chart"]["result"]:
     r = j["chart"]["result"][0]; q = r["indicators"]["quote"][0]
@@ -42,13 +52,13 @@ if j and j["chart"]["result"]:
             continue
         rows.append([d.isoformat(), round(o, 2), round(h, 2), round(l, 2), round(c, 2), 0, 1.0])
 if rows:
-    json.dump(merge_old("index_TWII.json", rows), open(os.path.join(ROOT, "data", "index_TWII.json"), "w"))
+    json.dump(merge_old("index_TWII.json", rows, BF_TWII), open(os.path.join(ROOT, "data", "index_TWII.json"), "w"))
 print("加權", len(rows), rows[-1] if rows else None, flush=True)
 
 # 櫃買指數：逐月查詢
 rows, m = [], datetime.date(now.year, now.month, 1)
 months = []
-for k in range(26 if FULL else 2):
+for k in range(126 if (FULL or BF_OTC) else 2):
     months.append(m)
     m = (m.replace(day=1) - datetime.timedelta(days=1)).replace(day=1)
 for m in sorted(months):
@@ -62,5 +72,5 @@ for m in sorted(months):
     time.sleep(1.0)
 rows = sorted({r[0]: r for r in rows}.values())
 if rows:
-    json.dump(merge_old("index_OTC.json", rows), open(os.path.join(ROOT, "data", "index_OTC.json"), "w"))
+    json.dump(merge_old("index_OTC.json", rows, BF_OTC), open(os.path.join(ROOT, "data", "index_OTC.json"), "w"))
 print("櫃買", len(rows), rows[0][0] if rows else None, rows[-1] if rows else None, flush=True)
