@@ -1938,10 +1938,10 @@ class Chart{
         labels.unshift([`${MD(s.ev.date).replace("-","/")}${up?(s.ev.day===1?" 突破第1根":" 突破日"):" 跌破日"}`,x(i),yy+(up?9:-9),{color:"#f0d34a",weight:700,prefer:up?["down","right","left","up"]:["up","right","left","down"]}]);
       }
     }
-    if(this.geo&&this.tf!=="M"){
+    if((this.geo||this.chn)&&this.tf!=="M"){      // 11/24 使用者：「形態」關掉時，按了「通道」鈕的通道線照樣要畫
       const ad=this.adjOn;
       const GA=(s.geo||[]), isCh=g=>/趨勢通道/.test(g.kind);
-      for(const gm of GA.filter(g=>!isCh(g)).slice(0,2).concat(this.chn?[GA.filter(isCh)[this.chn-1]].filter(Boolean):[])){                                // 同時最多畫 2 個形態（已依重要性排序）；趨勢通道另外畫
+      for(const gm of (this.geo?GA.filter(g=>!isCh(g)).slice(0,2):[]).concat(this.chn?[GA.filter(isCh)[this.chn-1]].filter(Boolean):[])){                                // 同時最多畫 2 個形態（已依重要性排序）；趨勢通道另外畫
         if(isCh(gm)){                                                          // 趨勢通道：預設不畫，按「通道」才畫上下兩條平行線（橘色）；標籤放左上角（橘底白字毛玻璃）
           const CC="#f59e0b";
           (gm.lines||[]).forEach(L=>{const d0=L[0],p0=ad&&L[4]!=null?L[4]:L[1],p1=ad&&L[5]!=null?L[5]:L[3],i0=idxOf(B,d0),i1=idxOf(B,L[2]);if(i0<0||i1<0)return;
