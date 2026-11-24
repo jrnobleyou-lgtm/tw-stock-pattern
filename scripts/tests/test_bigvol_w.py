@@ -71,6 +71,18 @@ class T(unittest.TestCase):
         for i in range(250, 255): v[i] = 4_000_000
         self.assertIsNone(bigvol_w(d, v, h, l, c))
 
+    def test_us_dollar_gate(self):         # 美股：用日均成交值（美元）當門檻；價格 9.5、日均量 100 萬股＝約 950 萬美元
+        d, v, h, l, c = mk()
+        for i in range(285, 290): v[i] = 4_000_000
+        self.assertIsNotNone(bigvol_w(d, v, h, l, c, mult=2, top=3, look=5, dollar=5_000_000))
+        self.assertIsNone(bigvol_w(d, v, h, l, c, mult=2, top=3, look=5, dollar=50_000_000))
+
+    def test_us_strict(self):              # 1.7 倍：台股規則算、美股 2 倍規則不算
+        d, v, h, l, c = mk()
+        for i in range(285, 290): v[i] = 1_700_000
+        self.assertIsNotNone(bigvol_w(d, v, h, l, c))
+        self.assertIsNone(bigvol_w(d, v, h, l, c, mult=2, top=3, look=5, dollar=5_000_000))
+
 
 if __name__ == "__main__":
     unittest.main()

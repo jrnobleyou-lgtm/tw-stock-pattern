@@ -534,7 +534,7 @@ function txQuote(j){              // 標籤用：目前時段的最新價、漲�
 const liveIdx={};   // 即時行情：{TWII:{...},OTC:{...}}
 /* 11/24 美股頁首：指數＋期貨（同台股置頂區）。日K 來自 idx.json（點開才載入的 10 年圖也用它），即時價每 30 秒向 /api/quote 取（Yahoo，期貨近乎 24 小時） */
 const US_COLS=[[["SPX","^GSPC","標普500"],["ES","ES=F","標普期貨"]],[["IXIC","^IXIC","那斯達克"],["NQ","NQ=F","那指期貨"]],[["DJI","^DJI","道瓊"],["YM","YM=F","道瓊期貨"]],[["SOX","^SOX","費城半導體"],["SOXX","SOXX","費半ETF SOXX"]]],US_IDX=US_COLS.flat();   /* 11/24 使用者：三大指數＋費半各一欄，對應的期貨／SOXX 放在下方 */
-const usQ={};
+const usQ={},usX={};   /* usX：SOXX 盤前／盤後（11/24 使用者選 C：漲跌幅右邊小框，框色跟漲跌） */
 function renderUsIdx(){
   const el=$("#idx"),U=window.__usIdx; if(!el||!U) return;
   el.classList.add("us");
@@ -542,7 +542,9 @@ function renderUsIdx(){
     const b=U[k].bars,l=b[b.length-1],p=b[b.length-2],q=usQ[k];let price=l[4],base=p[4],lv="";
     if(q&&q.date>=l[0]){price=q.c;base=q.date>l[0]?l[4]:(q.prev||p[4]);if(Date.now()/1000-q.t<1200)lv=' <small style="color:#f0d34a">即時</small>'}
     const ch=price-base,pc=ch/base*100,fx=v=>v.toLocaleString("en-US",{maximumFractionDigits:2});
-    return `<button class="ichip" data-i="${k}" title="${l[0]}"><span class="mute">${nm}</span> <b>${fx(price)}</b>${lv}<br><span style="color:${chgColor(ch)}">${ch>0?"▲":ch<0?"▼":""}${fx(Math.abs(ch))}（${pc>0?"+":""}${pc.toFixed(2)}%）</span></button>`};
+    const xe=k==="SOXX"&&usX.SOXX&&Date.now()/1000-usX.SOXX.t<3600?usX.SOXX:null,xc=xe?chgColor(xe.pct):"";
+    const xb=xe?` <span style="border:1px solid ${xc};border-radius:4px;padding:0 4px;color:${xc};white-space:nowrap">${xe.k} ${xe.pct>0?"+":xe.pct<0?"−":""}${Math.abs(xe.pct).toFixed(2)}%</span>`:"";
+    return `<button class="ichip" data-i="${k}" title="${l[0]}"><span class="mute">${nm}</span> <b>${fx(price)}</b>${lv}<br><span style="color:${chgColor(ch)}">${ch>0?"▲":ch<0?"▼":""}${fx(Math.abs(ch))}（${pc>0?"+":""}${pc.toFixed(2)}%）</span>${xb}</button>`};
   el.innerHTML=US_COLS.map(c=>`<div class="ixcol">${c.filter(x=>U[x[0]]).map(chip).join("")}</div>`).join("");
   el.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{location.hash="i-"+b.dataset.i});
 }
@@ -552,7 +554,7 @@ async function pollUsIdx(){
   if(!window.__usIdx){try{const r=await fetch("idx.json");window.__usIdx=r.ok?await r.json():null}catch(_){}}
   if(window.__usIdx){
     if(!document.hidden) await Promise.all(US_IDX.filter(([k])=>window.__usIdx[k]).map(async([k,sym])=>{
-      try{const r=await fetch("/api/quote?s="+encodeURIComponent(sym),{cache:"no-store"});if(!r.ok)return;const q=await r.json();if(q&&q.date&&q.c>0)usQ[k]=q}catch(_){}}));
+      try{const r=await fetch("/api/quote?s="+encodeURIComponent(sym)+(k==="SOXX"?"&ext=1":""),{cache:"no-store"});if(!r.ok)return;const q=await r.json();if(k==="SOXX")usX.SOXX=q&&q.ext||null;if(q&&q.date&&q.c>0)usQ[k]=q}catch(_){}}));
     renderUsIdx();fitHdr();
   }
   usIdxTimer=setTimeout(pollUsIdx,window.__usIdx?30000:60000);
@@ -1063,7 +1065,7 @@ function screener(key,mix){
   const US_=D.market==="US";
   key = key || (mix?(US_?"wk":"mops"):"rb3");
   const [bk,sk] = key.split(".");
-  const GF=FILTERS.filter(x=>!!x.m===!!mix&&(!mix||!US_||/^(wk|td|m3up)$/.test(x.k))), cur = GF.find(x=>x.k===bk) || GF[0];
+  const GF=FILTERS.filter(x=>!!x.m===!!mix&&(!mix||!US_||/^(wk|td|m3up|bvu|bvd|bwu|bwd)$/.test(x.k))), cur = GF.find(x=>x.k===bk) || GF[0];
   const all = Object.values(D.stocks);
   let list = all.filter(cur.f);
   if(STRK.test(cur.k)&&window.A20F) list=list.filter(s=>s.a20);   /* 11/18 使用者：站上 20 日線改成可勾選 */
@@ -1565,7 +1567,7 @@ class Chart{
     const row1=[["D","日K"],["W","週K"],["M","月K"]].map(([k,t])=>this.btn("tf-"+k,t,this.tf===k)).join("")+
       this.btn("geo","形態",this.geo,`style="color:${this.geo?"#1E40AF":"#4D7CFF"};font-weight:700"`);      // 開啟（黃底）用深藍、關閉（黑底）用亮一點的藍才看得清楚
     const row2=this.btn("maopen",(MA_ALL.some(n=>this.maOn[n])?"✓ ":"")+"均線"+(this.maOpen?" ▴":" ▾"),MA_ALL.some(n=>this.maOn[n]))+this.btn("boll","布林",this.ind.boll)+this.btn("dmi","DMI趨勢",this.ind.dmi)+this.btn("kd","KD",this.ind.kd)+this.btn("macd","MACD",this.ind.macd);
-    const row3=this.btn("list","自訂區間"+(this.custom.length?`（${this.custom.length}）`:""),this.listOpen)+this.btn("scissor","✂️ 剪刀",!!this.scMode)+this.btn("boxon","區間框",this.boxOn)+((this.s.geo||[]).some(g=>/趨勢通道/.test(g.kind))?this.btn("chn",(()=>{const g=(this.s.geo||[]).find(g=>/趨勢通道/.test(g.kind)),nm=g&&/上升/.test(g.kind)?"上升通道":"下降通道";return this.chn?nm+"："+this.chnWhich():nm})(),!!this.chn):"")+(this.isAdmin?this.btn("draw","✏️ 畫線",!!this.drMode):"")+this.btn("adj","還原價",this.adjOn,hasAdj?"":'disabled title="這檔沒有除權息調整"')+this.btn("sup","支撐",this.sup)+this.btn("pb","回檔%",this.pb)+this.btn("rb","反彈%",this.rb)+(D.market==="US"?"":this.btn("bv","大量高低",this.bv));
+    const row3=this.btn("list","自訂區間"+(this.custom.length?`（${this.custom.length}）`:""),this.listOpen)+this.btn("scissor","✂️ 剪刀",!!this.scMode)+this.btn("boxon","區間框",this.boxOn)+((this.s.geo||[]).some(g=>/趨勢通道/.test(g.kind))?this.btn("chn",(()=>{const g=(this.s.geo||[]).find(g=>/趨勢通道/.test(g.kind)),nm=g&&/上升/.test(g.kind)?"上升通道":"下降通道";return this.chn?nm+"："+this.chnWhich():nm})(),!!this.chn):"")+(this.isAdmin?this.btn("draw","✏️ 畫線",!!this.drMode):"")+this.btn("adj","還原價",this.adjOn,hasAdj?"":'disabled title="這檔沒有除權息調整"')+this.btn("sup","支撐",this.sup)+this.btn("pb","回檔%",this.pb)+this.btn("rb","反彈%",this.rb)+this.btn("bv","大量高低",this.bv);
     const row4=this.btn("older","◀ 早",0,'title="看更早"')+this.btn("newer","近 ▶",0,'title="看更近"')+this.btn("out","−",0,'title="縮小"')+this.btn("in","+",0,'title="放大"')+this.btn("reset","重設");
     const allOn=MA_ALL.every(n=>this.maOn[n]);
     const maopts=this.maOpen?`<div class="chips">${this.btn("maall",allOn?"✓ 全選":"全選",allOn)}${MA_ALL.map(n=>`<button class="btn ${this.maOn[n]?"on":""}" data-a="ma-${n}" style="${this.maOn[n]?"":"border-color:"+MA_COL[n]}">${this.maOn[n]?"✓ ":""}${maTxt(n)}</button>`).join("")}</div>`:"";
@@ -1997,7 +1999,7 @@ class Chart{
         supBlk.push({t1:nm,t2:fmt(it.L),yy:yy2,top:yy2-12,c:col});            // 文字固定放右邊圖外（開著「回檔%」時跟其他線的文字一起排）
       }
     }
-    if(this.bv&&this.tf==="W"&&D.market!=="US"){      // 11/24 週K大量：同日K畫法（線只從大量那週往右）；橘／靛藍（使用者選 A）。找不到（沒收完、不符條件）就顯示提示
+    if(this.bv&&this.tf==="W"){      // 11/24 週K大量：同日K畫法（線只從大量那週往右）；橘／靛藍（使用者選 A）。找不到（沒收完、不符條件）就顯示提示
       const bi=this.s.bwd?B.findIndex(b=>b.s<=this.s.bwd&&this.s.bwd<=b.d):-1;
       if(bi<0)o+=`<text x="${pl+8}" y="${pt+16}" fill="#c4b5fd" font-size="12">近 10 週沒有符合條件的大量週K</text>`;
       if(bi>=0&&bi<ve){const bH=B[bi].h,bL=B[bi].l,bM=(bH+bL)/2,x0=bi>=vs?Math.max(pl,x(bi)-4):pl,x1=W-pr,yh=y(bH),yl=y(bL);
@@ -2007,9 +2009,9 @@ class Chart{
           o+=`<line x1="${x0}" x2="${x1}" y1="${yy}" y2="${yy}" stroke="${col}" stroke-width="${w}" stroke-dasharray="${da}" opacity=".95"/>`;
           rbk.push({t1:nm,t2:fmt(v),yy,top:yy-12,c:col})}
         if(bi>=vs)o+=`<text x="${x0-8}" y="${Math.max(pt+12,yh+12)}" text-anchor="end" fill="#ff8c28" font-size="12" font-weight="700">◀ ${B[bi].s.slice(5)} 週大量K棒</text>`}}
-    if(this.bv&&this.tf==="D"&&D.market!=="US"){      // 11/23 大量K棒：按鈕「大量高低」開關；從「站上日大量高中值／跌破日大量低中值」點進來預設開。三條線橫跨整張圖、淡紫色區間從大量K棒往右
-      let bi=this.s.bvd?B.findIndex(b=>b.d===this.s.bvd):bigBarIdx(B,BV_D);
-      if(bi<0&&this.s.bvd)bi=bigBarIdx(B,BV_D);
+    if(this.bv&&this.tf==="D"){      // 11/23 大量K棒：按鈕「大量高低」開關；從「站上日大量高中值／跌破日大量低中值」點進來預設開。三條線橫跨整張圖、淡紫色區間從大量K棒往右
+      let bi=this.s.bvd?B.findIndex(b=>b.d===this.s.bvd):D.market==="US"?-1:bigBarIdx(B,BV_D);
+      if(bi<0&&this.s.bvd&&D.market!=="US")bi=bigBarIdx(B,BV_D);
       if(bi<0)o+=`<text x="${pl+8}" y="${pt+16}" fill="#c4b5fd" font-size="12">近 20 日沒有符合條件的大量K棒</text>`;
       if(bi>=0&&bi<ve){const bH=B[bi].h,bL=B[bi].l,bM=(bH+bL)/2,x0=bi>=vs?Math.max(pl,x(bi)-4):pl,x1=W-pr,yh=y(bH),yl=y(bL);
         o+=`<rect x="${x0}" y="${Math.max(pt,yh)}" width="${x1-x0}" height="${Math.max(0,Math.min(priceBot,yl)-Math.max(pt,yh))}" fill="#a78bfa" opacity=".13"/>`;

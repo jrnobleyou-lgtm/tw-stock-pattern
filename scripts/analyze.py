@@ -4,6 +4,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine as E
 import patterns as PT
 from bigvol import bigvol, bigvol_w
+US_BV_D = dict(mult=2, top=3, dollar=5_000_000)           # 11/24 美股大量K棒：2 倍、前 3 名、日均成交值 ≥ 500 萬美元（試算 441 檔裡約 17%）
+US_BV_W = dict(mult=2, top=3, look=5, dollar=5_000_000)   # 美股週K：近 5 週
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHART_BARS = 520
@@ -712,16 +714,16 @@ def main():
             st["stale"] = raw[T]["d"][5:]
             st["chg"], st["pc"], st["r5"] = 0, raw[T]["c"], [0]
             tags.append(f"停牌（資料至{raw[T]['d'][5:]}）")
-        if full and not us and "stale" not in st:           # 11/23 大量K棒：站上日大量高中值（bv=1）／跌破日大量低中值（bv=-1），bvd＝大量那根的日期（前端自己取高低價畫線）
+        if full and "stale" not in st:           # 11/23 大量K棒（台股；11/24 美股也做：2 倍、前 3 名、近 20 日均成交值 ≥ 500 萬美元）：站上日大量高中值（bv=1）／跌破日大量低中值（bv=-1），bvd＝大量那根的日期（前端自己取高低價畫線）
             try:
-                r_ = bigvol([b["v"] for b in raw], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars])
+                r_ = bigvol([b["v"] for b in raw], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars], **(US_BV_D if us else {}))
                 if r_:
                     st["bv"], st["bvd"] = r_[1], bars[r_[0]]["d"]
                     st["tags"].append("站上日大量高中值" if r_[1] == 1 else "跌破日大量低中值")
             except Exception:
                 pass
             try:                                                # 11/24 週K大量：bw＝1 站上／-1 跌破，bwd＝大量那週第一個交易日（前端用它找週K）
-                rw_ = bigvol_w([b["d"] for b in bars], [b["v"] for b in raw], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars])
+                rw_ = bigvol_w([b["d"] for b in bars], [b["v"] for b in raw], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars], **(US_BV_W if us else {}))
                 if rw_:
                     st["bwd"], st["bw"] = rw_
                     st["tags"].append("站上週大量高中值" if rw_[1] == 1 else "跌破週大量低中值")

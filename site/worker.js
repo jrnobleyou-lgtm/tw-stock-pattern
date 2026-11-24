@@ -21,6 +21,27 @@ function parseChart(j) {
   return { date: day, o: r2(o), h: r2(h), l: r2(l), c: r2(c), v, t: last, prev: meta.chartPreviousClose || meta.previousClose || null };
 }
 
+// 11/24 美股盤前／盤後（只給 SOXX 用）：includePrePost=true 的資料裡，最新一筆若落在盤前或盤後時段，回傳 {k:"盤前"|"盤後",c,pct}；pct 對比正常盤收盤。
+// 同時把盤前盤後的點從 JSON 拿掉，讓 parseChart 算出來的 開高低收量 仍然只含正常盤。
+function splitExt(j) {
+  const r = j && j.chart && j.chart.result && j.chart.result[0];
+  if (!r || !r.timestamp || !r.indicators || !r.indicators.quote || !r.meta || !r.meta.currentTradingPeriod) return null;
+  const tp = r.meta.currentTradingPeriod, reg = tp.regular, q = r.indicators.quote[0], ts = r.timestamp;
+  let ext = null, regClose = null;
+  const keep = [];
+  for (let i = 0; i < ts.length; i++) {
+    if (q.close[i] == null) continue;
+    if (ts[i] >= reg.start && ts[i] < reg.end) { keep.push(i); regClose = q.close[i]; }
+    else if (ts[i] >= tp.pre.start && ts[i] < reg.start) ext = { k: "盤前", c: q.close[i], t: ts[i] };
+    else if (ts[i] >= reg.end && ts[i] < tp.post.end) ext = { k: "盤後", c: q.close[i], t: ts[i] };
+  }
+  if (regClose == null) regClose = r.meta.regularMarketPrice;           // 盤前還沒有正常盤的點：用上一個交易日收盤
+  if (!keep.length) { for (const k of ["open", "high", "low", "close", "volume"]) q[k] = []; r.timestamp = []; }
+  else { for (const k of ["open", "high", "low", "close", "volume"]) q[k] = keep.map(i => q[k][i]); r.timestamp = keep.map(i => ts[i]); }
+  if (!ext || !(regClose > 0)) return null;
+  return { k: ext.k, c: Math.round(ext.c * 100) / 100, pct: Math.round((ext.c / regClose - 1) * 10000) / 100, t: ext.t };
+}
+
 // ── 證交所即時行情（mis.twse.com.tw，幾秒延遲）：個股、加權、櫃買指數都有；失敗才退回 Yahoo（約延遲 20 分）
 const MIS_URL = "https://mis.twse.com.tw/stock/";
 let misCookie = "", misCookieAt = 0, misErr = "";
@@ -664,7 +685,7 @@ export default {
     const sym = u.searchParams.get("s") || "";
     if (!SYM.test(sym)) return new Response(JSON.stringify({ error: "bad symbol" }), { status: 400, headers: { "content-type": "application/json" } });
     const isUS = !/\.(TW|TWO)$|^\^TWII$|^\^TWOII$/.test(sym);
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(isUS ? sym.replace(/\./g, "-") : sym)}?interval=1m&range=1d&includePrePost=false`;
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(isUS ? sym.replace(/\./g, "-") : sym)}?interval=1m&range=1d&includePrePost=${isUS && u.searchParams.get("ext") === "1" ? "true" : "false"}`;
     let out = { error: "unavailable" }, status = 502;
     let q = null;
     for (let k = 0; k < (isUS ? 0 : 3) && !q; k++) { if (k) await new Promise(r => setTimeout(r, 300)); try { q = await misQuote(sym); } catch (e) { misCookie = ""; misErr = "exc " + String(e).slice(0, 80); } }
@@ -673,7 +694,7 @@ export default {
     try { if (q) return new Response(JSON.stringify(q), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); } catch (e) { /* 改用 Yahoo */ }
     try {
       const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 20, cacheEverything: true } });
-      if (r.ok) { const p = parseChart(await r.json()); if (p) { out = { ...p, delay: isUS ? 0 : 20, dbg: { colo: (req.cf && req.cf.colo) || "", misErr } }; status = 200; } }
+      if (r.ok) { const jj = await r.json(); const ex = isUS && u.searchParams.get("ext") === "1" ? splitExt(jj) : null; const p = parseChart(jj); if (p && ex) p.ext = ex; if (!p && ex) { out = { ext: ex, noReg: 1 }; status = 200; } else if (p) { out = { ...p, delay: isUS ? 0 : 20, dbg: { colo: (req.cf && req.cf.colo) || "", misErr } }; status = 200; } }
     } catch (e) { /* 回傳 502 */ }
     if (status !== 200) out.dbg = { colo: (req.cf && req.cf.colo) || "", misErr };   // 失敗原因（在失敗之後才取，才是這次的結果）
     return new Response(JSON.stringify(out), { status, headers: { "content-type": "application/json", "cache-control": "public, max-age=5" } });
