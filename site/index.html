@@ -180,7 +180,8 @@ footer.wrap{background:rgba(0,0,0,.55);border-radius:8px;padding:9px 12px;margin
 #idx{display:flex;gap:6px}
 .ichip{border:1px solid var(--line-t);border-radius:8px;padding:3px 10px;cursor:pointer;background:transparent;color:var(--fg);font:inherit;font-size:12px;text-align:left;line-height:1.3}
 .ichip:hover{border-color:var(--mute)}
-@media(max-width:600px){#idx.us{flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;scrollbar-width:none}#idx.us::-webkit-scrollbar{display:none}#idx.us .ichip{flex:0 0 auto;white-space:nowrap}}   /* 11/24 美股頁首 7 顆指數／期貨：手機寬度改成左右滑動，不撐破頁面 */
+.ixcol{display:flex;flex-direction:column;gap:4px}.ixcol .ichip{width:100%;box-sizing:border-box}
+@media(max-width:600px){#idx.us{flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;scrollbar-width:none}#idx.us::-webkit-scrollbar{display:none}#idx.us .ixcol{flex:0 0 auto}#idx.us .ichip{white-space:nowrap}}   /* 11/24 美股頁首 7 顆指數／期貨：手機寬度改成左右滑動，不撐破頁面 */
 .ichip b{font-variant-numeric:tabular-nums;font-size:14px}
 .swhint{display:none}
 .dmihelp{margin:6px 0;font-size:13px}.dmihelp summary{cursor:pointer;color:#4D7CFF;font-weight:700}.dmihelp p{margin:6px 0;line-height:1.7}
@@ -528,16 +529,17 @@ function txQuote(j){              // 標籤用：目前時段的最新價、漲�
 }
 const liveIdx={};   // 即時行情：{TWII:{...},OTC:{...}}
 /* 11/24 美股頁首：指數＋期貨（同台股置頂區）。日K 來自 idx.json（點開才載入的 10 年圖也用它），即時價每 30 秒向 /api/quote 取（Yahoo，期貨近乎 24 小時） */
-const US_IDX=[["SPX","^GSPC","標普500"],["IXIC","^IXIC","那指"],["DJI","^DJI","道瓊"],["SOXX","SOXX","費半SOXX"],["ES","ES=F","標普期貨"],["NQ","NQ=F","那指期貨"],["YM","YM=F","道瓊期貨"]];
+const US_COLS=[[["SPX","^GSPC","標普500"],["ES","ES=F","標普期貨"]],[["IXIC","^IXIC","那斯達克"],["NQ","NQ=F","那指期貨"]],[["DJI","^DJI","道瓊"],["YM","YM=F","道瓊期貨"]],[["SOX","^SOX","費城半導體"],["SOXX","SOXX","費半ETF SOXX"]]],US_IDX=US_COLS.flat();   /* 11/24 使用者：三大指數＋費半各一欄，對應的期貨／SOXX 放在下方 */
 const usQ={};
 function renderUsIdx(){
   const el=$("#idx"),U=window.__usIdx; if(!el||!U) return;
   el.classList.add("us");
-  el.innerHTML=US_IDX.filter(([k])=>U[k]).map(([k,sym,nm])=>{
+  const chip=([k,sym,nm])=>{
     const b=U[k].bars,l=b[b.length-1],p=b[b.length-2],q=usQ[k];let price=l[4],base=p[4],lv="";
     if(q&&q.date>=l[0]){price=q.c;base=q.date>l[0]?l[4]:(q.prev||p[4]);if(Date.now()/1000-q.t<1200)lv=' <small style="color:#f0d34a">即時</small>'}
     const ch=price-base,pc=ch/base*100,fx=v=>v.toLocaleString("en-US",{maximumFractionDigits:2});
-    return `<button class="ichip" data-i="${k}" title="${l[0]}"><span class="mute">${nm}</span> <b>${fx(price)}</b>${lv}<br><span style="color:${chgColor(ch)}">${ch>0?"▲":ch<0?"▼":""}${fx(Math.abs(ch))}（${pc>0?"+":""}${pc.toFixed(2)}%）</span></button>`}).join("");
+    return `<button class="ichip" data-i="${k}" title="${l[0]}"><span class="mute">${nm}</span> <b>${fx(price)}</b>${lv}<br><span style="color:${chgColor(ch)}">${ch>0?"▲":ch<0?"▼":""}${fx(Math.abs(ch))}（${pc>0?"+":""}${pc.toFixed(2)}%）</span></button>`};
+  el.innerHTML=US_COLS.map(c=>`<div class="ixcol">${c.filter(x=>U[x[0]]).map(chip).join("")}</div>`).join("");
   el.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{location.hash="i-"+b.dataset.i});
 }
 let usIdxTimer=null;

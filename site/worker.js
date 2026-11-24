@@ -1,6 +1,6 @@
 // 盤中即時 K 棒：瀏覽器呼叫 /api/quote?s=2330.TW ，這裡代為向 Yahoo 取當日 1 分 K 並合成今天的 開高低收量。
 // 其餘網址由 Cloudflare 直接提供靜態網站檔案（不會進到這支程式）。
-const SYM = /^(\d{4,6}[A-Z]?\.(TW|TWO)|\^TWII|\^TWOII|\^(GSPC|IXIC|DJI)|[A-Z]{1,3}=F|[A-Z][A-Z0-9.\-]{0,9})$/;     // 最後一種是美股代號
+const SYM = /^(\d{4,6}[A-Z]?\.(TW|TWO)|\^TWII|\^TWOII|\^(GSPC|IXIC|DJI|SOX)|[A-Z]{1,3}=F|[A-Z][A-Z0-9.\-]{0,9})$/;     // 最後一種是美股代號
 
 function parseChart(j) {
   const r = j && j.chart && j.chart.result && j.chart.result[0];

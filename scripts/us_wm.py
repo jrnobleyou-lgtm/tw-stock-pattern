@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NPACK = 128
-INDEXES = [("SPX", "^GSPC", "標普500"), ("IXIC", "^IXIC", "那斯達克"), ("DJI", "^DJI", "道瓊"), ("SOXX", "SOXX", "費半（SOXX）"),
+INDEXES = [("SPX", "^GSPC", "標普500"), ("IXIC", "^IXIC", "那斯達克"), ("DJI", "^DJI", "道瓊"), ("SOX", "^SOX", "費城半導體"), ("SOXX", "SOXX", "費半ETF（SOXX）"),
            ("ES", "ES=F", "標普期貨"), ("NQ", "NQ=F", "那指期貨"), ("YM", "YM=F", "道瓊期貨")]
 
 def chart(sym):
