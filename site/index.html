@@ -653,7 +653,7 @@ function loadMacro(){
       const tm=x.t?new Date(x.t*1000).toLocaleString("zh-TW",{timeZone:US?"America/New_York":"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):"";
       const unit=x.s==="^TNX"?"%":"", pt=x.s==="^TNX"||x.s==="TWD=X"||x.s==="CL=F";
       const extra=x.s==="TWD=X"?(d>0?"（台幣貶）":d<0?"（台幣升）":""):"";
-      return `<div class="mkc"><div class="mute">${x.name}${x.s==="CL=F"?"（美元／桶）":""}<span class="mkd">${tm?"截至 "+(US?"美東 ":"")+tm:""}</span></div><div class="mkv">${fx(x.price)}${unit}</div><div class="${cls}">${d>0?"▲":d<0?"▼":""}${fx(Math.abs(d))}${unit}（${d>0?"+":""}${r.toFixed(2)}%）${extra}</div></div>`;
+      return `<div class="mkc"><div class="mute">${x.name}${x.s==="CL=F"?"（美元／桶）":x.s==="GC=F"?"（美元／盎司）":x.s==="TSM"?"（美元）":""}<span class="mkd">${tm?"截至 "+(US?"美東 ":"")+tm:""}</span></div><div class="mkv">${fx(x.price)}${unit}</div><div class="${cls}">${d>0?"▲":d<0?"▼":""}${fx(Math.abs(d))}${unit}（${d>0?"+":""}${r.toFixed(2)}%）${extra}</div></div>`;
     }).join("");
   }).catch(()=>{});
 }

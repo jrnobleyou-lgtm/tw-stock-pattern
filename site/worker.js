@@ -633,7 +633,7 @@ export default {
     }
     if (u.pathname === "/api/macro") {                                   // 盤後一眼看懂：匯率、原油、美債、美股指數（Yahoo，公開資料，快取 60 秒）
       const SY = u.searchParams.get("m") === "US"
-        ? [["^VIX", "VIX恐慌指數"]]
+        ? [["^TNX", "美債10年殖利率"], ["CL=F", "原油 WTI"], ["GC=F", "黃金"], ["DX-Y.NYB", "美元指數"], ["TSM", "台積電 ADR（TSM）"], ["^VIX", "VIX恐慌指數"]]
         : [["TWD=X", "美元／台幣"], ["CL=F", "原油 WTI"], ["^TNX", "美債10年殖利率"]];
       const one = async ([sy, name]) => {
         try {
