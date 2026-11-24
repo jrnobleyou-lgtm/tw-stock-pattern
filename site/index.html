@@ -261,6 +261,8 @@ footer.wrap{background:rgba(0,0,0,.55);border-radius:8px;padding:9px 12px;margin
 .filters .btn.chfd,.filters .btn.chfd.on{background:linear-gradient(180deg,rgba(60,170,110,.95) 0%,rgba(25,120,70,.95) 100%);color:#fff;border:1px solid #2DEB73;font-weight:700;box-shadow:inset 0 1px 0 rgba(200,255,225,.6),0 0 12px rgba(45,235,115,.6)}
 .bvu,.filters .btn.bvu,.filters .btn.bvu.on{color:#fff;font-weight:700;border:1px solid rgba(245,197,66,.8);background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.07) 46%,rgba(245,197,66,.30) 100%),rgba(70,50,5,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(245,197,66,.22),0 0 12px rgba(245,197,66,.5),0 4px 14px rgba(0,0,0,.5);text-shadow:0 0 8px rgba(245,197,66,.7)}
 .bvd,.filters .btn.bvd,.filters .btn.bvd.on{color:#fff;font-weight:700;border:1px solid rgba(56,189,248,.8);background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.07) 46%,rgba(56,189,248,.30) 100%),rgba(10,40,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(56,189,248,.22),0 0 12px rgba(56,189,248,.5),0 4px 14px rgba(0,0,0,.5);text-shadow:0 0 8px rgba(56,189,248,.7)}
+.bwu,.filters .btn.bwu,.filters .btn.bwu.on{color:#fff;font-weight:700;border:1px solid rgba(255,140,40,.8);background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.07) 46%,rgba(255,140,40,.30) 100%),rgba(70,35,5,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(255,140,40,.22),0 0 12px rgba(255,140,40,.5),0 4px 14px rgba(0,0,0,.5);text-shadow:0 0 8px rgba(255,140,40,.7)}
+.bwd,.filters .btn.bwd,.filters .btn.bwd.on{color:#fff;font-weight:700;border:1px solid rgba(110,100,255,.8);background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.07) 46%,rgba(110,100,255,.30) 100%),rgba(20,20,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(110,100,255,.22),0 0 12px rgba(110,100,255,.5),0 4px 14px rgba(0,0,0,.5);text-shadow:0 0 8px rgba(110,100,255,.7)}
 .filters .btn.bvg small,.filters .btn.bvg.on small{color:#fff}.filters .btn.bvg.on{outline:2px solid rgba(255,255,255,.9);outline-offset:1px}   /* 11/23 站上日大量高中值＝金、跌破日大量低中值＝天藍毛玻璃，永遠亮色，選中多一圈白框 */
 .filters .btn.chfu.on{outline:2px solid rgba(255,255,255,.9);outline-offset:1px}
 .filters .btn.chfd.on{outline:2px solid rgba(255,255,255,.9);outline-offset:1px}
@@ -478,6 +480,8 @@ function tagCls(x){
   if(/下降趨勢通道/.test(x)) return "chn chd";   /* 11/21 使用者：下降通道標記要跟型態篩選鈕一樣是綠色 */
   if(/趨勢通道/.test(x)) return "chn";   /* 11/21 使用者：通道標記用橘底、白字、毛玻璃 */
   if(/^站上日大量高中值/.test(x)) return "bvg bvu";
+  if(/^站上週大量高中值/.test(x)) return "bvg bwu";
+  if(/^跌破週大量低中值/.test(x)) return "bvg bwd";   /* 11/24 使用者選 A：橘／靛藍毛玻璃 */
   if(/^跌破日大量低中值/.test(x)) return "bvg bvd";   /* 11/23 使用者選 B：金／天藍毛玻璃（跟圖上大量高、大量低線同色） */
   if(/^本週強勢/.test(x)) return "fl flw";
   if(/^今日強勢/.test(x)) return "fl fld";   /* 11/18 使用者：本週／今日強勢要分開底色、火焰感（window.FLV 切版本） */
@@ -1037,6 +1041,8 @@ const FILTERS = [
   {k:"pels", m:1, name:"近四季虧損", f:s=>!!s.pl},
   {k:"bvu", m:1, name:"站上日大量高中值", f:s=>s.bv===1},   /* 11/23 使用者：近 20 日內、近 60 日量排前 5 且 ≥ 前 20 日均量 1.5 倍的大量 K 棒（取量最大那根），收盤站上它的中值 */
   {k:"bvd", m:1, name:"跌破日大量低中值", f:s=>s.bv===-1},   /* 收盤跌破大量 K 棒的中值 */
+  {k:"bwu", m:1, name:"站上週大量高中值", f:s=>s.bw===1},   /* 11/24 使用者：週K版，近 10 週內、近 26 週日均量排前 5 且 ≥ 前 4 週日均量 1.5 倍（scripts/bigvol.py bigvol_w） */
+  {k:"bwd", m:1, name:"跌破週大量低中值", f:s=>s.bw===-1},
   {k:"m3up", m:1, name:"三率三升", f:s=>has(s,/三率三升/)},   /* 11/17 使用者：毛利率、營益率、淨利率都比上一季高 */
 ];
 const KD_UP="KD 的 K 大於 D 或差距在 5 以內，且 K 不到 80（沒過熱）";
@@ -1069,7 +1075,7 @@ function screener(key,mix){
   const subs=SUBF[cur.k], sb=subs&&subs.find(x=>x[0]===sk);
   /* 小分類：電腦版放在所有按鈕下面（subf-o）；手機版接在被選的按鈕正下方（subf-i，11/16 使用者） */
   const subH=c=>subs?`<div class="subf ${c}"><button class="btn ${sb?"":"on"}" data-k="${cur.k}">全部<small>${list.length}</small></button>`+subs.map(([k,n,f])=>`<button class="btn ${sb&&sb[0]===k?"on":""}" data-k="${cur.k}.${k}">${n}<small>${list.filter(s=>s.geo.some(f)).length}</small></button>`).join("")+`</div>`:"";
-  let h = (mix?`<p class="note" style="margin-top:0">綜合篩選：看消息與基本面（非型態）。之後會陸續放更多非技術面的條件。點股票看 K 線，切到「消息」看內容。</p>`:`<button class="btn learnb" onclick="location.hash='learn'">📖 什麼是股票型態？</button>`)+`<div class="filters">` + GF.map(x=>`<button class="btn ${x.k===cur.k?"on":""}${x.k==="wk"?" flb flbw":x.k==="td"?" flb flbd":x.k==="chup"?" chf chfu":x.k==="chdn"?" chf chfd":x.k==="bvu"?" bvg bvu":x.k==="bvd"?" bvg bvd":""}" data-k="${x.k}">${x.name}<small>${all.filter(x.f).length}</small></button>`+(x.k===cur.k?subH("subf-i"):"")).join("") + `</div>` + subH("subf-o");
+  let h = (mix?`<p class="note" style="margin-top:0">綜合篩選：看消息與基本面（非型態）。之後會陸續放更多非技術面的條件。點股票看 K 線，切到「消息」看內容。</p>`:`<button class="btn learnb" onclick="location.hash='learn'">📖 什麼是股票型態？</button>`)+`<div class="filters">` + GF.map(x=>`<button class="btn ${x.k===cur.k?"on":""}${x.k==="wk"?" flb flbw":x.k==="td"?" flb flbd":x.k==="chup"?" chf chfu":x.k==="chdn"?" chf chfd":x.k==="bvu"?" bvg bvu":x.k==="bvd"?" bvg bvd":x.k==="bwu"?" bvg bwu":x.k==="bwd"?" bvg bwd":""}" data-k="${x.k}">${x.name}<small>${all.filter(x.f).length}</small></button>`+(x.k===cur.k?subH("subf-i"):"")).join("") + `</div>` + subH("subf-o");
   if(sb) list=list.filter(s=>s.geo.some(sb[2]));
   const tv=s=>s.close*s.vol;            // 成交值（收盤×成交張數）
   sortList(list);            // 預設依成交值由大到小，右上角可改排序
@@ -1216,8 +1222,8 @@ function navList(pill,cx){
 }
 function navGo(d){const m=modalEl;const cur=location.hash.replace(/^#s-/,"");const cx=navCtx(decodeURIComponent(cur));if(!cx)return;
   const nx=cx.L[(cx.i+d+cx.L.length)%cx.L.length];const on=m&&m.querySelector('[data-mt="n"].on');window.__keepTab=on?"n":null;window.__navRep=true;location.replace("#s-"+nx)}
-document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("#app tr.row[data-c]");if(!r)return;window.__bvCtx=/^#mix-(bvu|bvd)$/.test(location.hash);const L=[];(r.closest("table")||document).querySelectorAll("tr.row[data-c]:not(.tgr)").forEach(x=>{if(!L.includes(x.dataset.c))L.push(x.dataset.c)});window.__navList=L},true);
-addEventListener("hashchange",()=>{if(!/^#s-/.test(location.hash)&&!/^#mix-(bvu|bvd)$/.test(location.hash))window.__bvCtx=false});   /* 離開大量K棒篩選頁就不再自動畫大量線 */
+document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("#app tr.row[data-c]");if(!r)return;window.__bvCtx=/^#mix-(bwu|bwd)$/.test(location.hash)?"W":/^#mix-(bvu|bvd)$/.test(location.hash);const L=[];(r.closest("table")||document).querySelectorAll("tr.row[data-c]:not(.tgr)").forEach(x=>{if(!L.includes(x.dataset.c))L.push(x.dataset.c)});window.__navList=L},true);
+addEventListener("hashchange",()=>{if(!/^#s-/.test(location.hash)&&!/^#mix-(bvu|bvd|bwu|bwd)$/.test(location.hash))window.__bvCtx=false});   /* 離開大量K棒篩選頁就不再自動畫大量線 */
 function mountModal(s, headHTML, opts){
   closeModal();
   document.body.style.overflow="hidden";
@@ -1508,7 +1514,7 @@ class Chart{
     this.isAdmin=/(?:^|;\s*)adm=1/.test(document.cookie); this.drMode=null; this.drPts=[]; this.drForm=false; this.drawings=[]; this.drUndo=[]; this.drRedo=[]; this.drPtRedo=[];
     if(/^[A-Za-z0-9.\-^]{1,12}$/.test(s.code)) fetch(`/api/draw?m=${D.market==="US"?"US":"TW"}&c=${encodeURIComponent(s.code)}`,{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(v=>{if(Array.isArray(v)&&v.length){this.drawings=v;this.draw()}}).catch(()=>{});
     this.custom=loadRanges(s.code); this.ptrs=new Map();
-    this.setTF("D");
+    this.setTF(window.__bvCtx==="W"?"W":"D");
   }
   ma2y(){   /* 2 年線（台股 480／美股 504 日）：個股檔只有最近 520 根，更早的收盤與還原係數在 h/<代號>.json（要看 2 年線才載入）；週K／月K不補 */
     const cl=this.bars.map(b=>b.c), H=this.hist;
@@ -1991,6 +1997,16 @@ class Chart{
         supBlk.push({t1:nm,t2:fmt(it.L),yy:yy2,top:yy2-12,c:col});            // 文字固定放右邊圖外（開著「回檔%」時跟其他線的文字一起排）
       }
     }
+    if(this.bv&&this.tf==="W"&&D.market!=="US"){      // 11/24 週K大量：同日K畫法（線只從大量那週往右）；橘／靛藍（使用者選 A）。找不到（沒收完、不符條件）就顯示提示
+      const bi=this.s.bwd?B.findIndex(b=>b.s<=this.s.bwd&&this.s.bwd<=b.d):-1;
+      if(bi<0)o+=`<text x="${pl+8}" y="${pt+16}" fill="#c4b5fd" font-size="12">近 10 週沒有符合條件的大量週K</text>`;
+      if(bi>=0&&bi<ve){const bH=B[bi].h,bL=B[bi].l,bM=(bH+bL)/2,x0=bi>=vs?Math.max(pl,x(bi)-4):pl,x1=W-pr,yh=y(bH),yl=y(bL);
+        o+=`<rect x="${x0}" y="${Math.max(pt,yh)}" width="${x1-x0}" height="${Math.max(0,Math.min(priceBot,yl)-Math.max(pt,yh))}" fill="#a78bfa" opacity=".13"/>`;
+        for(const [v,nm,col,w,da] of [[bH,"週大量高","#ff8c28",1.6,"7 4"],[bM,"週大量中值","#e879f9",2.2,"3 3"],[bL,"週大量低","#6e64ff",1.6,"7 4"]]){
+          const yy=y(v); if(!(yy>pt&&yy<priceBot)) continue;
+          o+=`<line x1="${x0}" x2="${x1}" y1="${yy}" y2="${yy}" stroke="${col}" stroke-width="${w}" stroke-dasharray="${da}" opacity=".95"/>`;
+          rbk.push({t1:nm,t2:fmt(v),yy,top:yy-12,c:col})}
+        if(bi>=vs)o+=`<text x="${x0-8}" y="${Math.max(pt+12,yh+12)}" text-anchor="end" fill="#ff8c28" font-size="12" font-weight="700">◀ ${B[bi].s.slice(5)} 週大量K棒</text>`}}
     if(this.bv&&this.tf==="D"&&D.market!=="US"){      // 11/23 大量K棒：按鈕「大量高低」開關；從「站上日大量高中值／跌破日大量低中值」點進來預設開。三條線橫跨整張圖、淡紫色區間從大量K棒往右
       let bi=this.s.bvd?B.findIndex(b=>b.d===this.s.bvd):bigBarIdx(B,BV_D);
       if(bi<0&&this.s.bvd)bi=bigBarIdx(B,BV_D);

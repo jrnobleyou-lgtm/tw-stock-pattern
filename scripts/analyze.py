@@ -3,7 +3,7 @@ import time, csv, json, os, sys, collections
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine as E
 import patterns as PT
-from bigvol import bigvol
+from bigvol import bigvol, bigvol_w
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHART_BARS = 520
@@ -718,6 +718,13 @@ def main():
                 if r_:
                     st["bv"], st["bvd"] = r_[1], bars[r_[0]]["d"]
                     st["tags"].append("站上日大量高中值" if r_[1] == 1 else "跌破日大量低中值")
+            except Exception:
+                pass
+            try:                                                # 11/24 週K大量：bw＝1 站上／-1 跌破，bwd＝大量那週第一個交易日（前端用它找週K）
+                rw_ = bigvol_w([b["d"] for b in bars], [b["v"] for b in raw], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars])
+                if rw_:
+                    st["bwd"], st["bw"] = rw_
+                    st["tags"].append("站上週大量高中值" if rw_[1] == 1 else "跌破週大量低中值")
             except Exception:
                 pass
         if full and T >= 25 and "stale" not in st:          # 11/18 本週／今日強勢（Opus 顧問定案）：先記每檔的原始數字，全部跑完再用市場中位數判斷
