@@ -180,6 +180,7 @@ footer.wrap{background:rgba(0,0,0,.55);border-radius:8px;padding:9px 12px;margin
 #idx{display:flex;gap:6px}
 .ichip{border:1px solid var(--line-t);border-radius:8px;padding:3px 10px;cursor:pointer;background:transparent;color:var(--fg);font:inherit;font-size:12px;text-align:left;line-height:1.3}
 .ichip:hover{border-color:var(--mute)}
+@media(max-width:600px){#idx.us{flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;scrollbar-width:none}#idx.us::-webkit-scrollbar{display:none}#idx.us .ichip{flex:0 0 auto;white-space:nowrap}}   /* 11/24 美股頁首 7 顆指數／期貨：手機寬度改成左右滑動，不撐破頁面 */
 .ichip b{font-variant-numeric:tabular-nums;font-size:14px}
 .swhint{display:none}
 .dmihelp{margin:6px 0;font-size:13px}.dmihelp summary{cursor:pointer;color:#4D7CFF;font-weight:700}.dmihelp p{margin:6px 0;line-height:1.7}
@@ -526,7 +527,32 @@ function txQuote(j){              // 標籤用：目前時段的最新價、漲�
   return {c:q.c,ref:q.ref,ses:useN?"夜盤":"日盤",time:hms(q.time),basis:spot?q.c-spot:null,id:q.id};
 }
 const liveIdx={};   // 即時行情：{TWII:{...},OTC:{...}}
+/* 11/24 美股頁首：指數＋期貨（同台股置頂區）。日K 來自 idx.json（點開才載入的 10 年圖也用它），即時價每 30 秒向 /api/quote 取（Yahoo，期貨近乎 24 小時） */
+const US_IDX=[["SPX","^GSPC","標普500"],["IXIC","^IXIC","那指"],["DJI","^DJI","道瓊"],["SOXX","SOXX","費半SOXX"],["ES","ES=F","標普期貨"],["NQ","NQ=F","那指期貨"],["YM","YM=F","道瓊期貨"]];
+const usQ={};
+function renderUsIdx(){
+  const el=$("#idx"),U=window.__usIdx; if(!el||!U) return;
+  el.classList.add("us");
+  el.innerHTML=US_IDX.filter(([k])=>U[k]).map(([k,sym,nm])=>{
+    const b=U[k].bars,l=b[b.length-1],p=b[b.length-2],q=usQ[k];let price=l[4],base=p[4],lv="";
+    if(q&&q.date>=l[0]){price=q.c;base=q.date>l[0]?l[4]:(q.prev||p[4]);if(Date.now()/1000-q.t<1200)lv=' <small style="color:#f0d34a">即時</small>'}
+    const ch=price-base,pc=ch/base*100,fx=v=>v.toLocaleString("en-US",{maximumFractionDigits:2});
+    return `<button class="ichip" data-i="${k}" title="${l[0]}"><span class="mute">${nm}</span> <b>${fx(price)}</b>${lv}<br><span style="color:${chgColor(ch)}">${ch>0?"▲":ch<0?"▼":""}${fx(Math.abs(ch))}（${pc>0?"+":""}${pc.toFixed(2)}%）</span></button>`}).join("");
+  el.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{location.hash="i-"+b.dataset.i});
+}
+let usIdxTimer=null;
+async function pollUsIdx(){
+  clearTimeout(usIdxTimer);
+  if(!window.__usIdx){try{const r=await fetch("idx.json");window.__usIdx=r.ok?await r.json():null}catch(_){}}
+  if(window.__usIdx){
+    if(!document.hidden) await Promise.all(US_IDX.filter(([k])=>window.__usIdx[k]).map(async([k,sym])=>{
+      try{const r=await fetch("/api/quote?s="+encodeURIComponent(sym),{cache:"no-store"});if(!r.ok)return;const q=await r.json();if(q&&q.date&&q.c>0)usQ[k]=q}catch(_){}}));
+    renderUsIdx();fitHdr();
+  }
+  usIdxTimer=setTimeout(pollUsIdx,window.__usIdx?30000:60000);
+}
 function renderIdx(){
+  if(D.market==="US") return renderUsIdx();
   const ix=D.index||{}, el=$("#idx"); if(!el) return;
   let txh="";
   if(ix.TX&&ix.TX.bars.length>1){
@@ -614,7 +640,6 @@ function mktCards(){
   return h?`<div class="mkr">${h}</div>`:"";
 }
 /* ───────── 盤後一眼看懂：匯率、原油、美債（美股頁：美股指數＋VIX）。資料來自 Worker /api/macro，標資料時間 ───────── */
-const US_IDX={"^GSPC":"SPX","^IXIC":"IXIC","^DJI":"DJI","SOXX":"SOXX","ES=F":"ES","NQ=F":"NQ","YM=F":"YM"};   /* 11/24 美股指數／期貨卡片 → 點開 K 線（資料 idx.json） */
 function loadMacro(){
   const el=document.getElementById("macro"); if(!el) return;
   const US=D.market==="US";
@@ -626,8 +651,7 @@ function loadMacro(){
       const tm=x.t?new Date(x.t*1000).toLocaleString("zh-TW",{timeZone:US?"America/New_York":"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):"";
       const unit=x.s==="^TNX"?"%":"", pt=x.s==="^TNX"||x.s==="TWD=X"||x.s==="CL=F";
       const extra=x.s==="TWD=X"?(d>0?"（台幣貶）":d<0?"（台幣升）":""):"";
-      const ik=US?US_IDX[x.s]:null;
-      return `<div class="mkc"${ik?` onclick="location.hash='i-${ik}'" style="cursor:pointer" title="點一下看 K 線（日／週／月）"`:""}><div class="mute">${x.name}${x.s==="CL=F"?"（美元／桶）":""}<span class="mkd">${tm?"截至 "+(US?"美東 ":"")+tm:""}</span></div><div class="mkv">${fx(x.price)}${unit}</div><div class="${cls}">${d>0?"▲":d<0?"▼":""}${fx(Math.abs(d))}${unit}（${d>0?"+":""}${r.toFixed(2)}%）${extra}</div></div>`;
+      return `<div class="mkc"><div class="mute">${x.name}${x.s==="CL=F"?"（美元／桶）":""}<span class="mkd">${tm?"截至 "+(US?"美東 ":"")+tm:""}</span></div><div class="mkv">${fx(x.price)}${unit}</div><div class="${cls}">${d>0?"▲":d<0?"▼":""}${fx(Math.abs(d))}${unit}（${d>0?"+":""}${r.toFixed(2)}%）${extra}</div></div>`;
     }).join("");
   }).catch(()=>{});
 }
@@ -1236,7 +1260,7 @@ function startLive(c,sym,isIndex){
       const open=isOpen();
       if(last&&q.date<last.d) return;
       if(last&&q.date===last.d&&!open&&!(D.live&&D.live.date===q.date)) return;   // 收盤後，若靜態資料是官方收盤資料就不覆蓋；若是盤中暫時價（D.live）就用最後的即時價更新
-      c.setLive({d:q.date,o:q.o,h:q.h,l:q.l,c:q.c,v:isIndex?(q.amt||0):US?q.v*q.c:Math.round(q.v/1000),f:1});
+      c.setLive({d:q.date,o:q.o,h:q.h,l:q.l,c:q.c,v:isIndex?(US?(q.v||0):(q.amt||0)):US?q.v*q.c:Math.round(q.v/1000),f:1});
       const t=tag(); if(t){const hm=q.hms||(US?new Date(q.t*1000).toLocaleTimeString("zh-TW",{timeZone:"America/New_York",hour12:false,hour:"2-digit",minute:"2-digit"})+" 美東":new Date((q.t+28800)*1000).toISOString().slice(11,16));t.style.display="";t.textContent=open?("盤中 "+hm+(q.delay>0?"（延遲約20分）":"")):("收盤 "+hm+(US?"":isIndex?"（官方資料稍後更新）":sym.endsWith(".TWO")?"（官方資料今天 15:10 後更新）":"（官方資料明天 06:00 後更新）"))}
     }catch(_){}
     if(chart===c&&isOpen()) liveTimer=setTimeout(run,10000);
@@ -1328,7 +1352,7 @@ function openIndex(key){
   if(D.market==="US"){   /* 11/24 美股指數／期貨：10 年日K 在 idx.json（點開才載入），週／月K 由前端整合 */
     const go=U=>{const ix=U&&U[key]; if(!ix) return; if(!location.hash.endsWith("i-"+key)) return;
       const s={code:key,name:ix.name,group:"美股大盤",industry:"",bars:ix.bars,geo:[],tags:[],defInd:{},idx:true};
-      mountModal(s,`<div class="mtitle"><b>${ix.name}</b> <span class="mute"> ${/^[A-Z]{2}$/.test(key)?"期貨近月連續":"美股大盤"}</span></div><div class="mtags"></div>`,{notes:`<p>${ix.name}日 K（約 10 年，可切週K、月K），資料來自 Yahoo Finance，每個美股交易日更新一次，沒有盤中即時。${key==="SOXX"?"費城半導體以 SOXX（半導體 ETF）代替。":""}${/^[A-Z]{2}$/.test(key)?"期貨為近月連續合約，換月時價格可能有跳空。":""}成交量為官方回報的數字（指數類僅供參考）。</p>`})};
+      mountModal(s,`<div class="mtitle"><b>${ix.name}</b> <span class="mute"> ${/^[A-Z]{2}$/.test(key)?"期貨近月連續":"美股大盤"}</span></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span></div>`,{notes:`<p>${ix.name}日 K（約 10 年，可切週K、月K），歷史資料來自 Yahoo Finance，每個美股交易日更新一次；開著這個視窗時最後一根會跟著即時價更新。${key==="SOXX"?"費城半導體以 SOXX（半導體 ETF）代替。":""}${/^[A-Z]{2}$/.test(key)?"期貨為近月連續合約，換月時價格可能有跳空。":""}成交量為官方回報的數字（指數類僅供參考）。</p>`});startLive(chart,ix.sym,true)};
     if(window.__usIdx) go(window.__usIdx); else fetch("idx.json").then(r=>r.ok?r.json():null).then(j=>{window.__usIdx=j;go(j)}).catch(()=>{});
     return;
   }
@@ -2558,7 +2582,7 @@ if(/(?:^|;\s*)adm=1/.test(document.cookie)){   /* 11/21 使用者：全市場型
       alert(r.ok?`已送出 ✅\n約 ${j.mins} 分鐘後比對完成，請重新整理頁面。`:(j.error||"送出失敗，請稍後再試"))}
     catch(e){alert("送出失敗，請檢查網路")}
     cb.disabled=false;cb.textContent=t0}}   /* 11/17 使用者：設定鈕在最右邊，台股登入後也要有 */   // 登入後顯示「美股」，登入前才顯示「管理者專區」
-renderIdx();if(D.market!=="US")pollIdx();fitHdr();addEventListener("load",fitHdr);if(window.ResizeObserver){const ro=new ResizeObserver(()=>fitHdr());["header h1","#ttl","#idx"].forEach(q=>{const e=document.querySelector(q);e&&ro.observe(e)})}   /* 字型晚載入、資料日期那行字數變了，也要重算搜尋框往左補的距離 */document.fonts&&document.fonts.ready.then(fitHdr);
+renderIdx();if(D.market!=="US")pollIdx();else pollUsIdx();fitHdr();addEventListener("load",fitHdr);if(window.ResizeObserver){const ro=new ResizeObserver(()=>fitHdr());["header h1","#ttl","#idx"].forEach(q=>{const e=document.querySelector(q);e&&ro.observe(e)})}   /* 字型晚載入、資料日期那行字數變了，也要重算搜尋框往左補的距離 */document.fonts&&document.fonts.ready.then(fitHdr);
 {const q=new URLSearchParams(location.search).get("q");if(new URLSearchParams(location.search).get("from")==="1"){window.__bounced=true;try{history.replaceState(null,"",location.pathname+location.hash)}catch(_){}}if(q){history.replaceState(null,"",location.pathname+"#find-"+encodeURIComponent(q))}}   // 從另一個市場跳過來的搜尋
 $("#sq").addEventListener("focus",e=>{e.target.value=""});          // 點到搜尋框就清空，可以直接輸入新的
 $("#sf").addEventListener("submit",e=>{e.preventDefault();const q=$("#sq").value.trim();$("#sq").blur();if(q){const nh="find-"+encodeURIComponent(q);if(location.hash.slice(1)===nh){baseRaw=null;route()}else location.hash=nh}});

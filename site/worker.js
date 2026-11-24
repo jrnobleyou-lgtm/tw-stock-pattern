@@ -1,6 +1,6 @@
 // 盤中即時 K 棒：瀏覽器呼叫 /api/quote?s=2330.TW ，這裡代為向 Yahoo 取當日 1 分 K 並合成今天的 開高低收量。
 // 其餘網址由 Cloudflare 直接提供靜態網站檔案（不會進到這支程式）。
-const SYM = /^(\d{4,6}[A-Z]?\.(TW|TWO)|\^TWII|\^TWOII|[A-Z][A-Z0-9.\-]{0,9})$/;     // 最後一種是美股代號
+const SYM = /^(\d{4,6}[A-Z]?\.(TW|TWO)|\^TWII|\^TWOII|\^(GSPC|IXIC|DJI)|[A-Z]{1,3}=F|[A-Z][A-Z0-9.\-]{0,9})$/;     // 最後一種是美股代號
 
 function parseChart(j) {
   const r = j && j.chart && j.chart.result && j.chart.result[0];
@@ -633,7 +633,7 @@ export default {
     }
     if (u.pathname === "/api/macro") {                                   // 盤後一眼看懂：匯率、原油、美債、美股指數（Yahoo，公開資料，快取 60 秒）
       const SY = u.searchParams.get("m") === "US"
-        ? [["^DJI", "道瓊"], ["^GSPC", "標普500"], ["^IXIC", "那斯達克"], ["SOXX", "費半（SOXX）"], ["^VIX", "VIX恐慌指數"], ["ES=F", "標普期貨"], ["NQ=F", "那指期貨"], ["YM=F", "道瓊期貨"]]
+        ? [["^VIX", "VIX恐慌指數"]]
         : [["TWD=X", "美元／台幣"], ["CL=F", "原油 WTI"], ["^TNX", "美債10年殖利率"]];
       const one = async ([sy, name]) => {
         try {
@@ -663,7 +663,7 @@ export default {
     if (u.pathname !== "/api/quote") return new Response("Not found", { status: 404 });
     const sym = u.searchParams.get("s") || "";
     if (!SYM.test(sym)) return new Response(JSON.stringify({ error: "bad symbol" }), { status: 400, headers: { "content-type": "application/json" } });
-    const isUS = !/\.(TW|TWO)$|^\^/.test(sym);
+    const isUS = !/\.(TW|TWO)$|^\^TWII$|^\^TWOII$/.test(sym);
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(isUS ? sym.replace(/\./g, "-") : sym)}?interval=1m&range=1d&includePrePost=false`;
     let out = { error: "unavailable" }, status = 502;
     let q = null;
