@@ -63,6 +63,15 @@ elif sys.argv[1:] == ["push-partial"]:                 # 只上傳補好的 data
         b = open(pth, "rb").read(); put(k, b); old[k] = hashlib.md5(b).hexdigest()
     put("state/manifest.json", json.dumps(old).encode())
     print("已上傳補好的 data.js 與比對結果")
+elif sys.argv[1:] == ["push-wm"]:                     # 11/24 個股 10 年週K／月K（us_wm.py wm 產生，128 包；內容沒變就不寫）
+    old = json.loads(get("state/wm_manifest.json") or b"{}"); man = {}; n = 0
+    H = headers(); headers = lambda: H
+    for pth in sorted(glob.glob(os.path.join(ROOT, "data", "us", "wm", "*.json"))):
+        k = "site/mw/" + os.path.basename(pth); b = open(pth, "rb").read(); man[k] = hashlib.md5(b).hexdigest()
+        if old.get(k) != man[k]:
+            put(k, b); n += 1
+    put("state/wm_manifest.json", json.dumps(man).encode())
+    print("週月K 上傳", n, "包（共", len(man), "包）")
 elif sys.argv[1:] == ["pull"]:
     os.makedirs(os.path.join(ROOT, "data", "us"), exist_ok=True)
     for name in ("groups_us.csv", "groups_us_all.csv"):
@@ -95,6 +104,9 @@ elif sys.argv[1:] == ["push"]:
     sp_ = os.path.join(ROOT, "site", "us", "sentiment.json")  # 11/21 市場情緒（sentiment.py 產生；沒有就略過）
     if os.path.exists(sp_):
         add("site/sentiment.json", open(sp_, "rb").read())
+    ip_ = os.path.join(ROOT, "site", "us", "idx.json")        # 11/24 美股指數與期貨 10 年日K（us_wm.py idx 產生；沒有就略過）
+    if os.path.exists(ip_):
+        add("site/idx.json", open(ip_, "rb").read())
     rp_ = os.path.join(ROOT, "site", "us", "recmp.json")      # 11/21 全市場比對結果（analyze.py 產生）
     if os.path.exists(rp_):
         add("site/recmp.json", open(rp_, "rb").read())

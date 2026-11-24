@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       trial:
-        description: '填 10y 就只試抓十年歷史量大小，不上線'
+        description: '填 10y＝只試抓十年歷史量大小不上線；填 wm＝只跑個股週月K（不論星期幾）'
         required: false
         default: ''
 permissions:
@@ -26,7 +26,7 @@ jobs:
       - name: 下載美股歷史資料與族群（Cloudflare 私人空間）
         run: python3 scripts/us_sync.py pull
       - name: 試抓長歷史（只量大小，不上線）
-        if: ${{ inputs.trial != '' }}
+        if: ${{ inputs.trial == '10y' }}
         run: |
           US_TRIAL=1 US_RANGE=${{ inputs.trial }} US_KEEP=4000 python3 scripts/us_fetch.py
           ls -l data/us/hist_trial.csv; wc -l data/us/hist_trial.csv; gzip -k data/us/hist_trial.csv; ls -l data/us/hist_trial.csv.gz
@@ -38,6 +38,10 @@ jobs:
       - name: 抓 Yahoo 最新日 K
         if: ${{ inputs.trial == '' }}
         run: python3 scripts/us_fetch.py
+      - name: 美股指數與期貨 10 年日K（失敗不影響其他）
+        if: ${{ inputs.trial == '' }}
+        continue-on-error: true
+        run: python3 scripts/us_wm.py idx
       - name: 抓美股季財報（SEC 官方公開資料，失敗不影響其他）
         if: ${{ inputs.trial == '' }}
         continue-on-error: true
@@ -58,3 +62,10 @@ jobs:
       - name: 上傳到 Cloudflare（需要密碼才看得到）
         if: ${{ inputs.trial == '' }}
         run: python3 scripts/us_sync.py push
+      - name: 個股 10 年週K／月K（每週六台灣時間跑一次，或手動填 wm；失敗不影響其他）
+        if: ${{ inputs.trial == '' || inputs.trial == 'wm' }}
+        continue-on-error: true
+        run: |
+          if [ "$(TZ=Asia/Taipei date +%u)" = 6 ] || [ "${{ inputs.trial }}" = wm ]; then
+            python3 scripts/us_wm.py wm && python3 scripts/us_sync.py push-wm
+          fi

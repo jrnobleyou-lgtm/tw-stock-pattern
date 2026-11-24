@@ -310,6 +310,15 @@ ${rptBlk}${cmpBlk}<button type="button" class="ghost" onclick="const d=document.
     for (; j < txt.length; j++) { const c = txt.charCodeAt(j); if (c === 123) depth++; else if (c === 125 && --depth === 0) break; }
     return new Response(txt.slice(st, j + 1), { headers: { "content-type": "application/json", "cache-control": "private, max-age=300" } });
   }
+  const wm = p.match(/^\/admin\/m\/([A-Za-z0-9.\-]+)\.json$/);          // 11/24 美股個股 10 年週K／月K：128 包裡切出該檔（不解析整包）
+  if (wm) {
+    let h = 0; for (const ch of wm[1]) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
+    const txt = await env.US.get("site/mw/" + (h % 128) + ".json"), key = JSON.stringify(wm[1]) + ":{", i = txt ? txt.indexOf(key) : -1;
+    if (i < 0) return new Response("找不到", { status: 404 });
+    let j = i + key.length - 1, depth = 0; const st = j;
+    for (; j < txt.length; j++) { const c = txt.charCodeAt(j); if (c === 123) depth++; else if (c === 125 && --depth === 0) break; }
+    return new Response(txt.slice(st, j + 1), { headers: { "content-type": "application/json", "cache-control": "private, max-age=3600" } });
+  }
   let key = "site/" + (p.slice(7) || "index.html");
   if (key.endsWith("/")) key += "index.html";
   const v = await env.US.get(key, "arrayBuffer");
@@ -624,7 +633,7 @@ export default {
     }
     if (u.pathname === "/api/macro") {                                   // 盤後一眼看懂：匯率、原油、美債、美股指數（Yahoo，公開資料，快取 60 秒）
       const SY = u.searchParams.get("m") === "US"
-        ? [["^DJI", "道瓊"], ["^GSPC", "標普500"], ["^IXIC", "那斯達克"], ["^SOX", "費城半導體"], ["^VIX", "VIX恐慌指數"]]
+        ? [["^DJI", "道瓊"], ["^GSPC", "標普500"], ["^IXIC", "那斯達克"], ["SOXX", "費半（SOXX）"], ["^VIX", "VIX恐慌指數"], ["ES=F", "標普期貨"], ["NQ=F", "那指期貨"], ["YM=F", "道瓊期貨"]]
         : [["TWD=X", "美元／台幣"], ["CL=F", "原油 WTI"], ["^TNX", "美債10年殖利率"]];
       const one = async ([sy, name]) => {
         try {

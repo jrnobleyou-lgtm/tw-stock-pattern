@@ -614,6 +614,7 @@ function mktCards(){
   return h?`<div class="mkr">${h}</div>`:"";
 }
 /* ───────── 盤後一眼看懂：匯率、原油、美債（美股頁：美股指數＋VIX）。資料來自 Worker /api/macro，標資料時間 ───────── */
+const US_IDX={"^GSPC":"SPX","^IXIC":"IXIC","^DJI":"DJI","SOXX":"SOXX","ES=F":"ES","NQ=F":"NQ","YM=F":"YM"};   /* 11/24 美股指數／期貨卡片 → 點開 K 線（資料 idx.json） */
 function loadMacro(){
   const el=document.getElementById("macro"); if(!el) return;
   const US=D.market==="US";
@@ -625,7 +626,8 @@ function loadMacro(){
       const tm=x.t?new Date(x.t*1000).toLocaleString("zh-TW",{timeZone:US?"America/New_York":"Asia/Taipei",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}):"";
       const unit=x.s==="^TNX"?"%":"", pt=x.s==="^TNX"||x.s==="TWD=X"||x.s==="CL=F";
       const extra=x.s==="TWD=X"?(d>0?"（台幣貶）":d<0?"（台幣升）":""):"";
-      return `<div class="mkc"><div class="mute">${x.name}${x.s==="CL=F"?"（美元／桶）":""}<span class="mkd">${tm?"截至 "+(US?"美東 ":"")+tm:""}</span></div><div class="mkv">${fx(x.price)}${unit}</div><div class="${cls}">${d>0?"▲":d<0?"▼":""}${fx(Math.abs(d))}${unit}（${d>0?"+":""}${r.toFixed(2)}%）${extra}</div></div>`;
+      const ik=US?US_IDX[x.s]:null;
+      return `<div class="mkc"${ik?` onclick="location.hash='i-${ik}'" style="cursor:pointer" title="點一下看 K 線（日／週／月）"`:""}><div class="mute">${x.name}${x.s==="CL=F"?"（美元／桶）":""}<span class="mkd">${tm?"截至 "+(US?"美東 ":"")+tm:""}</span></div><div class="mkv">${fx(x.price)}${unit}</div><div class="${cls}">${d>0?"▲":d<0?"▼":""}${fx(Math.abs(d))}${unit}（${d>0?"+":""}${r.toFixed(2)}%）${extra}</div></div>`;
     }).join("");
   }).catch(()=>{});
 }
@@ -1323,6 +1325,13 @@ function aboutPage(){
   <div class="note"><h4>三、聯絡我們</h4><p>如為著作權人或媒體，欲要求移除連結、更正內容，或有其他意見與合作事宜，請來信：<a id="abm" href="mailto:${m}">${m}</a></p><p>來信請說明身分、相關頁面或內容，我們將於確認後儘速處理。</p></div></div>`;
 }
 function openIndex(key){
+  if(D.market==="US"){   /* 11/24 美股指數／期貨：10 年日K 在 idx.json（點開才載入），週／月K 由前端整合 */
+    const go=U=>{const ix=U&&U[key]; if(!ix) return; if(!location.hash.endsWith("i-"+key)) return;
+      const s={code:key,name:ix.name,group:"美股大盤",industry:"",bars:ix.bars,geo:[],tags:[],defInd:{},idx:true};
+      mountModal(s,`<div class="mtitle"><b>${ix.name}</b> <span class="mute"> ${/^[A-Z]{2}$/.test(key)?"期貨近月連續":"美股大盤"}</span></div><div class="mtags"></div>`,{notes:`<p>${ix.name}日 K（約 10 年，可切週K、月K），資料來自 Yahoo Finance，每個美股交易日更新一次，沒有盤中即時。${key==="SOXX"?"費城半導體以 SOXX（半導體 ETF）代替。":""}${/^[A-Z]{2}$/.test(key)?"期貨為近月連續合約，換月時價格可能有跳空。":""}成交量為官方回報的數字（指數類僅供參考）。</p>`})};
+    if(window.__usIdx) go(window.__usIdx); else fetch("idx.json").then(r=>r.ok?r.json():null).then(j=>{window.__usIdx=j;go(j)}).catch(()=>{});
+    return;
+  }
   const ix=(D.index||{})[key]; if(!ix) return;
   if(key==="TX"||key==="TXD"||key==="TXN"){
     const s={code:key,name:"台指期",group:"台指期",industry:"",bars:ix.bars,geo:[],tags:[],defInd:ix.defInd||{}};
@@ -1489,11 +1498,11 @@ class Chart{
     const O=this.old;if(tf==="D"||!O||!B.length)return B;const A=tf==="W"?O.w:O.m,key=tf==="W"?wkKey:(d=>d.slice(0,7)),k0=key(B[0].s),E=O.e||[],out=[];
     for(const r of A){const d="20"+String(r[0]).replace(/^(\d\d)(\d\d)(\d\d)$/,"$1-$2-$3");if(key(d)>k0)break;
       let f=1;if(this.adjOn)for(const e of E)if(e[0]>r[0])f*=e[1];
-      out.push({d,s:tf==="W"?wkKey(d):d.slice(0,7)+"-01",o:r[1]*f,h:r[2]*f,l:r[3]*f,c:r[4]*f,v:r[5]})}
+      out.push({d,s:tf==="W"?wkKey(d):d.slice(0,7)+"-01",o:r[1]*f,h:r[2]*f,l:r[3]*f,c:r[4]*f,v:D.market==="US"?r[5]*1000:r[5]})}
     return out.length&&key(out[out.length-1].d)===k0?out.concat(B.slice(1)):out.concat(B);
   }
   loadOld(){
-    if(this.old!==undefined||this.s.etf||D.market==="US")return;
+    if(this.old!==undefined||this.s.etf||this.s.idx)return;
     this.old=null;
     fetch("m/"+this.s.code+".json").then(r=>r.ok?r.json():null).then(j=>{if(j&&j.w){this.old=j;if(this.tf!=="D"){const a=this.active;this.setTF(this.tf)}}}).catch(()=>{});
   }
@@ -2184,7 +2193,7 @@ class Chart{
     }
     cv.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="position:absolute;inset:0;display:block" draggable="false">${o}</svg>`;
     // ── 資料列（上方一排）
-    const lab=this.tf==="D"?"日期":this.tf==="W"?"週":"月", vlab=(s.code==="TWII"||s.code==="OTC")?"成交值(億)":(s.code==="TX"||s.code==="TXD"||s.code==="TXN")?"成交量(口)":D.market==="US"?"成交值(美元)":"成交量(張)";
+    const lab=this.tf==="D"?"日期":this.tf==="W"?"週":"月", vlab=s.idx?"成交量":(s.code==="TWII"||s.code==="OTC")?"成交值(億)":(s.code==="TX"||s.code==="TXD"||s.code==="TXN")?"成交量(口)":D.market==="US"?"成交值(美元)":"成交量(張)";
     let html;
     const ii=ci!=null&&ci>=0&&ci<B.length?ci:ve-1;          // 沒點選時預設顯示畫面最右邊（最新）那根
     if(ii>=0&&ii<B.length){
