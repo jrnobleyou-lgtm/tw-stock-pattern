@@ -9,8 +9,10 @@
 import csv, datetime, json, os, sys, time, urllib.request, urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HIST = os.path.join(ROOT, "data", "us", "hist.csv")
-KEEP_DAYS = 800      # 約 550 根日 K（圖最多顯示 520 根）
+HIST = os.path.join(ROOT, "data", "us", "hist_trial.csv" if os.environ.get("US_TRIAL") == "1" else "hist.csv")
+KEEP_DAYS = int(os.environ.get("US_KEEP", "800"))      # 約 550 根日 K（圖最多顯示 520 根）
+FULL_RANGE = os.environ.get("US_RANGE", "3y")   # 首抓／重建的長度；11/24 試抓 10 年用 US_RANGE=10y
+TRIAL = os.environ.get("US_TRIAL") == "1"      # 試抓：不讀舊資料、只寫 hist_trial.csv，不動正式資料
 GAP = 0.25           # 每條執行緒兩次請求的間隔
 WORKERS = 6
 
@@ -58,7 +60,7 @@ if not os.path.exists(GFILE):
     GFILE = os.path.join(ROOT, "data", "groups_us.csv")
 codes = [r["代號"] for r in csv.DictReader(open(GFILE, encoding="utf-8"))]
 hist = {}
-if os.path.exists(HIST):
+if os.path.exists(HIST) and not TRIAL:
     for r in csv.DictReader(open(HIST, encoding="utf-8")):
         hist.setdefault(r["code"], {})[r["date"]] = [r["date"], float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]), int(float(r["volume"])), float(r["f"])]
 
@@ -83,9 +85,9 @@ def work(code):
     try:
         time.sleep(GAP)
         full = not have
-        rows, has_ev = parse(chart(code, "3y" if full else "5d"))
+        rows, has_ev = parse(chart(code, FULL_RANGE if full else "5d"))
         if not full and has_ev:                      # 近幾天有分割或除息：整檔重建，讓舊資料的還原係數跟著更新
-            time.sleep(GAP); rows, _ = parse(chart(code, "3y")); full = True
+            time.sleep(GAP); rows, _ = parse(chart(code, FULL_RANGE)); full = True
             with lock: stat["rebuilt"] += 1
     except RateLimited:
         stop.set(); return
@@ -109,6 +111,8 @@ with open(HIST, "w", newline="", encoding="utf-8") as f:
         for d in sorted(hist[code]):
             if d >= cut:
                 w.writerow([d, code] + hist[code][d][1:])
+if TRIAL:
+    print("試抓完成：", len(hist), "檔"); sys.exit(0)
 names = {r["代號"]: r["名稱"] for r in csv.DictReader(open(GFILE, encoding="utf-8"))}
 with open(os.path.join(ROOT, "data", "prices_us.csv"), "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f); w.writerow(["date", "code", "name", "market", "open", "high", "low", "close", "volume", "f"])
