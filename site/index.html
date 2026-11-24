@@ -645,6 +645,7 @@ function mktCards(){
 function loadMacro(){
   const el=document.getElementById("macro"); if(!el) return;
   const US=D.market==="US";
+  if(US&&!window.__mti) window.__mti=setInterval(()=>{if(!document.hidden&&document.getElementById("macro")) loadMacro()},300000);   /* 11/24 使用者：美股盤後區 6 張卡收盤後也每 5 分鐘自己更新（只重抓這排卡片，不重畫整頁） */
   fetch("/api/macro?m="+(US?"US":"TW")).then(r=>r.json()).then(j=>{
     el.innerHTML=(j.items||[]).map(x=>{
       if(x.error||x.price==null) return `<div class="mkc"><div class="mute">${x.name}</div><div class="mute">資料暫時取不到</div></div>`;
