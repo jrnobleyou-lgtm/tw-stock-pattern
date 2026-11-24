@@ -430,11 +430,11 @@ def strong_flags(stocks, live, us=False):
         if x["tv5"] < TV_MIN:
             continue
         lu = (not us) and at_limit_up(s)                  # 11/18 使用者：一字鎖死／漲停的股票沒有量是正常的，量能條件放行
-        if x["w5"] >= 10 and x["w5"] - m5 >= 5 and ((s["vr"] and s["vr"] >= 1.5) or lu):
+        if x["w5"] >= 10 and (x["w5"] - m5 >= 5 or lu) and ((s["vr"] and s["vr"] >= 1.5) or lu):      # 11/24 使用者：全市場大漲日（中位數很高）漲停股不用贏大盤也放行
             s["tags"].append("本週強勢")
         elif code in big and x["w5"] >= 5 and x["w5"] - m5 >= 3:
             s["tags"].append("本週強勢（大型）")
-        up = s["chg"] >= 5 and s["chg"] - m1 >= 3
+        up = s["chg"] >= 5 and (s["chg"] - m1 >= 3 or lu)       # 11/24 使用者：漲停股放行（全市場一起大漲時中位數高，贏不了大盤 3 點）
         keep = partial and code in prev and s["chg"] >= 3 and s["chg"] - m1 >= 1
         if (up or keep) and not (partial and tw.hour * 60 + tw.minute < 9 * 60 + 30):
             s["tags"].append("今日強勢（盤中）" if partial else "今日強勢")

@@ -50,3 +50,16 @@ class TestLimitAndLive(unittest.TestCase):
         for s in st.values(): s.setdefault("chg", 0)
         analyze.strong_flags(st, {"date": old, "hms": "13:30"})
         self.assertIn("今日強勢", st["UP"]["tags"])
+
+
+class TestSurgeDay(unittest.TestCase):
+    """11/24 使用者：全市場一起大漲（中位數約 +6%）時，漲停股不該因為「沒贏大盤 3 點」而一檔都沒標今日強勢。"""
+    def test_limit_up_passes_when_market_surges(self):
+        st = {}
+        for i in range(150):
+            s = mk(8.0, 1e8 * (1 + i / 10), chg=6.0); s["pc"] = 10; s["close"] = 10.6; st["N%d" % i] = s
+        lu = mk(12.0, 1e8, vr_ok=True, chg=10.0); lu["pc"] = 10; lu["close"] = 11.0; st["LU"] = lu
+        nl = mk(12.0, 1e8, vr_ok=True, chg=8.0); nl["pc"] = 10; nl["close"] = 10.8; st["NOTLU"] = nl
+        analyze.strong_flags(st, None)
+        self.assertIn("今日強勢", st["LU"]["tags"]); self.assertIn("本週強勢", st["LU"]["tags"])
+        self.assertEqual(st["NOTLU"]["tags"], [])
