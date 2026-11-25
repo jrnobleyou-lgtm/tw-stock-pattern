@@ -662,9 +662,16 @@ export default {
           const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sy)}?interval=1d&range=5d`, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 60, cacheEverything: true } });
           if (!r.ok) return { s: sy, name, error: 1 };
           const j = await r.json(), res = j.chart && j.chart.result && j.chart.result[0];
-          const cl = ((res.indicators.quote[0] || {}).close || []).filter(x => x != null), m = res.meta || {};
+          const m = res.meta || {}, rawCl = (res.indicators.quote[0] || {}).close || [], ts = res.timestamp || [];
+          const cl = rawCl.filter(x => x != null);
           const price = m.regularMarketPrice != null ? m.regularMarketPrice : cl[cl.length - 1];
-          const prev = cl.length >= 2 ? cl[cl.length - 2] : m.chartPreviousClose;
+          // 昨天收盤＝日期早於現價那天的最後一筆有效收盤（Yahoo 偶爾漏填今天的收盤，不能直接拿倒數第二筆）
+          const off = m.gmtoffset || 0, dayOf = t => Math.floor((t + off) / 86400);
+          let prev = null;
+          if (m.regularMarketTime && ts.length === rawCl.length) {
+            for (let i = rawCl.length - 1; i >= 0; i--) if (rawCl[i] != null && dayOf(ts[i]) < dayOf(m.regularMarketTime)) { prev = rawCl[i]; break; }
+          }
+          if (prev == null) prev = cl.length >= 2 ? cl[cl.length - 2] : m.chartPreviousClose;
           return { s: sy, name, price, prev, t: m.regularMarketTime, tz: m.exchangeTimezoneName };
         } catch (e) { return { s: sy, name, error: 1 }; }
       };
