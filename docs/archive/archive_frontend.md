@@ -125,3 +125,25 @@
 - `sentHTML()`：VIX、VIX÷VIX3M、CNN 恐懼貪婪（7 子指標）、SKEW。CNN 本雲端抓不到、Actions 抓得到；抓不到沿用舊檔，全無只顯示 VIX。
 - `scripts/cftc_funds.py`→`data/funds.json`、`scripts/sentiment.py`→`data/sentiment.json`，各出 `site/`、`site/us/`（美股走 KV）；update／us／intraday 都跑。
 
+
+## 11/25 濃縮 frontend.md 搬出的原文（Opus 版）
+- 電腦 ≥901px、寬 1260px：`#ttl` 兩行（h1；`#asof`＋🧰`#xl` 同列 `.arow`）、搜尋框撐滿、上班模式最右、設定 `#n-set`。
+- ≥1200：`#ttl{margin-bottom:-24px}` 指數列貼近搜尋框（900～1200 不拉）。`fitHdr()`（ResizeObserver）：日期行蓋到指數列加 `html.hdrtall`；搜尋框 `margin-left` 補到標題右邊（距離÷頁首 `style.zoom`，A＋最大 1.24）。
+- 901–1199：`.fz` 放不下整組換行、按鈕 `nowrap`。手機導覽五顆一列 `html.nvA`、返回 `#hbk`；≤640 小工具與美股／設定／A－／A＋同排（`#ttl`／`.arow` `display:contents`）。
+- 「美股／台股」鈕：電腦在 A＋下（`#mktrow`，頁首高 192）；手機在 A＋右（295）。
+- 管理者🔍`#cmpb`（電腦在設定左、手機在日期排右；天空藍毛玻璃）：POST `/api/recompare?m=TW|US`（防連按台 10、美 30 分）；選項見 data.md「畫線比對」。
+- 🧰小工具：停利停損試算器、台股玄學預測（外部網址）。
+- 搜尋容錯 `fuzzyStocks()`。
+- 漲跌欄 `chgCell`（漲跌停底色 `limPx`）。
+- 有除權息預設還原 `ADJDEF`。
+- 支撐：前低＝最高點前最近未跌破的波段低點（`calcStats().swingU`）；近期＝最高點後最低；`findSupport` 不用。頸線紅漲綠跌 `neckJobs`。
+- 電腦 `.mrt` 包 K線／消息＋上下檔（上下排）、`#mclose` 右上 ✕、`.mtags` `flex:1 1 260px`；手機 `.mrt{display:contents}`。
+- 選股清單「2/N ▾」`navList()`（`NVP`／`NVG`／`#nvbd`，細節見 archive）。
+- 平行線 kind=chan：自動帶第二條，可加寬／縮小、翻面。杯柄 kind=cup：點 4 下（杯口左、杯底、杯口右、柄最低），杯身拋物線。
+- 線長度（日K 直線／平行線／水平線）：`extDraw` ◀◀◀▶▶▶（5／1 根）沿斜率伸縮，按住連續（放開由 window 收）、放開 0.5 秒存檔；`.dre`。
+- 代號左 `.fv`（`fvBtn`）：自選💖、否則線條愛心；點加入／再點取消，不開 K 線（capture 攔截）。
+- 導覽「我的自選💖」在「我的畫線」右（`#myfav`）：依族群分區、依合計成交值排；族群框 `.fgl` 玫瑰粉毛玻璃（`window.FGV` 1 薄荷 2 玫瑰粉 3 淡灰）；欄位同列表。
+- 存 localStorage `fav_TW`／`fav_US`；管理者（cookie `adm=1`）另存 KV `fav/TW|US`，`/api/fav?m=`（`favRoute`，未登入 403）；台股 KV 空時以關注清單 `state/watchlist_tw` 起始，美股從空。
+- 大量K棒（11/23 日K、11/24 週K＋美股）日K：近 20 根內、近 60 根量前 5、≥前 20 根均量 1.5 倍，取量最大那根；週K（`bigvol_w`）：近 10 週內、近 26 週日均量前 5、≥前 4 週日均量 1.5 倍，短週用日均量，沒收完的最新週不算。欄位 `bv`／`bvd`（日）、`bw`／`bwd`（週，bwd＝該週第一個交易日）；規則在 `scripts/bigvol.py`，測試 `test_bigvol*.py`。
+- K線「大量高低」鈕畫三條線，只從大量那根往右（大量高、中值紫紅、低）。
+- 美股（11/24 使用者定）：台股同一套規則，但量改用「成交值＝量×收盤」（`analyze.py` `US_BV_D/W`，門檻近 20 日均成交值 ≥ 500 萬美元），才跟圖上柱子一致；改用股數＋2 倍前 3 名試過，AMD 會抓錯。約 7 成美股會有標籤，若嫌多再調。
