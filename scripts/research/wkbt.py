@@ -21,13 +21,19 @@ for code, g in w.groupby("code"):
         if not (c[i] >= hi26[i]) or i - last < 8: continue
         last = i; rng = hi26[i] / lo26[i] - 1; off = c[i] / lo52[i] - 1
         cat = "A盤整型" if rng <= 0.35 else ("B低檔起漲" if off <= 0.40 else "C已漲一段")
-        e = o[i + 1]; r = {"cat": cat, "year": g.wk[i].year, "vol": vol[i]}
+        e = o[i + 1]; r = {"cat": cat, "year": g.wk[i].year, "vol": vol[i], "rng": rng, "off": off}
         for n in (4, 8, 12):
             ex = c[i + n]; sx = ex
             for t in range(i + 1, i + n + 1):
                 if o[t] <= e * STOP and t > i + 1: sx = o[t]; break
                 if l[t] <= e * STOP: sx = e * STOP; break
             r[f"r{n}"] = ex / e - 1; r[f"s{n}"] = sx / e - 1
+        for sp in (0.88, 0.85):                      # 第三輪：12／15% 停損（12 週）
+            sx = c[i + 12]
+            for t in range(i + 1, i + 13):
+                if o[t] <= e * sp and t > i + 1: sx = o[t]; break
+                if l[t] <= e * sp: sx = e * sp; break
+            r[f"s12_{int(round((1-sp)*100))}"] = sx / e - 1
         rows.append(r)
 R = pd.DataFrame(rows)
 def show(name, d):
@@ -41,3 +47,12 @@ for k, d in R.groupby("cat"): show(k, d)
 print("【量增再細分】"); show("突破＋量增", R[R.vol]); show("突破無量增", R[~R.vol])
 print("【按年份（全部突破）12 週均報酬／停損後】")
 for y, d in R.groupby("year"): print(y, len(d), f"{d.r12.mean()*100:+.1f}%", f"{d.s12.mean()*100:+.1f}%", f"勝{(d.r12>0).mean()*100:.0f}%")
+
+print("【第三輪：盤整幅度門檻（前 26 週高低幅度）× 停損，12 週】")
+print("門檻      次數  勝率  均報酬 中位 ｜停損8%均 12%均 15%均（停損後勝率）")
+for lo, hi in ((0, .25), (0, .35), (0, .50), (.25, .50), (.50, 9)):
+    d = R[(R.rng > lo) & (R.rng <= hi)]
+    print(f"{lo*100:.0f}～{hi*100:.0f}%".ljust(10), f"{len(d):5d}", f"{(d.r12>0).mean()*100:.0f}%", f"{d.r12.mean()*100:+.1f}%", f"{d.r12.median()*100:+.1f}%", "｜",
+          *[f"{d[k].mean()*100:+.1f}%({(d[k]>0).mean()*100:.0f}%)" for k in ("s12", "s12_12", "s12_15")])
+print("【盤整型（≤35%）按年份 12 週】")
+for y, d in R[R.rng <= .35].groupby("year"): print(y, len(d), f"均{d.r12.mean()*100:+.1f}% 中{d.r12.median()*100:+.1f}% 勝{(d.r12>0).mean()*100:.0f}%")
