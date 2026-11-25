@@ -387,6 +387,30 @@ def at_limit_up(s):
     return c >= lim - 1e-6
 
 
+def trend_rank(stocks, by):
+    """11/25 週K趨勢排名（回測見 docs/archive/archive_research_wkbt.md，scripts/research/wkcs.py）：欄位 tr＝0～100 百分位，100＝全市場最強。
+    分數＝26 週報酬（跳過最近 1 週）排名×0.5＋收盤÷52 週高點排名×0.5（還原價週K）。只算有 28 週以上資料的股票；只是「描述」，回測不保證會漲（大盤空頭時反向）。"""
+    import datetime
+    sc = {}
+    for code, d in by.items():
+        if code not in stocks or len(d) < 140: continue
+        wk = collections.OrderedDict()
+        for ds in sorted(d):
+            r = d[ds]; t = datetime.date.fromisoformat(ds); k = t - datetime.timedelta(days=t.weekday())
+            c, h = r["c"] * r["f"], r["h"] * r["f"]
+            if k in wk: wk[k][1] = max(wk[k][1], h); wk[k][0] = c
+            else: wk[k] = [c, h]
+        cl = [v[0] for v in wk.values()]; hs = [v[1] for v in wk.values()]
+        if len(cl) < 28: continue
+        sc[code] = (cl[-2] / cl[-28] - 1, cl[-1] / max(hs[-52:]))
+    if len(sc) < 100: return
+    def pr(vals):
+        o = sorted(range(len(vals)), key=lambda i: vals[i]); r = [0.0] * len(vals)
+        for k, i in enumerate(o): r[i] = k / (len(vals) - 1)
+        return r
+    codes = list(sc); a = pr([sc[c][0] for c in codes]); b = pr([sc[c][1] for c in codes])
+    for c, x, y in zip(codes, a, b): stocks[c]["tr"] = int(round((x * .5 + y * .5) * 100))
+
 def strong_flags(stocks, live, us=False):
     """11/18 使用者＋Opus 顧問：本週強勢／今日強勢標籤（只加標籤與欄位 w5／vr／vd／a20，不改五種型態）。
     本週強勢＝近 5 日（含今日）累計漲幅 ≥10% 且比全市場中位數多 ≥5 點、近 5 日均量 ≥ 前 20 日均量 1.5 倍、近 5 日均成交值 ≥5 千萬。
@@ -872,6 +896,7 @@ def main():
         live = json.load(open(mp))
     if full:
         strong_flags(stocks, live, us)
+        if not us: trend_rank(stocks, by)         # 11/25 週K趨勢排名（台股先做，美股之後）
     wtm = None
     if full and not us:
         try:
