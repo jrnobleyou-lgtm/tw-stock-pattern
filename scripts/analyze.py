@@ -896,7 +896,7 @@ def main():
         live = json.load(open(mp))
     if full:
         strong_flags(stocks, live, us)
-        if not us: trend_rank(stocks, by)         # 11/25 週K趨勢排名（台股先做，美股之後）
+        trend_rank(stocks, by)         # 11/25 週K趨勢排名（台股）；11/26 美股也算（日K 2 年夠 28 週）
     wtm = None
     if full and not us:
         try:

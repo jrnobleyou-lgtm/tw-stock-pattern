@@ -877,7 +877,7 @@ function sortList(list){
   if(SORTK==="grp") return list.sort((a,b)=>SORTD*gkey(a).localeCompare(gkey(b),"zh-Hant")||tv(b)-tv(a));   /* 族群：依名稱排，同族群內成交值大到小 */
   list.sort(f); if(SORTD<0) list.reverse(); return list;
 }
-function sortBar(extra){return `<div class="sortbar">排序：<select onchange="SORTK=this.value;SORTD=1;const y=window.scrollY;baseRaw=null;navBack=false;route();window.scrollTo(0,y)">${SORTS.filter(([k])=>k!=="tr"||D.market!=="US").concat(extra||[]).map(([k,t])=>`<option value="${k}"${k===SORTK?" selected":""}>${t}</option>`).join("")}</select><button class="btn sortdir" title="切換排列方向" onclick="SORTD=-SORTD;const y=window.scrollY;baseRaw=null;navBack=false;route();window.scrollTo(0,y)">⇅ ${SORTK==="grp"?(SORTD>0?"由前到後":"由後到前"):(SORTD>0?"由大到小":"由小到大")}</button></div>`}
+function sortBar(extra){return `<div class="sortbar">排序：<select onchange="SORTK=this.value;SORTD=1;const y=window.scrollY;baseRaw=null;navBack=false;route();window.scrollTo(0,y)">${SORTS.concat(extra||[]).map(([k,t])=>`<option value="${k}"${k===SORTK?" selected":""}>${t}</option>`).join("")}</select><button class="btn sortdir" title="切換排列方向" onclick="SORTD=-SORTD;const y=window.scrollY;baseRaw=null;navBack=false;route();window.scrollTo(0,y)">⇅ ${SORTK==="grp"?(SORTD>0?"由前到後":"由後到前"):(SORTD>0?"由大到小":"由小到大")}</button></div>`}
 /* 11/18 使用者：本益比／股價淨值比／殖利率（官方收盤後資料，固定收盤值；PE 虧損顯示「虧損」，超過 100 倍標「獲利低基期」） */
 function peTxt(s){return s.pe!=null?s.pe.toFixed(1)+(s.pe>100?'<small class="mute"> 獲利低基期</small>':""):s.pl?"虧損":"—"}
 function strCells(s){return `<td class="cc" style="color:${chgColor(s.w5)}">${s.w5!=null?(s.w5>0?"+":"")+s.w5.toFixed(1)+"%":"—"}</td><td class="cc">${s.vr!=null?s.vr.toFixed(1)+"倍":"—"}</td><td class="cc">${s.vd!=null?s.vd.toFixed(1)+"倍":"—"}</td>`}
@@ -1078,7 +1078,7 @@ function screener(key,mix){
   const US_=D.market==="US";
   key = key || (mix?(US_?"wk":"mops"):"rb3");
   const [bk,sk] = key.split(".");
-  const GF=FILTERS.filter(x=>!!x.m===!!mix&&(!mix||!US_||/^(wk|td|m3up|bvu|bvd|bwu|bwd)$/.test(x.k))), cur = GF.find(x=>x.k===bk) || GF[0];
+  const GF=FILTERS.filter(x=>!!x.m===!!mix&&(!mix||!US_||/^(wk|td|m3up|bvu|bvd|bwu|bwd|tr20)$/.test(x.k))), cur = GF.find(x=>x.k===bk) || GF[0];
   const all = Object.values(D.stocks);
   let list = all.filter(cur.f);
   if(STRK.test(cur.k)&&window.A20F) list=list.filter(s=>s.a20);   /* 11/18 使用者：站上 20 日線改成可勾選 */
@@ -2438,8 +2438,8 @@ const FKEY="fav_"+(D.market==="US"?"US":"TW");
 function favGet(){try{const a=JSON.parse(localStorage.getItem(FKEY)||"[]");return Array.isArray(a)?a:[]}catch(_){return[]}}
 function favSet(a){try{localStorage.setItem(FKEY,JSON.stringify(a))}catch(_){}}
 const TRC=t=>t>=90?"#ffd24a":t>=80?"#5ec8ff":t>=50?"#8fa3b8":"#6b7686";
-function trChip(s){if(s.tr==null||D.market==="US") return "";return `<div class="trw"><span class="trd" style="--trc:${TRC(s.tr)}">${s.tr}</span>趨勢排名<button type="button" class="tri" aria-label="趨勢排名說明">i</button></div>`}
-const TR_HELP="<b>趨勢排名（0～100，100＝全市場最強）</b><br>用週K算：「近 26 週漲幅（不含最近 1 週）」和「現價離 52 週高點多近」，兩項各在全市場排名，再平均。<br>回測（台股 2021～2026）：排名最強的 10% 之後 12 週，平均比大盤多約 4%；但<b>只在大盤多頭時有效，空頭時反向</b>，而且是少數大漲股拉高平均，多數個股不一定贏大盤。<br>所以它只是「描述這檔近半年趨勢強不強」，不是「會漲」的保證。";
+function trChip(s){if(s.tr==null) return "";return `<div class="trw"><span class="trd" style="--trc:${TRC(s.tr)}">${s.tr}</span>趨勢排名<button type="button" class="tri" aria-label="趨勢排名說明">i</button></div>`}
+const TR_HELP="<b>趨勢排名（0～100，100＝全市場最強）</b><br>用週K算：「近 26 週漲幅（不含最近 1 週）」和「現價離 52 週高點多近」，兩項各在全市場排名，再平均。<br>回測（只做過台股 2021～2026，美股沒回測）：排名最強的 10% 之後 12 週，平均比大盤多約 4%；但<b>只在大盤多頭時有效，空頭時反向</b>，而且是少數大漲股拉高平均，多數個股不一定贏大盤。<br>所以它只是「描述這檔近半年趨勢強不強」，不是「會漲」的保證。";
 document.addEventListener("click",e=>{
   const old=document.querySelector(".trpop"); const b=e.target.closest&&e.target.closest(".tri");
   if(old){old.remove(); if(b&&b.__open){b.__open=0;e.preventDefault();e.stopPropagation();return}}
