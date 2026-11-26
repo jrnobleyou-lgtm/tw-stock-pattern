@@ -858,7 +858,7 @@ function subTags(x){const t=x.tags||[]; return x.sub&&!t.includes(x.sub)?[x.sub]
 function turnover(s){const v=s.close*s.vol*1000;return D.market==="US"?fmtUSD(v):(v/1e8>=1?(v/1e8).toFixed(1)+" 億":(v/1e4).toFixed(0)+" 萬")}
 let SORTK="tv", SORTD=1;            // 列表排序方式（預設成交值）
 const VALK=/^(pelo|pemid|pehi|dyhi|pblo|pels)$/, STRK=/^(wk|td)$/;
-const SORTS=[["tv","成交值"],["close","收盤價"],["chg","漲跌幅"],["state","目前型態（強到弱）"],["grp","族群"]];   /* 11/18 使用者：加「依族群」排序，旁邊雙箭頭鈕切換由大到小／由小到大（SORTD） */
+const SORTS=[["tv","成交值"],["close","收盤價"],["chg","漲跌幅"],["state","目前型態（強到弱）"],["tr","趨勢排名（強到弱）"],["grp","族群"]];   /* 11/18 使用者：加「依族群」排序，旁邊雙箭頭鈕切換由大到小／由小到大（SORTD） */
 const gkey=s=>String((s.groups||[s.group])[0]||"");
 function sortList(list){
   const tv=s=>s.close*s.vol;
@@ -867,11 +867,12 @@ function sortList(list){
     state:(a,b)=>((STATES.indexOf(a.state)+1)||99)-((STATES.indexOf(b.state)+1)||99)||tv(b)-tv(a),   /* 新股排最後 */
     dmid:(a,b)=>(b.dmi?b.dmi[0]:-999)-(a.dmi?a.dmi[0]:-999)||tv(b)-tv(a),adx:(a,b)=>(b.dmi?b.dmi[1]:-1)-(a.dmi?a.dmi[1]:-1)||tv(b)-tv(a),score:(a,b)=>(b.rebound?b.rebound.score:0)-(a.rebound?a.rebound.score:0)||tv(b)-tv(a),
     w5:(a,b)=>(b.w5??-999)-(a.w5??-999)||tv(b)-tv(a),vr:(a,b)=>(b.vr??-1)-(a.vr??-1)||tv(b)-tv(a),vd:(a,b)=>(b.vd??-1)-(a.vd??-1)||tv(b)-tv(a),
+    tr:(a,b)=>(b.tr??-1)-(a.tr??-1)||tv(b)-tv(a),   /* 11/25 使用者：趨勢排名也能排序（沒有排名的新股排最後） */
     wt:(a,b)=>(b.wt||0)-(a.wt||0),wc:(a,b)=>Math.abs(b.wc||0)-Math.abs(a.wc||0),wcp:(a,b)=>(b.wc||0)-(a.wc||0),wcn:(a,b)=>(a.wc||0)-(b.wc||0)}[SORTK]||((a,b)=>tv(b)-tv(a));
   if(SORTK==="grp") return list.sort((a,b)=>SORTD*gkey(a).localeCompare(gkey(b),"zh-Hant")||tv(b)-tv(a));   /* 族群：依名稱排，同族群內成交值大到小 */
   list.sort(f); if(SORTD<0) list.reverse(); return list;
 }
-function sortBar(extra){return `<div class="sortbar">排序：<select onchange="SORTK=this.value;SORTD=1;const y=window.scrollY;baseRaw=null;navBack=false;route();window.scrollTo(0,y)">${SORTS.concat(extra||[]).map(([k,t])=>`<option value="${k}"${k===SORTK?" selected":""}>${t}</option>`).join("")}</select><button class="btn sortdir" title="切換排列方向" onclick="SORTD=-SORTD;const y=window.scrollY;baseRaw=null;navBack=false;route();window.scrollTo(0,y)">⇅ ${SORTK==="grp"?(SORTD>0?"由前到後":"由後到前"):(SORTD>0?"由大到小":"由小到大")}</button></div>`}
+function sortBar(extra){return `<div class="sortbar">排序：<select onchange="SORTK=this.value;SORTD=1;const y=window.scrollY;baseRaw=null;navBack=false;route();window.scrollTo(0,y)">${SORTS.filter(([k])=>k!=="tr"||D.market!=="US").concat(extra||[]).map(([k,t])=>`<option value="${k}"${k===SORTK?" selected":""}>${t}</option>`).join("")}</select><button class="btn sortdir" title="切換排列方向" onclick="SORTD=-SORTD;const y=window.scrollY;baseRaw=null;navBack=false;route();window.scrollTo(0,y)">⇅ ${SORTK==="grp"?(SORTD>0?"由前到後":"由後到前"):(SORTD>0?"由大到小":"由小到大")}</button></div>`}
 /* 11/18 使用者：本益比／股價淨值比／殖利率（官方收盤後資料，固定收盤值；PE 虧損顯示「虧損」，超過 100 倍標「獲利低基期」） */
 function peTxt(s){return s.pe!=null?s.pe.toFixed(1)+(s.pe>100?'<small class="mute"> 獲利低基期</small>':""):s.pl?"虧損":"—"}
 function strCells(s){return `<td class="cc" style="color:${chgColor(s.w5)}">${s.w5!=null?(s.w5>0?"+":"")+s.w5.toFixed(1)+"%":"—"}</td><td class="cc">${s.vr!=null?s.vr.toFixed(1)+"倍":"—"}</td><td class="cc">${s.vd!=null?s.vd.toFixed(1)+"倍":"—"}</td>`}
