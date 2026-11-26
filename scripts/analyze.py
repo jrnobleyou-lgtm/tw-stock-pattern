@@ -936,7 +936,7 @@ def main():
                   open(os.path.join(OUT, "recmp.json"), "w", encoding="utf-8"), ensure_ascii=False)
     with open(os.path.join(OUT, "data.js"), "w", encoding="utf-8") as f:
         f.write("window.DATA=" + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";")
-    print("asof", asof, "stocks", len(stocks), "missing", len(missing), missing[:20])
+    print("asof", asof, "stocks", len(stocks), "missing", len(missing), ([] if us else missing[:20]))
     print("total", total)
     if not full:
         for g in glist:

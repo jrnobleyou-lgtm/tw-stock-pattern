@@ -175,7 +175,7 @@ button{font:inherit;padding:9px;border-radius:8px;border:0;background:#f0d34a;co
 table{border-collapse:collapse;font-size:13px}td{padding:3px 8px 3px 0}
 .box.w{width:min(96vw,960px);margin:16px 0}table.st{width:100%;font-size:14px}table.st td,table.st th{border:1px solid #3a3450;padding:8px 10px;vertical-align:top}table.st td.k{white-space:nowrap;background:rgba(255,255,255,.05);color:#b9b2cc;width:1%}
 table.st th{background:rgba(255,255,255,.08);color:#d8d2ea;font-weight:600;white-space:nowrap;text-align:center}table.st td.n{text-align:center;white-space:nowrap}.xs{overflow-x:auto}
-button.ghost{background:rgba(255,255,255,.08);color:#ece8f5;border:1px solid #3a3450;text-align:left;padding:10px 14px}</style></head><body><div class="box${wide ? " w" : ""}">${body}</div></body></html>`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+button.ghost{background:rgba(255,255,255,.08);color:#ece8f5;border:1px solid #3a3450;text-align:left;padding:10px 14px}</style></head><body><div class="box${wide ? " w" : ""}">${body}</div></body></html>`, { headers: { "x-frame-options": "DENY", "content-security-policy": "frame-ancestors 'none'", "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 const loginForm = (err = "", next = "/admin/") => page("管理者專區", `<h1>管理者專區</h1><div class="m">請輸入密碼</div>
 <form method="post" action="/admin/login" style="display:flex;flex-direction:column;gap:10px"><input type="hidden" name="next" value="${next.replace(/"/g, "")}"><input type="password" name="pw" id="pw" autocomplete="current-password" autofocus required><button>登入</button></form>
 ${err ? `<div class="e">${err}</div>` : ""}<a href="/" class="m">← 回台股</a>`);
