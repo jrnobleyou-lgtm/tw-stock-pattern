@@ -418,7 +418,7 @@ class Gone(Exception):                    # Google 回報這個型號不存在�
 
 DEFAULT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash")      # 抓不到型號清單時的預設；版本號低於這兩個的不用（避免清單出錯時退回舊一代）
 MODEL_RE = re.compile(r"^models/gemini-(\d+(?:\.\d+)?)-flash(-lite)?$")   # 只收「正式版」：排除 preview／exp／-001／latest／tts／image／live／pro／embedding／gemma
-BLOCKED_MODELS = {"gemini-3.8-flash", "gemini-3.5-flash"}           # 11/20 暫停使用的型號（要恢復就從這裡拿掉）
+BLOCKED_MODELS = {"gemini-3.8-flash"}           # 11/20 暫停使用的型號（要恢復就從這裡拿掉）；11/26 使用者：3.5-flash 恢復當 flash-lite 忙碌時的備援
 GONE, MINFO = [], {}
 API = {}                                                            # 本輪各型號的工作狀況：呼叫次數、成功、忙碌 503、額度 429、格式錯、不存在、耗時秒數（記到 daily.json 的 api，長期追蹤）
 
@@ -557,10 +557,14 @@ def judge(batch, prov):
     """回傳 (結果, 用哪個 AI)。額度用完換下一個 AI；回傳格式壞掉丟 BadBatch（呼叫端拆小再送），不換 AI。"""
     body = PROMPT + "".join(f"\n=== {a['id']}（{a['src']}）\n標題：{a['title']}\n內文：{a['text'][:TEXT_MAX]}\n" for a in batch)
     saw429 = False
-    while prov:
-        name, url, key, model = prov[0]
-        bad = 0
-        for tryno in range(4):
+    plan = list(prov) + ([prov[0]] if len(prov) > 1 else [])    # 11/26 使用者：flash-lite 忙碌時先換 flash，flash 也叫不到就換回 flash-lite（只是忙碌不會把型號整天排除）
+    first = True
+    while plan:
+        cur = plan.pop(0)
+        if cur not in prov: continue
+        name, url, key, model = cur
+        bad = 0; dead = False
+        for tryno in range(4 if first else 2):
             try:
                 ev(model, "calls"); t0 = time.time()
                 res = call(url, key, model, body)
@@ -576,11 +580,13 @@ def judge(batch, prov):
                     time.sleep(WAIT_429)               # 多半是每分鐘上限，等一下再試
                     continue
                 print(f"{model} 額度用完：{e}", file=sys.stderr)
+                dead = True
                 break
             except Gone as e:                           # 型號已下架：直接換下一個並記錄
                 ev(model, "gone")
                 GONE.append(model)
                 print(f"{e}", file=sys.stderr)
+                dead = True
                 break
             except Busy as e:                           # AI 伺服器暫時忙：等一下再試
                 ev(model, "busy")
@@ -593,11 +599,13 @@ def judge(batch, prov):
                 ev(model, "bad")
                 print(f"{model} 回傳有問題：{e}", file=sys.stderr)
                 if "不是預期格式" in str(e) and bad >= 2:
+                    dead = True
                     break                               # 這個 AI 連線本身有問題：換下一個
                 if bad >= 2:
                     raise BadBatch(str(e))
                 time.sleep(5)
-        prov.pop(0)                                    # 這個模型今天不能用了，換下一個
+        first = False
+        if dead and cur in prov: prov.remove(cur)       # 額度用完／已下架／連線格式有問題才排除；只是忙碌（503）不排除，下一批照樣先試 flash-lite
     if GONE:
         MINFO["fatal"] = True                          # 清單裡的型號全被 Google 回報不存在：要寄信
     q = Quota("所有 AI 都不能用")
