@@ -35,3 +35,5 @@
 - 「只重算畫線股」：`recompare.yml`（`ONLY_DRAWN=1 LIVE_DIR=live`）算畫線股＋線上資料還帶畫線結果的股票（移除畫線也會補回系統通道），`merge_partial.py` 補進 deploy 的 data.js／s/；族群統計不動。結果檔 `recmp.json`（不進版控）給設定頁顯示，按鈕時間記 KV `recmp/log`。
 - 畫線新增／修改／刪除（`drawRoute` PUT）會自動送「只重算畫線股」（`autoRecmp`，3 分鐘內連改合併，Worker 排程每 10 分補送 `recmp/dirty/*`）；也可手動按。美股同樣有：`us_recompare.yml`（`US_NO_FETCH=1`、`us_sync.py pull-live／push-partial`，只寫 3 筆 KV）。
 
+
+- 11/26 即時報價（worker `misQuote`）：證交所回空資料時 3 秒後換新連線憑證重試；`^TWII`／`^TWOII` 失敗時沿用最近一次最多 10 分鐘（`stale:true`）。Yahoo 沒有 `^TWOII`，櫃買指數無備援。`/api/mis` 的 `EX` 正規式收大小寫（ETF 代號結尾英文字母要大寫）。ETF 盤中：`etf.py live()`→`data/etf_live.json`（不進版控）→`build()` 接成今天的暫時日K，`etf.json` 有 `live{date,hms}`，前端標「盤中 hh:mm」。
