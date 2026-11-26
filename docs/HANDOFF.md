@@ -25,7 +25,8 @@
 - 不能用：`gh run cancel`（被擋，等結束或請使用者按）、`git push -f`（被擋）。
 
 ## 2. 排程
-- 觸發主力＝Cloudflare Worker cron `*/10`（`jobsAt()` 判斷，用 secret `GH_TOKEN`［永不到期］呼叫 workflow_dispatch）；GitHub cron 留作備援。`cron/last` 記最後觸發（新聞不寫）；新聞觸發失敗記 `cron/newsfail`。
+- 觸發主力＝Cloudflare Worker cron `*/10`（`jobsAt()`，secret `GH_TOKEN` 呼叫 workflow_dispatch）；`cron/last` 記最後觸發、新聞失敗記 `cron/newsfail`。11/26 起 `intraday.yml`、`us.yml` 的 GitHub 自己排程已移除（實測晚 7～9 小時才到），`update.yml` 的仍在（沒新資料自動略過）。
+- 觸發失敗（非新聞）10 分鐘後補一次（`cron/retry`，最多 3 次）；盤中 deploy 15 分鐘沒更新，看門狗取消卡住的循環並重啟（`intraday/stale`，最多 3 次；今天已有成功結束的循環＝休市不重啟）。
 | workflow／任務 | 台灣時間 | 內容 |
 |---|---|---|
 | `update.yml` | 上櫃 15:10–17:40、上市隔天 06:00–07:30 每 30 分；push main 也跑 | `daily_update.py`→`build_prices.py`→`analyze.py all`→ETF→市場情緒→固定檢查（失敗不發布）→推 deploy |
@@ -39,7 +40,7 @@
 - **交易日 08:50–13:50 不推 main**（盤中循環會用 main 的檔案）；週末、休市日可推。
 
 ## 固定檢查（上線前）
-- `python3 -m unittest discover -s scripts/tests`（目前 68 項）。
+- `python3 -m unittest discover -s scripts/tests`（目前 104 項）。盤中循環程式有更新時會先跑一次，沒過沿用上一版；發布前 `scripts/check_output.py`（股票數 ≥ 線上 95%、日期不比線上舊）不過就不發布。
 - 上線前：`python3 scripts/analyze.py all` 後 `NODE_PATH=$(npm root -g) node scripts/ui_check.js`（所有篩選鈕、族群、ETF、K 線＋消息分頁、美股模式；跑約 5 分鐘，放背景；`UI_LIVE=<網址>` 讀線上個股檔），pageerror 要 0。
 - 截圖用 Playwright（`NODE_PATH=$(npm root -g) node`）；動到標題列／導覽列要量間距（見 CLAUDE.md）。
 
@@ -64,9 +65,9 @@
 - 已上線並驗收的近況（11/21～11/26：畫線比對、5 年版、自選💖、大量K棒、趨勢排名、ETF 盤中、櫃買指數修正等）細節在各主題檔，流水帳在 `archive_handoff_b.md`。
 ### 新對話先做（使用者 11/26 同意）
 1. **11/27 09:30 後檢查**：ETF 專區標題顯示「盤中」、00631L／00981A 這類結尾英文字母的 ETF 價格有動、頁首櫃買指數有盤中。
+1a. **11/27 收盤後**：①確認今天盤中循環有帶身分憑證且正常（看 Actions 紀錄「intraday」沒有 401），再把 `site/worker.js` 的 `MIS_AUTH` 改 `true`（/api/mis 只給本專案 main 的工作流程用）；②確認 `/api/quote?s=00981A.TW` 的 `delay` 是 0；③查 `update.yml`（Worker 觸發、沒新資料）是否真的略過重建。（待使用者：把 Worker 的 `GH_TOKEN` 換成只限本專案、Actions 寫入＋Contents 讀取的細部金鑰，我給步驟。）
 2. **趨勢排名美股版：11/26 已推 main（8a02d48），待使用者手動跑 `us.yml` 後開美股頁確認有色塊、排序「趨勢排名」、篩選「趨勢排名前20%」；我沒有美股資料無法自己驗證。**
 3. **B 實驗重做：11/26 已跑完，發動、走空都不及格**（`scripts/research/wkcs_b2.py`，結果在 `docs/archive/archive_research_wkbt.md`），不用再做。
-4. **交接檔濃縮**：frontend.md 超過 5KB（我與 Opus 各濃縮一份比對）。之後到期 12/9。
 ### 等使用者回覆或確認（只講一次）
 - 美股頁要等 `us.yml` 跑完才帶新版（我沒有美股密碼）：請使用者確認 💖、搜尋框、新頁首、10 年週月K、指數頁首、盤後 6 卡。
 - 家裡電腦 A＋最大時搜尋框是否還蓋到標題；設定頁（比對紀錄、靛藍回上一頁鈕）使用者還沒開過；美股「只重算畫線股」等使用者畫美股線才能驗證。

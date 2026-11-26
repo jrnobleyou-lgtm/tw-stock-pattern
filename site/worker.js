@@ -446,7 +446,7 @@ async function dispatchRecmp(env, m, scope, auto) {      // 叫 GitHub 開工；
   const wf = m === "US" ? (scope === "draw" ? "us_recompare.yml" : "us.yml") : scope === "draw" ? "recompare.yml" : "update.yml";
   const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${wf}/dispatches`, { method: "POST",
     headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-recompare", "content-type": "application/json" },
-    body: JSON.stringify({ ref: "main" }) });
+    body: JSON.stringify(wf === "update.yml" ? { ref: "main", inputs: { force: "true" } } : { ref: "main" }) });   // 11/26：全市場比對要整套重建，不論有沒有新資料
   if (r.status !== 204) return { error: `啟動失敗（GitHub 回應 ${r.status}）`, status: 502 };
   await env.US.put(key, JSON.stringify({ at: Date.now() }));
   try { const lg = (await env.US.get("recmp/log", "json")) || []; lg.unshift({ at: Date.now(), m, sc: scope, auto: !!auto }); await env.US.put("recmp/log", JSON.stringify(lg.slice(0, 30))); } catch (e) {}   // 11/21：設定頁「全市場比對紀錄」
@@ -576,10 +576,17 @@ async function deployWatchdog(env) {
 async function ghApi(env, path, init = {}) {
   return fetch(`https://api.github.com/repos/${REPO}${path}`, { ...init, headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-cron", "content-type": "application/json" } });
 }
-async function restartIntraday(env) {            // 取消卡住的盤中循環，重新觸發一次（盤中循環同時只會有一個）
+async function restartIntraday(env) {            // 盤中循環卡住或沒起來：取消卡住的、重新觸發（盤中循環同時只會有一個）
   if (!env.GH_TOKEN) return false;
-  const l = await ghApi(env, "/actions/workflows/intraday.yml/runs?status=in_progress&per_page=5");
-  if (l.ok) for (const r of (await l.json()).workflow_runs || []) await ghApi(env, `/actions/runs/${r.id}/cancel`, { method: "POST" });
+  const l = await ghApi(env, "/actions/workflows/intraday.yml/runs?per_page=5");
+  if (!l.ok) return false;
+  const runs = (await l.json()).workflow_runs || [];
+  const running = runs.filter(r => r.status !== "completed");
+  if (!running.length) {                         // 沒有在跑：今天已經有一次「成功結束」的（休市日循環會自己結束）就不重啟
+    const todayTW = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+    if (runs.some(r => r.conclusion === "success" && new Date(Date.parse(r.created_at) + 8 * 3600e3).toISOString().slice(0, 10) === todayTW)) return false;
+  }
+  for (const r of running) await ghApi(env, `/actions/runs/${r.id}/cancel`, { method: "POST" });
   const d = await ghApi(env, "/actions/workflows/intraday.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
   return d.status === 204;
 }
@@ -587,10 +594,10 @@ async function restartIntraday(env) {            // 取消卡住的盤中循環�
 async function runSchedule(env, when) {
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
   try { await recmpDirtySweep(env); } catch (e) { console.log("recmp", e); }
-  const t = new Date(Math.round(when / 600000) * 600000), jobs = jobsAt(t);
+  const t = new Date(Math.round(when / 600000) * 600000), jobs = jobsAt(t); let retryN = 0;
   if (env.US && env.GH_TOKEN) {                       // 11/26 Opus 架構檢查：上一輪觸發失敗的（非新聞）這輪補觸發一次；40 分鐘內才補、補過就刪
     const rt = await env.US.get("cron/retry", "json");
-    if (rt) { await env.US.delete("cron/retry"); if (Date.parse(rt.at) > when - 40 * 60000) for (const w of rt.wfs || []) if (!jobs.includes(w)) jobs.push(w); }
+    if (rt) { await env.US.delete("cron/retry"); if (Date.parse(rt.at) > when - 40 * 60000) { retryN = (rt.n || 0) + 1; for (const w of rt.wfs || []) if (!jobs.includes(w)) jobs.push(w); } }
   }
   if (!jobs.length || !env.GH_TOKEN) return;
   const failed = [];
@@ -607,7 +614,7 @@ async function runSchedule(env, when) {
       else if (prev) await env.US.delete("cron/newsfail");
     }
   }
-  if (env.US && failed.length) await env.US.put("cron/retry", JSON.stringify({ wfs: failed, at: new Date(when).toISOString() }));
+  if (env.US && failed.length && retryN < 3) await env.US.put("cron/retry", JSON.stringify({ wfs: failed, at: new Date(when).toISOString(), n: retryN }));   // 補觸發最多 3 次（金鑰失效時不要無限重試）
   if (env.US && jobs.some(j => j !== "news.yml")) await env.US.put("cron/last", JSON.stringify({ at: new Date(when).toISOString(), res }));   // 新聞每 30 分觸發，不蓋掉收盤更新的紀錄
 }
 
