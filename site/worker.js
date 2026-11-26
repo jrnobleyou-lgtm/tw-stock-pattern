@@ -85,7 +85,7 @@ async function misQuote(sym) {
   });
   if (!r.ok) { misCookie = ""; misErr = "http " + r.status; return null; }
   const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { misCookie = ""; misErr = "notjson " + txt.slice(0, 60).replace(/\s+/g, " "); return null; }
-  const pm = parseMis(j); if (!pm) misErr = "empty"; return pm;
+  const pm = parseMis(j); if (!pm) { misErr = "empty"; if (Date.now() - misCookieAt > 3000) misCookie = ""; } return pm;   // 11/26 空資料多半是連線憑證失效：換新憑證再試（原本要等 10 分鐘才換，櫃買指數因此會停在昨天收盤）；3 秒內剛換過就不再換，避免狂打證交所
 }
 
 // 批次：給排程程式一次取多檔（上限 100 檔），回傳證交所原始欄位
@@ -698,7 +698,7 @@ export default {
     let q = null;
     for (let k = 0; k < (isUS ? 0 : 3) && !q; k++) { if (k) await new Promise(r => setTimeout(r, 300)); try { q = await misQuote(sym); } catch (e) { misCookie = ""; misErr = "exc " + String(e).slice(0, 80); } }
     if (q) lastGood[sym] = { q, at: Date.now() };
-    else if (lastGood[sym] && Date.now() - lastGood[sym].at < 90000) q = { ...lastGood[sym].q, stale: true };   // 失敗就換新的連線 cookie 再試一次
+    else if (lastGood[sym] && Date.now() - lastGood[sym].at < (/^\^TW/.test(sym) ? 600000 : 90000)) q = { ...lastGood[sym].q, stale: true };   // 指數沒有 Yahoo 備援（櫃買指數 Yahoo 查不到），證交所暫時失敗時沿用最近一次最多 10 分鐘   // 失敗就換新的連線 cookie 再試一次
     try { if (q) return new Response(JSON.stringify(q), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); } catch (e) { /* 改用 Yahoo */ }
     try {
       const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 20, cacheEverything: true } });
