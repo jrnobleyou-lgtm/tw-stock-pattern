@@ -44,13 +44,14 @@ function splitExt(j) {
 
 // ── 證交所即時行情（mis.twse.com.tw，幾秒延遲）：個股、加權、櫃買指數都有；失敗才退回 Yahoo（約延遲 20 分）
 const MIS_URL = "https://mis.twse.com.tw/stock/";
+const MIS_AUTH = false;   // 11/26：先讓 intraday.py／etf.py 帶憑證上線，確認盤中循環正常後改 true（交接檔待辦）
 let misCookie = "", misCookieAt = 0, misErr = "";
 const lastGood = {};   // 每個代號最近一次成功的證交所資料（失敗時暫用，最多 90 秒）
 function misChannel(sym) {
   if (sym === "^TWII") return "tse_t00.tw";
   if (sym === "^TWOII") return "otc_o00.tw";
   const m = sym.match(/^(\d{4,6}[A-Z]?)\.(TW|TWO)$/);
-  return m ? (m[2] === "TW" ? "tse_" : "otc_") + m[1].toLowerCase() + ".tw" : null;
+  return m ? (m[2] === "TW" ? "tse_" : "otc_") + m[1] + ".tw" : null;
 }
 const num = x => { const v = parseFloat(x); return isFinite(v) ? v : null; };
 function parseMis(j) {
@@ -544,7 +545,15 @@ async function deployWatchdog(env) {
   if (env.US && head) {
     const tw = new Date(Date.now() + 8 * 3600e3), hm = tw.getUTCHours() * 60 + tw.getUTCMinutes(), wd = tw.getUTCDay();
     const prevS = await env.US.get("intraday/stale");
-    if (wd >= 1 && wd <= 5 && hm >= 560 && hm <= 820 && Date.now() - head > 15 * 60000) { if (!prevS) await env.US.put("intraday/stale", JSON.stringify({ since: new Date().toISOString(), last: new Date(head).toISOString() })); }
+    if (wd >= 1 && wd <= 5 && hm >= 560 && hm <= 820 && Date.now() - head > 15 * 60000) {
+      // 11/26 Opus 架構檢查：盤中停了以前只跳紅色提醒不會重啟；現在第一次發現、之後每 30 分鐘各重啟一次（先取消卡住的那個，再重新觸發）
+      const st = prevS ? JSON.parse(prevS) : null;
+      if (!st || ((st.n || 0) < 3 && Date.now() - Date.parse(st.restartAt || st.since) > 30 * 60000)) {      // 最多 3 次（休市日循環會自己結束，不要一直重啟）
+        let ok = false;
+        try { ok = await restartIntraday(env); } catch (e) { console.log("restartIntraday", e); }
+        await env.US.put("intraday/stale", JSON.stringify({ since: st ? st.since : new Date().toISOString(), last: new Date(head).toISOString(), restartAt: new Date().toISOString(), restartOk: ok, n: (st && st.n || 0) + 1 }));
+      }
+    }
     else if (prevS) await env.US.delete("intraday/stale");
   }
   // 權限自我檢查：各步驟結果有變才寫 KV（deploy/check），省寫入額度
@@ -564,23 +573,41 @@ async function deployWatchdog(env) {
   if (env.US) await env.US.put("deploy/last", JSON.stringify({ at: new Date().toISOString(), ok: !!r.success }));
 }
 
+async function ghApi(env, path, init = {}) {
+  return fetch(`https://api.github.com/repos/${REPO}${path}`, { ...init, headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-cron", "content-type": "application/json" } });
+}
+async function restartIntraday(env) {            // 取消卡住的盤中循環，重新觸發一次（盤中循環同時只會有一個）
+  if (!env.GH_TOKEN) return false;
+  const l = await ghApi(env, "/actions/workflows/intraday.yml/runs?status=in_progress&per_page=5");
+  if (l.ok) for (const r of (await l.json()).workflow_runs || []) await ghApi(env, `/actions/runs/${r.id}/cancel`, { method: "POST" });
+  const d = await ghApi(env, "/actions/workflows/intraday.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) });
+  return d.status === 204;
+}
+
 async function runSchedule(env, when) {
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
   try { await recmpDirtySweep(env); } catch (e) { console.log("recmp", e); }
   const t = new Date(Math.round(when / 600000) * 600000), jobs = jobsAt(t);
+  if (env.US && env.GH_TOKEN) {                       // 11/26 Opus 架構檢查：上一輪觸發失敗的（非新聞）這輪補觸發一次；40 分鐘內才補、補過就刪
+    const rt = await env.US.get("cron/retry", "json");
+    if (rt) { await env.US.delete("cron/retry"); if (Date.parse(rt.at) > when - 40 * 60000) for (const w of rt.wfs || []) if (!jobs.includes(w)) jobs.push(w); }
+  }
   if (!jobs.length || !env.GH_TOKEN) return;
+  const failed = [];
   const res = [];
   for (const wf of jobs) {
     const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${wf}/dispatches`, { method: "POST",
       headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-cron", "content-type": "application/json" },
       body: JSON.stringify({ ref: "main" }) });
     res.push(`${wf} ${r.status}`);
+    if (r.status !== 204 && wf !== "news.yml") failed.push(wf);
     if (wf === "news.yml" && env.US) {                                  // 11/17 Fable：新聞觸發失敗（金鑰到期等）要讓設定頁標紅；平時只讀不寫，省 KV 額度
       const prev = await env.US.get("cron/newsfail");
       if (r.status !== 204) await env.US.put("cron/newsfail", JSON.stringify({ at: new Date(when).toISOString(), status: r.status }));
       else if (prev) await env.US.delete("cron/newsfail");
     }
   }
+  if (env.US && failed.length) await env.US.put("cron/retry", JSON.stringify({ wfs: failed, at: new Date(when).toISOString() }));
   if (env.US && jobs.some(j => j !== "news.yml")) await env.US.put("cron/last", JSON.stringify({ at: new Date(when).toISOString(), res }));   // 新聞每 30 分觸發，不蓋掉收盤更新的紀錄
 }
 
@@ -654,6 +681,10 @@ export default {
       }
     }
     if (u.pathname === "/api/mis") {
+      if (MIS_AUTH) {                                                    // 11/26 Opus 架構檢查：不讓外人拿來當證交所代理；只有本專案 main 的工作流程（帶 GitHub 身分憑證）能用
+        const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+        if (!tok || !(await githubOidcOk(tok))) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      }
       const arr = await misBatch(u.searchParams.get("ex_ch") || "");
       return new Response(JSON.stringify(arr ? { msgArray: arr } : { error: "unavailable" }), { status: arr ? 200 : 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
@@ -697,13 +728,16 @@ export default {
     const sym = u.searchParams.get("s") || "";
     if (!SYM.test(sym)) return new Response(JSON.stringify({ error: "bad symbol" }), { status: 400, headers: { "content-type": "application/json" } });
     const isUS = !/\.(TW|TWO)$|^\^TWII$|^\^TWOII$/.test(sym);
+    const qKey = new Request(u.origin + "/__q/" + encodeURIComponent(sym) + "/" + (u.searchParams.get("ext") === "1" ? "x" : "n"));   // 11/26 Opus 架構檢查：同一檔 3 秒內共用結果，不讓每個請求都打證交所
+    try { const hit = await caches.default.match(qKey); if (hit) return hit; } catch (e) { /* 沒快取就照常 */ }
+    const respond = (body, status, cc) => { const r = new Response(body, { status, headers: { "content-type": "application/json", "cache-control": cc } }); if (status === 200) { try { ctx.waitUntil(caches.default.put(qKey, r.clone())); } catch (e) { /* 略過 */ } } return r; };
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(isUS ? sym.replace(/\./g, "-") : sym)}?interval=1m&range=1d&includePrePost=${isUS && u.searchParams.get("ext") === "1" ? "true" : "false"}`;
     let out = { error: "unavailable" }, status = 502;
     let q = null;
     for (let k = 0; k < (isUS ? 0 : 3) && !q; k++) { if (k) await new Promise(r => setTimeout(r, 300)); try { q = await misQuote(sym); } catch (e) { misCookie = ""; misErr = "exc " + String(e).slice(0, 80); } }
     if (q) lastGood[sym] = { q, at: Date.now() };
     else if (lastGood[sym] && Date.now() - lastGood[sym].at < (/^\^TW/.test(sym) ? 600000 : 90000)) q = { ...lastGood[sym].q, stale: true };   // 指數沒有 Yahoo 備援（櫃買指數 Yahoo 查不到），證交所暫時失敗時沿用最近一次最多 10 分鐘   // 失敗就換新的連線 cookie 再試一次
-    try { if (q) return new Response(JSON.stringify(q), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); } catch (e) { /* 改用 Yahoo */ }
+    try { if (q) return respond(JSON.stringify(q), 200, "public, max-age=3"); } catch (e) { /* 改用 Yahoo */ }
     try {
       const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 20, cacheEverything: true } });
       if (r.ok) { const jj = await r.json(); const ex = isUS && u.searchParams.get("ext") === "1" ? splitExt(jj) : null; const p = parseChart(jj); if (p && ex) p.ext = ex; if (!p && ex) { out = { ext: ex, noReg: 1 }; status = 200; } else if (p) { out = { ...p, delay: isUS ? 0 : 20, dbg: { colo: (req.cf && req.cf.colo) || "", misErr } }; status = 200; } }

@@ -8,7 +8,7 @@
 
 ## AI 與節流
 - 只用 Gemini 免費（secret `GEMINI_API_KEY`），不花錢；`pick_models()` 自動挑最新正式 flash-lite→flash，新型號先 `self_check()`；全掛寫 `news_fatal.flag`。
-- 11/20 使用者決定：暫停 gemini-3.8-flash（太慢）與 gemini-3.5-flash（常忙碌），只留 flash-lite（`BLOCKED_MODELS`，要恢復就拿掉）。
+- 11/20 暫停 gemini-3.8-flash（太慢，`BLOCKED_MODELS`）。11/26 使用者同意 gemini-3.5-flash 當備援：`judge()` 順序 flash-lite（4 次）→ flash（2 次）→ 再回 flash-lite（2 次）；只是忙碌（503）不排除型號，額度／下架／格式壞才排除。測試 `test_news_fallback.py`。
 - kind 盤面不收；同篇轉載比對標題前 18 字。每批 ≤10 篇、批間 7 秒；Quota 429 暫停 1 小時、503 只暫停 10 分鐘（待確認：舊寫法「429 等 50 秒」是否仍在）。
 - 優先判關注清單＋成交值前 100（`priority_codes()`）；單輪 16 分鐘收工；補抓 `backfill=yes`（`NEWS_BACKFILL`）。
 - Worker `jobsAt()` 排程（見主檔）含台灣 01:00、03:30 兩輪夜間新聞。

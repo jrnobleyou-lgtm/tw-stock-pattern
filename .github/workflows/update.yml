@@ -4,6 +4,10 @@ on:
     - cron: '10,40 7-9 * * 1-5'     # 上櫃：台灣時間 週一～週五 15:10 / 15:40 / 16:10 / 16:40 / 17:10 / 17:40
     - cron: '*/30 22-23 * * 1-5'    # 上市：台灣時間 週二～週六 06:00 / 06:30 / 07:00 / 07:30（抓前一個交易日）
   workflow_dispatch:
+    inputs:
+      force:
+        description: '沒有新資料也整套重建並發布（手動補建置、全市場比對用；Worker 排程觸發不帶，沒新資料就略過）'
+        default: 'false'
   push:
     branches: [main]
     paths: ['site/index.html', 'scripts/fetch_turnover.py', 'scripts/fetch_tx.py', 'data/index_*.json', 'site/worker.js', 'site/wrangler.jsonc', 'site/.assetsignore', 'site/*.png', 'site/*.jpg', 'scripts/**', 'data/groups_tw_all.csv', 'data/hist_etf/**', 'data/rev/**', 'data/eps_*.json', 'data/margin_*.json', 'data/fin_meta.json', '.github/workflows/update.yml']
@@ -11,6 +15,8 @@ env:
   SITE_URL: https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev
 permissions:
   contents: write
+  id-token: write                 # 11/26：呼叫 /api/mis 時帶 GitHub 身分憑證
+  actions: read                   # 11/26：發布前查盤中循環有沒有在跑
 concurrency:
   group: update
   cancel-in-progress: false
@@ -28,7 +34,7 @@ jobs:
       - name: 有沒有新資料
         id: chg
         run: |
-          if [ -n "$(git status --porcelain data)" ] || [ "${{ github.event_name }}" != "schedule" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$(git status --porcelain data)" ] || [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.force }}" = "true" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
       - name: 盤中／官方資料還沒到的暫時價（不進版控；休市或沒資料時自動略過）
         if: steps.chg.outputs.changed == 'true'
         continue-on-error: true
@@ -69,8 +75,19 @@ jobs:
           git add data/hist data/adjust.csv data/pending_ex.csv data/index_TWII.json data/index_OTC.json data/index_TX.json data/index_TX_day.json data/index_TX_night.json
           git add data/hist_etf data/etf_class.csv data/rev $(ls data/funds.json data/sentiment.json 2>/dev/null) $(ls data/eps_cum.json data/eps_fm.json data/margin_cum.json data/margin_fm.json data/fin_meta.json 2>/dev/null)
           git diff --cached --quiet || (git commit -m "data $(date -u +%F)" && (git push || (git pull --rebase -q origin main && git push)))
-      - name: 發布到 deploy 分支（Cloudflare Pages 會自動從這個分支發布）
+      - name: 發布前檢查產出的資料（股票數、日期不能比線上差；失敗就不發布）
         if: steps.chg.outputs.changed == 'true'
+        run: python3 scripts/check_output.py
+      - name: 盤中循環有在跑嗎（有就不推 deploy，交給盤中循環下一輪）
+        id: live
+        if: steps.chg.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(gh run list --workflow intraday.yml --status in_progress --json databaseId -q length 2>/dev/null || echo 0)
+          if [ "${n:-0}" -gt 0 ] && [ "${{ inputs.force }}" != "true" ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; echo "盤中循環正在跑，這次不推 deploy"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+      - name: 發布到 deploy 分支（Cloudflare Pages 會自動從這個分支發布）
+        if: steps.chg.outputs.changed == 'true' && steps.live.outputs.skip != 'true'
         run: |
           rm -rf /tmp/pub && mkdir /tmp/pub && cp -r site/. /tmp/pub/
           rm -f /tmp/pub/preview.html /tmp/pub/index_v1.html

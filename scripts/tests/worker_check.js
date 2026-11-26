@@ -14,7 +14,7 @@ let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; },
     assert.strictEqual(F.misChannel("^TWOII"), "otc_o00.tw");
     assert.strictEqual(F.misChannel("2330.TW"), "tse_2330.tw");
     assert.strictEqual(F.misChannel("6488.TWO"), "otc_6488.tw");
-    assert.strictEqual(F.misChannel("00981A.TW"), "tse_00981a.tw");
+    assert.strictEqual(F.misChannel("00981A.TW"), "tse_00981A.tw");
     assert.strictEqual(F.misChannel("AAPL"), null);
   });
   await t("台指期挑近月", () => {

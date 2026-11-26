@@ -5,6 +5,7 @@ env:
   SITE_URL: https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: update
   cancel-in-progress: false
@@ -25,9 +26,13 @@ jobs:
         run: |
           python3 scripts/build_prices.py
           ONLY_DRAWN=1 LIVE_DIR=live python3 scripts/analyze.py all
-      - name: 補進線上資料並發布
+      - name: 補進線上資料並發布（盤中循環在跑時只重算，不推 deploy，下一輪循環會處理）
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/merge_partial.py live
+          n=$(gh run list --workflow intraday.yml --status in_progress --json databaseId -q length 2>/dev/null || echo 0)
+          if [ "${n:-0}" -gt 0 ]; then echo "盤中循環正在跑，這次不推 deploy"; exit 0; fi
           cd live
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"

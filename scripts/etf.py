@@ -7,6 +7,7 @@
   etf.py build      產生 site/etf.json（清單）與 site/s/<代號>.json（K 線）
 """
 import csv, glob, io, json, os, re, sys, time, urllib.request, urllib.error, datetime, collections
+from oidc import auth_headers
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIST = os.path.join(ROOT, "data", "hist_etf")
@@ -266,7 +267,7 @@ def live():
     for i in range(0, len(chs), 80):
         for t in range(3):
             try:
-                req = urllib.request.Request(site + "/api/mis?ex_ch=" + "%7C".join(chs[i:i + 80]), headers={"User-Agent": "Mozilla/5.0"})
+                req = urllib.request.Request(site + "/api/mis?ex_ch=" + "%7C".join(chs[i:i + 80]), headers={"User-Agent": "Mozilla/5.0", **auth_headers()})
                 arr = json.loads(urllib.request.urlopen(req, timeout=60).read().decode("utf-8")).get("msgArray") or []
                 break
             except Exception as e:

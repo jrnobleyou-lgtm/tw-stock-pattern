@@ -24,11 +24,13 @@ ap = os.path.join(ROOT, "data", "adjust.csv")
 if os.path.exists(ap):
     adj_have = {(r["code"], r["exdate"]) for r in csv.DictReader(open(ap, encoding="utf-8"))}
 
+from oidc import auth_headers
+
 def fetch(chunk, tries=4):
     url = SITE + "/api/mis?ex_ch=" + "%7C".join(chunk)
     for i in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", **auth_headers()})
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.loads(r.read().decode("utf-8")).get("msgArray") or []
         except Exception as e:

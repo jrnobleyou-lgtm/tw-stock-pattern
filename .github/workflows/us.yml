@@ -1,7 +1,6 @@
 name: us
 on:
-  schedule:
-    - cron: '10 0 * * 2-6'       # 美股收盤後：台灣時間 週二～週六 08:10（Cloudflare KV 每日寫入額度在台灣 08:00 重置）
+  # 11/26 Opus 架構檢查：GitHub 自己的排程實測晚 7～9 小時才到，造成每天跑兩次；改由 Worker 排程（台灣 週二～週六 08:10，Cloudflare KV 每日寫入額度 08:00 重置）觸發，失敗會補觸發
   workflow_dispatch:
     inputs:
       trial:
@@ -25,6 +24,8 @@ jobs:
           python-version: '3.12'
       - name: 下載美股歷史資料與族群（Cloudflare 私人空間）
         run: python3 scripts/us_sync.py pull
+      - name: 固定檢查（失敗就不分析、不上傳）
+        run: python3 -m unittest discover -s scripts/tests
       - name: 試抓長歷史（只量大小，不上線）
         if: ${{ inputs.trial == '10y' }}
         run: |
