@@ -57,6 +57,8 @@ tr.fvhit td{animation:fvhit 1.6s ease-out}@keyframes fvhit{0%,60%{background:rgb
 @media(min-width:901px){.fz{position:relative}#mktrow{position:absolute;right:0;top:100%;margin-top:4px}}   /* 電腦版浮在 A＋下方，不增加頁首高度 */
 
 .fz #n-set,.fz #n-mkt{color:var(--fg);text-decoration:none;padding:3px 12px;border:1px solid var(--line-t);border-radius:8px;font-size:13px;margin-right:6px}
+/* 11/26 使用者選版本 3：美股／台股切換鈕放大（約 86×46）、天藍毛玻璃，電腦與手機都套用；點下去立刻顯示「切換中…」 */
+.fz #n-mkt{padding:10px 24px;font-size:18px;font-weight:800;min-height:46px;box-sizing:border-box;display:inline-flex;align-items:center;color:#fff;border:1px solid #5ec8ff;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.03)),rgba(40,120,200,.35);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 10px rgba(94,200,255,.55),0 2px 6px rgba(0,0,0,.35);border-radius:10px}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(8,4,24,.5),rgba(8,4,24,.5)),url(bg.jpg) center/cover no-repeat,var(--bg)}
 svg text{text-shadow:none}
 /* 11/17 使用者：標題做成框（🏠 圖示＋紫色發光），不在首頁時框內多一個「↩ 回首頁」小標（緊貼標題、左邊不留空白） */
@@ -2606,7 +2608,7 @@ if(D.market==="US"){                 // 美股版：同一套頁面，換標題�
 /* 11/18 使用者：美股也有綜合篩選（本週強勢／今日強勢／三率三升；沒有重訊、月營收、本益比、目標價） */
 if(D.market!=="US"&&/(?:^|;\s*)adm=1/.test(document.cookie)){$("#n-mkt").textContent="美股"}
 /* 11/17 使用者：手機版「美股／台股」鈕移到「設定」左邊（上班模式那一列），電腦版維持在導覽列 */
-{const m=$("#n-mkt"),fz=document.querySelector("header .fz"),row=document.createElement("div"),mq=matchMedia("(max-width:900px)");row.id="mktrow";row.appendChild(m);fz.appendChild(row);const pl=()=>{if(mq.matches)fz.insertBefore(m,row);else row.appendChild(m)};pl();mq.addEventListener&&mq.addEventListener("change",pl)}   /* 11/22 使用者：「美股／台股」鈕電腦版放 A＋下方、手機版放 A＋右邊（不多一行） */
+{const m=$("#n-mkt"),fz=document.querySelector("header .fz"),row=document.createElement("div"),mq=matchMedia("(max-width:900px)");row.id="mktrow";row.appendChild(m);fz.appendChild(row);const pl=()=>{if(mq.matches)fz.insertBefore(m,row);else row.appendChild(m)};pl();mq.addEventListener&&mq.addEventListener("change",pl);{let lab=null;m.addEventListener("click",()=>{lab=m.textContent;m.textContent="切換中…"});addEventListener("pageshow",()=>{if(lab){m.textContent=lab;lab=null}})}}   /* 11/22 使用者：「美股／台股」鈕電腦版放 A＋下方、手機版放 A＋右邊（不多一行） */
 if(D.market==="US") $("#n-etf").style.display="none";   /* ETF 專區只有台股 */
 if(D.market==="US"||/(?:^|;\s*)adm=1/.test(document.cookie)) $("#n-set").style.display="";
 if(/(?:^|;\s*)adm=1/.test(document.cookie)){   /* 11/21 使用者：全市場型態比對按鈕（管理者）：叫 GitHub 立刻重算一輪，把畫線和系統形態比對 */
