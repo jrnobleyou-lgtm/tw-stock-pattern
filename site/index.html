@@ -165,7 +165,8 @@ footer.wrap{background:rgba(0,0,0,.55);border-radius:8px;padding:9px 12px;margin
 .modal{position:fixed;inset:0;z-index:50;background:rgba(6,3,20,.55);display:flex;align-items:center;justify-content:center;padding:8px}
 .mpanel{width:min(96vw,1840px);height:min(97vh,1040px);background:#000;border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-shadow:none;display:flex;flex-direction:column;overflow:hidden}
 .mhead{flex:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
-.mhead .mtitle{font-size:16px}.mhead .mtags{flex:1 1 260px;min-width:0}   /* 11/23 上班模式視窗較窄時標籤被擠成一直排→放不下就整組換到下一行橫排 */
+.mhead .mtitle{font-size:16px}.mhead .mtags{flex:1 1 260px;min-width:0}
+@media(min-width:901px){.mhead .mtags{flex:0 0 100%;order:3}.mhead .mtabs,.mhead .mrt{margin-left:auto}}   /* 11/26 使用者：電腦版標籤整組換到標題下一行橫排（不再被擠成窄欄）、K線圖／消息靠右；不動視窗大小 */   /* 11/23 上班模式視窗較窄時標籤被擠成一直排→放不下就整組換到下一行橫排 */
 #chart{flex:1;min-height:0}
 .cmod{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:12px}
 .cl{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -1286,7 +1287,7 @@ function startLive(c,sym,isIndex){
       if(last&&q.date<last.d) return;
       if(last&&q.date===last.d&&!open&&!(D.live&&D.live.date===q.date)) return;   // 收盤後，若靜態資料是官方收盤資料就不覆蓋；若是盤中暫時價（D.live）就用最後的即時價更新
       c.setLive({d:q.date,o:q.o,h:q.h,l:q.l,c:q.c,v:isIndex?(US?(q.v||0):(q.amt||0)):US?q.v*q.c:Math.round(q.v/1000),f:1});
-      const t=tag(); if(t){const hm=q.hms||(US?new Date(q.t*1000).toLocaleTimeString("zh-TW",{timeZone:"America/New_York",hour12:false,hour:"2-digit",minute:"2-digit"})+" 美東":new Date((q.t+28800)*1000).toISOString().slice(11,16));t.style.display="";t.textContent=open?("盤中 "+hm+(q.delay>0?"（延遲約20分）":"")):("收盤 "+hm+(US?"":isIndex?"（官方資料稍後更新）":sym.endsWith(".TWO")?"（官方資料今天 15:10 後更新）":"（官方資料明天 06:00 後更新）"))}
+      const t=tag(); if(t){const hm=q.hms||(US?new Date(q.t*1000).toLocaleTimeString("zh-TW",{timeZone:"America/New_York",hour12:false,hour:"2-digit",minute:"2-digit"})+" 美東":new Date((q.t+28800)*1000).toISOString().slice(11,16));t.style.display="";t.textContent=open?("盤中 "+hm+(q.delay>0?"（延遲約20分）":"")):("收盤 "+(US?hm:hm.slice(0,5))+(US?"":isIndex?"・稍後更新":sym.endsWith(".TWO")?"・今天 15:10 更新":"・明天 06:00 更新"))}
     }catch(_){}
     if(chart===c&&isOpen()) liveTimer=setTimeout(run,10000);
   };
