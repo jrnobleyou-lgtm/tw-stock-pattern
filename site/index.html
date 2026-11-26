@@ -520,7 +520,8 @@ function nextWeekday(d){const t=new Date(d+"T00:00:00Z");do{t.setUTCDate(t.getUT
 const ymd=x=>x&&x.length===8?`${x.slice(0,4)}-${x.slice(4,6)}-${x.slice(6)}`:null;
 const hms=x=>x&&x.length>=6?`${x.slice(0,2)}:${x.slice(2,4)}:${x.slice(4,6)}`:"";
 let txLive=null;                  // 最近一次 /api/tx 的結果
-async function fetchTX(){try{const r=await fetch("/api/tx",{cache:"no-store"});if(!r.ok)return null;const j=await r.json();if(j&&(j.day||j.night))txLive=j;return txLive}catch(_){return null}}
+function tfetch(url,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||8000);return fetch(url,{cache:"no-store",signal:c.signal}).finally(()=>clearTimeout(t))}   /* 11/26 頁首指數：要資料最多等 8 秒，卡住就放棄，才不會讓接力式的更新計時器永遠停住 */
+async function fetchTX(){try{const r=await tfetch("/api/tx");if(!r.ok)return null;const j=await r.json();if(j&&(j.day||j.night))txLive=j;return txLive}catch(_){return null}}
 function txBar(j,mode){           // 由即時資料組今天（交易日）的 K 棒；mode：all 全盤（夜盤＋日盤）／day 日盤／night 夜盤
   const d=j.day,n=j.night,ok=q=>q&&q.o>0&&q.h>0&&q.l>0&&q.c>0;
   const dd=ok(d)?ymd(d.date):null, nd=ok(n)?nextWeekday(ymd(n.date)):null;     // 夜盤算在下一個交易日
@@ -587,9 +588,10 @@ function renderIdx(){
 let idxTimer=null;
 async function pollIdx(){
   clearTimeout(idxTimer);
+  try{
   const ix=D.index||{};
   await Promise.all([["TWII","^TWII"],["OTC","^TWOII"]].filter(([k])=>ix[k]).map(async([k,sym])=>{
-    try{const r=await fetch("/api/quote?s="+encodeURIComponent(sym),{cache:"no-store"});if(!r.ok)return;const q=await r.json();
+    try{const r=await tfetch("/api/quote?s="+encodeURIComponent(sym));if(!r.ok)return;const q=await r.json();
       const b=ix[k].bars,l=b[b.length-1]; if(q&&q.date&&q.c>0&&q.date>=l[0]&&(q.date>l[0]||twMarketOpen())) liveIdx[k]=q}catch(_){}
   }));
   if(ix.TX) await fetchTX();
@@ -597,7 +599,8 @@ async function pollIdx(){
   const t=Object.values(liveIdx).map(q=>q.t).filter(Boolean).sort().pop(), q0=liveIdx.TWII||liveIdx.OTC;
   const base=D.live ? liveTxt() : (AM.TWSE&&AM.TPEX&&AM.TWSE!==AM.TPEX) ? `資料日期　上市 ${AM.TWSE.slice(5)}・上櫃 ${AM.TPEX.slice(5)}` : "資料日期 "+D.asof;
   $("#asof").innerHTML=base+(q0?`<span style="color:#f0d34a">　${twMarketOpen()?"盤中":"即時"} ${q0.hms||q0.date.slice(5)}</span>`:"");fitHdr();
-  idxTimer=setTimeout(pollIdx,(twMarketOpen()||txSession())?10000:120000);
+  }catch(_){}
+  idxTimer=setTimeout(pollIdx,(twMarketOpen()||txSession())?10000:120000);   /* 不管上面哪裡出錯，一定排下一次 */
 }
 /* 加權指數今天漲跌幅：盤中用頁首的即時報價（liveIdx），否則用日 K 最後兩根 */
 function twiiChg(){
