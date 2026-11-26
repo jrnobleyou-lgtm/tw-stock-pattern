@@ -1325,7 +1325,9 @@ function openStock(code){
 }
 /* ───────── ETF 專區（11/18 使用者：只做台股；主動／被動區分；不做型態判斷；成分股連結、折溢價、規模之後再說） ───────── */
 const ETF_CATS=["市值型","高股息","主題","海外","債券","台股（一般）","期貨／商品","其他"];
-function etfLoad(){return window.__ETF||(window.__ETF=fetch("etf.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{if(j){j.rows=j.list.map(a=>({etf:1,code:a[0],name:a[1],market:a[2],kind:a[3],cls:a[4],close:a[5],chg:a[6],pc:a[7],vol:a[8],date:a[9],state:"",tags:[],geo:[]}))}return j}))}
+function etfLoad(){if(window.__ETF&&window.__ETFT&&Date.now()-window.__ETFT>120000) window.__ETF=null;   /* 11/26 盤中每 2 分鐘重讀（ETF 專區盤中更新） */
+  return window.__ETF||(window.__ETFT=Date.now(),window.__ETF=fetch("etf.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{if(j){j.rows=j.list.map(a=>({etf:1,code:a[0],name:a[1],market:a[2],kind:a[3],cls:a[4],close:a[5],chg:a[6],pc:a[7],vol:a[8],date:a[9],state:"",tags:[],geo:[]}))}return j}))}
+setInterval(()=>{if(/^#etf/.test(location.hash)&&!document.hidden&&typeof twMarketOpen==="function"&&twMarketOpen()){const y=scrollY;window.__ETF=null;baseRaw=null;route();scrollTo(0,y)}},120000);   /* 11/26 ETF 專區停在畫面上時，盤中每 2 分鐘自己更新 */
 async function etfPage(key){
   $("#app").innerHTML='<div class="mute" style="padding:30px;text-align:center">載入中…</div>';
   const E=await etfLoad(); if(baseRaw!=="etf"&&!(baseRaw||"").startsWith("etf-"))return;
@@ -1339,7 +1341,7 @@ async function etfPage(key){
   const hs=(k,c)=>`#etf-${k}${c?"."+c:""}`;
   sortList(list);
   const dd=(E.date||"").slice(5).replace("-","/");
-  let h=`<h2 style="margin:4px 0 6px">ETF 專區　<span class="c-good">${list.length}</span> 檔<small class="mute" style="font-size:13px;margin-left:8px">${dd} 收盤</small></h2>
+  let h=`<h2 style="margin:4px 0 6px">ETF 專區　<span class="c-good">${list.length}</span> 檔<small class="mute" style="font-size:13px;margin-left:8px">${E.live?`${dd} <span style="color:#f0d34a">盤中 ${E.live.hms||""}</span>`:dd+" 收盤"}</small></h2>
     <p class="note" style="margin-top:0">台股上市櫃 ETF。<b>不做型態判斷</b>（ETF 跟著指數與成分股走，型態規則是為個股設計的），只提供 K 線與基本資訊。K 線價格<b>未做配息還原</b>，配息日會出現向下的跳空缺口，不代表下跌。槓桿／反向 ETF 預設不顯示，要看請點下面的「槓桿」「反向」。成分股連結、折溢價、規模之後再補。</p>
     <div class="filters">${kb.map(([k,n,c])=>`<button class="btn ${kind===k&&!cls?"on":""}" data-etf="${hs(k,"")}">${n}<small>${c}</small></button>`).join("")}</div>
     <div class="filters" style="margin-top:6px">${cb.map(([c,n,x])=>`<button class="btn ${cls===c?"on":""}" data-etf="${cls===c?hs(kind,""):hs(kind,c)}">${n}<small>${x}</small></button>`).join("")}</div>`;

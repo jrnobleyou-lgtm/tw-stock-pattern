@@ -89,7 +89,7 @@ async function misQuote(sym) {
 }
 
 // 批次：給排程程式一次取多檔（上限 100 檔），回傳證交所原始欄位
-const EX = /^(tse|otc)_([0-9a-z]{4,6}|t00|o00)\.tw$/;
+const EX = /^(tse|otc)_([0-9A-Za-z]{4,6}|t00|o00)\.tw$/;   // 11/26 ETF 代號結尾有英文字母（00631L、00981A…），證交所要大寫才查得到，所以大小寫都收
 async function misBatch(ex) {
   const list = ex.split("|").filter(Boolean);
   if (!list.length || list.length > 100 || !list.every(x => EX.test(x))) return null;

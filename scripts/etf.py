@@ -244,8 +244,59 @@ def yahoo_backfill(rng="1y"):
     write_class(u)
 
 
+def live():
+    """盤中：向網站 /api/mis（代抓證交所即時行情）取全部 ETF 現價，存 data/etf_live.json（不進版控）；build() 會把它接成「今天的暫時日 K」。
+    只在盤中循環（intraday_loop.sh）用；收盤後官方資料進 data/hist_etf，當天日期就不再套用。"""
+    site = os.environ.get("SITE_URL", "").rstrip("/")
+    out_p = os.path.join(ROOT, "data", "etf_live.json")
+    if os.path.exists(out_p): os.remove(out_p)
+    if not site or not os.path.exists(CLASS):
+        return
+    mk = {}
+    for r in csv.DictReader(open(CLASS, encoding="utf-8")):
+        mk[r["代號"]] = r["市場"]
+    chs = [("tse_" if m.upper().startswith("TWSE") else "otc_") + c + ".tw" for c, m in mk.items()]      # 代號保持原樣（結尾英文字母要大寫，證交所才查得到）
+    q, dmax, tmax = {}, "", ""
+    def pos(x):
+        try:
+            v = float(str(x).replace(",", ""))
+            return v if v > 0 else None
+        except ValueError:
+            return None
+    for i in range(0, len(chs), 80):
+        for t in range(3):
+            try:
+                req = urllib.request.Request(site + "/api/mis?ex_ch=" + "%7C".join(chs[i:i + 80]), headers={"User-Agent": "Mozilla/5.0"})
+                arr = json.loads(urllib.request.urlopen(req, timeout=60).read().decode("utf-8")).get("msgArray") or []
+                break
+            except Exception as e:
+                print("  ETF 即時失敗", repr(e)[:60]); arr = []; time.sleep(2 * (t + 1))
+        for m in arr:
+            c = (m.get("c") or "").upper(); d = str(m.get("d", ""))
+            o, y, z = pos(m.get("o")), pos(m.get("y")), pos(m.get("z"))
+            bid = next((pos(x) for x in str(m.get("b", "")).split("_") if pos(x)), None)
+            cl = z or bid or o
+            if len(d) != 8 or not (o and cl and y) or c not in mk:
+                continue
+            h = max(pos(m.get("h")) or 0, o, cl); l = min(pos(m.get("l")) or 1e18, o, cl)
+            date = d[:4] + "-" + d[4:6] + "-" + d[6:]
+            q[c] = {"date": date, "o": o, "h": h, "l": l, "c": cl, "y": y, "v": int((pos(m.get("v")) or 0) * 1000)}
+            if date > dmax: dmax, tmax = date, ""
+            if date == dmax: tmax = max(tmax, m.get("t", ""))
+        time.sleep(1)
+    if len(q) < 20:
+        print("ETF 即時資料太少（休市或來源失敗），不套用"); return
+    json.dump({"date": dmax, "hms": tmax[:5], "q": q}, open(out_p, "w"), separators=(",", ":"))
+    print("ETF 即時", len(q), "檔；", dmax, tmax)
+
+
 def build():
     """site/etf.json（清單）＋ site/s/<代號>.json（K 線，日期用字串）。ETF 不進 data.js。"""
+    if os.environ.get("SITE_URL"):                               # 盤中循環（有 SITE_URL）每輪順便取 ETF 即時價；11/26 使用者：ETF 專區盤中要更新
+        try:
+            live()
+        except Exception as e:
+            print("ETF 即時略過", repr(e)[:80])
     hist = collections.defaultdict(list)
     for (c, d), r in sorted(read_hist().items()):
         hist[c].append(r)
@@ -259,6 +310,14 @@ def build():
         rs.sort(key=lambda r: r["date"])
         last = rs[-1]
         last_all = max(last_all, last["date"])
+    lv, lvq = None, {}                                           # 盤中即時（etf.py live 產生）；日期比官方資料新才套用
+    lp = os.path.join(ROOT, "data", "etf_live.json")
+    if os.path.exists(lp):
+        try:
+            lv = json.load(open(lp, encoding="utf-8")); lvq = lv.get("q") or {}
+            if not lv.get("date") or lv["date"] <= last_all: lv, lvq = None, {}
+        except Exception:
+            lv, lvq = None, {}
     for c, rs in hist.items():
         last = rs[-1]
         if last["date"] < last_all[:8] + "01" and last["date"] != last_all:      # 已下市（本月沒有資料）不列
@@ -272,11 +331,15 @@ def build():
         pc = float(rs[-2]["close"]) if len(rs) > 1 and rs[-2]["date"] < last["date"] else None
         chg = round((cl_ / pc - 1) * 100, 2) if pc else 0
         vol = int(float(last["volume"]))
-        items.append([c, info["名稱"], info["市場"], info["主被動"], info["分類"], cl_, chg, round(pc, 2) if pc else None, round(vol / 1000), last["date"]])
         rows = [[r["date"], float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]), round(int(float(r["volume"])) / 1000), 1] for r in rs[-BARS:]]
+        x = lvq.get(c)
+        if x and x["date"] > last["date"]:                       # 盤中：今天的暫時日 K；漲跌用證交所的昨收參考價（除息日才對）
+            cl_, pc, chg, vol, last = x["c"], x["y"], round((x["c"] / x["y"] - 1) * 100, 2), x["v"], {"date": x["date"]}
+            rows = (rows + [[x["date"], x["o"], x["h"], x["l"], x["c"], round(x["v"] / 1000), 1]])[-BARS:]
+        items.append([c, info["名稱"], info["市場"], info["主被動"], info["分類"], cl_, chg, round(pc, 2) if pc else None, round(vol / 1000), last["date"]])
         json.dump({"bars": rows}, open(os.path.join(ROOT, "site", "s", c + ".json"), "w"), separators=(",", ":"))
     items.sort(key=lambda x: -(x[5] * x[8]))
-    json.dump({"date": last_all, "f": ["code", "name", "market", "kind", "cls", "close", "chg", "pc", "vol", "date"], "list": items}, open(os.path.join(ROOT, "site", "etf.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    json.dump({"date": (lv or {}).get("date") or last_all, "live": ({"date": lv["date"], "hms": lv.get("hms", "")} if lv else None), "f": ["code", "name", "market", "kind", "cls", "close", "chg", "pc", "vol", "date"], "list": items}, open(os.path.join(ROOT, "site", "etf.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print("etf.json", len(items), "檔；資料日", last_all)
 
 
@@ -288,5 +351,7 @@ if __name__ == "__main__":
         backfill(*(sys.argv[2:3] or [8]))
     elif cmd == "yahoo":
         yahoo_backfill(*(sys.argv[2:3] or ["1y"]))
+    elif cmd == "live":
+        live()
     elif cmd == "build":
         build()
