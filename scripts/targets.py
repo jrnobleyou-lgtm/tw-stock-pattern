@@ -124,6 +124,10 @@ def merge(old, rows, now, keep_days=70):
     """依連結＋股票＋券商去重；只留 keep_days 天。"""
     have = {(r["link"], r["c"], r["who"]) for r in old}
     out = [r for r in old if r["t"] > now - keep_days * 86400]
+    newest = {}                                    # 11/26 使用者：每檔至少留最新一筆（超過 keep_days 也留），統計仍只算近 60 天
+    for r in old:
+        if r["c"] not in newest or r["t"] > newest[r["c"]]["t"]: newest[r["c"]] = r
+    out += [r for r in newest.values() if r["t"] <= now - keep_days * 86400]
     for r in rows:
         k = (r["link"], r["c"], r["who"])
         if k not in have and r["t"] > now - keep_days * 86400:
@@ -136,7 +140,11 @@ def summarize(rows, close, now, days=60):
     """單一股票：rows＝這檔所有目標價列，close＝最新收盤。
     驗證（0.3～3 倍現價）→ 最近 days 天 → 每家券商只留最新一筆 → 標上調／下調（跟同一家上一筆比）。
     回傳 {"list": [...], "fs": {...}|None, "n": 家數（不含 FactSet）, "hi","lo","med"（≥3 家才有）}"""
-    ok = [r for r in rows if r["t"] > now - days * 86400 and close and 0.3 * close <= r["p"] <= 3 * close]
+    valid = [r for r in rows if close and 0.3 * close <= r["p"] <= 3 * close]
+    ok = [r for r in valid if r["t"] > now - days * 86400]
+    stale = False
+    if not ok and valid:                           # 11/26 使用者：近 60 天沒有就顯示最新一筆（標「已超過 60 天」）
+        ok, stale = [max(valid, key=lambda r: r["t"])], True
     ok.sort(key=lambda r: r["t"])
     last, prev = {}, {}
     for r in ok:
@@ -152,6 +160,7 @@ def summarize(rows, close, now, days=60):
     fs = next((x for x in lst if x["fs"]), None)
     brokers = [x for x in lst if not x["fs"]]
     out = {"list": lst[:12], "fs": fs, "n": len(brokers)}
+    if stale: out["old"] = 1
     if len(brokers) >= 3:
         ps = sorted(x["p"] for x in brokers)
         out.update({"hi": ps[-1], "lo": ps[0], "med": ps[len(ps) // 2] if len(ps) % 2 else round((ps[len(ps) // 2 - 1] + ps[len(ps) // 2]) / 2, 1)})

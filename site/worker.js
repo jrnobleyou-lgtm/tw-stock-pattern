@@ -368,13 +368,17 @@ async function targetsRoute(req, env, u) {
   const c = u.searchParams.get("c") || "", close = Number(u.searchParams.get("close")) || 0;
   const raw = await env.US.get("state/targets_tw.json", "text");
   const now = Date.now() / 1000, last = {}, prev = {};
-  const rows = (raw ? JSON.parse(raw) : []).filter(r => r.c === c && r.t > now - 60 * 86400 && close && r.p >= 0.3 * close && r.p <= 3 * close).sort((a, b) => a.t - b.t);
+  const valid = (raw ? JSON.parse(raw) : []).filter(r => r.c === c && close && r.p >= 0.3 * close && r.p <= 3 * close);
+  let rows = valid.filter(r => r.t > now - 60 * 86400), stale = false;
+  if (!rows.length && valid.length) { rows = [valid.reduce((a, b) => (b.t > a.t ? b : a))]; stale = true; }   // 11/26 使用者：近 60 天沒有就顯示最新一筆
+  rows.sort((a, b) => a.t - b.t);
   for (const r of rows) { if (last[r.who]) prev[r.who] = last[r.who]; last[r.who] = r; }
   const list = Object.entries(last).sort((a, b) => b[1].t - a[1].t).map(([who, r]) => {
     let d = r.d || 0; if (prev[who] && prev[who].p !== r.p) d = r.p > prev[who].p ? 1 : -1;
     return { who, p: r.p, t: r.t, d, title: r.title, link: r.link, fs: r.fs || 0 };
   });
   const brokers = list.filter(x => !x.fs), out = { list: list.slice(0, 12), fs: list.find(x => x.fs) || null, n: brokers.length };
+  if (stale) out.old = 1;
   if (brokers.length >= 3) {
     const ps = brokers.map(x => x.p).sort((a, b) => a - b), m = ps.length >> 1;
     out.hi = ps[ps.length - 1]; out.lo = ps[0]; out.med = ps.length % 2 ? ps[m] : Math.round((ps[m - 1] + ps[m]) * 5) / 10;
