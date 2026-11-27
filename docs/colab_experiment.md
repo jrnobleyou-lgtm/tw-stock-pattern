@@ -14,7 +14,7 @@
 
 ## 步驟
 1. 先看 `colab usage` 的餘額，A100 約 7 單位／小時，這次預估 20～30 分鐘；餘額不夠就停下來回報使用者。
-2. 取得程式：`git fetch origin claude/keen-tesla-fzuzrw news-data`，用 `git checkout origin/claude/keen-tesla-fzuzrw -- scripts/research/news_ft docs/colab_experiment.md` 取出（或在專案資料夾裡 checkout 該分支）。
+2. 取得程式（使用者電腦沒有 git，不要裝；專案是公開的）：下載 `https://github.com/jrnobleyou-lgtm/tw-stock-pattern/archive/refs/heads/claude/keen-tesla-fzuzrw.zip`（PowerShell：`Invoke-WebRequest -Uri <網址> -OutFile repo.zip`，再 `Expand-Archive repo.zip .`），解壓後用裡面的資料夾當專案根目錄（要有 `scripts/news.py`、`scripts/research/news_ft/`）。
 3. 抓樣本（本機，約 10～20 分鐘）：`pip install trafilatura`，Windows 先設 `PYTHONIOENCODING=utf-8`，再 `python scripts/research/news_ft/mk_sample.py --out sample.json`。
    結果印「存好 sample.json N」；N 若遠少於 1000（例如付費牆太多），照實回報並用現有的跑。**sample.json 有新聞內文，不可 commit 或推上 GitHub。**
 4. 開機上傳訓練：照使用者交接包 `colab-claude-handoff` 的 `CLAUDE_COLAB.md` 與 scripts（含 Git Bash 要設 `MSYS_NO_PATHCONV=1`、exec 要 `--timeout 0`、程式每行立刻印 log）：

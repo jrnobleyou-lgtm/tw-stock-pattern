@@ -1,6 +1,7 @@
 """抽新聞樣本（在使用者電腦上跑）：從 news-data 分支讀已判過的新聞，抓內文，存成 sample.json。
 用法：python scripts/research/news_ft/mk_sample.py [--down 190 --up 400 --flat 400] [--out sample.json]
-需要：pip install trafilatura；先 git fetch origin news-data。
+需要：pip install trafilatura（不需要 git；items.json 直接從公開網址下載）。
+  程式要放在專案的 scripts/research/news_ft/ 底下（會引用 scripts/news.py）。
 sample.json 含新聞內文，不可推上 GitHub（.gitignore 已排除）。
 """
 import argparse, json, random, subprocess, sys, os
@@ -17,8 +18,9 @@ ap.add_argument("--flat", type=int, default=400)
 ap.add_argument("--out", default="sample.json")
 a = ap.parse_args()
 
-raw = subprocess.run(["git", "show", "origin/news-data:items.json"], capture_output=True, check=True).stdout
-d = json.loads(raw.decode("utf-8"))
+URL = "https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/items.json"   # 公開，不需要 git
+import urllib.request
+d = json.loads(urllib.request.urlopen(urllib.request.Request(URL, headers={"User-Agent": "Mozilla/5.0"}), timeout=60).read().decode("utf-8"))
 random.seed(1)
 pool = {-1: [], 0: [], 1: []}
 for x in d:
