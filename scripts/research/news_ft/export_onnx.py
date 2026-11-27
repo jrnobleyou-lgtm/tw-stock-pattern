@@ -13,6 +13,7 @@ ap.add_argument("--model", default="runs/model")
 ap.add_argument("--data", default="sample.json")
 ap.add_argument("--out", default="runs")
 ap.add_argument("--max_len", type=int, default=256)
+ap.add_argument("--fp32", action="store_true")   # 11/28：int8 量化後與原模型一致率只有 59%，改打包 fp32 ONNX（約 400MB）
 a = ap.parse_args()
 
 tok = AutoTokenizer.from_pretrained(a.model)
@@ -28,8 +29,11 @@ torch.onnx.export(m, ex, fp, input_names=["input_ids", "attention_mask"], output
                   dynamic_axes={"input_ids": {0: "b", 1: "s"}, "attention_mask": {0: "b", 1: "s"}, "logits": {0: "b"}},
                   opset_version=17, dynamo=False)
 from onnxruntime.quantization import quantize_dynamic, QuantType
-quantize_dynamic(fp, q, weight_type=QuantType.QInt8)
-print("int8 大小 MB", os.path.getsize(q) / 1e6, flush=True)
+if a.fp32:
+    q = fp                                       # 不量化，直接用 fp32
+else:
+    quantize_dynamic(fp, q, weight_type=QuantType.QInt8)
+print("ONNX 大小 MB", os.path.getsize(q) / 1e6, flush=True)
 
 import onnxruntime as ort
 so = ort.SessionOptions(); so.intra_op_num_threads = 4
@@ -40,11 +44,11 @@ with torch.no_grad():
         b = {k: v[i:i + 16] for k, v in enc.items()}
         p32 += m(**b).logits.argmax(-1).tolist()
         p8 += sess.run(None, {"input_ids": b["input_ids"].numpy(), "attention_mask": b["attention_mask"].numpy()})[0].argmax(-1).tolist()
-print("fp32 與 int8 預測一致率", float(np.mean(np.array(p32) == np.array(p8))), flush=True)
+print("原模型與 ONNX 預測一致率", float(np.mean(np.array(p32) == np.array(p8))), flush=True)
 json.dump({"labels": [-1, 0, 1], "max_len": a.max_len, "text": "title。text[:600]"}, open(os.path.join(a.out, "labels.json"), "w"))
 tar = os.path.join(a.out, "model.tar.gz")
 with tarfile.open(tar, "w:gz") as t:
-    t.add(q, "model.int8.onnx"); t.add(os.path.join(a.out, "labels.json"), "labels.json")
+    t.add(q, "model.fp32.onnx" if a.fp32 else "model.int8.onnx"); t.add(os.path.join(a.out, "labels.json"), "labels.json")
     for f in os.listdir(a.model):
         if f.startswith(("tokenizer", "vocab", "special_tokens")):
             t.add(os.path.join(a.model, f), f)
