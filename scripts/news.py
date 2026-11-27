@@ -418,7 +418,7 @@ class Gone(Exception):                    # Google 回報這個型號不存在�
 
 DEFAULT_MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash")      # 抓不到型號清單時的預設；版本號低於這兩個的不用（避免清單出錯時退回舊一代）
 MODEL_RE = re.compile(r"^models/gemini-(\d+(?:\.\d+)?)-flash(-lite)?$")   # 只收「正式版」：排除 preview／exp／-001／latest／tts／image／live／pro／embedding／gemma
-BLOCKED_MODELS = {"gemini-3.8-flash"}           # 11/20 暫停使用的型號（要恢復就從這裡拿掉）；11/26 使用者：3.5-flash 恢復當 flash-lite 忙碌時的備援
+BLOCKED_MODELS = {"gemini-3.8-flash", "gemini-3.5-flash"}           # 11/20 暫停使用的型號（要恢復就從這裡拿掉）；11/27 使用者選 B：3.5-flash 備援幾乎全忙碌（昨天 6 次 0 成功）→ 不用，改成 flash-lite 忙碌時等久一點再重試
 GONE, MINFO = [], {}
 API = {}                                                            # 本輪各型號的工作狀況：呼叫次數、成功、忙碌 503、額度 429、格式錯、不存在、耗時秒數（記到 daily.json 的 api，長期追蹤）
 
@@ -564,7 +564,7 @@ def judge(batch, prov):
         if cur not in prov: continue
         name, url, key, model = cur
         bad = 0; dead = False
-        for tryno in range(4 if first else 2):
+        for tryno in range(5 if first else 2):
             try:
                 ev(model, "calls"); t0 = time.time()
                 res = call(url, key, model, body)
@@ -592,7 +592,7 @@ def judge(batch, prov):
                 ev(model, "busy")
                 EV["busy"] += 1
                 print(f"{model} 暫時忙：{e}", file=sys.stderr)
-                time.sleep(20)
+                time.sleep(15 * (tryno + 1))           # 11/27 忙碌重試越等越久：15、30、45、60 秒
                 continue
             except Exception as e:
                 bad += 1

@@ -44,7 +44,7 @@ function splitExt(j) {
 
 // ── 證交所即時行情（mis.twse.com.tw，幾秒延遲）：個股、加權、櫃買指數都有；失敗才退回 Yahoo（約延遲 20 分）
 const MIS_URL = "https://mis.twse.com.tw/stock/";
-const MIS_AUTH = false;   // 11/26：先讓 intraday.py／etf.py 帶憑證上線，確認盤中循環正常後改 true（交接檔待辦）
+const MIS_AUTH = true;    // 11/27 收盤後確認盤中循環全程沒有 401，改 true：只有本專案 main 的工作流程（帶 GitHub 身分憑證）能用 /api/mis
 let misCookie = "", misCookieAt = 0, misErr = "";
 const lastGood = {};   // 每個代號最近一次成功的證交所資料（失敗時暫用，最多 90 秒）
 function misChannel(sym) {
