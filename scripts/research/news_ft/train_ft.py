@@ -17,6 +17,7 @@ ap.add_argument("--epochs", type=int, default=4)
 ap.add_argument("--max_len", type=int, default=256)
 ap.add_argument("--bs", type=int, default=16)
 ap.add_argument("--lr", type=float, default=3e-5)
+ap.add_argument("--final", action="store_true")   # 用全部資料訓練一個要上線的模型並存到 out/model（此時一致率沒有意義，因為測試＝訓練）
 ap.add_argument("--split", default="cv", choices=["cv", "time"])   # cv＝5 折隨機；time＝最早 80% 訓練、最近 20% 測試（更嚴格，避免轉載同一則新聞偷看答案）
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
@@ -48,7 +49,10 @@ tok = AutoTokenizer.from_pretrained(a.model)
 enc = tok(texts, padding="max_length", truncation=True, max_length=a.max_len, return_tensors="pt")
 ids, att = enc["input_ids"], enc["attention_mask"]
 pred = np.zeros(len(y), int)
-if a.split == "time":
+if a.final:
+    folds = [(np.arange(len(d)), np.arange(len(d)))]
+    print("最終模式：用全部", len(d), "篇訓練並存模型（一致率僅供參考，測試＝訓練）", flush=True)
+elif a.split == "time":
     order = np.argsort([x.get("t", 0) for x in d])
     cut = int(len(d) * 0.8)
     folds = [(order[:cut], order[cut:])]
@@ -90,6 +94,10 @@ for f, (tr, te) in enumerate(folds):
                 o = m(input_ids=ids[b].to(dev), attention_mask=att[b].to(dev)).logits
             pred[b] = o.argmax(-1).cpu().numpy()
     print(f"折{f + 1} 準確 {float((pred[te] == y[te]).mean()):.3f}", flush=True)
+    if a.final:
+        m.save_pretrained(os.path.join(a.out, "model"))
+        tok.save_pretrained(os.path.join(a.out, "model"))
+        print("模型已存到", os.path.join(a.out, "model"), flush=True)
     del m, opt
     torch.cuda.empty_cache() if dev == "cuda" else None
 
