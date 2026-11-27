@@ -22,6 +22,10 @@ a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
 
 dev = "cuda" if torch.cuda.is_available() else "cpu"
+BF = dev == "cuda" and torch.cuda.is_bf16_supported()      # A100／L4 用 bfloat16；T4 不支援，改 float16＋縮放
+DT = torch.bfloat16 if BF else torch.float16
+scaler = torch.amp.GradScaler("cuda", enabled=(dev == "cuda" and not BF))
+print("計算格式", "bfloat16" if BF else ("float16" if dev == "cuda" else "float32"), flush=True)
 d = json.load(open(a.data, encoding="utf-8"))
 y = np.array([x["gemini"] + 1 for x in d])             # -1,0,1 → 0,1,2
 texts = [x["title"] + "。" + x["text"][:600] for x in d]
@@ -69,19 +73,20 @@ for f, (tr, te) in enumerate(folds):
         tot = 0.0
         for i in range(0, len(perm), a.bs):
             b = perm[i:i + a.bs]
-            with torch.autocast(dev, dtype=torch.bfloat16, enabled=(dev == "cuda")):
+            with torch.autocast(dev, dtype=DT, enabled=(dev == "cuda")):
                 o = m(input_ids=ids[b].to(dev), attention_mask=att[b].to(dev)).logits
             loss = lossf(o.float(), torch.tensor(y[b], device=dev))
-            loss.backward()
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0)
-            opt.step(); sch.step(); opt.zero_grad()
+            scaler.step(opt); scaler.update(); sch.step(); opt.zero_grad()
             tot += float(loss) * len(b)
         print(f"折{f + 1}/{a.folds} 第{ep + 1}輪 損失 {tot / len(tr):.3f}  已用 {time.time() - t0:.0f} 秒", flush=True)
     m.eval()
     with torch.no_grad():
         for i in range(0, len(te), 64):
             b = te[i:i + 64]
-            with torch.autocast(dev, dtype=torch.bfloat16, enabled=(dev == "cuda")):
+            with torch.autocast(dev, dtype=DT, enabled=(dev == "cuda")):
                 o = m(input_ids=ids[b].to(dev), attention_mask=att[b].to(dev)).logits
             pred[b] = o.argmax(-1).cpu().numpy()
     print(f"折{f + 1} 準確 {float((pred[te] == y[te]).mean()):.3f}", flush=True)
