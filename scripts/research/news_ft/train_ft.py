@@ -17,6 +17,7 @@ ap.add_argument("--epochs", type=int, default=4)
 ap.add_argument("--max_len", type=int, default=256)
 ap.add_argument("--bs", type=int, default=16)
 ap.add_argument("--lr", type=float, default=3e-5)
+ap.add_argument("--split", default="cv", choices=["cv", "time"])   # cv＝5 折隨機；time＝最早 80% 訓練、最近 20% 測試（更嚴格，避免轉載同一則新聞偷看答案）
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
 
@@ -43,9 +44,17 @@ tok = AutoTokenizer.from_pretrained(a.model)
 enc = tok(texts, padding="max_length", truncation=True, max_length=a.max_len, return_tensors="pt")
 ids, att = enc["input_ids"], enc["attention_mask"]
 pred = np.zeros(len(y), int)
-skf = StratifiedKFold(a.folds, shuffle=True, random_state=0)
+if a.split == "time":
+    order = np.argsort([x.get("t", 0) for x in d])
+    cut = int(len(d) * 0.8)
+    folds = [(order[:cut], order[cut:])]
+    print("時間切分：訓練最早", cut, "篇，測試最近", len(d) - cut, "篇", flush=True)
+else:
+    folds = list(StratifiedKFold(a.folds, shuffle=True, random_state=0).split(ids, y))
+test_mask = np.zeros(len(y), bool)
 t0 = time.time()
-for f, (tr, te) in enumerate(skf.split(ids, y)):
+for f, (tr, te) in enumerate(folds):
+    test_mask[te] = True
     torch.manual_seed(f)
     m = AutoModelForSequenceClassification.from_pretrained(a.model, num_labels=3).to(dev)
     opt = torch.optim.AdamW(m.parameters(), lr=a.lr, weight_decay=0.01)
@@ -81,13 +90,14 @@ for f, (tr, te) in enumerate(skf.split(ids, y)):
 
 
 def table(p):
-    return {int(g) - 1: {int(q) - 1: int(((y == g) & (p == q)).sum()) for q in (0, 1, 2)} for g in (0, 1, 2)}
+    return {int(g) - 1: {int(q) - 1: int(((y == g) & (p == q) & test_mask).sum()) for q in (0, 1, 2)} for g in (0, 1, 2)}
 
 
-res = {"model": a.model, "n": len(d), "ft_acc": float((pred == y).mean()), "kw_acc": float((kwp == y).mean()),
+res = {"model": a.model, "n": len(d), "split": a.split, "n_test": int(test_mask.sum()),
+       "ft_acc": float((pred == y)[test_mask].mean()), "kw_acc": float((kwp == y)[test_mask].mean()),
        "ft_table": table(pred), "kw_table": table(kwp), "secs": time.time() - t0,
        "pred": [{"title": x["title"], "gemini": int(g) - 1, "ft": int(p) - 1, "kw": int(k) - 1}
-                for x, g, p, k in zip(d, y, pred, kwp)]}
+                for x, g, p, k, m_ in zip(d, y, pred, kwp, test_mask) if m_]}
 json.dump(res, open(os.path.join(a.out, "results.json"), "w", encoding="utf-8"), ensure_ascii=False)   # 先存檔再印結束
 print("微調一致率", res["ft_acc"], "關鍵字一致率", res["kw_acc"], flush=True)
 print("微調（列＝Gemini，欄＝模型）", res["ft_table"], flush=True)

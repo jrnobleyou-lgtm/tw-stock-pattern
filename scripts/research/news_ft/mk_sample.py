@@ -37,7 +37,7 @@ def grab(x):
         return None
     ai = x["ai"][0]
     return {"title": x["title"], "src": x["src"], "link": x["link"], "code": ai["c"],
-            "gemini": ai["d"], "kind": ai["k"], "why": ai["w"], "text": txt[:1500]}
+            "t": x["t"], "gemini": ai["d"], "kind": ai["k"], "why": ai["w"], "text": txt[:1500]}
 
 
 out = []
