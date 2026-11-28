@@ -442,13 +442,14 @@ async function yahooTX() {
 //    台股＝update.yml、美股＝us.yml；防連按：台股 10 分鐘、美股 30 分鐘內只能送一次（美股每輪約寫 300 次 KV，免費額度每天 1000 次）。
 async function dispatchRecmp(env, m, scope, auto) {      // 叫 GitHub 開工；回傳 {ok} 或 {error,status,cooling}
   const key = `recmp/${m}${scope === "draw" ? "d" : ""}`, wait = (m === "US" ? (scope === "draw" ? 3 : 30) : scope === "draw" ? 3 : 10) * 60000, last = await env.US.get(key, "json");
-  if (last && Date.now() - last.at < wait) return { error: `剛剛已經送出過了，請約 ${Math.ceil((wait - (Date.now() - last.at)) / 60000)} 分鐘後再按`, status: 429, cooling: true };
+  if (last && Date.now() - last.at < wait) { const mins = Math.ceil((wait - (Date.now() - last.at)) / 60000);
+    return { error: last.auto ? `你剛畫線，系統已經自動送出重算了，不用再按。\n幾分鐘後（約 4 分鐘內）重新整理頁面就會看到。` : `剛剛已經送出過了，請約 ${mins} 分鐘後再按`, status: 429, cooling: true }; }   // 11/28：畫線自動送出後使用者又手動按，講清楚已經在算
   const wf = m === "US" ? (scope === "draw" ? "us_recompare.yml" : "us.yml") : scope === "draw" ? "recompare.yml" : "update.yml";
   const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${wf}/dispatches`, { method: "POST",
     headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-recompare", "content-type": "application/json" },
     body: JSON.stringify(wf === "update.yml" ? { ref: "main", inputs: { force: "true" } } : { ref: "main" }) });   // 11/26：全市場比對要整套重建，不論有沒有新資料
   if (r.status !== 204) return { error: `啟動失敗（GitHub 回應 ${r.status}）`, status: 502 };
-  await env.US.put(key, JSON.stringify({ at: Date.now() }));
+  await env.US.put(key, JSON.stringify({ at: Date.now(), auto: !!auto }));
   try { const lg = (await env.US.get("recmp/log", "json")) || []; lg.unshift({ at: Date.now(), m, sc: scope, auto: !!auto }); await env.US.put("recmp/log", JSON.stringify(lg.slice(0, 30))); } catch (e) {}   // 11/21：設定頁「全市場比對紀錄」
   return { ok: true, mins: m === "US" ? (scope === "draw" ? 4 : 15) : scope === "draw" ? 4 : 6 };
 }
