@@ -18,8 +18,8 @@
 - 盤中 08:50–13:50 不推 main。
 
 ## 11/28 第一版做法（已推 main）
-- 外觀：使用者選「暗紫毛玻璃＋紫黑髮圖」（`site/bot.webp`，160px 裁切自使用者給的 GPT 圖）；圓鈕在右下、回頂端鈕上方，輕微動畫（浮動、星星閃、回答時跳動；`prefers-reduced-motion` 不動）。程式在 `site/index.html` 最後的 IIFE（`#botb`／`#botp`）。
+- 外觀：使用者選「暗紫毛玻璃＋紫黑髮圖」（動畫圖 `site/bot-1～4.webp`＝睜眼張嘴／眨眼／微笑／揮手，裁自使用者 11/28 給的 `ai_assistant_character_pack.zip`，192px）；圓鈕在右下、回頂端鈕上方，輕微動畫（浮動、星星閃、回答時跳動；`prefers-reduced-motion` 不動）。程式在 `site/index.html` 最後的 IIFE（`#botb`／`#botp`）。
 - 後端：`site/worker.js` 的 `botRoute`（`POST /api/bot`，body `{a,q}`，未登入 401）。`a`＝`groups`／`close`／`focus`／`stock`（用資料算，不靠 AI）、`news`／`chat`（Gemini，`GEMINI_BOT_KEY`，先 gemini-3.5-flash、失敗換 flash-lite，OpenAI 相容端點，各 20 秒）。資料從 `origin/data.js` 讀（快取 60 秒）。
 - 離線測試：把 worker.js 載進 node，用線上 data.js 跑 `botStrong/botClose/botFocusTxt/botStockTxt`，再用 Playwright 攔截 `/api/bot` 看畫面（我沒有管理者密碼，**Gemini 與登入實測要使用者做**）。
-- 使用者問「可否做成會動的版本」：已請他請 GPT 做 4 張同構圖（睜眼張嘴／閉眼／閉嘴微笑／揮手，透明 PNG 1254×1254）＋選配 3 秒綠幕循環動畫；圖給我後，我用輪播換圖（眨眼、說話張嘴）。
-- 待辦：①使用者登入實測各按鈕與自由提問；②拿到動畫圖後換上；③第二版：美股、月營收創高清單、新聞去重／付費牆、法說／重訊提醒。
+- 動畫（11/28 已做）：圓鈕自動眨眼（每 2.5～5 秒）、回答中張嘴／微笑輪流、打開面板揮手 1.4 秒；`prefers-reduced-motion` 不動。包內還有 `05_idle_green.gif`（綠幕待機 3 秒）沒用上，要用得先去背。
+- 待辦：①使用者登入實測各按鈕與自由提問；②（動畫圖已換上）；③第二版：美股、月營收創高清單、新聞去重／付費牆、法說／重訊提醒。
