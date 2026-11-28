@@ -2966,6 +2966,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 @media(max-width:640px){#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 190px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
 #botm .bm{margin:6px 8px;padding:9px 12px;border-radius:12px;background:var(--tint);white-space:pre-wrap;word-break:break-word;line-height:1.6;max-width:92%}
 #botm .bm.me{margin-left:auto;background:var(--me)}
+#botm a.lk{color:inherit;text-decoration:underline;text-underline-offset:2px;word-break:break-all}#botm .rd{color:#a4001e}#botm .gn{color:#0a6b38}#botm .rd,#botm .gn{font-weight:800}#botm .wr{color:#a4001e;font-weight:800;background:rgba(255,226,102,.75);border-radius:4px;padding:0 3px}
 #botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}
 #botc button{padding:4px 12px;border-radius:999px;border:1px solid var(--cb);background:var(--cbg);color:var(--cfg);font-family:inherit;font-weight:800;font-size:14px;line-height:1.6;cursor:pointer}
 #botf{display:flex;gap:6px;padding:4px 12px 12px}
@@ -2982,7 +2983,13 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   p.innerHTML=`<div class="bh"><span>小助手</span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
   document.body.append(b,p);
   const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
-  const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");e.textContent=t;M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
+  /* 重點紅字：⟦r|…⟧紅（漲）、⟦g|…⟧綠（跌）、⟦w|…⟧警訊；Gemini 的 **…** 當紅字。只用 DOM 文字節點，不吃 HTML */
+  const rich=(el,t)=>{ el.textContent=""; const re=/⟦l\|(https:\/\/[^|⟦⟧\s]+)\|(.*?)⟧|⟦([rgw])\|(.*?)⟧|\*\*(.+?)\*\*/g; let i=0,m; t=String(t);
+    const tx=x=>{x=x.replace(/[⟦⟧]/g,"");if(x)el.appendChild(document.createTextNode(x))};
+    while((m=re.exec(t))){ tx(t.slice(i,m.index)); if(m[1]){const a=document.createElement("a");a.href=m[1];a.target="_blank";a.rel="noopener noreferrer";a.className="lk";a.textContent=m[2].replace(/[⟦⟧]/g,"");el.appendChild(a)}
+      else{const sp=document.createElement("span"); sp.className=m[3]==="g"?"gn":m[3]==="w"?"wr":"rd"; sp.textContent=(m[4]||m[5]).replace(/[⟦⟧]/g,""); el.appendChild(sp)} i=re.lastIndex }
+    tx(t.slice(i)) };
+  const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");rich(e,t);M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
   const toTop=e=>{M.scrollTop=Math.max(0,e.offsetTop-6)};   /* 使用者 11/28：回答出來後捲到回答第一行，不要捲到最底 */
   const CH=[["🔥 今日強弱族群","groups"],["💰 盤後大綱","close"],["🚀 當天焦點個股","focus"],["📰 當天新聞重點","news"],["🔎 查個股（輸入代號）","ask"]];
   for(const [t,a] of CH){if(US&&a==="news") continue;const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
@@ -2992,8 +2999,8 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
     add(label||q,true,true); const w=add("查詢中…",false,true); toTop(w);
     try{
       const r=await fetch("/api/bot",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({a,q,m:US?"US":"TW"}),cache:"no-store"});
-      w.textContent=r.status===401?"登入已過期，請重新登入管理者專區。":((await r.json()).text||"查不到資料");
-    }catch(e){w.textContent="連線失敗，請稍後再試。"}
+      rich(w,r.status===401?"登入已過期，請重新登入管理者專區。":((await r.json()).text||"查不到資料"));
+    }catch(e){rich(w,"連線失敗，請稍後再試。")}
     busy=false; b.classList.remove("busy"); window.__botTalk(0); toTop(w);
   }
   F.onsubmit=e=>{e.preventDefault();const q=I.value.trim();if(!q) return;I.value="";go((US?/^[A-Za-z][A-Za-z.\-]{0,5}$/:/^\d{4,6}[A-Za-z]?$/).test(q)?"stock":"chat",q)};
