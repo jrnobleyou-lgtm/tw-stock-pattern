@@ -668,7 +668,7 @@ async function botData(origin, env, us) {                                   // �
   if (c.d && Date.now() - c.at < 60000) return c.d;
   let t;
   if (us) { t = await env.US.get("site/data.js", "text"); if (!t) throw new Error("data"); }
-  else { const r = await fetch(origin + "/data.js", { cf: { cacheTtl: 60 } }); if (!r.ok) throw new Error("data"); t = await r.text(); }
+  else { const r = env.ASSETS ? await env.ASSETS.fetch(new Request(origin + "/data.js")) : await fetch(origin + "/data.js", { cf: { cacheTtl: 60 } }); if (!r.ok) throw new Error("data.js " + r.status); t = await r.text(); }   // 11/28：改用 ASSETS 綁定讀自己的靜態檔（Worker 打自己的網址可能被擋）
   const d = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
   d.__us = !!us; c.d = d; c.at = Date.now();
   return d;
@@ -784,7 +784,7 @@ async function botRoute(req, env, u) {
     if (a === "stock") { const c = String(b.q || "").trim().toUpperCase().replace(/[^0-9A-Z.\-]/g, "").slice(0, 10); const s = d.stocks[c]; if (!s) return J({ text: `查不到代號 ${c.slice(0, 8)}（${us ? "美股" : "只支援台股上市櫃"}）` }); return J({ text: botStockTxt(d, s, us ? [] : await botNews(c, u.origin)) }); }
     if (a === "chat") { const q = String(b.q || "").trim(); if (!q) return J({ text: "請輸入問題" }); return J({ text: await botChat(d, env, u.origin, q) }); }
     return J({ error: "bad action" }, 400);
-  } catch (e) { return J({ text: "暫時查不到資料或 AI 忙碌，請稍後再試。" }); }
+  } catch (e) { return J({ text: "暫時查不到資料或 AI 忙碌，請稍後再試。（" + String(e && e.message || e).slice(0, 80) + "）" }); }   // 只有登入的管理者看得到，附上原因方便查
 }
 
 export default {
