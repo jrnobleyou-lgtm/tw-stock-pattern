@@ -37,3 +37,12 @@
 - 11/28 重點紅字（使用者選 1、2 都要、深紅）：worker 輸出標記 `⟦r|…⟧`紅（漲）、`⟦g|…⟧`綠（跌）、`⟦w|…⟧`警訊（深紅粗體＋黃底；族群中位數≤-3%、個股≤-5%、外資賣超≥100 億、台指期外資空單增加）、`⟦l|https網址|文字⟧`連結；Gemini 用 `**…**` 當紅字。前端 `rich()` 只建文字節點與 `<a rel=noopener>`（只收 https）。`botPlain()` 把標記去掉再餵 Gemini。
 - 新聞重點修正：Gemini 輸出被截斷（思考字數也算在 max_tokens 內）→ 改 `max_tokens 6000`＋`reasoning_effort:low`；整理 5～8 點；結尾附「🔗新聞來源」連結（最多 12 則）；個股的近期新聞標題也可點。台指期說法改成「空單增加／減少 N 口」。
 - 離線測 Gemini：node 要 `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=/root/.ccr/ca-bundle.crt`，key 給 dummy（代理會換成真的）。
+
+## ★ 接下來要做（使用者 11/28 說「1.都做」，新對話從這裡開始）
+共通規則：**每項都先做原型截圖給使用者看，等他說「推」才推 main**（CLAUDE.md 11/28 新規則）；看得到的改動只推他確認過的；台股做完要同回合對照美股（月營收／重訊美股不做，美股隱藏該按鈕）。預覽工具：`scripts/bot_preview.mjs`（用法寫在檔頭，不用登入就能截手機寬度圖）。推完等部署、再跑美股更新（`us.yml` workflow_dispatch，約 25 分），用 `PushNotification` 通知使用者。
+1. **月營收創高清單**（新按鈕「📈 月營收創高」，只台股）：資料＝個股 `s.tags`（字串，含「月營收創新高」「年增新高」）；列成交值前 15 檔，每行「📈 代號 名稱（膠囊可點）　收盤　漲跌　月營收年增…」，不用 AI；欄位若網站有月營收數字（`docs/topics/news-finance.md` 的月營收檔）再補年增率。查不到寫「查不到」。
+2. **重訊提醒**（新按鈕，名稱待定：「今天有重訊」或「最新重訊」，看 `news-data` 分支 `mops.json` 與 `meta.mops.check`；規則：「今天有重訊」＝上一交易日 13:30 後、連續重複只算第一次，見 news-finance.md）：先讀 `scripts/mops.py` 與 `mops.json` 格式，Worker 用 `botNews` 同一種方式從 `raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/mops.json` 讀；列代號＋名稱（可點）＋重訊標題＋時間。法說會單獨一組。
+3. **新聞去重**：`botNewsDigest`（worker.js）把要給 Gemini 的新聞先去重——標題正規化（去標點空白、全形半形）後 2-gram 相似度 ≥0.6 視為同一則，只留來源最可靠（經濟日報／工商時報／鉅亨優先於轉載）的一則；付費牆文章（標題含「會員」「付費」「訂閱」或內文被截）降權。完成後用 `bot_preview.mjs tw 4` 對照前後。
+- 目前上線但**使用者還沒實測**：登入後各按鈕（台股／美股）、美股頁黑色機器人、點個股開 K 線、點族群開族群頁、Gemini 整理（新聞重點、自由提問）。美股更新（觸發於台灣 19:14）完成後 PushNotification 提醒；使用者實測有問題會截圖。
+- 外觀已定：台股粉（淡粉底深莓紅字、粉紅膠囊白字）、美股紫（淡紫底深紫字、中紫膠囊白字）、連結黃字深色膠囊（僅新聞來源）、BIZ UDPGothic 字體、emoji 規則見上節；族群 emoji 表 `BOT_GEM`（worker.js），新增族群要補。
+- 通知：使用者 11/28 同意手機推播（長工作做完、需要他回答才推），已寫進 CLAUDE.md。
