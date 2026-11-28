@@ -37,3 +37,7 @@
 - 結果 `recmp.json`（不進版控）給設定頁顯示，按鈕時間記 KV `recmp/log`。
 - 畫線新增／修改／刪除（`drawRoute` PUT）自動送重算（`autoRecmp`，3 分內合併，Worker 每 10 分補送 `recmp/dirty/*`），也可手動。
 - 美股版 `us_recompare.yml`（`US_NO_FETCH=1`、`us_sync.py pull-live／push-partial`，只寫 3 筆 KV）。
+
+## 11/28 畫線永久備份、美股缺日補洞
+- KV `drawarc/<TW|US>/<代號>`＝{畫線 id:{…畫線,first,last,del,delAt}}，只增不減：`drawRoute` PUT 時 `archiveDraws()`，刪除只標 `del`；舊畫線由 cron 一次性補進（旗標 `drawarc/_init`）。管理者 `GET /api/draw-archive` 下載（設定頁「匯出畫線備份」）。台股畫線 `/api/draw?m=TW&c=代號` 公開可讀。
+- `us_fetch.py`：Yahoo 日K空白日（SNDK 缺 11/20、23、24、25）用 `range=1mo&interval=1h` 小時線拼；`us.yml` 手動欄位 `repair`＝代號（US_REPAIR）補舊洞。

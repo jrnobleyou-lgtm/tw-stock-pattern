@@ -38,3 +38,9 @@
 - **FinMind**：金鑰在 network secret（api.finmindtrade.com）；免費版逐檔、約 8 秒一次、402 等整點；**使用者平日白天自己在用，回補要台灣 18:00 後**。
 - Actions 用 Secrets `FINMIND_TOKEN_1／_2`（第一把優先）。
 - PE／PB／殖利率 `scripts/valuation.py`：上市 `BWIBBU_d`、上櫃 `tpex_mainboard_peratio_analysis`（日期要同天）；每檔 `pe/pb/dy/pq/pl`、data.js `valDate`；盤中固定收盤值。
+
+## 11/28 小模型影子模式與摘要試做
+- `nlp_small.py`＋`news.py`：Gemini 判成「一篇一檔、事件／法人」的文章，小模型（roberta fp32 ONNX，`NLP_MODEL_DIR`）也判，只記 `daily.json shadow`（n、agree、hi_*、tab 混淆表）與 `meta.json shadow`（on／why／secs）；`news.yml` 用 `NLP_TOKEN` 下載私人專案 `tw-stock-model` Release `nlp-v1`（3 塊接回），失敗自動清掉殘缺資料夾（避免被快取）。
+- 對帳顯示：設定頁日報＋每天 07:47 日報（門檻 7 天一致率≥73%、下修召回≥60%）。Colab 大模型訓練交給使用者電腦的對話，等結果。
+- `scripts/research/summary_trial.py`＋`summary_trial.yml`：5 檔個股（近 30 天新聞判斷、月營收年增、累計 EPS）給 Gemini 寫三句摘要，只印工作紀錄、不上網站；本雲端對 Gemini 金鑰無法直接呼叫，只能在 GitHub 上跑。
+- 研究：`scripts/research/colab_wr/wr_train.py` 突破後勝率（控制波動後 AUC 0.54，優勢很小，不上線）。
