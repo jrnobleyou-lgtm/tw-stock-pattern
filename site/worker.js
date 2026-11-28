@@ -765,6 +765,25 @@ async function botRevHi(d, env, origin) {                                    // 
   if (!top.length) L.push("今天沒有符合的個股");
   return L.join("\n");
 }
+async function botMops(d, env, origin) {                                    // 11/28 最新重訊：news-data 的 mops.json；「今天」＝上一交易日 13:30（台灣）之後，同前端 mopsCut；法說會單獨一組；不用 AI
+  if (d.__us) return botHead(d) + "\n美股沒有重訊資料（不做）。";
+  let list;
+  try { const r = await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/mops.json", { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 300, "404": 60, "500-599": 0 } } }); if (!r.ok) throw 0; list = await r.json(); } catch (e) { return botHead(d) + "\n重訊資料暫時查不到。"; }
+  const td = new Date(Date.now() + 288e5).toISOString().slice(0, 10), ds = d.dates || [], last = ds[ds.length - 1], pd = last >= td ? ds[ds.length - 2] : last;
+  if (!pd) return botHead(d) + "\n重訊：查不到上一個交易日。";
+  const cut = Date.parse(pd + "T13:30:00+08:00") / 1000, by = new Map();
+  for (const x of list) { if (!(x.t >= cut) || !d.stocks[x.c]) continue; (by.get(x.c) || by.set(x.c, []).get(x.c)).push(x); }
+  const IR = /法人說明會|法說會|說明會|受邀參加/, NOISE = /有價證券.*(公布|集中交易|處置|注意)|公布注意|達公布/, tm = t => new Date((t + 28800) * 1000).toISOString().slice(5, 16).replace("-", "/").replace("T", " ");
+  const ttl = x => { const t = x.s.replace(/^(公告)?本公司/, "").replace(/^[：:，,]/, ""); return t.length > 36 ? t.slice(0, 36) + "…" : t; };
+  const ir = [], ot = []; let noise = 0;
+  for (const [c, xs] of by) { xs.sort((a, b) => a.t - b.t); const A = xs.filter(x => IR.test(x.s)), B = xs.filter(x => !IR.test(x.s) && !NOISE.test(x.s)); noise += xs.filter(x => NOISE.test(x.s)).length; if (A.length) ir.push([c, A]); if (B.length) ot.push([c, B]); }
+  const val = c => bval(d.stocks[c]), fmt = ([c, xs]) => { const s = d.stocks[c]; return `${bem(s.chg)} ${c} ${s.name}　${bpc(s.chg, 2, -5)}\n　　${tm(xs[0].t)}　${ttl(xs[0])}${xs.length > 1 ? `（另 ${xs.length - 1} 則）` : ""}`; };
+  ir.sort((a, b) => val(b[0]) - val(a[0])); ot.sort((a, b) => val(b[0]) - val(a[0]));
+  const L = [botHead(d), `📢【最新重訊（${pd.slice(5).replace("-", "/")} 13:30 之後；連續重複只算第一次）】`, `共 ${by.size} 檔有公告，以下依成交值排序`];
+  L.push(`🎤【法說會／法人說明會（共 ${ir.length} 檔，列前 ${Math.min(8, ir.length)}）】`, ...(ir.length ? ir.slice(0, 8).map(fmt) : ["沒有"]));
+  L.push(`📋【其他重訊（共 ${ot.length} 檔，列前 ${Math.min(12, ot.length)}；已略過 ${noise} 則注意／處置公告）】`, ...(ot.length ? ot.slice(0, 12).map(fmt) : ["沒有"]));
+  return L.join("\n");
+}
 async function botGemini(env, system, user) {
   if (!env.GEMINI_BOT_KEY) throw new Error("no key");
   for (const model of ["gemini-3.5-flash", "gemini-3.5-flash-lite"]) {
@@ -812,6 +831,7 @@ async function botRoute(req, env, u) {
     if (a === "close") return J({ text: botClose(d) });
     if (a === "focus") return J({ text: botFocusTxt(d) });
     if (a === "rev") return J({ text: await botRevHi(d, env, u.origin) });
+    if (a === "mops") return J({ text: await botMops(d, env, u.origin) });
     if (a === "news") return J({ text: await botNewsDigest(d, env, u.origin) });
     if (a === "stock") { const c = String(b.q || "").trim().toUpperCase().replace(/[^0-9A-Z.\-]/g, "").slice(0, 10); const s = d.stocks[c]; if (!s) return J({ text: `查不到代號 ${c.slice(0, 8)}（${us ? "美股" : "只支援台股上市櫃"}）` }); return J({ text: botStockTxt(d, s, us ? [] : await botNews(c, u.origin)) }); }
     if (a === "chat") { const q = String(b.q || "").trim(); if (!q) return J({ text: "請輸入問題" }); return J({ text: await botChat(d, env, u.origin, q) }); }
