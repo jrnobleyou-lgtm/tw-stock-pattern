@@ -679,7 +679,7 @@ const bval = s => (s && s.close != null && s.vol != null) ? s.close * s.vol * 10
 const BOT_GEM = [["航太國防", "🎖️"], ["航空", "✈️"], ["航運", "🚢"], ["造船", "🚢"], ["資安", "🔐"], ["傳產", "🏭"], ["營建", "🏗️"], ["生技", "💊"], ["醫療", "💊"], ["網路", "💻"], ["軟體", "💻"], ["消費", "🛍️"], ["零售", "🛍️"], ["電子零組件", "🔌"], ["能源/原物料", "🛢️"], ["原物料", "🛢️"], ["機器人", "🤖"], ["網通", "📡"], ["半導體設備", "🔧"], ["IC設計", "🧠"], ["面板", "📺"], ["光學", "📺"], ["汽車", "🚗"], ["金融", "🏦"], ["電池", "🔋"], ["液冷", "💧"], ["電源", "❄️"], ["散熱", "❄️"], ["封裝", "📦"], ["光通訊", "💡"], ["CPO", "💡"], ["PCB", "🧩"], ["載板", "🧩"], ["AI伺服器", "🖥️"], ["伺服器", "🖥️"], ["被動元件", "🧲"], ["衛星", "🛰️"], ["重電", "⚡"], ["電力", "⚡"], ["記憶體", "💾"], ["半導體耗材", "🧪"], ["CCL", "🧱"], ["材料", "🧱"], ["功率半導體", "⚙️"], ["廠務", "🧼"], ["無塵室", "🧼"], ["探針卡", "📌"], ["晶圓代工", "💿"], ["矽晶圓", "💠"], ["電信", "📞"], ["玻璃基板", "🪟"], ["FOPLP", "🪟"], ["半導體", "🔬"]];   // 11/28 使用者：每個族群用自己的 emoji；對不上的用 🏷️
 const botGem = name => { for (const [k, e] of BOT_GEM) if (String(name).includes(k)) return e; return "🏷️"; };
 // 重點紅字（使用者 11/28）：⟦r|…⟧＝漲／好消息（深紅）、⟦g|…⟧＝跌（深綠，台股習慣漲紅跌綠）、⟦w|…⟧＝警訊（深紅粗體＋螢光底）；前端轉成顏色。給 Gemini 的資料要先用 botPlain 去掉標記。
-const botPlain = t => String(t).replace(/⟦[rgw]\|(.*?)⟧/g, "$1");
+const botPlain = t => String(t).replace(/⟦i\|[A-Z0-9]+\|(.*?)⟧/g, "$1").replace(/⟦[rgw]\|(.*?)⟧/g, "$1");
 const bmk = (v, txt, warnAt) => v == null || !isFinite(v) ? txt : (warnAt != null && v <= warnAt) ? `⟦w|${txt}⟧` : v > 0 ? `⟦r|${txt}⟧` : v < 0 ? `⟦g|${txt}⟧` : txt;
 const WJ = "\u2060", NB = "\u00a0";                                          // 使用者 11/28：「漲 5／跌 1（共 6 檔）」當一個整體，一行放得下就同行，放不下整段換行（不拆開）：用不換行空白＋詞連接符
 const bud = (u, d) => `⟦r|漲${NB}${u}⟧${WJ}／${WJ}⟦g|跌${NB}${d}⟧`;   // 漲家數紅、跌家數綠
@@ -720,9 +720,46 @@ function botInstLines(d) {
   else out.push("📊 台指期外資：查不到");
   return out;
 }
-function botClose(d) {
+const bn2 = (x, n = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
+function botIdx(d, name, key, bars, us) {                                    // 11/28 大盤分析：用指數日 K（[日期,開,高,低,收,量,…]）規則式分析當日 K 線，不用 AI、不給買賣建議
+  if (!bars || bars.length < 3) return [`📊 ${name}：查不到 K 線`];
+  const k = bars.length - 1, B = bars[k], P = bars[k - 1], [dt, o, h, l, c, v] = B, pc = P[4], chg = c - pc, pct = chg / pc * 100;
+  const rng = h - l, body = Math.abs(c - o), up = h - Math.max(o, c), lo = Math.min(o, c) - l, red = c > o, blk = c < o;   // 台股習慣：收盤高於開盤＝紅 K
+  const col = (x, t) => bmk(x, t);
+  const L = [`${bem(chg)} ⟦i|${key}|${name}⟧　${bn2(c)}　${col(chg, (chg > 0 ? "▲" : chg < 0 ? "▼" : "") + bn2(Math.abs(chg)) + "（" + bf(pct, 2) + "%）")}${dt !== d.asof ? `（K 線日期 ${dt}）` : ""}`];
+  const A = t => L.push("　　" + t);
+  A(`🕯️ 開 ${bn2(o)}　高 ${bn2(h)}　低 ${bn2(l)}　收 ${bn2(c)}`);
+  let kin;                                                                     // K 線型態
+  if (rng === 0) kin = "一字線（開高低收相同）";
+  else if (body / rng < 0.1) kin = `十字線（開收盤幾乎相同，上下拉鋸）`;
+  else kin = `${red ? "⟦r|紅 K⟧" : "⟦g|黑 K⟧"}，實體占振幅 ${Math.round(body / rng * 100)}%`;
+  const sh = []; if (rng > 0 && up / rng >= 0.35) sh.push("長上影線（上檔有賣壓）"); if (rng > 0 && lo / rng >= 0.35) sh.push("長下影線（下檔有支撐）");
+  const gap = o > P[2] ? "跳空向上開（開盤高於前一日最高）" : o < P[3] ? "跳空向下開（開盤低於前一日最低）" : o > pc ? "開高" : o < pc ? "開低" : "平開";
+  const run = c > o ? "走高" : c < o ? "走低" : "平盤";
+  A(`🕯️ 今日 K：${kin}${sh.length ? "、" + sh.join("、") : ""}；${gap.startsWith("跳空") ? gap + "，" + run : (o === pc ? "平開" : gap) + run}`);
+  const pr = P[1] < P[4], pbl = P[1] > P[4], pt = Math.max(P[1], P[4]), pb = Math.min(P[1], P[4]), tt = Math.max(o, c), tb = Math.min(o, c);   // 與前一日的關係：吞噬／孕線
+  if (body > 0 && Math.abs(P[4] - P[1]) > 0) { if (tt >= pt && tb <= pb && ((red && pbl) || (blk && pr))) A(`↔️ 與前一日：${red ? "⟦r|紅 K 吞噬前一日黑 K⟧" : "⟦g|黑 K 吞噬前一日紅 K⟧"}（今日實體完全包住昨日）`); else if (tt <= pt && tb >= pb) A("↔️ 與前一日：孕線（今日實體縮在昨日實體內，方向待確認）"); }
+  const cl = bars.map(x => x[4]), ma = (n, i) => i + 1 >= n ? cl.slice(i + 1 - n, i + 1).reduce((a, b) => a + b, 0) / n : null, ms = [];
+  for (const n of [5, 20, 60]) { const m = ma(n, k), m0 = ma(n, k - 1); if (m == null) continue;
+    ms.push(`${n} 日線 ${bn2(m, c < 1000 ? 2 : 0)} ${c >= m ? "⟦r|之上⟧" : "⟦g|之下⟧"}${m0 != null && pc < m0 && c >= m ? "（今天重新站上）" : m0 != null && pc >= m0 && c < m ? "（今天跌破）" : ""}`); }
+  if (ms.length) A("📏 均線：收盤在 " + ms.join("、"));
+  const hl = []; for (const [n, w] of [[240, "一年"], [120, "半年"], [60, "60 日"], [20, "20 日"]]) { if (cl.length <= n) continue; const seg = cl.slice(-n); if (c >= Math.max(...seg)) { hl.push(`⟦r|收盤創${w}新高⟧`); break; } if (c <= Math.min(...seg)) { hl.push(`⟦g|收盤創${w}新低⟧`); break; } }
+  if (hl.length) A("🏔️ " + hl[0]);
+  const v5 = bars.slice(-6, -1).map(x => x[5]).filter(x => x > 0), avg = v5.length ? v5.reduce((a, b) => a + b, 0) / v5.length : 0;
+  if (v > 0 && avg > 0) { const r = v / avg; A(`📊 ${us ? "成交量" : "成交值 " + Math.round(v).toLocaleString("en-US") + " 億，"}${us ? "" : ""}為前 5 日平均的 ${r.toFixed(2)} 倍（${r >= 1.2 ? "量增" : r <= 0.8 ? "量縮" : "量平"}）${chg > 0 ? (r >= 1.2 ? "；價漲量增" : r <= 0.8 ? "；價漲量縮" : "") : chg < 0 ? (r >= 1.2 ? "；價跌量增" : r <= 0.8 ? "；價跌量縮" : "") : ""}`); }
+  const r5 = cl.length > 5 ? (c / cl[k - 5] - 1) * 100 : null, r20 = cl.length > 20 ? (c / cl[k - 20] - 1) * 100 : null;
+  if (r5 != null) A(`⏳ 近 5 日 ${bpc(r5, 2)}${r20 != null ? "、近 20 日 " + bpc(r20, 2) : ""}`);
+  return L;
+}
+async function botIdxLines(d, env) {
+  if (!d.__us) return ["📊【大盤分析（當日 K 線）】", ...botIdx(d, "加權指數", "TWII", ((d.index || {}).TWII || {}).bars, false), ...botIdx(d, "櫃買指數", "OTC", ((d.index || {}).OTC || {}).bars, false)];
+  let ix = null; try { ix = await env.US.get("site/idx.json", "json"); } catch (e) { /* 查不到 */ }
+  if (!ix) return ["📊【大盤分析（當日 K 線）】", "查不到"];
+  return ["📊【大盤分析（當日 K 線）】", ...botIdx(d, "那斯達克", "IXIC", (ix.IXIC || {}).bars, true), ...botIdx(d, "費城半導體", "SOX", (ix.SOX || {}).bars, true)];
+}
+async function botClose(d, env) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8);
-  const L = [botHead(d), "💰【族群資金（成交值前 8 名）】"];
+  const L = [botHead(d), ...(await botIdxLines(d, env)), "💰【族群資金（成交值前 8 名）】"];
   for (const r of top) L.push(`${botGem(r.name)} ${r.name}　成交值 ${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　中位漲跌 ${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}`);
   if (!d.__us) L.push("🏦【籌碼】", ...botInstLines(d));
   return L.join("\n");
@@ -843,7 +880,7 @@ async function botRoute(req, env, u) {
   try {
     const us = b.m === "US", d = await botData(u.origin, env, us), a = String(b.a || "");
     if (a === "groups") return J({ text: botStrong(d) });
-    if (a === "close") return J({ text: botClose(d) });
+    if (a === "close") return J({ text: await botClose(d, env) });
     if (a === "focus") return J({ text: botFocusTxt(d) });
     if (a === "rev") return J({ text: await botRevHi(d, env, u.origin) });
     if (a === "mops") return J({ text: await botMops(d, env, u.origin) });

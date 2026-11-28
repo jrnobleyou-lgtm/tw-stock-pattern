@@ -2988,10 +2988,12 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   document.body.append(b,p);
   const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
   /* 重點紅字：⟦r|…⟧紅（漲）、⟦g|…⟧綠（跌）、⟦w|…⟧警訊；Gemini 的 **…** 當紅字。只用 DOM 文字節點，不吃 HTML */
-  const richLine=(el,t)=>{ const re=/⟦l\|(https:\/\/[^|⟦⟧\s]+)\|(.*?)⟧|⟦([rgw])\|(.*?)⟧|\*\*(.+?)\*\*/g; let i=0,m; t=String(t);
+  const richLine=(el,t)=>{ const re=/⟦i\|([A-Z0-9]{2,6})\|(.*?)⟧|⟦l\|(https:\/\/[^|⟦⟧\s]+)\|(.*?)⟧|⟦([rgw])\|(.*?)⟧|\*\*(.+?)\*\*/g; let i=0,m; t=String(t);
     const tx=x=>{x=x.replace(/[⟦⟧]/g,"");if(x)el.appendChild(document.createTextNode(x))};
-    while((m=re.exec(t))){ tx(t.slice(i,m.index)); if(m[1]){const a=document.createElement("a");a.href=m[1];a.target="_blank";a.rel="noopener noreferrer";a.className="lk";a.textContent=m[2].replace(/[⟦⟧]/g,"");el.appendChild(a)}
-      else{const sp=document.createElement("span"); sp.className=m[3]==="g"?"gn":m[3]==="w"?"wr":"rd"; sp.textContent=(m[4]||m[5]).replace(/[⟦⟧]/g,""); el.appendChild(sp)} i=re.lastIndex }
+    while((m=re.exec(t))){ tx(t.slice(i,m.index));
+      if(m[1]){const a=document.createElement("a");a.className="sk";a.href="#i-"+m[1];a.title="開指數 K 線";a.textContent=m[2].replace(/[⟦⟧]/g,"");el.appendChild(a)}   /* 11/28 大盤分析：指數名稱做成膠囊，點了開指數 K 線（#i-TWII／#i-OTC／#i-SPX…） */
+      else if(m[3]){const a=document.createElement("a");a.href=m[3];a.target="_blank";a.rel="noopener noreferrer";a.className="lk";a.textContent=m[4].replace(/[⟦⟧]/g,"");el.appendChild(a)}
+      else{const sp=document.createElement("span"); sp.className=m[5]==="g"?"gn":m[5]==="w"?"wr":"rd"; sp.textContent=(m[6]||m[7]).replace(/[⟦⟧]/g,""); el.appendChild(sp)} i=re.lastIndex }
     tx(t.slice(i)) };
   /* 使用者 11/28：回答裡每行開頭的個股（代號＋名稱）可以點，直接開 K 線（#s-代號，跟網站其他地方同一條路）；只認行首，避免把「2027年」「EPS」當代號 */
   const PRE=/^((?:[\p{Extended_Pictographic}\uFE0F\u200d]\s*)*)(\d{4,6}[A-Z]?|[A-Z][A-Z0-9.\-]{0,5})(?=[\s：（(　])(\s*[^\s：（(　]+)?/u;
@@ -3037,7 +3039,9 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
     const vh=vv?vv.height:innerHeight, kb=vv?(innerHeight-vv.height-vv.offsetTop)>120:false;
     p.style.top=((vv?vv.offsetTop:0)+6)+"px"; p.style.height=Math.max(200,vh-(kb?12:122))+"px" };
   if(vv){vv.addEventListener("resize",fitP);vv.addEventListener("scroll",fitP)} mq.addEventListener&&mq.addEventListener("change",fitP); I.addEventListener("focus",()=>{setTimeout(fitP,300);setTimeout(fitP,700)});
-  document.addEventListener("pointerdown",e=>{ if(p.classList.contains("on")&&!p.contains(e.target)&&!b.contains(e.target)) open(false) });   /* 點空白處也關 */
+  addEventListener("keydown",e=>{ if(e.key==="Escape"&&p.classList.contains("on")&&!document.querySelector(".modal,#lzoom.on")){ open(false); e.stopImmediatePropagation(); e.preventDefault() } },true);   /* 11/28 使用者：小視窗開著按 ESC 先關小視窗（K 線視窗開著時，ESC 仍先關 K 線） */
+  document.addEventListener("pointerdown",e=>{ if(document.querySelector(".modal,#lzoom.on")) return;   /* 11/28 使用者：開著 K 線視窗時點 ✕／空白，只關 K 線、回到機器人視窗，不要把機器人一起關掉 */
+    if(p.classList.contains("on")&&!p.contains(e.target)&&!b.contains(e.target)) open(false) });   /* 點空白處也關 */
   const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&!M.children.length) add("👋 嗨！我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
   b.onclick=()=>open(!p.classList.contains("on")); p.querySelector(".bh button").onclick=()=>open(false);
 })();
