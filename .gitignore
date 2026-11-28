@@ -50,3 +50,8 @@ site/us/sentiment.json
 site/recmp.json
 site/partial.json
 site/m/
+
+# 新聞微調實驗（含新聞內文，不可上傳）
+sample*.json
+scripts/research/news_ft/runs/
+results.json
