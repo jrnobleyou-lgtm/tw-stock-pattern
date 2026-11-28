@@ -2966,7 +2966,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 @media(max-width:640px){#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 190px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
 #botm .bm{margin:6px 8px;padding:9px 12px;border-radius:12px;background:var(--tint);white-space:pre-wrap;word-break:break-word;line-height:1.6;max-width:92%}
 #botm .bm.me{margin-left:auto;background:var(--me)}
-#botm .rd{color:#a4001e}#botm .gn{color:#0a6b38}#botm .rd,#botm .gn{font-weight:800}#botm .wr{color:#a4001e;font-weight:800;background:rgba(255,226,102,.75);border-radius:4px;padding:0 3px}
+#botm a.lk{color:inherit;text-decoration:underline;text-underline-offset:2px;word-break:break-all}#botm .rd{color:#a4001e}#botm .gn{color:#0a6b38}#botm .rd,#botm .gn{font-weight:800}#botm .wr{color:#a4001e;font-weight:800;background:rgba(255,226,102,.75);border-radius:4px;padding:0 3px}
 #botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}
 #botc button{padding:4px 12px;border-radius:999px;border:1px solid var(--cb);background:var(--cbg);color:var(--cfg);font-family:inherit;font-weight:800;font-size:14px;line-height:1.6;cursor:pointer}
 #botf{display:flex;gap:6px;padding:4px 12px 12px}
@@ -2984,9 +2984,10 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   document.body.append(b,p);
   const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
   /* 重點紅字：⟦r|…⟧紅（漲）、⟦g|…⟧綠（跌）、⟦w|…⟧警訊；Gemini 的 **…** 當紅字。只用 DOM 文字節點，不吃 HTML */
-  const rich=(el,t)=>{ el.textContent=""; const re=/⟦([rgw])\|(.*?)⟧|\*\*(.+?)\*\*/g; let i=0,m; t=String(t);
+  const rich=(el,t)=>{ el.textContent=""; const re=/⟦l\|(https:\/\/[^|⟦⟧\s]+)\|(.*?)⟧|⟦([rgw])\|(.*?)⟧|\*\*(.+?)\*\*/g; let i=0,m; t=String(t);
     const tx=x=>{x=x.replace(/[⟦⟧]/g,"");if(x)el.appendChild(document.createTextNode(x))};
-    while((m=re.exec(t))){ tx(t.slice(i,m.index)); const sp=document.createElement("span"); sp.className=m[1]==="g"?"gn":m[1]==="w"?"wr":"rd"; sp.textContent=(m[2]||m[3]).replace(/[⟦⟧]/g,""); el.appendChild(sp); i=re.lastIndex }
+    while((m=re.exec(t))){ tx(t.slice(i,m.index)); if(m[1]){const a=document.createElement("a");a.href=m[1];a.target="_blank";a.rel="noopener noreferrer";a.className="lk";a.textContent=m[2].replace(/[⟦⟧]/g,"");el.appendChild(a)}
+      else{const sp=document.createElement("span"); sp.className=m[3]==="g"?"gn":m[3]==="w"?"wr":"rd"; sp.textContent=(m[4]||m[5]).replace(/[⟦⟧]/g,""); el.appendChild(sp)} i=re.lastIndex }
     tx(t.slice(i)) };
   const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");rich(e,t);M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
   const toTop=e=>{M.scrollTop=Math.max(0,e.offsetTop-6)};   /* 使用者 11/28：回答出來後捲到回答第一行，不要捲到最底 */

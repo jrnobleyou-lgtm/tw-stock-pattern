@@ -682,6 +682,7 @@ const botGem = name => { for (const [k, e] of BOT_GEM) if (String(name).includes
 const botPlain = t => String(t).replace(/⟦[rgw]\|(.*?)⟧/g, "$1");
 const bmk = (v, txt, warnAt) => v == null || !isFinite(v) ? txt : (warnAt != null && v <= warnAt) ? `⟦w|${txt}⟧` : v > 0 ? `⟦r|${txt}⟧` : v < 0 ? `⟦g|${txt}⟧` : txt;
 const bpc = (v, n, warnAt) => bmk(v, bf(v, n) + "%", warnAt);
+const blk = (u, t) => /^https:\/\//.test(u || "") ? `⟦l|${String(u).replace(/[|⟦⟧\s]/g, c => encodeURIComponent(c))}|${String(t).replace(/[|⟦⟧]/g, " ")}⟧` : String(t);   // 連結標記：前端轉成可點的 <a>（只收 https）
 const bem = v => v > 0 ? "📈" : v < 0 ? "📉" : "➖";            // 11/28 使用者：加 emoji 好閱讀
 function botHead(d) { return `📅 ${d.__us ? "美股 " : ""}資料日期 ${d.asof}（${d.live ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
 const bv = (s, d) => d.__us ? (bval(s) / 1e8).toFixed(1) + " 億美元" : Math.round(bval(s) / 1e8) + " 億";
@@ -746,31 +747,37 @@ function botStockTxt(d, s, news) {
     `🧭 狀態：${s.state}${s.sub ? "（" + s.sub + "）" : ""}　標籤：${s.tags || "無"}`,
     `📊 成交值 ${bv(s, d)}　量比 ${s.vr == null ? "查不到" : s.vr}　本益比 ${s.pe == null ? "查不到" : s.pe}　殖利率 ${s.dy == null ? "查不到" : s.dy + "%"}`];
   if (!d.__us) { const n = news.filter(x => Date.now() / 1000 - x.t < 3 * 86400).slice(0, 3);
-    L.push("📰【近期新聞】", ...(n.length ? n.map(x => `・${x.title}（${x.src}）${x.w ? "——" + x.w : ""}`) : ["近 3 天查不到相關新聞"])); }
+    L.push("📰【近期新聞】", ...(n.length ? n.map(x => `・${blk(x.link, x.title)}（${x.src}）${x.w ? "——" + x.w : ""}`) : ["近 3 天查不到相關新聞"])); }
   return L.join("\n");
 }
 async function botGemini(env, system, user) {
   if (!env.GEMINI_BOT_KEY) throw new Error("no key");
   for (const model of ["gemini-3.5-flash", "gemini-3.5-flash-lite"]) {
-    try {
-      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", { method: "POST", signal: AbortSignal.timeout(20000), headers: { "content-type": "application/json", authorization: "Bearer " + env.GEMINI_BOT_KEY },
-        body: JSON.stringify({ model, temperature: 0.2, max_tokens: 1500, messages: [{ role: "system", content: system }, { role: "user", content: user }] }) });
-      if (!r.ok) continue;
-      const m = ((await r.json()).choices || [])[0], c = m && m.message && String(m.message.content || "").trim();
-      if (c) return c;
-    } catch (e) { /* 換下一個模型 */ }
+    for (const eff of ["low", null]) {                                       // 先帶 reasoning_effort:low（少想一點、不會把輸出額度用光），不支援就不帶
+      try {
+        const r = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", { method: "POST", signal: AbortSignal.timeout(25000), headers: { "content-type": "application/json", authorization: "Bearer " + env.GEMINI_BOT_KEY },
+          body: JSON.stringify({ model, temperature: 0.2, max_tokens: 6000, ...(eff ? { reasoning_effort: eff } : {}), messages: [{ role: "system", content: system }, { role: "user", content: user }] }) });
+        if (!r.ok) continue;
+        const j = await r.json(), m = (j.choices || [])[0], c = m && m.message && String(m.message.content || "").trim();
+        if (c) return c + (m.finish_reason === "length" ? "…（內容太長，後面被截掉）" : "");
+      } catch (e) { /* 換下一種 */ }
+    }
   }
   throw new Error("gemini");
 }
 const BOT_SYS = "你是股票型態網站（台股／美股）的小助手。只能根據下面「網站資料」回答；資料裡沒有的就說「查不到」，不要猜、不要補數字。全部用繁體中文、口氣簡短白話；不給買賣建議、不預測漲跌。回答開頭標註資料日期；每一點開頭加一個合適的 emoji（例如 📈📉📰💰），讓畫面好讀；並把每點最關鍵的詞（重大事件、重要數字）用 **兩個星號** 框起來，每點最多兩處。";
 async function botNewsDigest(d, env, origin) {
   if (d.__us) return botHead(d) + "\n美股目前沒有新聞資料（不做美股新聞）。";
-  const { byVal, byChg } = botFocus(d), picks = [...byVal.slice(0, 6), ...byChg.slice(0, 2)];
+  const { byVal, byChg } = botFocus(d), picks = [...byVal.slice(0, 8), ...byChg.slice(0, 3)];
   const items = [];
-  await Promise.all(picks.map(async s => { const n = (await botNews(s.code, origin)).filter(x => Date.now() / 1000 - x.t < 36 * 3600).slice(0, 3); for (const x of n) items.push(`[${s.code} ${s.name}] ${x.title}${x.w ? "——" + x.w : ""}`); }));
+  await Promise.all(picks.map(async s => { const n = (await botNews(s.code, origin)).filter(x => Date.now() / 1000 - x.t < 36 * 3600).slice(0, 3); for (const x of n) items.push({ code: s.code, name: s.name, title: x.title, w: x.w, link: x.link, src: x.src }); }));
   if (!items.length) return botHead(d) + "\n近 36 小時焦點個股查不到新聞。";
-  try { return botHead(d) + "\n" + await botGemini(env, BOT_SYS, `網站資料（今天焦點個股的近期新聞）：\n${botPlain(items.join("\n"))}\n\n請整理成 5 個以內的重點，每點一行，開頭寫個股代號與名稱。`); }
-  catch (e) { return botHead(d) + "\n（AI 整理暫時不能用，以下是原始標題）\n" + items.slice(0, 10).join("\n"); }
+  const src = items.slice(0, 12).map(x => `・${blk(x.link, `${x.code} ${x.name}：${x.title.slice(0, 26)}${x.title.length > 26 ? "…" : ""}`)}（${x.src}）`);   // 來源連結一律附上
+  const raw = items.slice(0, 24).map(x => `[${x.code} ${x.name}] ${x.title}${x.w ? "——" + x.w : ""}`).join("\n");
+  let body;
+  try { body = await botGemini(env, BOT_SYS + "這題不要寫資料日期（系統已經寫了）。", `網站資料（今天焦點個股的近期新聞）：\n${botPlain(raw)}\n\n請整理成 5～8 個重點，每點一行（不要寫成一整段），開頭寫個股代號與名稱；同一檔的新聞合併成一點。`); }
+  catch (e) { return botHead(d) + "\n（AI 整理暫時不能用，以下是原始新聞）\n" + src.join("\n"); }
+  return botHead(d) + "\n" + body.replace(/\n{2,}/g, "\n") + "\n🔗【新聞來源】\n" + src.join("\n");
 }
 async function botChat(d, env, origin, q) {
   const codes = new Set((q.match(d.__us ? /\b[A-Z][A-Z.\-]{1,5}\b/g : /\b\d{4,6}[A-Z]?\b/g) || []).filter(c => d.stocks[c]));
