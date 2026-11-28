@@ -1,6 +1,6 @@
 // Worker 的固定檢查（11/19）：不連網，只測純函式與登入驗證。執行：node scripts/tests/worker_check.js
 const fs = require("fs"), vm = require("vm"), path = require("path"), assert = require("assert");
-const src = fs.readFileSync(path.join(__dirname, "..", "..", "site", "worker.js"), "utf8").replace("export default", "globalThis.__W =");
+const src = fs.readFileSync(path.join(__dirname, "..", "..", "site", "worker.js"), "utf8").replace("export class Quota", "class Quota").replace("export default", "globalThis.__W =");
 const ctx = { crypto: globalThis.crypto, TextEncoder, URL, Response, Request, fetch: () => { throw new Error("不可連網"); }, console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
