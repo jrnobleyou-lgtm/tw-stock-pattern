@@ -3037,7 +3037,8 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
     const vh=vv?vv.height:innerHeight, kb=vv?(innerHeight-vv.height-vv.offsetTop)>120:false;
     p.style.top=((vv?vv.offsetTop:0)+6)+"px"; p.style.height=Math.max(200,vh-(kb?12:122))+"px" };
   if(vv){vv.addEventListener("resize",fitP);vv.addEventListener("scroll",fitP)} mq.addEventListener&&mq.addEventListener("change",fitP); I.addEventListener("focus",()=>{setTimeout(fitP,300);setTimeout(fitP,700)});
-  document.addEventListener("pointerdown",e=>{ if(p.classList.contains("on")&&!p.contains(e.target)&&!b.contains(e.target)) open(false) });   /* 點空白處也關 */
+  document.addEventListener("pointerdown",e=>{ if(document.querySelector(".modal,#lzoom.on")) return;   /* 11/28 使用者：開著 K 線視窗時點 ✕／空白，只關 K 線、回到機器人視窗，不要把機器人一起關掉 */
+    if(p.classList.contains("on")&&!p.contains(e.target)&&!b.contains(e.target)) open(false) });   /* 點空白處也關 */
   const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&!M.children.length) add("👋 嗨！我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
   b.onclick=()=>open(!p.classList.contains("on")); p.querySelector(".bh button").onclick=()=>open(false);
 })();
