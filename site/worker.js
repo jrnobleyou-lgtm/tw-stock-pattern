@@ -773,9 +773,9 @@ async function botNewsDigest(d, env, origin) {
   await Promise.all(picks.map(async s => { const n = (await botNews(s.code, origin)).filter(x => Date.now() / 1000 - x.t < 36 * 3600).slice(0, 3); for (const x of n) items.push({ code: s.code, name: s.name, title: x.title, w: x.w, link: x.link, src: x.src }); }));
   if (!items.length) return botHead(d) + "\n近 36 小時焦點個股查不到新聞。";
   const use = items.slice(0, 24), raw = use.map((x, i) => `[${i + 1}] ${x.code} ${x.name}：${x.title}${x.w ? "——" + x.w : ""}`).join("\n");
-  const cite = t => t.replace(/\[(\d{1,2}(?:\s*[,、，]\s*\d{1,2})*)\]/g, (m, g) => g.split(/\s*[,、，]\s*/).map(n => use[Number(n) - 1]).filter(Boolean).map(x => " " + blk(x.link, "🔗" + x.src)).join(""));   // 使用者 11/28：來源附在每一則重點後面（[編號] → 可點的媒體名）
+  const cite = t => t.replace(/\[(\d{1,2}(?:\s*[,、，]\s*\d{1,2})*)\]/g, (m, g) => g.split(/\s*[,、，]\s*/).map(n => use[Number(n) - 1]).filter(Boolean).slice(0, 1).map(x => " " + blk(x.link, "🔗" + x.src)).join(""));   // 使用者 11/28：來源附在每一則重點後面（[編號] → 可點的媒體名）
   let body;
-  try { body = await botGemini(env, BOT_SYS + "這題不要寫資料日期（系統已經寫了）。", `網站資料（今天焦點個股的近期新聞，每則前面有編號）：\n${botPlain(raw)}\n\n請整理成 5～8 個重點，每點一行（不要寫成一整段），開頭寫個股代號與名稱；同一檔的新聞合併成一點。每一點結尾要用 [編號] 標出依據的新聞（可多個，例如 [3][5]），編號只能用上面有的。`); }
+  try { body = await botGemini(env, BOT_SYS + "這題不要寫資料日期（系統已經寫了）。", `網站資料（今天焦點個股的近期新聞，每則前面有編號）：\n${botPlain(raw)}\n\n請整理成 5～8 個重點，每點一行（不要寫成一整段），開頭寫個股代號與名稱；同一檔的新聞合併成一點。每一點結尾只能標「一個」[編號]：從依據的新聞裡挑內容最完整、最可靠的那一則（有數字、有細節的優先，不要挑標題黨或只是轉述大盤的），編號只能用上面有的。`); }
   catch (e) { return botHead(d) + "\n（AI 整理暫時不能用，以下是原始新聞）\n" + use.slice(0, 12).map(x => `・${blk(x.link, `${x.code} ${x.name}：${x.title.slice(0, 26)}${x.title.length > 26 ? "…" : ""}`)}（${x.src}）`).join("\n"); }
   return botHead(d) + "\n" + cite(body.replace(/\n{2,}/g, "\n"));
 }
