@@ -721,46 +721,99 @@ function botInstLines(d) {
   return out;
 }
 const bn2 = (x, n = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
-function botIdx(d, name, key, bars, us) {                                    // 11/28 大盤分析：用指數日 K（[日期,開,高,低,收,量,…]）規則式分析當日 K 線，不用 AI、不給買賣建議
-  if (!bars || bars.length < 3) return [`📊 ${name}：查不到 K 線`];
+// 11/28 大盤分析（Opus 顧問版面）：全部用指數日 K 的「收盤價」規則式計算，不用 AI、不預測、不給買賣建議；先算數字（botTrend）、再組文字（botIdx）
+function botPivots(cl, th) {                                                 // ZigZag 轉折：收盤從上一個極值反向走超過門檻才確認（回傳已確認的高點 H／低點 L）
+  const P = []; let dir = 0, ext = 0;
+  for (let i = 1; i < cl.length; i++) {
+    if (dir === 0) { if (cl[i] >= cl[0] * (1 + th)) { P.push({ i: 0, t: "L", v: cl[0] }); dir = 1; ext = i; } else if (cl[i] <= cl[0] * (1 - th)) { P.push({ i: 0, t: "H", v: cl[0] }); dir = -1; ext = i; } }
+    else if (dir === 1) { if (cl[i] > cl[ext]) ext = i; else if (cl[i] <= cl[ext] * (1 - th)) { P.push({ i: ext, t: "H", v: cl[ext] }); dir = -1; ext = i; } }
+    else { if (cl[i] < cl[ext]) ext = i; else if (cl[i] >= cl[ext] * (1 + th)) { P.push({ i: ext, t: "L", v: cl[ext] }); dir = 1; ext = i; } }
+  }
+  return P;
+}
+function botTrend(bars, th) {                                                // 走勢數字；K 線不到 65 根回 null（資料不足）
+  if (!bars || bars.length < 65) return null;
+  const k = bars.length - 1, cl = bars.map(x => x[4]), c = cl[k];
+  const ma = (n, i) => cl.slice(i + 1 - n, i + 1).reduce((a, b) => a + b, 0) / n, m5 = ma(5, k), m20 = ma(20, k), m60 = ma(60, k), m20b = ma(20, k - 5);
+  const arr = (c > m20 && m20 > m60 && m20 > m20b) ? "多頭排列" : (c < m20 && m20 < m60 && m20 < m20b) ? "空頭排列" : Math.abs(m20 / m60 - 1) < 0.015 ? "均線糾結" : "均線交錯";
+  const w = cl.slice(-60), base = k - 59, hiI = base + w.indexOf(Math.max(...w)), loI = base + w.indexOf(Math.min(...w)), hi = cl[hiI], lo = cl[loI];
+  const dd = c / hi - 1, bounce = loI > hiI ? c / lo - 1 : null, frac = loI > hiI && hi > lo ? (c - lo) / (hi - lo) : null;
+  let above5 = 0; for (let i = k; i >= 4 && cl[i] > ma(5, i); i--) above5++;
+  const piv = botPivots(cl.slice(-250), th), H = piv.filter(p => p.t === "H").slice(-2), Lw = piv.filter(p => p.t === "L").slice(-2);
+  const hs = H.length === 2 ? (H[1].v > H[0].v ? "墊高" : "下移") : null, ls = Lw.length === 2 ? (Lw[1].v > Lw[0].v ? "墊高" : "下移") : null;
+  let vol = null;
+  if (loI > hiI && k - loI >= 3 && loI - hiI >= 3) { const av = (a, b) => { const s = bars.slice(a, b + 1).map(x => x[5]).filter(x => x > 0); return s.length === b - a + 1 ? s.reduce((x, y) => x + y, 0) / s.length : null; }, d1 = av(hiI + 1, loI), u1 = av(loI + 1, k); if (d1 && u1) vol = u1 / d1; }
+  const low20 = c <= Math.min(...cl.slice(-20)), bias = c / m60 - 1;
+  let stage;
+  if (arr === "空頭排列" && low20) stage = "下跌中";
+  else if (arr === "空頭排列" && bounce != null && bounce >= 0.05 && c > m5) stage = "空頭排列中的反彈";
+  else if (arr === "多頭排列" && dd >= -0.03) stage = "上漲中，接近前高";
+  else if (arr === "多頭排列" && dd <= -0.05) stage = "上漲後拉回";
+  else if (arr === "均線糾結") stage = "盤整";
+  else stage = "方向不明";
+  return { c, m5, m20, m60, m20Up: m20 > m20b, arr, stage, hi, lo, dd, bounce, frac, above5, hs, ls, vol, bias };
+}
+function botWeek(bars) {                                                     // 週五才用：本週（週一到最後一根）對比上週五收盤
+  const k = bars.length - 1, last = bars[k], wd = x => new Date(x[0] + "T00:00:00Z").getUTCDay();
+  if (wd(last) !== 5) return null;
+  const mon = new Date(new Date(last[0] + "T00:00:00Z").getTime() - 4 * 86400000).toISOString().slice(0, 10);
+  const wk = bars.filter(x => x[0] >= mon), pv = bars.filter(x => x[0] < mon);
+  if (!wk.length || pv.length < 5) return null;
+  const pm = new Date(new Date(mon + "T00:00:00Z").getTime() - 7 * 86400000).toISOString().slice(0, 10), pw = pv.filter(x => x[0] >= pm), pc = pv[pv.length - 1][4];
+  const o = wk[0][1], c = last[4], h = Math.max(...wk.map(x => x[2])), l = Math.min(...wk.map(x => x[3])), sv = a => a.map(x => x[5]).reduce((p, q) => p + q, 0);
+  return { n: wk.length, from: wk[0][0], to: last[0], o, c, h, l, pc, pct: (c / pc - 1) * 100, vr: sv(wk) > 0 && pw.length && sv(pw) > 0 && pw.length >= wk.length ? sv(wk) / sv(pw) : null };
+}
+const botRel = t => t.c > t.m20 && t.c > t.m60 ? "在 20、60 日線上" : t.c < t.m20 && t.c < t.m60 ? "在 20、60 日線下" : t.c > t.m20 ? "20 日線上、60 日線下" : "20 日線下、60 日線上";
+function botIdx(d, name, key, bars, us, th) {                                // 回傳 {lines, t}
+  if (!bars || bars.length < 3) return { lines: [`📊 ${name}：查不到 K 線`], t: null };
   const k = bars.length - 1, B = bars[k], P = bars[k - 1], [dt, o, h, l, c, v] = B, pc = P[4], chg = c - pc, pct = chg / pc * 100;
   const rng = h - l, body = Math.abs(c - o), up = h - Math.max(o, c), lo = Math.min(o, c) - l, red = c > o, blk = c < o;   // 台股習慣：收盤高於開盤＝紅 K
-  const col = (x, t) => bmk(x, t);
-  const L = [`${bem(chg)} ⟦i|${key}|${name}⟧　${bn2(c)}　${col(chg, (chg > 0 ? "▲" : chg < 0 ? "▼" : "") + bn2(Math.abs(chg)) + "（" + bf(pct, 2) + "%）")}${dt !== d.asof ? `（K 線日期 ${dt}）` : ""}`];
-  const A = t => L.push("　　" + t);
+  const stale = dt !== d.asof, T = botTrend(bars, th), A = t => L.push("　　" + t);
+  const L = [`${bem(chg)} ⟦i|${key}|${name}⟧　${bn2(c)}　${bmk(chg, (chg > 0 ? "▲" : chg < 0 ? "▼" : "") + bn2(Math.abs(chg)) + "（" + bf(pct, 2) + "%）")}${stale ? `（K 線日期 ${dt}）` : d.live ? "（盤中）" : ""}`];
   A(`🕯️ 開 ${bn2(o)}　高 ${bn2(h)}　低 ${bn2(l)}　收 ${bn2(c)}`);
-  let kin;                                                                     // K 線型態
-  if (rng === 0) kin = "一字線（開高低收相同）";
-  else if (body / rng < 0.1) kin = `十字線（開收盤幾乎相同，上下拉鋸）`;
-  else kin = `${red ? "⟦r|紅 K⟧" : "⟦g|黑 K⟧"}，實體占振幅 ${Math.round(body / rng * 100)}%`;
-  const sh = []; if (rng > 0 && up / rng >= 0.35) sh.push("長上影線（上檔有賣壓）"); if (rng > 0 && lo / rng >= 0.35) sh.push("長下影線（下檔有支撐）");
-  const gap = o > P[2] ? "跳空向上開（開盤高於前一日最高）" : o < P[3] ? "跳空向下開（開盤低於前一日最低）" : o > pc ? "開高" : o < pc ? "開低" : "平開";
-  const run = c > o ? "走高" : c < o ? "走低" : "平盤";
-  A(`🕯️ 今日 K：${kin}${sh.length ? "、" + sh.join("、") : ""}；${gap.startsWith("跳空") ? gap + "，" + run : (o === pc ? "平開" : gap) + run}`);
-  const pr = P[1] < P[4], pbl = P[1] > P[4], pt = Math.max(P[1], P[4]), pb = Math.min(P[1], P[4]), tt = Math.max(o, c), tb = Math.min(o, c);   // 與前一日的關係：吞噬／孕線
-  if (body > 0 && Math.abs(P[4] - P[1]) > 0) { if (tt >= pt && tb <= pb && ((red && pbl) || (blk && pr))) A(`↔️ 與前一日：${red ? "⟦r|紅 K 吞噬前一日黑 K⟧" : "⟦g|黑 K 吞噬前一日紅 K⟧"}（今日實體完全包住昨日）`); else if (tt <= pt && tb >= pb) A("↔️ 與前一日：孕線（今日實體縮在昨日實體內，方向待確認）"); }
-  const cl = bars.map(x => x[4]), ma = (n, i) => i + 1 >= n ? cl.slice(i + 1 - n, i + 1).reduce((a, b) => a + b, 0) / n : null, ms = [];
-  for (const n of [5, 20, 60]) { const m = ma(n, k), m0 = ma(n, k - 1); if (m == null) continue;
-    ms.push(`${n} 日線 ${bn2(m, c < 1000 ? 2 : 0)} ${c >= m ? "⟦r|之上⟧" : "⟦g|之下⟧"}${m0 != null && pc < m0 && c >= m ? "（今天重新站上）" : m0 != null && pc >= m0 && c < m ? "（今天跌破）" : ""}`); }
-  if (ms.length) A("📏 均線：收盤在 " + ms.join("、"));
-  const hl = []; for (const [n, w] of [[240, "一年"], [120, "半年"], [60, "60 日"], [20, "20 日"]]) { if (cl.length <= n) continue; const seg = cl.slice(-n); if (c >= Math.max(...seg)) { hl.push(`⟦r|收盤創${w}新高⟧`); break; } if (c <= Math.min(...seg)) { hl.push(`⟦g|收盤創${w}新低⟧`); break; } }
-  if (hl.length) A("🏔️ " + hl[0]);
+  const kin = rng === 0 ? "一字線" : body / rng < 0.1 ? "十字線（開收盤幾乎相同）" : `${red ? "⟦r|紅 K⟧" : "⟦g|黑 K⟧"}，實體占振幅 ${Math.round(body / rng * 100)}%`;
+  const sh = []; if (rng > 0 && up / rng >= 0.35) sh.push("長上影線（盤中高點明顯高於收盤）"); if (rng > 0 && lo / rng >= 0.35) sh.push("長下影線（盤中低點明顯低於收盤）");
+  const gap = o > P[2] ? "跳空向上開（開盤高於前一日最高）" : o < P[3] ? "跳空向下開（開盤低於前一日最低）" : o > pc ? "開高" : o < pc ? "開低" : "平開", run = c > o ? "走高" : c < o ? "走低" : "平盤";
+  const ex = [], pr = P[1] < P[4], pbl = P[1] > P[4], pt = Math.max(P[1], P[4]), pb = Math.min(P[1], P[4]), tt = Math.max(o, c), tb = Math.min(o, c);
+  if (body > 0 && Math.abs(P[4] - P[1]) > 0) { if (tt >= pt && tb <= pb && ((red && pbl) || (blk && pr))) ex.push(red ? "⟦r|紅 K 吞噬前一日黑 K⟧" : "⟦g|黑 K 吞噬前一日紅 K⟧"); else if (tt <= pt && tb >= pb) ex.push("孕線（今日實體縮在昨日實體內）"); }
+  const cl = bars.map(x => x[4]); for (const [n, w] of [[240, "一年"], [120, "半年"], [60, "60 日"], [20, "20 日"]]) { if (cl.length <= n) continue; const seg = cl.slice(-n); if (c >= Math.max(...seg)) { ex.push(`⟦r|收盤創${w}新高⟧`); break; } if (c <= Math.min(...seg)) { ex.push(`⟦g|收盤創${w}新低⟧`); break; } }
   const v5 = bars.slice(-6, -1).map(x => x[5]).filter(x => x > 0), avg = v5.length ? v5.reduce((a, b) => a + b, 0) / v5.length : 0;
-  if (v > 0 && avg > 0) { const r = v / avg; A(`📊 ${us ? "成交量" : "成交值 " + Math.round(v).toLocaleString("en-US") + " 億，"}${us ? "" : ""}為前 5 日平均的 ${r.toFixed(2)} 倍（${r >= 1.2 ? "量增" : r <= 0.8 ? "量縮" : "量平"}）${chg > 0 ? (r >= 1.2 ? "；價漲量增" : r <= 0.8 ? "；價漲量縮" : "") : chg < 0 ? (r >= 1.2 ? "；價跌量增" : r <= 0.8 ? "；價跌量縮" : "") : ""}`); }
-  const r5 = cl.length > 5 ? (c / cl[k - 5] - 1) * 100 : null, r20 = cl.length > 20 ? (c / cl[k - 20] - 1) * 100 : null;
-  if (r5 != null) A(`⏳ 近 5 日 ${bpc(r5, 2)}${r20 != null ? "、近 20 日 " + bpc(r20, 2) : ""}`);
-  return L;
+  if (v > 0 && avg > 0) { const r = v / avg; ex.push(`${us ? "成交量" : "成交值 " + Math.round(v).toLocaleString("en-US") + " 億，"}為前 5 日平均的 ${r.toFixed(2)} 倍（${r >= 1.2 ? "量增" : r <= 0.8 ? "量縮" : "量平"}${chg > 0 && r >= 1.2 ? "、價漲量增" : chg > 0 && r <= 0.8 ? "、價漲量縮" : chg < 0 && r >= 1.2 ? "、價跌量增" : chg < 0 && r <= 0.8 ? "、價跌量縮" : ""}）`); }
+  A(`🕯️ 今天：${kin}${sh.length ? "、" + sh.join("、") : ""}；${gap.startsWith("跳空") ? gap + "，" + run : (o === pc ? "平開" : gap) + run}${ex.length ? "；" + ex.join("；") : ""}`);
+  if (!T || stale) A(`🧭 走勢：資料不足（${!T ? "K 線不到 65 根" : "K 線日期與資料日期不同"}）`);
+  else {
+    A(`🧭 走勢：⟦w|${T.stage}⟧${T.stage === "空頭排列中的反彈" && T.above5 ? `（站上 5 日線第 ${T.above5} 天）` : ""}${T.hs && T.ls ? `；波段${T.hs === T.ls ? "高點、低點都" + T.hs : "高點" + T.hs + "、低點" + T.ls}` : ""}`);
+    A(`📍 距 60 日收盤高點 ${bn2(T.hi, c < 1000 ? 2 : 0)} ${bpc(T.dd * 100, 1)}${T.bounce != null ? `；距 60 日收盤低點 ${bn2(T.lo, c < 1000 ? 2 : 0)} ${bpc(T.bounce * 100, 1)}（收復跌幅約 ${Math.round(T.frac * 10)} 成）` : ""}${T.vol != null && T.vol < 0.8 ? "；反彈量能小於下跌時" : T.vol != null && T.vol > 1.2 ? "；反彈量能大於下跌時" : ""}${Math.abs(T.bias) >= 0.1 ? `；與 60 日線差距大（${bf(T.bias * 100, 1)}%）` : ""}`);
+    const dp = (x, m) => `${n2(x, m)}`, n2 = (x, m) => bn2(x, c < 1000 ? 2 : 0);
+    A(`📏 均線：5 日 ${dp(T.m5)}（收盤${c >= T.m5 ? "⟦r|之上⟧" : "⟦g|之下⟧"}）、20 日 ${dp(T.m20)}（${c >= T.m20 ? "⟦r|之上⟧" : "⟦g|之下⟧"}，${T.m20Up ? "向上" : "向下"}）、60 日 ${dp(T.m60)}（${c >= T.m60 ? "⟦r|之上⟧" : "⟦g|之下⟧"}）`);
+  }
+  return { lines: L, t: T && !stale ? T : null, c, wk: botWeek(bars) };
 }
 async function botIdxLines(d, env) {
-  if (!d.__us) return ["📊【大盤分析（當日 K 線）】", ...botIdx(d, "加權指數", "TWII", ((d.index || {}).TWII || {}).bars, false), ...botIdx(d, "櫃買指數", "OTC", ((d.index || {}).OTC || {}).bars, false)];
-  let ix = null; try { ix = await env.US.get("site/idx.json", "json"); } catch (e) { /* 查不到 */ }
-  if (!ix) return ["📊【大盤分析（當日 K 線）】", "查不到"];
-  return ["📊【大盤分析（當日 K 線）】", ...botIdx(d, "那斯達克", "IXIC", (ix.IXIC || {}).bars, true), ...botIdx(d, "費城半導體", "SOX", (ix.SOX || {}).bars, true)];
+  let defs, head = "📊【大盤走勢】";
+  if (!d.__us) { const I = d.index || {}; defs = [["加權指數", "TWII", (I.TWII || {}).bars, 0.05], ["櫃買指數", "OTC", (I.OTC || {}).bars, 0.07]]; }
+  else { let ix = null; try { ix = await env.US.get("site/idx.json", "json"); } catch (e) { /* 查不到 */ } if (!ix) return { lines: [head, "查不到"], sum: null }; defs = [["那斯達克", "IXIC", (ix.IXIC || {}).bars, 0.05], ["費城半導體", "SOX", (ix.SOX || {}).bars, 0.07]]; }
+  const R = defs.map(([n, k, b, th]) => botIdx(d, n, k, b, d.__us, th)), lines = [head];
+  R.forEach((r, i) => { lines.push(...r.lines); const w = r.wk; if (w) lines.push(`　　📆 本週（${w.from.slice(5).replace("-", "/")}～${w.to.slice(5).replace("-", "/")}${w.n < 5 ? "，共 " + w.n + " 個交易日" : ""}）對比上週五：週收 ${bn2(w.c, w.c < 1000 ? 2 : 0)}，較上週五 ${bpc(w.pct, 2)}；${w.c > w.o ? "⟦r|週紅 K⟧" : w.c < w.o ? "⟦g|週黑 K⟧" : "週平盤"}（週高 ${bn2(w.h, w.c < 1000 ? 2 : 0)}、週低 ${bn2(w.l, w.c < 1000 ? 2 : 0)}）${w.vr != null ? `；週成交${d.__us ? "量" : "值"}為上週的 ${w.vr.toFixed(2)} 倍` : ""}`); });
+  let sum = null; const [a, b] = R.map(r => r.t);
+  if (a && b) {
+    const na = defs[0][0].replace("指數", ""), nb = defs[1][0].replace("指數", ""), ra = botRel(a), rb = botRel(b), mid = ra === rb ? `${na}、${nb}都${ra}` : `${na}${ra}、${nb}${rb}`;
+    const bo = a.bounce != null && a.bounce >= 0.05 ? `；${na}自 60 日低點反彈約 ${(a.bounce * 100).toFixed(0)}%` : "";
+    let tail = "";
+    if (!d.__us) { const I = d.inst, F = d.fut, p = []; if (I && I.foreign != null) p.push(I.foreign < 0 ? "外資賣超" : I.foreign > 0 ? "外資買超" : "外資持平"); if (F && F.net != null && F.chg != null && F.chg !== 0) p.push(F.net < 0 ? (F.chg < 0 ? "期貨空單增加" : "期貨空單減少") : (F.chg > 0 ? "期貨多單增加" : "期貨多單減少")); if (p.length) tail = "；" + p.join("、"); }
+    else { const g = x => x && x.length > 20 ? (x[x.length - 1][4] / x[x.length - 21][4] - 1) * 100 : null, n = g(defs[0][2]), m = g(defs[1][2]); if (n != null && m != null) tail = `；費半近 20 日比那指${m >= n ? "多" : "少"} ${Math.abs(m - n).toFixed(1)} 個百分點`; }
+    sum = `🧭 ${mid}${bo}${tail}`;
+  }
+  return { lines, sum, R };
 }
 async function botClose(d, env) {
-  const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8);
-  const L = [botHead(d), ...(await botIdxLines(d, env)), "💰【族群資金（成交值前 8 名）】"];
-  for (const r of top) L.push(`${botGem(r.name)} ${r.name}　成交值 ${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　中位漲跌 ${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}`);
+  const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8), IL = await botIdxLines(d, env);
+  const L = [`📅 ${d.__us ? "美股（美東）" : ""}${d.asof}${d.live ? "（盤中）" : " 收盤"}｜盤後大綱`];
+  if (IL.sum) L.push(IL.sum);
+  L.push(...IL.lines, `💰【族群資金】成交值前 8 名｜中位漲跌｜漲跌家數`);
+  for (const r of top) L.push(`${botGem(r.name)} ${r.name}　${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}`);
+  const dn = top.filter(r => r.med < 0).length, upn = top.filter(r => r.med > 0).length;
+  L.push(`🧮 前 ${top.length} 大族群中 ${dn} 個中位數下跌、${upn} 個上漲`);
   if (!d.__us) L.push("🏦【籌碼】", ...botInstLines(d));
   return L.join("\n");
 }
