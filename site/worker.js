@@ -755,7 +755,7 @@ async function botIdxLines(d, env) {
   if (!d.__us) return ["📊【大盤分析（當日 K 線）】", ...botIdx(d, "加權指數", "TWII", ((d.index || {}).TWII || {}).bars, false), ...botIdx(d, "櫃買指數", "OTC", ((d.index || {}).OTC || {}).bars, false)];
   let ix = null; try { ix = await env.US.get("site/idx.json", "json"); } catch (e) { /* 查不到 */ }
   if (!ix) return ["📊【大盤分析（當日 K 線）】", "查不到"];
-  return ["📊【大盤分析（當日 K 線）】", ...botIdx(d, "標普500", "SPX", (ix.SPX || {}).bars, true), ...botIdx(d, "那斯達克", "IXIC", (ix.IXIC || {}).bars, true)];
+  return ["📊【大盤分析（當日 K 線）】", ...botIdx(d, "那斯達克", "IXIC", (ix.IXIC || {}).bars, true), ...botIdx(d, "費城半導體", "SOX", (ix.SOX || {}).bars, true)];
 }
 async function botClose(d, env) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8);
