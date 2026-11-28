@@ -2952,9 +2952,10 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   if(!/(?:^|;\s*)adm=1/.test(document.cookie)) return;
   const US=D.market==="US", K=US?"u":"t";   /* 使用者 11/28：粉色是台股、黑色是美股 */
   const st=document.createElement("style");
-  st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:123px;height:130px;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
+  st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:102px;height:108px;opacity:.5;transition:opacity .5s;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
 #botb.busy{animation:botjp .5s ease-in-out infinite}
-#botp{position:fixed;right:12px;bottom:calc(206px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 240px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
+#botb:hover,#botb:active,#botb.busy,#botb.act{opacity:1;transition:opacity .2s}
+#botp{position:fixed;right:12px;bottom:calc(184px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 220px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
 #botp *{text-shadow:none}
 #botp.tw{--bd:rgba(236,72,153,.8);--bg2:rgba(255,222,240,.86);--fg:#4a1238;--tint:rgba(236,72,153,.1);--me:rgba(236,72,153,.28);--cb:rgba(236,72,153,.7);--cbg:rgba(236,72,153,.14);--cfg:#6b1148;--btn:#db2777;--ib:rgba(236,72,153,.5);--gl:rgba(244,114,182,.55)}
 #botp.us{--bd:rgba(139,92,246,.8);--bg2:rgba(233,225,255,.84);--fg:#2a1650;--tint:rgba(139,92,246,.12);--me:rgba(139,92,246,.32);--cb:rgba(139,92,246,.7);--cbg:rgba(139,92,246,.16);--cfg:#3b1d7a;--btn:#7c3aed;--ib:rgba(139,92,246,.5);--gl:rgba(139,92,246,.5)}
@@ -3001,11 +3002,11 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const setF=k=>{b.style.backgroundImage=`url(${FR[k]})`};
   if(!still){
     const blink=()=>{ if(!document.hidden&&!talk&&!waveT){setF("b");setTimeout(()=>{if(!talk&&!waveT)setF(base)},150)} setTimeout(blink,2500+Math.random()*2500) }; setTimeout(blink,2500);
-    const idle=()=>{ if(!document.hidden&&!talk&&!waveT&&!p.classList.contains("on")){ if(Math.random()<.5) wave(); else {waveT=1;setF("s");setTimeout(()=>{waveT=0;if(!talk)setF(base)},1600)} } setTimeout(idle,7000+Math.random()*7000) }; setTimeout(idle,6000);
+    const idle=()=>{ if(!document.hidden&&!talk&&!waveT&&!p.classList.contains("on")){ if(Math.random()<.5) wave(); else {waveT=1;b.classList.add("act");setF("s");setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1600)} } setTimeout(idle,7000+Math.random()*7000) }; setTimeout(idle,6000);
     window.__botTalk=on=>{ clearInterval(talk); talk=0; if(on){let t=0;talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };
   } else window.__botTalk=()=>{};
-  const wave=()=>{ if(still) return; waveT=1; setF("w"); setTimeout(()=>{waveT=0;if(!talk)setF(base)},1400) };
-  const open=v=>{p.classList.toggle("on",v);if(v) wave();if(v&&!M.children.length) add("👋 嗨！我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
+  const wave=()=>{ if(still) return; waveT=1; b.classList.add("act"); setF("w"); setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1400) };
+  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);if(v) wave();if(v&&!M.children.length) add("👋 嗨！我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
   b.onclick=()=>open(!p.classList.contains("on")); p.querySelector(".bh button").onclick=()=>open(false);
 })();
 
