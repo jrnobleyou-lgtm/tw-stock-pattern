@@ -2947,6 +2947,55 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   fit(); if(window.ResizeObserver) new ResizeObserver(fit).observe(hd);
 }
 
+/* ───────── 11/28 小機器人（右下圓鈕；只有登入管理者、台股頁看得到；後端 /api/bot）。動畫：圓鈕緩慢上下浮動、星星閃爍，回答中輕輕跳動；系統設定「減少動態效果」時不動 ───────── */
+(function(){
+  if(D.market==="US"||!/(?:^|;\s*)adm=1/.test(document.cookie)) return;
+  const st=document.createElement("style");
+  st.textContent=`#botb{position:fixed;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:41;width:60px;height:60px;border-radius:50%;padding:0;border:2px solid #c4b5fd;background:#1b1230 url(bot.webp) center/cover;box-shadow:0 0 14px rgba(139,92,246,.8),0 4px 14px rgba(0,0,0,.5);cursor:pointer;animation:botfl 3.2s ease-in-out infinite}
+#botb::after,#botb::before{content:"✦";position:absolute;color:#fde68a;text-shadow:0 0 6px #fde68a;font-size:13px;animation:bottw 2.4s ease-in-out infinite}
+#botb::after{top:-6px;right:-4px}#botb::before{bottom:2px;left:-8px;font-size:10px;animation-delay:1.2s}
+#botb.busy{animation:botjp .5s ease-in-out infinite}
+#botp{position:fixed;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:42;width:min(360px,calc(100vw - 24px));max-height:min(560px,calc(100vh - 100px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;border:1px solid rgba(167,139,250,.7);background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.05) 50%,rgba(139,92,246,.28)),rgba(20,10,45,.82);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 14px rgba(139,92,246,.5),0 4px 14px rgba(0,0,0,.5);font-size:13px}
+#botp.on{display:flex}#botb.hide{display:none}
+#botp .bh{display:flex;align-items:center;gap:8px;padding:10px 12px;font-weight:800;font-size:15px}
+#botp .bh i{width:32px;height:32px;border-radius:50%;background:url(bot.webp) center/cover;border:1px solid #c4b5fd}
+#botp .bh button{margin-left:auto;background:none;border:0;color:#ece8f5;font-size:16px;cursor:pointer}
+#botm{overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
+#botm .bm{margin:6px 8px;padding:8px 11px;border-radius:12px;background:rgba(255,255,255,.1);white-space:pre-wrap;word-break:break-word;line-height:1.55;max-width:88%}
+#botm .bm.me{margin-left:auto;background:rgba(139,92,246,.4)}
+#botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}
+#botc button{padding:3px 11px;border-radius:999px;border:1px solid rgba(167,139,250,.7);background:rgba(139,92,246,.25);color:#fff;font:700 12px/1.6 inherit;cursor:pointer}
+#botf{display:flex;gap:6px;padding:4px 12px 12px}
+#botf input{flex:1;min-width:0;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:16px}
+#botf button{padding:6px 12px;border-radius:10px;border:0;background:rgba(139,92,246,.7);color:#fff;font-weight:700;cursor:pointer}
+@keyframes botfl{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes bottw{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1.15)}}
+@keyframes botjp{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.06)}}
+@media(prefers-reduced-motion:reduce){#botb,#botb::before,#botb::after{animation:none}}`;
+  document.head.appendChild(st);
+  const b=document.createElement("button"); b.id="botb"; b.type="button"; b.title="小助手"; b.setAttribute("aria-label","小助手");
+  const p=document.createElement("div"); p.id="botp";
+  p.innerHTML=`<div class="bh"><i></i><span>小助手</span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
+  document.body.append(b,p);
+  const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
+  const add=(t,me)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");e.textContent=t;M.appendChild(e);M.scrollTop=M.scrollHeight;return e};
+  const CH=[["今日強弱族群","groups"],["盤後大綱","close"],["當天焦點個股","focus"],["當天新聞重點","news"],["查個股（輸入代號）","ask"]];
+  for(const [t,a] of CH){const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="ask"?(add("請在下面輸入股票代號（例如 2330），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
+  let busy=false;
+  async function go(a,q,label){
+    if(busy) return; busy=true; b.classList.add("busy");
+    add(label||q,true); const w=add("查詢中…");
+    try{
+      const r=await fetch("/api/bot",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({a,q}),cache:"no-store"});
+      w.textContent=r.status===401?"登入已過期，請重新登入管理者專區。":((await r.json()).text||"查不到資料");
+    }catch(e){w.textContent="連線失敗，請稍後再試。"}
+    busy=false; b.classList.remove("busy"); M.scrollTop=M.scrollHeight;
+  }
+  F.onsubmit=e=>{e.preventDefault();const q=I.value.trim();if(!q) return;I.value="";go(/^\d{4,6}[A-Za-z]?$/.test(q)?"stock":"chat",q)};
+  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("hide",v);if(v&&!M.children.length) add("嗨！我可以幫你看今天的族群、個股和新聞 ✨\n點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）")};
+  b.onclick=()=>open(true); p.querySelector(".bh button").onclick=()=>open(false);
+})();
+
 window.onhashchange = route; route();
 </script>
 </body>
