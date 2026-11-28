@@ -2957,15 +2957,18 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 #botb:hover,#botb:active,#botb.busy,#botb.act{opacity:1;transition:opacity .2s}
 #botp{position:fixed;right:12px;bottom:calc(184px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 220px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
 #botp *{text-shadow:none}
-#botp.tw{--bd:rgba(236,72,153,.8);--bg2:rgba(255,222,240,.86);--fg:#4a1238;--tint:rgba(236,72,153,.1);--me:rgba(236,72,153,.28);--cb:rgba(236,72,153,.7);--cbg:rgba(236,72,153,.14);--cfg:#6b1148;--btn:#db2777;--ib:rgba(236,72,153,.5);--gl:rgba(244,114,182,.55);--lkbg:#3b1229}
-#botp.us{--bd:rgba(139,92,246,.8);--bg2:rgba(233,225,255,.84);--fg:#2a1650;--tint:rgba(139,92,246,.12);--me:rgba(139,92,246,.32);--cb:rgba(139,92,246,.7);--cbg:rgba(139,92,246,.16);--cfg:#3b1d7a;--btn:#7c3aed;--ib:rgba(139,92,246,.5);--gl:rgba(139,92,246,.5);--lkbg:#2a1650}
+#botp.tw{--bd:rgba(236,72,153,.8);--bg2:rgba(255,222,240,.86);--fg:#4a1238;--tint:rgba(236,72,153,.1);--me:rgba(236,72,153,.28);--cb:rgba(236,72,153,.7);--cbg:rgba(236,72,153,.14);--cfg:#6b1148;--btn:#db2777;--ib:rgba(236,72,153,.5);--gl:rgba(244,114,182,.55);--lkbg:#3b1229;--skbg:linear-gradient(180deg,#e0529a,#b0245f)}
+#botp.us{--bd:rgba(139,92,246,.8);--bg2:rgba(233,225,255,.84);--fg:#2a1650;--tint:rgba(139,92,246,.12);--me:rgba(139,92,246,.32);--cb:rgba(139,92,246,.7);--cbg:rgba(139,92,246,.16);--cfg:#3b1d7a;--btn:#7c3aed;--ib:rgba(139,92,246,.5);--gl:rgba(139,92,246,.5);--lkbg:#2a1650;--skbg:linear-gradient(180deg,#8b6df0,#6d4ad6)}
 #botp.on{display:flex}
 #botp .bh{display:flex;align-items:center;gap:8px;padding:10px 14px;font-weight:800;font-size:18px}
+#botp .bt{font-size:12px;line-height:1.35;font-weight:800;padding:3px 10px;border-radius:12px;background:var(--btn);color:#fff;max-width:64%}#botp .bt:empty{display:none}
+#botc button.on{background:var(--btn);color:#fff;border-color:var(--btn)}#botc button:active{transform:scale(.95)}
 #botp .bh button{margin-left:auto;background:none;border:0;color:var(--fg);font-size:18px;cursor:pointer}
 #botm{position:relative;overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
 @media(max-width:640px){#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 190px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
 #botm .bm{margin:6px 8px;padding:9px 12px;border-radius:12px;background:var(--tint);white-space:pre-wrap;word-break:break-word;line-height:1.6;max-width:92%}
 #botm .bm.me{margin-left:auto;background:var(--me)}
+#botm a.sk{color:#fff;font-weight:800;text-decoration:none;background:var(--skbg);border-radius:999px;padding:1px 9px;cursor:pointer;text-shadow:none}   /* 使用者 11/28 選 D：膠囊白字；台股粉、美股紫 */
 #botm a.lk{color:#facc15;background:var(--lkbg);border-radius:6px;padding:1px 7px;font-weight:800;text-decoration:none;white-space:nowrap}   /* 使用者 11/28：連結黃字（選 C：黃字＋深色膠囊底，台股深紫褐、美股深紫） */#botm .rd{color:#a4001e}#botm .gn{color:#0a6b38}#botm .rd,#botm .gn{font-weight:800}#botm .wr{color:#a4001e;font-weight:800;background:rgba(255,226,102,.75);border-radius:4px;padding:0 3px}
 #botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}
 #botc button{padding:4px 12px;border-radius:999px;border:1px solid var(--cb);background:var(--cbg);color:var(--cfg);font-family:inherit;font-weight:800;font-size:14px;line-height:1.6;cursor:pointer}
@@ -2980,15 +2983,25 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
   const b=document.createElement("button"); b.id="botb"; b.type="button"; b.title="小助手"; b.setAttribute("aria-label","小助手");
   const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
-  p.innerHTML=`<div class="bh"><span>小助手</span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
+  p.innerHTML=`<div class="bh"><span>小助手</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
   document.body.append(b,p);
   const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
   /* 重點紅字：⟦r|…⟧紅（漲）、⟦g|…⟧綠（跌）、⟦w|…⟧警訊；Gemini 的 **…** 當紅字。只用 DOM 文字節點，不吃 HTML */
-  const rich=(el,t)=>{ el.textContent=""; const re=/⟦l\|(https:\/\/[^|⟦⟧\s]+)\|(.*?)⟧|⟦([rgw])\|(.*?)⟧|\*\*(.+?)\*\*/g; let i=0,m; t=String(t);
+  const richLine=(el,t)=>{ const re=/⟦l\|(https:\/\/[^|⟦⟧\s]+)\|(.*?)⟧|⟦([rgw])\|(.*?)⟧|\*\*(.+?)\*\*/g; let i=0,m; t=String(t);
     const tx=x=>{x=x.replace(/[⟦⟧]/g,"");if(x)el.appendChild(document.createTextNode(x))};
     while((m=re.exec(t))){ tx(t.slice(i,m.index)); if(m[1]){const a=document.createElement("a");a.href=m[1];a.target="_blank";a.rel="noopener noreferrer";a.className="lk";a.textContent=m[2].replace(/[⟦⟧]/g,"");el.appendChild(a)}
       else{const sp=document.createElement("span"); sp.className=m[3]==="g"?"gn":m[3]==="w"?"wr":"rd"; sp.textContent=(m[4]||m[5]).replace(/[⟦⟧]/g,""); el.appendChild(sp)} i=re.lastIndex }
     tx(t.slice(i)) };
+  /* 使用者 11/28：回答裡每行開頭的個股（代號＋名稱）可以點，直接開 K 線（#s-代號，跟網站其他地方同一條路）；只認行首，避免把「2027年」「EPS」當代號 */
+  const PRE=/^((?:[\p{Extended_Pictographic}\uFE0F\u200d]\s*)*)(\d{4,6}[A-Z]?|[A-Z][A-Z0-9.\-]{0,5})(?=[\s：（(　])(\s*[^\s：（(　]+)?/u;
+  const PRE2=/^((?:[\p{Extended_Pictographic}\uFE0F\u200d]\s*)*)(\S.*)$/u;
+  const GN=(D.groups||[]).map((g,i)=>({name:g.name,i})).filter(g=>g.name).sort((a,b)=>b.name.length-a.name.length);
+  const rich=(el,t)=>{ el.textContent=""; String(t).split("\n").forEach((ln,k)=>{ if(k) el.appendChild(document.createTextNode("\n"));
+    const m=ln.match(PRE); if(m&&D.stocks&&D.stocks[m[2]]){ if(m[1]) el.appendChild(document.createTextNode(m[1]));
+      const a=document.createElement("a"); a.className="sk"; a.href="#s-"+m[2]; a.title="開 K 線"; a.textContent=m[2]+(m[3]||""); el.appendChild(a); ln=ln.slice(m[0].length) }
+    else{ const m2=ln.match(PRE2); const gi=m2?GN.findIndex(g=>m2[2].startsWith(g.name)):-1;   /* 族群行：行首（表情後）是族群名 → 連到族群頁（#g-序號）；點了先收起小視窗，才看得到族群頁 */
+      if(gi>=0){ const g=GN[gi]; if(m2[1]) el.appendChild(document.createTextNode(m2[1])); const a=document.createElement("a"); a.className="sk gp"; a.href="#g-"+g.i; a.title="開族群頁"; a.textContent=g.name; a.addEventListener("click",()=>setTimeout(()=>open(false),0)); el.appendChild(a); ln=ln.slice(m2[1].length+g.name.length) } }
+    richLine(el,ln) }) };
   const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");rich(e,t);M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
   const toTop=e=>{M.scrollTop=Math.max(0,e.offsetTop-6)};   /* 使用者 11/28：回答出來後捲到回答第一行，不要捲到最底 */
   const CH=[["🔥 今日強弱族群","groups"],["💰 盤後大綱","close"],["🚀 當天焦點個股","focus"],["📰 當天新聞重點","news"],["🔎 查個股（輸入代號）","ask"]];
@@ -2996,12 +3009,15 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   let busy=false;
   async function go(a,q,label){
     if(busy) return; busy=true; b.classList.add("busy"); window.__botTalk(1);
+    const BT=p.querySelector("#bott"), pk=US?"紫色":"粉色";   /* 使用者 11/28：標題右邊依點的按鈕提示「什麼可以點」（族群、個股、新聞連結）；點的按鈕也反白 */
+    const HINT={groups:`👆 點${pk}族群名 → 開族群頁`,close:`👆 點${pk}族群名 → 開族群頁`,focus:`👆 點${pk}個股 → 開 K 線`,news:`👆 ${pk}個股開 K 線；黃色開新聞原文`,stock:US?`👆 美股沒有新聞連結`:`👆 黃色標題 → 開新聞原文`,chat:`👆 ${pk}個股／族群可點開`};
+    const hint=HINT[a]||""; BT.textContent="⏳ 查詢中…"; C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label));
     add(label||q,true,true); const w=add("查詢中…",false,true); toTop(w);
     try{
       const r=await fetch("/api/bot",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({a,q,m:US?"US":"TW"}),cache:"no-store"});
       rich(w,r.status===401?"登入已過期，請重新登入管理者專區。":((await r.json()).text||"查不到資料"));
     }catch(e){rich(w,"連線失敗，請稍後再試。")}
-    busy=false; b.classList.remove("busy"); window.__botTalk(0); toTop(w);
+    busy=false; b.classList.remove("busy"); window.__botTalk(0); BT.textContent=hint; toTop(w);
   }
   F.onsubmit=e=>{e.preventDefault();const q=I.value.trim();if(!q) return;I.value="";go((US?/^[A-Za-z][A-Za-z.\-]{0,5}$/:/^\d{4,6}[A-Za-z]?$/).test(q)?"stock":"chat",q)};
   /* 換圖動畫：自動眨眼；回答中張嘴／微笑輪流（像在說話）；打開時揮手 */

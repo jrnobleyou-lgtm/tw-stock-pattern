@@ -681,6 +681,8 @@ const botGem = name => { for (const [k, e] of BOT_GEM) if (String(name).includes
 // 重點紅字（使用者 11/28）：⟦r|…⟧＝漲／好消息（深紅）、⟦g|…⟧＝跌（深綠，台股習慣漲紅跌綠）、⟦w|…⟧＝警訊（深紅粗體＋螢光底）；前端轉成顏色。給 Gemini 的資料要先用 botPlain 去掉標記。
 const botPlain = t => String(t).replace(/⟦[rgw]\|(.*?)⟧/g, "$1");
 const bmk = (v, txt, warnAt) => v == null || !isFinite(v) ? txt : (warnAt != null && v <= warnAt) ? `⟦w|${txt}⟧` : v > 0 ? `⟦r|${txt}⟧` : v < 0 ? `⟦g|${txt}⟧` : txt;
+const WJ = "\u2060", NB = "\u00a0";                                          // 使用者 11/28：「漲 5／跌 1（共 6 檔）」當一個整體，一行放得下就同行，放不下整段換行（不拆開）：用不換行空白＋詞連接符
+const bud = (u, d) => `⟦r|漲${NB}${u}⟧${WJ}／${WJ}⟦g|跌${NB}${d}⟧`;   // 漲家數紅、跌家數綠
 const bpc = (v, n, warnAt) => bmk(v, bf(v, n) + "%", warnAt);
 const blk = (u, t) => /^https:\/\//.test(u || "") ? `⟦l|${String(u).replace(/[|⟦⟧\s]/g, c => encodeURIComponent(c))}|${String(t).replace(/[|⟦⟧]/g, " ")}⟧` : String(t);   // 連結標記：前端轉成可點的 <a>（只收 https）
 const bem = v => v > 0 ? "📈" : v < 0 ? "📉" : "➖";            // 11/28 使用者：加 emoji 好閱讀
@@ -721,12 +723,12 @@ function botInstLines(d) {
 function botClose(d) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8);
   const L = [botHead(d), "💰【族群資金（成交值前 8 名）】"];
-  for (const r of top) L.push(`${botGem(r.name)} ${r.name}　成交值 ${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　中位漲跌 ${bpc(r.med, 2, -3)}　漲 ${r.up}／跌 ${r.dn}`);
+  for (const r of top) L.push(`${botGem(r.name)} ${r.name}　成交值 ${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　中位漲跌 ${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}`);
   if (!d.__us) L.push("🏦【籌碼】", ...botInstLines(d));
   return L.join("\n");
 }
 function botStrong(d) {
-  const g = botGroups(d), f = r => `${botGem(r.name)} ${r.name}　中位漲跌 ${bpc(r.med, 2, -3)}　漲 ${r.up}／跌 ${r.dn}（共 ${r.n} 檔）`;
+  const g = botGroups(d), f = r => `${botGem(r.name)} ${r.name}　中位漲跌 ${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}${WJ}（共${NB}${r.n}${NB}檔）`;
   return [botHead(d), "🔥【強勢族群】", ...(g.strong.length ? g.strong.map(f) : ["今天沒有符合條件的強勢族群"]), "🧊【弱勢族群】", ...(g.weak.length ? g.weak.map(f) : ["今天沒有符合條件的弱勢族群"])].join("\n");
 }
 function botFocusTxt(d) {
