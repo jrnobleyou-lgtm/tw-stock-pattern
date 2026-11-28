@@ -301,6 +301,7 @@ async function usRoute(req, env, u) {
 <div class="m" style="margin-top:4px">上修／持平／下修依型號分開記錄是 11/20 才開始，之前的日子顯示「—」。</div>${shBlk(dj, d, nm, ys)}`;
       }
     } catch (e) {}
+    const arcBlk = `<button type="button" class="ghost" onclick="location.href='/api/draw-archive'">⬇ 匯出畫線備份（含已刪掉的，台股＋美股）</button><div class="m" style="margin:2px 0 8px">11/28 起你畫的每一條線都會留一份備份，就算在網頁上刪掉，備份也還在；按這個鈕存成檔案。</div>`;
     let cmpBlk = "";                                  // 11/21 使用者：全市場比對紀錄（可收合）：按下時間、台／美、最近一次的結果
     try {
       const E2 = (x) => String(x ?? "").replace(/[<>&]/g, ""), tm = (t) => new Date(t).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false });
@@ -316,7 +317,7 @@ async function usRoute(req, env, u) {
       .map(([a, b]) => `<tr><td class="k">${a}</td><td>${b ?? "—"}</td></tr>`).join("");
     return page("管理者專區｜資料庫狀態與管理", `<style>.bk{position:sticky;top:10px;z-index:20;align-self:flex-start;display:inline-block;margin:0 0 12px;padding:12px 22px;border-radius:999px;color:#fff;font-weight:800;font-size:19px;text-decoration:none;border:1px solid rgba(99,102,241,.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(99,102,241,.26) 100%),rgba(15,18,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(99,102,241,.22),0 0 12px rgba(99,102,241,.45),0 4px 14px rgba(0,0,0,.5)}
 @media(min-width:1300px){.bk{position:fixed;left:max(16px,calc(50vw - 480px - 175px));top:16px;margin:0}}</style><a href="/admin/" id="bk" class="bk">← 回上一頁</a><h1>資料庫狀態與管理</h1><table class="st">${rows}</table>
-${rptBlk}${cmpBlk}<button type="button" class="ghost" onclick="const d=document.getElementById('daytbl');d.hidden=!d.hidden;this.firstChild.textContent=d.hidden?'▸ ':'▾ '"><span>▸ </span>每日新聞判斷統計（按一下展開／收合）</button><div id="daytbl" hidden>${dayTbl}</div>
+${rptBlk}${cmpBlk}${arcBlk}<button type="button" class="ghost" onclick="const d=document.getElementById('daytbl');d.hidden=!d.hidden;this.firstChild.textContent=d.hidden?'▸ ':'▾ '"><span>▸ </span>每日新聞判斷統計（按一下展開／收合）</button><div id="daytbl" hidden>${dayTbl}</div>
 <h1 style="font-size:16px;margin-top:6px">更改密碼</h1><form method="post" style="display:flex;flex-direction:column;gap:8px">
 <input type="password" name="cur" placeholder="目前密碼" autocomplete="current-password" required><input type="password" name="n1" placeholder="新密碼（至少 6 個字）" autocomplete="new-password" required><input type="password" name="n2" placeholder="再輸入一次新密碼" autocomplete="new-password" required><button>更改密碼</button></form>${msg}
 <div class="m"><a href="/admin/logout">登出</a></div><script>try{var r=document.referrer?new URL(document.referrer):null,k="setBack";if(r&&r.origin===location.origin&&r.pathname!=="/admin/settings"&&r.pathname!=="/admin/login")sessionStorage.setItem(k,r.pathname+r.search+r.hash);var b=sessionStorage.getItem(k);if(b){var a=document.getElementById("bk");a.href=b;a.textContent=b.indexOf("/admin/")===0?"← 回美股":"← 回台股"}}catch(_){}</script>`, true);
@@ -484,6 +485,28 @@ async function recmpDirtySweep(env) {
   }
 }
 
+// ── 11/28 畫線永久備份：KV 的 drawarc/<市場>/<代號> ＝ {畫線 id: {…畫線, first 第一次存下的時間, last 最後一次, del 是否已被刪掉, delAt}}；只增不減，管理者可從設定頁匯出
+async function archiveDraws(env, m, c, list) {
+  const key = `drawarc/${m}/${c}`, arc = (await env.US.get(key, "json")) || {}, now = new Date().toISOString(), ids = new Set(list.map(d => d.id));
+  let ch = false;
+  for (const d of list) { const o = arc[d.id], same = o && !o.del && JSON.stringify([o.kind, o.name, o.note, o.pts]) === JSON.stringify([d.kind, d.name, d.note, d.pts]); if (same) continue; arc[d.id] = { ...d, first: o ? o.first : now, last: now, del: false }; ch = true; }
+  for (const [id, o] of Object.entries(arc)) if (!ids.has(id) && !o.del) { o.del = true; o.delAt = now; ch = true; }
+  if (ch) await env.US.put(key, JSON.stringify(arc));
+}
+async function archiveBackfill(env) {                       // 備份功能上線前就存在的畫線：一次性補進備份（旗標 drawarc/_init），之後每次存檔才即時備份
+  if (await env.US.get("drawarc/_init")) return;
+  for (const m of ["TW", "US"]) { let cursor; do { const r = await env.US.list({ prefix: `draw/${m}/`, cursor }); cursor = r.list_complete ? null : r.cursor;
+    for (const k of r.keys) { const v = await env.US.get(k.name, "json"); if (Array.isArray(v) && v.length) await archiveDraws(env, m, k.name.slice(`draw/${m}/`.length), v); } } while (cursor); }
+  await env.US.put("drawarc/_init", new Date().toISOString());
+}
+async function drawArchiveRoute(req, env) {
+  if (!env.US || !(await usAuthed(req, env))) return new Response("請先登入管理者專區", { status: 403 });
+  const out = { exportedAt: new Date().toISOString(), note: "每條畫線：kind 種類、name 名稱、pts [日期, 價位]；first 第一次存下、last 最後修改、del 是否已被刪掉（備份留著）", TW: {}, US: {} };
+  for (const m of ["TW", "US"]) { let cursor; do { const r = await env.US.list({ prefix: `drawarc/${m}/`, cursor }); cursor = r.list_complete ? null : r.cursor;
+    for (const k of r.keys) out[m][k.name.slice(`drawarc/${m}/`.length)] = await env.US.get(k.name, "json"); } while (cursor); }
+  const n = (m) => Object.values(out[m]).reduce((t, a) => t + Object.keys(a).length, 0);
+  return new Response(JSON.stringify(out, null, 1), { headers: { "content-type": "application/json; charset=utf-8", "content-disposition": `attachment; filename="draws-backup-${out.exportedAt.slice(0, 10)}.json"`, "cache-control": "no-store", "x-count": `TW ${n("TW")} US ${n("US")}` } });
+}
 // ── 管理者自己畫的型態線：KV 的 draw/<市場>/<代號>；所有人都能讀（管理者專區的美股本身就要登入），只有管理者能寫
 async function drawRoute(req, env, u) {
   const m = u.searchParams.get("m"), c = u.searchParams.get("c") || "";
@@ -500,6 +523,7 @@ async function drawRoute(req, env, u) {
     name: String(d.name || "").slice(0, 30), note: String(d.note || "").slice(0, 200),
     pts: (d.pts || []).slice(0, 30).map(p => [String(p[0]).slice(0, 10), Number(p[1])]).filter(p => /^\d{4}-\d\d-\d\d$/.test(p[0]) && isFinite(p[1])) }));
   await env.US.put(key, JSON.stringify(clean));
+  try { await archiveDraws(env, m, c, clean); } catch (e) {}      // 11/28 使用者：他會把畫線刪掉，要留永久備份（刪除只標記、不真刪）
   try { await autoRecmp(env, m); } catch (e) {}                // 11/21：畫線有變就自動重算那幾檔
   return new Response(JSON.stringify({ ok: true, n: clean.length }), { headers: { "content-type": "application/json" } });
 }
@@ -599,6 +623,7 @@ async function restartIntraday(env) {            // 盤中循環卡住或沒起�
 }
 
 async function runSchedule(env, when) {
+  try { if (env.US) await archiveBackfill(env); } catch (e) {}
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
   try { await recmpDirtySweep(env); } catch (e) { console.log("recmp", e); }
   const t = new Date(Math.round(when / 600000) * 600000), jobs = jobsAt(t); let retryN = 0;
@@ -650,6 +675,7 @@ export default {
       return resp;
     }
     if (u.pathname === "/api/draw") return drawRoute(req, env, u);
+    if (u.pathname === "/api/draw-archive") return drawArchiveRoute(req, env);
     if (u.pathname === "/api/fav") return favRoute(req, env, u);
     if (u.pathname === "/api/recompare") return recompareRoute(req, env, u);
     if (u.pathname === "/api/targets") return targetsRoute(req, env, u);
