@@ -32,3 +32,12 @@
 ## 不要做
 - 不要改 `scripts/news.py`、`site/`、排程；不要 push main；不要把 `sample.json`、權重、results 推上 GitHub（`.gitignore` 已排除 `sample*.json`、`runs/`）。
 - 不要讀、印、搬使用者的 Colab 憑證。
+
+## 進度與下一步（11/28 凌晨更新，新對話先讀這段）
+- **結果**：全部 981 篇微調（hfl/chinese-roberta-wwm-ext）：隨機 5 折一致率 79.6%、時間切分（最近 197 篇）81.2%（關鍵字 73.1%），下修 18 篇抓到 16 篇。int8 量化一致率只剩 59%，不可用；改 fp32 ONNX（約 400MB，`model.tar.gz` 約 380MB），與原模型一致率 1.0。
+- **速度**：GitHub 4 核處理器每篇約 0.12 秒、每天 2,200 篇約 4.5 分鐘，不需要顯卡，Colab 只用來訓練（T4 約 4 分鐘、約 0.15 單位，一個月一兩次）。Gemma（gemma-4-31b-it）實測也回 503 忙碌，不當備援；3.5-flash 備援已在 11/27 移除。
+- **已做、在工作分支 `claude/keen-tesla-fzuzrw`（commit 926ef15，還沒 review、沒推 main）**：`scripts/nlp_small.py`（onnxruntime＋tokenizers，載不到模型就停用）、`news.py` 影子模式（Gemini 判成一篇一檔事件／法人的文章，小模型也判，只記一致率到 `daily.json` 的 `shadow`、`meta.json` 的 `shadow`，不顯示、不影響文章資料）、`news.yml`（裝套件、cache `nlp-model-nlp-v1`、用 `NLP_TOKEN` 從私人專案 `jrnobleyou-lgtm/tw-stock-model` 的 Release `nlp-v1` 下載 `model.tar.gz*`，多塊 `.part01…` 自動接回）、`scripts/tests/test_nlp_small.py`（109 項測試過）。
+- **使用者已完成**：建私人專案 `tw-stock-model`、細部金鑰（只讀 Contents，365 天，約 2027-11-28 到期）、Secrets `NLP_TOKEN`。
+- **還沒做（卡在使用者）**：把 `C:\temp\model.tar.gz`（379,857,243 位元組；OneDrive 裡那份同步失敗不要用）傳到 `tw-stock-model` 的 Release（tag `nlp-v1`，單檔上限 2GB；不行就傳 `C:\temp\model.tar.gz.part01～03`）。
+- **上線步驟**：①確認 Release 有檔案→②用 `mp-code-review` 檢查影子模式改動→③非盤中推 main→④看下一輪 `news` 工作有下載模型、`meta.shadow.on=true`→⑤跑兩週看對帳（7 天一致率 ≥73%、下修召回率 ≥60% 才談正式分流；一致率過低自動停用）。正式分流、設定頁顯示對帳數字、去重（同事件只判一次）都還沒做，使用者要的方向＝「分流」（優先文章 Gemini、其餘小模型），小模型判的文章理由欄可空白。
+- 使用者不願做人工標註、已選私人放模型。文章內文（`sample.json`）不可上 GitHub。
