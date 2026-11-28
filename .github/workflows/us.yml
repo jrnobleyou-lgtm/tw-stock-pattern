@@ -7,6 +7,10 @@ on:
         description: '填 10y＝只試抓十年歷史量大小不上線；填 wm＝只跑個股週月K（不論星期幾）'
         required: false
         default: ''
+      repair:
+        description: '補日K空白日：填代號（逗號分隔，例 SNDK），該檔重抓 1 個月並用小時線補空白日'
+        required: false
+        default: ''
 permissions:
   contents: read
   id-token: write                 # 用 GitHub 身分證明上傳到 Cloudflare，不需要存金鑰
@@ -38,6 +42,8 @@ jobs:
           PY
       - name: 抓 Yahoo 最新日 K
         if: ${{ inputs.trial == '' }}
+        env:
+          US_REPAIR: ${{ inputs.repair }}
         run: python3 scripts/us_fetch.py
       - name: 美股指數與期貨 10 年日K（失敗不影響其他）
         if: ${{ inputs.trial == '' }}

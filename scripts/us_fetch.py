@@ -38,7 +38,7 @@ def chart(code, rng):
             time.sleep(3 * (i + 1))
     return None
 
-def parse(j):
+def parse(j, skipped=None):
     r = (j or {}).get("chart", {}).get("result") or []
     if not r or not r[0].get("timestamp"):
         return [], False
@@ -47,14 +47,48 @@ def parse(j):
     out = []
     for i, t in enumerate(r["timestamp"]):
         o, h, l, c, v = q["open"][i], q["high"][i], q["low"][i], q["close"][i], q["volume"][i]
-        if None in (o, h, l, c) or c <= 0:
-            continue
         d = datetime.datetime.fromtimestamp(t + off, datetime.timezone.utc).date().isoformat()
+        if None in (o, h, l, c) or c <= 0:
+            if skipped is not None:
+                skipped.append(d)
+            continue
         f = (adj[i] / c) if adj and adj[i] else 1.0
         out.append([d, round(o, 4), round(h, 4), round(l, 4), round(c, 4), int(v or 0), round(f, 6)])
     ev = r.get("events") or {}
     return out, bool(ev.get("dividends") or ev.get("splits"))
 
+def hourly_fill(code, dates, rows):
+    """11/28 SNDK：Yahoo 日K有幾天整列空白，漲跌幅會跟更早的日子比。改用同檔小時線拼出那天的開高低收（f 沿用前一根）。"""
+    try:
+        time.sleep(GAP)
+        r = ((chart_h(code) or {}).get("chart", {}).get("result") or [None])[0]
+    except RateLimited:
+        raise
+    if not r or not r.get("timestamp"):
+        return
+    off = r["meta"].get("gmtoffset", -18000); q = r["indicators"]["quote"][0]
+    by = {}
+    for i, t in enumerate(r["timestamp"]):
+        d = datetime.datetime.fromtimestamp(t + off, datetime.timezone.utc).date().isoformat()
+        if d in dates and q["close"][i] is not None and q["high"][i] is not None and q["low"][i] is not None:
+            by.setdefault(d, []).append((q["open"][i] if q["open"][i] is not None else q["close"][i], q["high"][i], q["low"][i], q["close"][i], q["volume"][i] or 0))
+    f = rows[-1][6] if rows else 1.0
+    for d, b in by.items():
+        rows.append([d, round(b[0][0], 4), round(max(x[1] for x in b), 4), round(min(x[2] for x in b), 4), round(b[-1][3], 4), int(sum(x[4] for x in b)), f])
+
+def chart_h(code):
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ysym(code)}?range=1mo&interval=1h"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            raise RateLimited()
+    except Exception:
+        pass
+    return None
+
+REPAIR = set(filter(None, os.environ.get("US_REPAIR", "").split(",")))   # 手動補洞：US_REPAIR=SNDK,XXX（該檔抓 1 個月日K＋小時線補空白日）
 GFILE = os.path.join(ROOT, "data", "groups_us_all.csv")
 if not os.path.exists(GFILE):
     GFILE = os.path.join(ROOT, "data", "groups_us.csv")
@@ -80,17 +114,24 @@ def work(code):
     if stop.is_set():
         return
     have = hist.get(code, {})
-    if have and latest and max(have) >= latest:
+    if have and latest and max(have) >= latest and code not in REPAIR:
         return
     try:
         time.sleep(GAP)
         full = not have
-        rows, has_ev = parse(chart(code, FULL_RANGE if full else "5d"))
+        skipped = []
+        rows, has_ev = parse(chart(code, FULL_RANGE if full else ("1mo" if code in REPAIR else "5d")), skipped)
         if not full and has_ev:                      # 近幾天有分割或除息：整檔重建，讓舊資料的還原係數跟著更新
-            time.sleep(GAP); rows, _ = parse(chart(code, FULL_RANGE)); full = True
+            time.sleep(GAP); skipped = []; rows, _ = parse(chart(code, FULL_RANGE), skipped); full = True
             with lock: stat["rebuilt"] += 1
     except RateLimited:
         stop.set(); return
+    gaps = {d for d in skipped if datetime.date.fromisoformat(d).weekday() < 5 and d not in {r[0] for r in rows}}
+    if gaps:
+        try:
+            hourly_fill(code, gaps, rows)
+        except RateLimited:
+            stop.set()
     if not rows:
         return
     with lock:
