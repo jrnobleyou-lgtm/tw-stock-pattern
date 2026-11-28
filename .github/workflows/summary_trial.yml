@@ -1,0 +1,19 @@
+name: summary_trial
+on:
+  workflow_dispatch:
+    inputs:
+      codes:
+        description: '股票代號（空格分開，空白＝預設 5 檔）'
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/research/summary_trial.py ${{ inputs.codes }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
