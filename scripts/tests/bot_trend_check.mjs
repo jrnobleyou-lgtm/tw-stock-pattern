@@ -18,7 +18,9 @@ let fail = 0; const say = (...a) => console.log(...a);
 for (const [k, [cl, want]] of Object.entries(cases)) {
   const bars = mk(cl), T = m.botTrend(bars, 0.05);
   if (!T || T.stage !== want) { fail++; say('FAIL', k, '階段', T && T.stage, '應為', want); }
+  if (!T.near || !(T.near.n >= 20)) { fail++; say('FAIL', k, '沒有最靠近的長期均線'); }
   const r = m.botIdx({ asof: bars[bars.length - 1][0] }, '測試', 'TWII', bars, false, 0.05), txt = r.lines.join('\n');
+  if (!txt.includes('🎯')) { fail++; say('FAIL', k, '缺最靠近均線那行'); }
   for (const w of BAD) if (txt.includes(w)) { fail++; say('FAIL', k, '出現禁用字眼', w); }
 }
 const short = mk(lin(100, 110, 30)); if (m.botTrend(short, 0.05) !== null) { fail++; say('FAIL short 應為 null'); }
