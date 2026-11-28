@@ -2992,9 +2992,13 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
     tx(t.slice(i)) };
   /* 使用者 11/28：回答裡每行開頭的個股（代號＋名稱）可以點，直接開 K 線（#s-代號，跟網站其他地方同一條路）；只認行首，避免把「2027年」「EPS」當代號 */
   const PRE=/^((?:[\p{Extended_Pictographic}\uFE0F\u200d]\s*)*)(\d{4,6}[A-Z]?|[A-Z][A-Z0-9.\-]{0,5})(?=[\s：（(　])(\s*[^\s：（(　]+)?/u;
+  const PRE2=/^((?:[\p{Extended_Pictographic}\uFE0F\u200d]\s*)*)(\S.*)$/u;
+  const GN=(D.groups||[]).map((g,i)=>({name:g.name,i})).filter(g=>g.name).sort((a,b)=>b.name.length-a.name.length);
   const rich=(el,t)=>{ el.textContent=""; String(t).split("\n").forEach((ln,k)=>{ if(k) el.appendChild(document.createTextNode("\n"));
     const m=ln.match(PRE); if(m&&D.stocks&&D.stocks[m[2]]){ if(m[1]) el.appendChild(document.createTextNode(m[1]));
       const a=document.createElement("a"); a.className="sk"; a.href="#s-"+m[2]; a.title="開 K 線"; a.textContent=m[2]+(m[3]||""); el.appendChild(a); ln=ln.slice(m[0].length) }
+    else{ const m2=ln.match(PRE2); const gi=m2?GN.findIndex(g=>m2[2].startsWith(g.name)):-1;   /* 族群行：行首（表情後）是族群名 → 連到族群頁（#g-序號）；點了先收起小視窗，才看得到族群頁 */
+      if(gi>=0){ const g=GN[gi]; if(m2[1]) el.appendChild(document.createTextNode(m2[1])); const a=document.createElement("a"); a.className="sk gp"; a.href="#g-"+g.i; a.title="開族群頁"; a.textContent=g.name; a.addEventListener("click",()=>setTimeout(()=>open(false),0)); el.appendChild(a); ln=ln.slice(m2[1].length+g.name.length) } }
     richLine(el,ln) }) };
   const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");rich(e,t);M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
   const toTop=e=>{M.scrollTop=Math.max(0,e.offsetTop-6)};   /* 使用者 11/28：回答出來後捲到回答第一行，不要捲到最底 */
