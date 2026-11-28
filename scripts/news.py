@@ -13,6 +13,8 @@ AI：Gemini 免費 API（GEMINI_API_KEY），每輪向 Google 取型號清單，
 篇號用 A1…、限流等待、全文上限 6000 字、文章時間、先濾掉沒提到上市櫃的文章、每批存檔、同標題去重。"""
 import urllib.error, concurrent.futures as cf, csv, email.utils, hashlib, html, json, os, re, subprocess, sys, time
 from datetime import datetime, timedelta, timezone
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nlp_small
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36"
@@ -812,6 +814,10 @@ def main(out):
     if cur:
         batches.append(cur)
     done, used, bi = 0, {}, 0
+    small, small_why = nlp_small.load()                 # 11/28 影子模式：小模型只對帳不顯示；載不到就當沒有
+    SMALL_BUDGET = 150                                   # 小模型每輪最多用 150 秒，超過就不再算
+    shadow = day_stat.setdefault("shadow", nlp_small.new_stat())
+    meta["shadow"] = {"on": bool(small), "why": small_why, "t": now, "secs": 0}
     t_start = time.time()
     while batches:
         if time.time() - t_start > 16 * 60:               # 11/19：補抓一輪超過 25 分鐘會被系統砍掉、什麼都沒存；超過 16 分鐘就收工，剩下的下輪再判
@@ -841,6 +847,7 @@ def main(out):
         day_stat["chars"] += sum(min(len(a["text"]), TEXT_MAX) for a in batch)
         byid = {a["id"]: a for a in batch}
         got = set()
+        pairs = []                                  # 影子模式：Gemini 判成「一篇一檔、事件／法人」的文章
         for x in res:
             try:
                 a = byid.get(str(x.get("id")).strip())
@@ -858,6 +865,8 @@ def main(out):
                         continue                        # 盤面（股價漲跌）一律不收；投顧點名又沒有利多利空：不收
                     if c and d is not None and c not in [y["c"] for y in ss]:
                         ss.append({"c": c, "d": d, "k": str(s.get("kind") or "")[:4], "w": str(s.get("why") or "")[:40]})
+                if small and len(ss) == 1 and ss[0]["k"] in ("事件", "法人"):
+                    pairs.append((a, ss[0]["d"]))
                 seen[a["k"]] = now
                 done += 1
                 if ss:
@@ -871,6 +880,15 @@ def main(out):
                                   "title": a["title"][:120], "link": a["link"], "ai": ss})
             except Exception as e:                      # 單筆格式怪：跳過這筆，下輪再判
                 print("解析失敗：", e, file=sys.stderr)
+        if small and pairs and small.secs < SMALL_BUDGET:
+            try:
+                for (a_, g_), (d_, c_) in zip(pairs, small.predict([nlp_small.text_of(a_) for a_, _ in pairs])):
+                    nlp_small.record(shadow, g_, d_, c_)
+                meta["shadow"]["secs"] = round(small.secs, 1)
+            except Exception as e:                       # 小模型任何錯誤：這輪起停用，Gemini 流程照常
+                print("小模型停用：", e, file=sys.stderr)
+                meta["shadow"] = {"on": False, "why": f"執行失敗：{str(e)[:80]}", "t": now, "secs": 0}
+                small = None
         save()                                          # 每批存一次，額度白費的機會降到最低
     meta["ai"] = used
     if used:

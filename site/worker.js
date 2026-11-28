@@ -281,6 +281,12 @@ async function usRoute(req, env, u) {
       const nm = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/meta.json", { cf: { cacheTtl: 300 } })).json();
       const ys = new Date(Date.now() + 8 * 3600e3 - 86400e3).toISOString().slice(0, 10), pd = new Date(Date.now() + 8 * 3600e3 - 2 * 86400e3).toISOString().slice(0, 10);
       const d = dj[ys], q = dj[pd] || {};
+      const shBlk = (dj, d, nm, ys) => {          // 11/28 小模型（影子模式）對帳：只和 Gemini 比，不影響新聞；門檻＝7 天一致率 ≥73%、下修召回率 ≥60% 才談正式分流
+        const W = Object.keys(dj).filter(k => k <= ys && dj[k].shadow).sort().slice(-7).map(k => dj[k].shadow), sum = (f) => W.reduce((t, x) => t + f(x), 0);
+        const n7 = sum(x => x.n), ag7 = sum(x => x.agree), dn = sum(x => Object.values(x.tab["-1"] || {}).reduce((a, b) => a + b, 0)), dh = sum(x => (x.tab["-1"] || {})["-1"] || 0);
+        const o = nm.shadow || {}, sd = d.shadow, P = (a, b) => b ? Math.round(a / b * 100) : null;
+        const ac = P(ag7, n7), rc = P(dh, dn), ok = (v, t) => v == null ? "—" : `<span style="color:${v >= t ? "#4ade80" : "#fbbf24"}">${v}%</span>`;
+        return `<div class="m" style="margin-top:8px">${o.on === false ? `<span style="color:#fbbf24">⚠️ 小模型沒啟用：${E(o.why || "")}</span>　` : ""}<b>小模型對帳</b>（影子模式，只比對、不影響新聞）：昨天 ${sd ? sd.n : 0} 篇，一致 ${sd ? (P(sd.agree, sd.n) ?? "—") + "%" : "—"}；近 7 天 ${n7} 篇，一致率 ${ok(ac, 73)}（門檻 73%），下修抓到 ${dh}／${dn} 篇，召回率 ${ok(rc, 60)}（門檻 60%）</div>`; };
       if (d) {
         const al = Object.keys(dj).sort().slice(-3).map(k => dj[k].alert).filter(Boolean).pop(), stale = nm.ai_ok_t && (Date.now() / 1000 - nm.ai_ok_t) > 3 * 3600;
         const hr = +new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 13);
@@ -292,7 +298,7 @@ async function usRoute(req, env, u) {
         rptBlk = `<h1 style="font-size:16px;margin:14px 0 6px">新聞判斷日報（${ys.slice(5)}）</h1><div class="m">${st}</div>
 <div class="m">判斷 <b>${d.articles}</b> 篇${df(d.articles, q.articles)}　提到個股 <b>${d.withStock}</b> 篇${df(d.withStock, q.withStock)}　<span style="color:#f87171">上修 ${d.up}</span>　持平 ${d.flat}　<span style="color:#4ade80">下修 ${d.down}</span>　優先名單 ${d.pri || 0}／其他 ${d.non || 0}　忙碌 503：${d.busy || 0} 次　額度 429：${d.quota || 0} 次</div>
 <div class="xs" style="margin-top:6px"><table class="st"><tr><th>型號</th><th>呼叫</th><th>成功率</th><th>503</th><th>429</th><th>格式錯</th><th>平均秒數</th><th>上修／持平／下修</th></tr>${ar}</table></div>
-<div class="m" style="margin-top:4px">上修／持平／下修依型號分開記錄是 11/20 才開始，之前的日子顯示「—」。</div>`;
+<div class="m" style="margin-top:4px">上修／持平／下修依型號分開記錄是 11/20 才開始，之前的日子顯示「—」。</div>${shBlk(dj, d, nm, ys)}`;
       }
     } catch (e) {}
     let cmpBlk = "";                                  // 11/21 使用者：全市場比對紀錄（可收合）：按下時間、台／美、最近一次的結果
@@ -442,13 +448,14 @@ async function yahooTX() {
 //    台股＝update.yml、美股＝us.yml；防連按：台股 10 分鐘、美股 30 分鐘內只能送一次（美股每輪約寫 300 次 KV，免費額度每天 1000 次）。
 async function dispatchRecmp(env, m, scope, auto) {      // 叫 GitHub 開工；回傳 {ok} 或 {error,status,cooling}
   const key = `recmp/${m}${scope === "draw" ? "d" : ""}`, wait = (m === "US" ? (scope === "draw" ? 3 : 30) : scope === "draw" ? 3 : 10) * 60000, last = await env.US.get(key, "json");
-  if (last && Date.now() - last.at < wait) return { error: `剛剛已經送出過了，請約 ${Math.ceil((wait - (Date.now() - last.at)) / 60000)} 分鐘後再按`, status: 429, cooling: true };
+  if (last && Date.now() - last.at < wait) { const mins = Math.ceil((wait - (Date.now() - last.at)) / 60000);
+    return { error: last.auto ? `你剛畫線，系統已經自動送出重算了，不用再按。\n幾分鐘後（約 4 分鐘內）重新整理頁面就會看到。` : `剛剛已經送出過了，請約 ${mins} 分鐘後再按`, status: 429, cooling: true }; }   // 11/28：畫線自動送出後使用者又手動按，講清楚已經在算
   const wf = m === "US" ? (scope === "draw" ? "us_recompare.yml" : "us.yml") : scope === "draw" ? "recompare.yml" : "update.yml";
   const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${wf}/dispatches`, { method: "POST",
     headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-recompare", "content-type": "application/json" },
     body: JSON.stringify(wf === "update.yml" ? { ref: "main", inputs: { force: "true" } } : { ref: "main" }) });   // 11/26：全市場比對要整套重建，不論有沒有新資料
   if (r.status !== 204) return { error: `啟動失敗（GitHub 回應 ${r.status}）`, status: 502 };
-  await env.US.put(key, JSON.stringify({ at: Date.now() }));
+  await env.US.put(key, JSON.stringify({ at: Date.now(), auto: !!auto }));
   try { const lg = (await env.US.get("recmp/log", "json")) || []; lg.unshift({ at: Date.now(), m, sc: scope, auto: !!auto }); await env.US.put("recmp/log", JSON.stringify(lg.slice(0, 30))); } catch (e) {}   // 11/21：設定頁「全市場比對紀錄」
   return { ok: true, mins: m === "US" ? (scope === "draw" ? 4 : 15) : scope === "draw" ? 4 : 6 };
 }
