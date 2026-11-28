@@ -2966,12 +2966,12 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 #botp .bh button{margin-left:auto;background:none;border:0;color:var(--fg);font-size:18px;cursor:pointer}
 #botm{position:relative;overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
 @media(min-width:641px){#botb{bottom:0}#botp{bottom:112px;width:min(560px,calc(100vw - 24px));height:min(820px,calc(100vh - 140px));max-height:none}}   /* 11/28 使用者：電腦版視窗太小、人物要貼到最底；視窗加寬加高 */
-@media(max-width:640px){#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 190px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
+@media(max-width:640px){#botb{bottom:0}#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 122px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
 #botm .bm{margin:6px 8px;padding:9px 12px;border-radius:12px;background:var(--tint);white-space:pre-wrap;word-break:break-word;line-height:1.6;max-width:92%}
 #botm .bm.me{margin-left:auto;background:var(--me)}
 #botm a.sk{color:#fff;font-weight:800;text-decoration:none;background:var(--skbg);border-radius:999px;padding:1px 9px;cursor:pointer;text-shadow:none}   /* 使用者 11/28 選 D：膠囊白字；台股粉、美股紫 */
 #botm a.lk{color:#facc15;background:var(--lkbg);border-radius:6px;padding:1px 7px;font-weight:800;text-decoration:none;white-space:nowrap}   /* 使用者 11/28：連結黃字（選 C：黃字＋深色膠囊底，台股深紫褐、美股深紫） */#botm .rd{color:#a4001e}#botm .gn{color:#0a6b38}#botm .rd,#botm .gn{font-weight:800}#botm .wr{color:#a4001e;font-weight:800;background:rgba(255,226,102,.75);border-radius:4px;padding:0 3px}
-#botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}
+#botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}@media(max-width:640px){#botc{gap:5px;padding:6px 8px}#botc button{padding:3px 8px;font-size:13px}}
 #botc button{padding:4px 12px;border-radius:999px;border:1px solid var(--cb);background:var(--cbg);color:var(--cfg);font-family:inherit;font-weight:800;font-size:14px;line-height:1.6;cursor:pointer}
 #botf{display:flex;gap:6px;padding:4px 12px 12px}
 #botf input{flex:1;min-width:0;padding:7px 10px;border-radius:10px;border:1px solid var(--ib);background:rgba(255,255,255,.92);color:var(--fg);font:inherit;font-size:16px;font-weight:700}
@@ -3005,7 +3005,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
     richLine(el,ln) }) };
   const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");rich(e,t);M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
   const toTop=e=>{M.scrollTop=Math.max(0,e.offsetTop-6)};   /* 使用者 11/28：回答出來後捲到回答第一行，不要捲到最底 */
-  const CH=[["🔥 今日強弱族群","groups"],["💰 盤後大綱","close"],["🚀 當天焦點個股","focus"],["📰 當天新聞重點","news"],["📈 月營收創高","rev"],["📢 最新重訊","mops"],["🔎 查個股（輸入代號）","ask"]];
+  const CH=[["🔥 強弱族群","groups"],["💰 盤後大綱","close"],["🚀 焦點個股","focus"],["📰 新聞重點","news"],["📈 月營收創高","rev"],["📢 最新重訊","mops"],["🔎 查個股","ask"]];
   for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops")) continue;const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
   let busy=false;
   async function go(a,q,label){
@@ -3035,7 +3035,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const mq=matchMedia("(max-width:640px)"), vv=window.visualViewport;
   const fitP=()=>{ if(!mq.matches||!p.classList.contains("on")){p.style.top=p.style.height="";return}
     const vh=vv?vv.height:innerHeight, kb=vv?(innerHeight-vv.height-vv.offsetTop)>120:false;
-    p.style.top=((vv?vv.offsetTop:0)+6)+"px"; p.style.height=Math.max(200,vh-(kb?12:190))+"px" };
+    p.style.top=((vv?vv.offsetTop:0)+6)+"px"; p.style.height=Math.max(200,vh-(kb?12:122))+"px" };
   if(vv){vv.addEventListener("resize",fitP);vv.addEventListener("scroll",fitP)} mq.addEventListener&&mq.addEventListener("change",fitP); I.addEventListener("focus",()=>{setTimeout(fitP,300);setTimeout(fitP,700)});
   document.addEventListener("pointerdown",e=>{ if(p.classList.contains("on")&&!p.contains(e.target)&&!b.contains(e.target)) open(false) });   /* 點空白處也關 */
   const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&!M.children.length) add("👋 嗨！我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
