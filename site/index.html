@@ -2954,7 +2954,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const st=document.createElement("style");
   st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:123px;height:130px;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
 #botb.busy{animation:botjp .5s ease-in-out infinite}
-#botp{position:fixed;right:12px;bottom:calc(206px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 240px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
+#botp{position:fixed;right:12px;bottom:calc(206px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 240px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
 #botp *{text-shadow:none}
 #botp.tw{--bd:rgba(236,72,153,.8);--bg2:rgba(255,222,240,.86);--fg:#4a1238;--tint:rgba(236,72,153,.1);--me:rgba(236,72,153,.28);--cb:rgba(236,72,153,.7);--cbg:rgba(236,72,153,.14);--cfg:#6b1148;--btn:#db2777;--ib:rgba(236,72,153,.5);--gl:rgba(244,114,182,.55)}
 #botp.us{--bd:rgba(139,92,246,.8);--bg2:rgba(233,225,255,.84);--fg:#2a1650;--tint:rgba(139,92,246,.12);--me:rgba(139,92,246,.32);--cb:rgba(139,92,246,.7);--cbg:rgba(139,92,246,.16);--cfg:#3b1d7a;--btn:#7c3aed;--ib:rgba(139,92,246,.5);--gl:rgba(139,92,246,.5)}
@@ -2974,6 +2974,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 @keyframes botjp{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 @media(prefers-reduced-motion:reduce){#botb,#botb::before,#botb::after{animation:none}}`;
   document.head.appendChild(st);
+  {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
   const b=document.createElement("button"); b.id="botb"; b.type="button"; b.title="小助手"; b.setAttribute("aria-label","小助手");
   const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
   p.innerHTML=`<div class="bh"><span>小助手</span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;

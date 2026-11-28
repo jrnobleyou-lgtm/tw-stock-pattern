@@ -676,6 +676,8 @@ async function botData(origin, env, us) {                                   // �
 const bf = (v, n = 1) => v == null || !isFinite(v) ? "查不到" : (v > 0 ? "+" : "") + v.toFixed(n);
 const bmed = a => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 const bval = s => (s && s.close != null && s.vol != null) ? s.close * s.vol * 1000 : 0;      // 成交值（元）；vol 單位＝張
+const BOT_GEM = [["航太國防", "🎖️"], ["航空", "✈️"], ["航運", "🚢"], ["造船", "🚢"], ["資安", "🔐"], ["傳產", "🏭"], ["營建", "🏗️"], ["生技", "💊"], ["醫療", "💊"], ["網路", "💻"], ["軟體", "💻"], ["消費", "🛍️"], ["零售", "🛍️"], ["電子零組件", "🔌"], ["能源/原物料", "🛢️"], ["原物料", "🛢️"], ["機器人", "🤖"], ["網通", "📡"], ["半導體設備", "🔧"], ["IC設計", "🧠"], ["面板", "📺"], ["光學", "📺"], ["汽車", "🚗"], ["金融", "🏦"], ["電池", "🔋"], ["液冷", "💧"], ["電源", "❄️"], ["散熱", "❄️"], ["封裝", "📦"], ["光通訊", "💡"], ["CPO", "💡"], ["PCB", "🧩"], ["載板", "🧩"], ["AI伺服器", "🖥️"], ["伺服器", "🖥️"], ["被動元件", "🧲"], ["衛星", "🛰️"], ["重電", "⚡"], ["電力", "⚡"], ["記憶體", "💾"], ["半導體耗材", "🧪"], ["CCL", "🧱"], ["材料", "🧱"], ["功率半導體", "⚙️"], ["廠務", "🧼"], ["無塵室", "🧼"], ["探針卡", "📌"], ["晶圓代工", "💿"], ["矽晶圓", "💠"], ["電信", "📞"], ["玻璃基板", "🪟"], ["FOPLP", "🪟"], ["半導體", "🔬"]];   // 11/28 使用者：每個族群用自己的 emoji；對不上的用 🏷️
+const botGem = name => { for (const [k, e] of BOT_GEM) if (String(name).includes(k)) return e; return "🏷️"; };
 const bem = v => v > 0 ? "📈" : v < 0 ? "📉" : "➖";            // 11/28 使用者：加 emoji 好閱讀
 function botHead(d) { return `📅 ${d.__us ? "美股 " : ""}資料日期 ${d.asof}（${d.live ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
 const bv = (s, d) => d.__us ? (bval(s) / 1e8).toFixed(1) + " 億美元" : Math.round(bval(s) / 1e8) + " 億";
@@ -709,12 +711,12 @@ function botInstLines(d) {
 function botClose(d) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8);
   const L = [botHead(d), "💰【族群資金（成交值前 8 名）】"];
-  for (const r of top) L.push(`${bem(r.med)} ${r.name}　成交值 ${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　中位漲跌 ${bf(r.med, 2)}%　漲 ${r.up}／跌 ${r.dn}`);
+  for (const r of top) L.push(`${botGem(r.name)} ${r.name}　成交值 ${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　中位漲跌 ${bf(r.med, 2)}%　漲 ${r.up}／跌 ${r.dn}`);
   if (!d.__us) L.push("🏦【籌碼】", ...botInstLines(d));
   return L.join("\n");
 }
 function botStrong(d) {
-  const g = botGroups(d), f = r => `${bem(r.med)} ${r.name}　中位漲跌 ${bf(r.med, 2)}%　漲 ${r.up}／跌 ${r.dn}（共 ${r.n} 檔）`;
+  const g = botGroups(d), f = r => `${botGem(r.name)} ${r.name}　中位漲跌 ${bf(r.med, 2)}%　漲 ${r.up}／跌 ${r.dn}（共 ${r.n} 檔）`;
   return [botHead(d), "🔥【強勢族群】", ...(g.strong.length ? g.strong.map(f) : ["今天沒有符合條件的強勢族群"]), "🧊【弱勢族群】", ...(g.weak.length ? g.weak.map(f) : ["今天沒有符合條件的弱勢族群"])].join("\n");
 }
 function botFocusTxt(d) {
