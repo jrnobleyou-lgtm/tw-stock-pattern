@@ -744,7 +744,7 @@ function botTrend(bars, th) {                                                // 
   let vol = null;
   if (loI > hiI && k - loI >= 3 && loI - hiI >= 3) { const av = (a, b) => { const s = bars.slice(a, b + 1).map(x => x[5]).filter(x => x > 0); return s.length === b - a + 1 ? s.reduce((x, y) => x + y, 0) / s.length : null; }, d1 = av(hiI + 1, loI), u1 = av(loI + 1, k); if (d1 && u1) vol = u1 / d1; }
   const MN = [[5, "5 日"], [10, "10 日"], [20, "月線"], [60, "季線"], [120, "半年線"], [240, "年線"]], ML = MN.filter(([n]) => cl.length > n).map(([n, nm]) => ({ n, nm, v: ma(n, k) }));   // 11/28 使用者：現在都在年線附近，要看每天最靠近的線，不是只有 20／60
-  const LL = ML.filter(x => x.n >= 20), upL = LL.filter(x => x.v > c).sort((p, q) => p.v - q.v)[0] || null, dnL = LL.filter(x => x.v <= c).sort((p, q) => q.v - p.v)[0] || null, near = [upL, dnL].filter(Boolean).sort((p, q) => Math.abs(p.v / c - 1) - Math.abs(q.v / c - 1))[0] || null;
+  const LL = ML.filter(x => x.n >= 20), pick = (arr) => { const u = arr.filter(x => x.v > c).sort((p, q) => p.v - q.v)[0] || null, d = arr.filter(x => x.v <= c).sort((p, q) => q.v - p.v)[0] || null; return { u, d, n: [u, d].filter(Boolean).sort((p, q) => Math.abs(p.v / c - 1) - Math.abs(q.v / c - 1))[0] || null }; }, PA = pick(ML), PL = pick(LL), upL = PA.u, dnL = PA.d, near = PA.n, nearL = PL.n; //.sort((p, q) => p.v - q.v)[0] || null, dnL = LL.filter(x => x.v <= c).sort((p, q) => q.v - p.v)[0] || null, near = [upL, dnL].filter(Boolean).sort((p, q) => Math.abs(p.v / c - 1) - Math.abs(q.v / c - 1))[0] || null;
   const low20 = c <= Math.min(...cl.slice(-20)), bias = c / m60 - 1;
   let stage;
   if (arr === "空頭排列" && low20) stage = "下跌中";
@@ -753,7 +753,7 @@ function botTrend(bars, th) {                                                // 
   else if (arr === "多頭排列" && dd <= -0.05) stage = "上漲後拉回";
   else if (arr === "均線糾結") stage = "盤整";
   else stage = "方向不明";
-  return { c, m5, m20, m60, ML, upL, dnL, near, m20Up: m20 > m20b, arr, stage, hi, lo, dd, bounce, frac, above5, hs, ls, vol, bias };
+  return { c, m5, m20, m60, ML, upL, dnL, near, nearL, m20Up: m20 > m20b, arr, stage, hi, lo, dd, bounce, frac, above5, hs, ls, vol, bias };
 }
 function botWeek(bars) {                                                     // 週五才用：本週（週一到最後一根）對比上週五收盤
   const k = bars.length - 1, last = bars[k], wd = x => new Date(x[0] + "T00:00:00Z").getUTCDay();
@@ -789,7 +789,7 @@ function botIdx(d, name, key, bars, us, th) {                                // 
     const d0 = c < 1000 ? 2 : 0, ab = T.ML.filter(x => c >= x.v).map(x => x.nm), be = T.ML.filter(x => c < x.v).map(x => x.nm), fx = x => `${x.nm}${/線$/.test(x.nm) ? "" : "線"}`;
     A(`📏 均線：收盤在${ab.length ? " ⟦r|" + ab.map(x => x.replace(/線$/, "")).join("、") + (ab.every(x => /線$/.test(x)) ? "" : "線") + "之上⟧" : ""}${ab.length && be.length ? "；" : ""}${be.length ? "⟦g|" + be.join("、") + (/線$/.test(be[be.length - 1]) ? "" : "線") + "之下⟧" : ""}（月線${T.m20Up ? "向上" : "向下"}）`);
     const ft = (x, up) => `${fx(x)} ${bn2(x.v, d0)}（${up ? "高於" : "低於"}收盤 ${Math.abs((x.v / c - 1) * 100).toFixed(1)}%）`, o = T.near === T.upL ? T.dnL : T.upL;
-    if (T.near) A(`🎯 最靠近的長期均線：⟦w|${ft(T.near, T.near === T.upL)}⟧${o ? "；另一側：" + ft(o, o === T.upL) : ""}`);
+    if (T.near) A(`🎯 最靠近的均線：⟦w|${ft(T.near, T.near === T.upL)}⟧${o ? "；另一側：" + ft(o, o === T.upL) : ""}`);
   }
   return { lines: L, t: T && !stale ? T : null, c, wk: botWeek(bars) };
 }
@@ -802,7 +802,7 @@ async function botIdxLines(d, env) {
   let sum = null; const [a, b] = R.map(r => r.t);
   if (a && b) {
     const na = defs[0][0].replace("指數", ""), nb = defs[1][0].replace("指數", ""), ra = botRel(a), rb = botRel(b), mid = ra === rb ? `${na}、${nb}都${ra}` : `${na}${ra}、${nb}${rb}`;
-    const nr = [[defs[0][0], a], [defs[1][0], b]].filter(([, t]) => t.near && Math.abs(t.near.v / t.c - 1) <= 0.03).map(([n, t]) => `${n.replace("指數", "")}貼近${t.near.nm}${/線$/.test(t.near.nm) ? "" : "線"}（在收盤${t.near.v > t.c ? "上" : "下"}方 ${Math.abs((t.near.v / t.c - 1) * 100).toFixed(1)}%）`);
+    const nr = [[defs[0][0], a], [defs[1][0], b]].filter(([, t]) => t.nearL && Math.abs(t.nearL.v / t.c - 1) <= 0.03).map(([n, t]) => `${n.replace("指數", "")}貼近${t.nearL.nm}${/線$/.test(t.nearL.nm) ? "" : "線"}（在收盤${t.nearL.v > t.c ? "上" : "下"}方 ${Math.abs((t.nearL.v / t.c - 1) * 100).toFixed(1)}%）`);
     const bo = (nr.length ? "；" + nr.join("、") : "") + (a.bounce != null && a.bounce >= 0.05 ? `；${na}自 60 日低點反彈約 ${(a.bounce * 100).toFixed(0)}%` : "");
     let tail = "";
     if (!d.__us) { const I = d.inst, F = d.fut, p = []; if (I && I.foreign != null) p.push(I.foreign < 0 ? "外資賣超" : I.foreign > 0 ? "外資買超" : "外資持平"); if (F && F.net != null && F.chg != null && F.chg !== 0) p.push(F.net < 0 ? (F.chg < 0 ? "期貨空單增加" : "期貨空單減少") : (F.chg > 0 ? "期貨多單增加" : "期貨多單減少")); if (p.length) tail = "；" + p.join("、"); }
