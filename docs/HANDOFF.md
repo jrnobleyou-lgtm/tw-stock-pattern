@@ -11,6 +11,7 @@
 | 網頁畫面、K 線視窗、按鈕、外觀開關 | `docs/topics/frontend.md` |
 | 新聞、AI、目標價、月營收／EPS／FinMind | `docs/topics/news-finance.md` |
 | 族群試算表、每週同步、美股、ETF | `docs/topics/groups-us-etf.md` |
+| 網站小 AI 機器人（11/28 新決定，待做） | `docs/topics/bot.md` |
 
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。
