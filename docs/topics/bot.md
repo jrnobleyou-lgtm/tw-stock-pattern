@@ -23,3 +23,8 @@
 - 離線測試：把 worker.js 載進 node，用線上 data.js 跑 `botStrong/botClose/botFocusTxt/botStockTxt`，再用 Playwright 攔截 `/api/bot` 看畫面（我沒有管理者密碼，**Gemini 與登入實測要使用者做**）。
 - 動畫（11/28 已做）：圓鈕自動眨眼（每 2.5～5 秒）、回答中張嘴／微笑輪流、打開面板揮手 1.4 秒；`prefers-reduced-motion` 不動。包內還有 `05_idle_green.gif`（綠幕待機 3 秒）沒用上，要用得先去背。
 - 待辦：①使用者登入實測各按鈕與自由提問；②（動畫圖已換上）；③第二版：美股、月營收創高清單、新聞去重／付費牆、法說／重訊提醒。
+
+## 11/28 改版（使用者追加，已推 main）
+- 使用者要「去背的人形、不要圓框」：現在是右下角直接站一個人（`site/bot-t1～4.webp` 粉色＝台股、`site/bot-u1～4.webp` 黑色＝美股，各 4 張：睜眼張嘴／眨眼／微笑／揮手；來源 `pink_ai_assistant_pack.zip`、`ai_assistant_character_pack.zip`）。面板開著時人物仍在下方，點人物或 ✕ 開關。
+- **美股也有機器人了**（使用者 11/28：粉色台股、黑色美股）：前端用 `D.market` 選圖（網址要絕對路徑 `/bot-u1.webp`，因美股頁在 `/admin/`）；`POST /api/bot` 帶 `m:"US"` 時資料改讀 KV `site/data.js`；美股沒有新聞與籌碼，相關按鈕／段落略過，成交值單位「億美元」。
+- 美股頁要等 `us.yml` 跑完才會帶新版；我沒有管理者密碼，登入後的實測（含 Gemini）要使用者做。
