@@ -2953,6 +2953,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const US=D.market==="US", K=US?"u":"t";   /* 使用者 11/28：粉色是台股、黑色是美股 */
   const st=document.createElement("style");
   st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:102px;height:108px;opacity:.5;transition:opacity .5s;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
+#botb .bn{position:absolute;left:50%;top:-24px;transform:translateX(-50%);white-space:nowrap;padding:1px 10px;border-radius:999px;font:800 12px/1.6 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#fff;background:${US?"linear-gradient(180deg,#8b6df0,#6d4ad6)":"linear-gradient(180deg,#e0529a,#b0245f)"};border:1px solid rgba(255,255,255,.65);pointer-events:none;text-shadow:none}   /* 11/28 使用者：人物頭上加「AI小助手＋名字」 */
 #botb.busy{animation:botjp .5s ease-in-out infinite}
 #botb:hover,#botb:active,#botb.busy,#botb.act{opacity:1;transition:opacity .2s}
 #botp{position:fixed;right:12px;bottom:calc(184px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 220px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
@@ -2965,8 +2966,8 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 #botc button.on{background:var(--btn);color:#fff;border-color:var(--btn)}#botc button:active{transform:scale(.95)}
 #botp .bh button{margin-left:auto;background:none;border:0;color:var(--fg);font-size:18px;cursor:pointer}
 #botm{position:relative;overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
-@media(min-width:641px){#botb{bottom:0}#botp{bottom:112px;width:min(560px,calc(100vw - 24px));height:min(820px,calc(100vh - 140px));max-height:none}}   /* 11/28 使用者：電腦版視窗太小、人物要貼到最底；視窗加寬加高 */
-@media(max-width:640px){#botb{bottom:0}#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 122px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
+@media(min-width:641px){#botb{bottom:0}#botp{bottom:138px;width:min(560px,calc(100vw - 24px));height:min(820px,calc(100vh - 140px));max-height:none}}   /* 11/28 使用者：電腦版視窗太小、人物要貼到最底；視窗加寬加高 */
+@media(max-width:640px){#botb{bottom:0}#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 148px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
 #botm .bm{margin:6px 8px;padding:9px 12px;border-radius:12px;background:var(--tint);white-space:pre-wrap;word-break:break-word;line-height:1.6;max-width:92%}
 #botm .bm.me{margin-left:auto;background:var(--me)}
 #botm a.sk{color:#fff;font-weight:800;text-decoration:none;background:var(--skbg);border-radius:999px;padding:1px 9px;cursor:pointer;text-shadow:none}   /* 使用者 11/28 選 D：膠囊白字；台股粉、美股紫 */
@@ -2982,7 +2983,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 @media(prefers-reduced-motion:reduce){#botb,#botb::before,#botb::after{animation:none}}`;
   document.head.appendChild(st);
   {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
-  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫":"嫦伊"; b.title=NM; b.setAttribute("aria-label",NM);   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
+  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫":"嫦伊"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.textContent="AI小助手　"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
   const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
   p.innerHTML=`<div class="bh"><span>${NM}</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
   document.body.append(b,p);
@@ -3037,7 +3038,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const mq=matchMedia("(max-width:640px)"), vv=window.visualViewport;
   const fitP=()=>{ if(!mq.matches||!p.classList.contains("on")){p.style.top=p.style.height="";return}
     const vh=vv?vv.height:innerHeight, kb=vv?(innerHeight-vv.height-vv.offsetTop)>120:false;
-    p.style.top=((vv?vv.offsetTop:0)+6)+"px"; p.style.height=Math.max(200,vh-(kb?12:122))+"px" };
+    p.style.top=((vv?vv.offsetTop:0)+6)+"px"; p.style.height=Math.max(200,vh-(kb?12:148))+"px" };
   if(vv){vv.addEventListener("resize",fitP);vv.addEventListener("scroll",fitP)} mq.addEventListener&&mq.addEventListener("change",fitP); I.addEventListener("focus",()=>{setTimeout(fitP,300);setTimeout(fitP,700)});
   addEventListener("keydown",e=>{ if(e.key==="Escape"&&p.classList.contains("on")&&!document.querySelector(".modal,#lzoom.on")){ open(false); e.stopImmediatePropagation(); e.preventDefault() } },true);   /* 11/28 使用者：小視窗開著按 ESC 先關小視窗（K 線視窗開著時，ESC 仍先關 K 線） */
   document.addEventListener("pointerdown",e=>{ if(document.querySelector(".modal,#lzoom.on")) return;   /* 11/28 使用者：開著 K 線視窗時點 ✕／空白，只關 K 線、回到機器人視窗，不要把機器人一起關掉 */
