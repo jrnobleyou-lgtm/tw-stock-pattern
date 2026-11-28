@@ -2954,30 +2954,34 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const st=document.createElement("style");
   st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:123px;height:130px;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
 #botb.busy{animation:botjp .5s ease-in-out infinite}
-#botp{position:fixed;right:12px;bottom:calc(206px + env(safe-area-inset-bottom));z-index:42;width:min(360px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 240px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;border:1px solid rgba(167,139,250,.7);background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.05) 50%,rgba(139,92,246,.28)),rgba(20,10,45,.82);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 14px rgba(139,92,246,.5),0 4px 14px rgba(0,0,0,.5);font-size:13px}
+#botp{position:fixed;right:12px;bottom:calc(206px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 240px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
+#botp *{text-shadow:none}
+#botp.tw{--bd:rgba(236,72,153,.8);--bg2:rgba(255,222,240,.86);--fg:#4a1238;--tint:rgba(236,72,153,.1);--me:rgba(236,72,153,.28);--cb:rgba(236,72,153,.7);--cbg:rgba(236,72,153,.14);--cfg:#6b1148;--btn:#db2777;--ib:rgba(236,72,153,.5);--gl:rgba(244,114,182,.55)}
+#botp.us{--bd:rgba(139,92,246,.8);--bg2:rgba(233,225,255,.84);--fg:#2a1650;--tint:rgba(139,92,246,.12);--me:rgba(139,92,246,.32);--cb:rgba(139,92,246,.7);--cbg:rgba(139,92,246,.16);--cfg:#3b1d7a;--btn:#7c3aed;--ib:rgba(139,92,246,.5);--gl:rgba(139,92,246,.5)}
 #botp.on{display:flex}
-#botp .bh{display:flex;align-items:center;gap:8px;padding:10px 12px;font-weight:800;font-size:15px}
-#botp .bh button{margin-left:auto;background:none;border:0;color:#ece8f5;font-size:16px;cursor:pointer}
+#botp .bh{display:flex;align-items:center;gap:8px;padding:10px 14px;font-weight:800;font-size:18px}
+#botp .bh button{margin-left:auto;background:none;border:0;color:var(--fg);font-size:18px;cursor:pointer}
 #botm{overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
-#botm .bm{margin:6px 8px;padding:8px 11px;border-radius:12px;background:rgba(255,255,255,.1);white-space:pre-wrap;word-break:break-word;line-height:1.55;max-width:88%}
-#botm .bm.me{margin-left:auto;background:rgba(139,92,246,.4)}
+#botm .bm{margin:6px 8px;padding:9px 12px;border-radius:12px;background:var(--tint);white-space:pre-wrap;word-break:break-word;line-height:1.6;max-width:92%}
+#botm .bm.me{margin-left:auto;background:var(--me)}
 #botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}
-#botc button{padding:3px 11px;border-radius:999px;border:1px solid rgba(167,139,250,.7);background:rgba(139,92,246,.25);color:#fff;font:700 12px/1.6 inherit;cursor:pointer}
+#botc button{padding:4px 12px;border-radius:999px;border:1px solid var(--cb);background:var(--cbg);color:var(--cfg);font-family:inherit;font-weight:800;font-size:14px;line-height:1.6;cursor:pointer}
 #botf{display:flex;gap:6px;padding:4px 12px 12px}
-#botf input{flex:1;min-width:0;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:16px}
-#botf button{padding:6px 12px;border-radius:10px;border:0;background:rgba(139,92,246,.7);color:#fff;font-weight:700;cursor:pointer}
-@keyframes botfl{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+#botf input{flex:1;min-width:0;padding:7px 10px;border-radius:10px;border:1px solid var(--ib);background:rgba(255,255,255,.92);color:var(--fg);font:inherit;font-size:16px;font-weight:700}
+#botf button{padding:7px 14px;border-radius:10px;border:0;background:var(--btn);color:#fff;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer}
+@keyframes botfl{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-4px) rotate(-1.6deg)}50%{transform:translateY(-6px) rotate(0)}75%{transform:translateY(-3px) rotate(1.6deg)}}
 @keyframes bottw{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1.15)}}
 @keyframes botjp{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 @media(prefers-reduced-motion:reduce){#botb,#botb::before,#botb::after{animation:none}}`;
   document.head.appendChild(st);
+  {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
   const b=document.createElement("button"); b.id="botb"; b.type="button"; b.title="小助手"; b.setAttribute("aria-label","小助手");
-  const p=document.createElement("div"); p.id="botp";
+  const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
   p.innerHTML=`<div class="bh"><span>小助手</span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
   document.body.append(b,p);
   const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
   const add=(t,me)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");e.textContent=t;M.appendChild(e);M.scrollTop=M.scrollHeight;return e};
-  const CH=[["今日強弱族群","groups"],["盤後大綱","close"],["當天焦點個股","focus"],["當天新聞重點","news"],["查個股（輸入代號）","ask"]];
+  const CH=[["🔥 今日強弱族群","groups"],["💰 盤後大綱","close"],["🚀 當天焦點個股","focus"],["📰 當天新聞重點","news"],["🔎 查個股（輸入代號）","ask"]];
   for(const [t,a] of CH){if(US&&a==="news") continue;const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
   let busy=false;
   async function go(a,q,label){
@@ -2997,10 +3001,11 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const setF=k=>{b.style.backgroundImage=`url(${FR[k]})`};
   if(!still){
     const blink=()=>{ if(!document.hidden&&!talk&&!waveT){setF("b");setTimeout(()=>{if(!talk&&!waveT)setF(base)},150)} setTimeout(blink,2500+Math.random()*2500) }; setTimeout(blink,2500);
+    const idle=()=>{ if(!document.hidden&&!talk&&!waveT&&!p.classList.contains("on")){ if(Math.random()<.5) wave(); else {waveT=1;setF("s");setTimeout(()=>{waveT=0;if(!talk)setF(base)},1600)} } setTimeout(idle,7000+Math.random()*7000) }; setTimeout(idle,6000);
     window.__botTalk=on=>{ clearInterval(talk); talk=0; if(on){let t=0;talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };
   } else window.__botTalk=()=>{};
   const wave=()=>{ if(still) return; waveT=1; setF("w"); setTimeout(()=>{waveT=0;if(!talk)setF(base)},1400) };
-  const open=v=>{p.classList.toggle("on",v);if(v) wave();if(v&&!M.children.length) add("嗨！我可以幫你看今天的族群、個股和新聞 ✨\n點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
+  const open=v=>{p.classList.toggle("on",v);if(v) wave();if(v&&!M.children.length) add("👋 嗨！我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
   b.onclick=()=>open(!p.classList.contains("on")); p.querySelector(".bh button").onclick=()=>open(false);
 })();
 
