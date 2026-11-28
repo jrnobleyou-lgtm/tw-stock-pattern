@@ -2,7 +2,7 @@
   "name": "news-findstockpattern-swing-breakout",
   "main": "worker.js",
   "compatibility_date": "2025-01-01",
-  "assets": { "directory": "./" },
+  "assets": { "directory": "./", "binding": "ASSETS" },
   "triggers": { "crons": ["*/10 * * * *"] },
   "kv_namespaces": [{ "binding": "US", "id": "a9956db1f402402cb08454fc7ae6ef03" }]
 }
