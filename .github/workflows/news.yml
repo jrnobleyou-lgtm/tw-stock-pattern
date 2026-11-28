@@ -44,10 +44,12 @@ jobs:
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "沒有 NLP_TOKEN，不啟用小模型"; exit 0; fi
           rm -rf /tmp/nlpdl nlp
+          trap 'rc=$?; if [ $rc -ne 0 ]; then rm -rf nlp; fi' EXIT   # 下載或解壓一半失敗：清掉殘缺的資料夾，否則會被快取住、之後永遠載不到
           gh release download nlp-v1 --repo jrnobleyou-lgtm/tw-stock-model -p 'model.tar.gz*' -D /tmp/nlpdl
           if ls /tmp/nlpdl/model.tar.gz.part* >/dev/null 2>&1; then cat /tmp/nlpdl/model.tar.gz.part* > /tmp/nlpdl/model.tar.gz; fi   # 檔案切成幾塊上傳時（.part01、.part02…）自動接回
           mkdir -p nlp && tar xzf /tmp/nlpdl/model.tar.gz -C nlp
           ls -la nlp
+          for f in model.fp32.onnx tokenizer.json labels.json; do test -s nlp/$f; done
       - name: 取出 news-data 分支的最新資料（11/19：取不到不可當成空的，否則整份會被蓋掉）
         run: |
           URL="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
