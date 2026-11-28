@@ -2161,8 +2161,9 @@ class Chart{
       if(d.kind==="chan"){[P.slice(0,2),P.slice(2,4)].forEach(sg=>{if(sg.length<2) return;const pc=sg.map(([i,pp],k)=>(k?"L":"M")+x(i)+","+y(pp)).join("");o+=`<path d="${pc}" fill="none" stroke="#000" stroke-width="5" stroke-opacity=".75" ${preview?'stroke-dasharray="4 3"':""}/><path d="${pc}" fill="none" stroke="${DC}" stroke-width="2.2" ${preview?'stroke-dasharray="4 3"':""}/>`})}
       else if(d.kind==="cup"){
         let pc="";
-        if(P.length>=3&&P[0][0]!==P[1][0]&&P[1][0]!==P[2][0]&&P[0][0]!==P[2][0]){const [a,b,c]=P,L=t=>a[1]*(t-b[0])*(t-c[0])/((a[0]-b[0])*(a[0]-c[0]))+b[1]*(t-a[0])*(t-c[0])/((b[0]-a[0])*(b[0]-c[0]))+c[1]*(t-a[0])*(t-b[0])/((c[0]-a[0])*(c[0]-b[0]));
-          const x0=Math.min(a[0],c[0]),x1=Math.max(a[0],c[0]);for(let k=0;k<=40;k++){const t=x0+(x1-x0)*k/40;pc+=(k?"L":"M")+x(t)+","+y(L(t))}}
+        if(P.length>=3&&P[0][0]!==P[1][0]&&P[1][0]!==P[2][0]&&P[0][0]!==P[2][0]){const [a,b,c]=P,xl=Math.min(a[0],c[0]),xr=Math.max(a[0],c[0]);   /* 11/28 使用者：弧要貼著他點的杯底。以杯底為最低點，左右各一段拋物線（左緣、右緣各自通過），不會再往下凹過頭 */
+          const L=t=>{const e=t<=b[0]?a:c,dx=e[0]-b[0];return dx?b[1]+(e[1]-b[1])*Math.pow((t-b[0])/dx,2):b[1]};
+          for(let k=0;k<=60;k++){const t=xl+(xr-xl)*k/60;pc+=(k?"L":"M")+x(t)+","+y(L(t))}}
         else pc=P.slice(0,3).map(([i,pp],k)=>(k?"L":"M")+x(i)+","+y(pp)).join("");
         if(P.length>=4) pc+="L"+x(P[3][0])+","+y(P[3][1]);
         o+=`<path d="${pc}" fill="none" stroke="#000" stroke-width="5" stroke-opacity=".75" stroke-linejoin="round" ${preview?'stroke-dasharray="4 3"':""}/><path d="${pc}" fill="none" stroke="${DC}" stroke-width="2.2" stroke-linejoin="round" ${preview?'stroke-dasharray="4 3"':""}/>`}
