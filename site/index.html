@@ -2980,7 +2980,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   document.body.append(b,p);
   const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
   const add=(t,me)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");e.textContent=t;M.appendChild(e);M.scrollTop=M.scrollHeight;return e};
-  const CH=[["今日強弱族群","groups"],["盤後大綱","close"],["當天焦點個股","focus"],["當天新聞重點","news"],["查個股（輸入代號）","ask"]];
+  const CH=[["🔥 今日強弱族群","groups"],["💰 盤後大綱","close"],["🚀 當天焦點個股","focus"],["📰 當天新聞重點","news"],["🔎 查個股（輸入代號）","ask"]];
   for(const [t,a] of CH){if(US&&a==="news") continue;const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
   let busy=false;
   async function go(a,q,label){
@@ -3004,7 +3004,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
     window.__botTalk=on=>{ clearInterval(talk); talk=0; if(on){let t=0;talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };
   } else window.__botTalk=()=>{};
   const wave=()=>{ if(still) return; waveT=1; setF("w"); setTimeout(()=>{waveT=0;if(!talk)setF(base)},1400) };
-  const open=v=>{p.classList.toggle("on",v);if(v) wave();if(v&&!M.children.length) add("嗨！我可以幫你看今天的族群、個股和新聞 ✨\n點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
+  const open=v=>{p.classList.toggle("on",v);if(v) wave();if(v&&!M.children.length) add("👋 嗨！我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
   b.onclick=()=>open(!p.classList.contains("on")); p.querySelector(".bh button").onclick=()=>open(false);
 })();
 
