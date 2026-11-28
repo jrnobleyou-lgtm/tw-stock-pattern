@@ -800,11 +800,26 @@ async function botGemini(env, system, user) {
   throw new Error("gemini");
 }
 const BOT_SYS = "你是股票型態網站（台股／美股）的小助手。只能根據下面「網站資料」回答；資料裡沒有的就說「查不到」，不要猜、不要補數字。全部用繁體中文、口氣簡短白話；不給買賣建議、不預測漲跌。回答開頭標註資料日期；每一點開頭加一個合適的 emoji（例如 📈📉📰💰），讓畫面好讀；並把每點最關鍵的詞（重大事件、重要數字）用 **兩個星號** 框起來，每點最多兩處。";
+const botNorm = t => String(t).normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");   // 標題正規化：全形轉半形、去標點空白
+const botGram = t => { const g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };
+const botSim = (a, b) => { if (!a.size || !b.size) return 0; let k = 0; for (const x of a) if (b.has(x)) k++; return k / Math.min(a.size, b.size); };   // 2-gram 重疊 ÷ 較短標題
+const BOT_SRC = { "經濟日報": 3, "工商時報": 3, "鉅亨網": 3, "中央社": 3, "MoneyDJ": 2, "優分析": 2, "科技新報": 2 };   // 來源可靠度，其餘（轉載、Yahoo）1
+const botScore = x => (BOT_SRC[x.src] || 1) - (/會員|付費|訂閱|專屬|解鎖/.test(x.title) || /…$|\.\.\.$|\[…\]$/.test(x.title) ? 5 : 0) + (x.w ? 0.5 : 0);   // 付費牆（標題含會員／付費…或被截斷）大幅降權；有整理理由的略加分
+function botDedup(items) {                                                   // 11/28 新聞去重：同一檔股票的新聞，標題相似度 ≥0.6 視為同一則，只留分數最高的一則
+  const out = [];
+  for (const x of items) {
+    const g = botGram(botNorm(x.title)), same = out.find(o => o.code === x.code && botSim(o.g, g) >= 0.6);
+    if (!same) out.push({ ...x, g }); else if (botScore(x) > botScore(same)) { Object.assign(same, x, { g }); }
+  }
+  return out.map(({ g, ...r }) => r);
+}
 async function botNewsDigest(d, env, origin) {
   if (d.__us) return botHead(d) + "\n美股目前沒有新聞資料（不做美股新聞）。";
   const { byVal, byChg } = botFocus(d), picks = [...byVal.slice(0, 8), ...byChg.slice(0, 3)];
   const items = [];
-  await Promise.all(picks.map(async s => { const n = (await botNews(s.code, origin)).filter(x => Date.now() / 1000 - x.t < 36 * 3600).slice(0, 3); for (const x of n) items.push({ code: s.code, name: s.name, title: x.title, w: x.w, link: x.link, src: x.src }); }));
+  await Promise.all(picks.map(async s => { const n = (await botNews(s.code, origin)).filter(x => Date.now() / 1000 - x.t < 36 * 3600).slice(0, 8); for (const x of n) items.push({ code: s.code, name: s.name, title: x.title, w: x.w, link: x.link, src: x.src }); }));
+  const per = {}, kept = botDedup(items).sort((a, b) => botScore(b) - botScore(a)).filter(x => (per[x.code] = (per[x.code] || 0) + 1) <= 3);   // 去重後每檔留分數最高的 3 則，再依原本股票順序排回去
+  items.splice(0, items.length, ...picks.flatMap(s => kept.filter(x => x.code === s.code)));
   if (!items.length) return botHead(d) + "\n近 36 小時焦點個股查不到新聞。";
   const use = items.slice(0, 24), raw = use.map((x, i) => `[${i + 1}] ${x.code} ${x.name}：${x.title}${x.w ? "——" + x.w : ""}`).join("\n");
   const cite = t => t.replace(/\[(\d{1,2}(?:\s*[,、，]\s*\d{1,2})*)\]/g, (m, g) => g.split(/\s*[,、，]\s*/).map(n => use[Number(n) - 1]).filter(Boolean).slice(0, 1).map(x => " " + blk(x.link, "🔗" + x.src)).join(""));   // 使用者 11/28：來源附在每一則重點後面（[編號] → 可點的媒體名）
