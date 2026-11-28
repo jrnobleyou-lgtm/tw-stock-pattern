@@ -2952,16 +2952,18 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   if(!/(?:^|;\s*)adm=1/.test(document.cookie)) return;
   const US=D.market==="US", K=US?"u":"t";   /* 使用者 11/28：粉色是台股、黑色是美股 */
   const st=document.createElement("style");
-  st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:123px;height:130px;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
+  st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:102px;height:108px;opacity:.5;transition:opacity .5s;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
 #botb.busy{animation:botjp .5s ease-in-out infinite}
-#botp{position:fixed;right:12px;bottom:calc(206px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 240px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
+#botb:hover,#botb:active,#botb.busy,#botb.act{opacity:1;transition:opacity .2s}
+#botp{position:fixed;right:12px;bottom:calc(184px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 220px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
 #botp *{text-shadow:none}
 #botp.tw{--bd:rgba(236,72,153,.8);--bg2:rgba(255,222,240,.86);--fg:#4a1238;--tint:rgba(236,72,153,.1);--me:rgba(236,72,153,.28);--cb:rgba(236,72,153,.7);--cbg:rgba(236,72,153,.14);--cfg:#6b1148;--btn:#db2777;--ib:rgba(236,72,153,.5);--gl:rgba(244,114,182,.55)}
 #botp.us{--bd:rgba(139,92,246,.8);--bg2:rgba(233,225,255,.84);--fg:#2a1650;--tint:rgba(139,92,246,.12);--me:rgba(139,92,246,.32);--cb:rgba(139,92,246,.7);--cbg:rgba(139,92,246,.16);--cfg:#3b1d7a;--btn:#7c3aed;--ib:rgba(139,92,246,.5);--gl:rgba(139,92,246,.5)}
 #botp.on{display:flex}
 #botp .bh{display:flex;align-items:center;gap:8px;padding:10px 14px;font-weight:800;font-size:18px}
 #botp .bh button{margin-left:auto;background:none;border:0;color:var(--fg);font-size:18px;cursor:pointer}
-#botm{overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
+#botm{position:relative;overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
+@media(max-width:640px){#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 190px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
 #botm .bm{margin:6px 8px;padding:9px 12px;border-radius:12px;background:var(--tint);white-space:pre-wrap;word-break:break-word;line-height:1.6;max-width:92%}
 #botm .bm.me{margin-left:auto;background:var(--me)}
 #botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}
@@ -2980,18 +2982,19 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   p.innerHTML=`<div class="bh"><span>小助手</span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
   document.body.append(b,p);
   const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
-  const add=(t,me)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");e.textContent=t;M.appendChild(e);M.scrollTop=M.scrollHeight;return e};
+  const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");e.textContent=t;M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
+  const toTop=e=>{M.scrollTop=Math.max(0,e.offsetTop-6)};   /* 使用者 11/28：回答出來後捲到回答第一行，不要捲到最底 */
   const CH=[["🔥 今日強弱族群","groups"],["💰 盤後大綱","close"],["🚀 當天焦點個股","focus"],["📰 當天新聞重點","news"],["🔎 查個股（輸入代號）","ask"]];
   for(const [t,a] of CH){if(US&&a==="news") continue;const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
   let busy=false;
   async function go(a,q,label){
     if(busy) return; busy=true; b.classList.add("busy"); window.__botTalk(1);
-    add(label||q,true); const w=add("查詢中…");
+    add(label||q,true,true); const w=add("查詢中…",false,true); toTop(w);
     try{
       const r=await fetch("/api/bot",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({a,q,m:US?"US":"TW"}),cache:"no-store"});
       w.textContent=r.status===401?"登入已過期，請重新登入管理者專區。":((await r.json()).text||"查不到資料");
     }catch(e){w.textContent="連線失敗，請稍後再試。"}
-    busy=false; b.classList.remove("busy"); window.__botTalk(0); M.scrollTop=M.scrollHeight;
+    busy=false; b.classList.remove("busy"); window.__botTalk(0); toTop(w);
   }
   F.onsubmit=e=>{e.preventDefault();const q=I.value.trim();if(!q) return;I.value="";go((US?/^[A-Za-z][A-Za-z.\-]{0,5}$/:/^\d{4,6}[A-Za-z]?$/).test(q)?"stock":"chat",q)};
   /* 換圖動畫：自動眨眼；回答中張嘴／微笑輪流（像在說話）；打開時揮手 */
@@ -3001,11 +3004,17 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const setF=k=>{b.style.backgroundImage=`url(${FR[k]})`};
   if(!still){
     const blink=()=>{ if(!document.hidden&&!talk&&!waveT){setF("b");setTimeout(()=>{if(!talk&&!waveT)setF(base)},150)} setTimeout(blink,2500+Math.random()*2500) }; setTimeout(blink,2500);
-    const idle=()=>{ if(!document.hidden&&!talk&&!waveT&&!p.classList.contains("on")){ if(Math.random()<.5) wave(); else {waveT=1;setF("s");setTimeout(()=>{waveT=0;if(!talk)setF(base)},1600)} } setTimeout(idle,7000+Math.random()*7000) }; setTimeout(idle,6000);
+    const idle=()=>{ if(!document.hidden&&!talk&&!waveT&&!p.classList.contains("on")){ if(Math.random()<.5) wave(); else {waveT=1;b.classList.add("act");setF("s");setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1600)} } setTimeout(idle,7000+Math.random()*7000) }; setTimeout(idle,6000);
     window.__botTalk=on=>{ clearInterval(talk); talk=0; if(on){let t=0;talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };
   } else window.__botTalk=()=>{};
-  const wave=()=>{ if(still) return; waveT=1; setF("w"); setTimeout(()=>{waveT=0;if(!talk)setF(base)},1400) };
-  const open=v=>{p.classList.toggle("on",v);if(v) wave();if(v&&!M.children.length) add("👋 嗨！我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
+  const wave=()=>{ if(still) return; waveT=1; b.classList.add("act"); setF("w"); setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1400) };
+  const mq=matchMedia("(max-width:640px)"), vv=window.visualViewport;
+  const fitP=()=>{ if(!mq.matches||!p.classList.contains("on")){p.style.top=p.style.height="";return}
+    const vh=vv?vv.height:innerHeight, kb=vv?(innerHeight-vv.height-vv.offsetTop)>120:false;
+    p.style.top=((vv?vv.offsetTop:0)+6)+"px"; p.style.height=Math.max(200,vh-(kb?12:190))+"px" };
+  if(vv){vv.addEventListener("resize",fitP);vv.addEventListener("scroll",fitP)} mq.addEventListener&&mq.addEventListener("change",fitP); I.addEventListener("focus",()=>{setTimeout(fitP,300);setTimeout(fitP,700)});
+  document.addEventListener("pointerdown",e=>{ if(p.classList.contains("on")&&!p.contains(e.target)&&!b.contains(e.target)) open(false) });   /* 點空白處也關 */
+  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&!M.children.length) add("👋 嗨！我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
   b.onclick=()=>open(!p.classList.contains("on")); p.querySelector(".bh button").onclick=()=>open(false);
 })();
 
