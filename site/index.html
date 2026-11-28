@@ -2961,6 +2961,8 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 #botp.us{--bd:rgba(139,92,246,.8);--bg2:rgba(233,225,255,.84);--fg:#2a1650;--tint:rgba(139,92,246,.12);--me:rgba(139,92,246,.32);--cb:rgba(139,92,246,.7);--cbg:rgba(139,92,246,.16);--cfg:#3b1d7a;--btn:#7c3aed;--ib:rgba(139,92,246,.5);--gl:rgba(139,92,246,.5);--lkbg:#2a1650;--skbg:linear-gradient(180deg,#b79cff,#8b6df0)}
 #botp.on{display:flex}
 #botp .bh{display:flex;align-items:center;gap:8px;padding:10px 14px;font-weight:800;font-size:18px}
+#botp .bt{font-size:13px;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--btn);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:55%}#botp .bt:empty{display:none}
+#botc button.on{background:var(--btn);color:#fff;border-color:var(--btn)}#botc button:active{transform:scale(.95)}
 #botp .bh button{margin-left:auto;background:none;border:0;color:var(--fg);font-size:18px;cursor:pointer}
 #botm{position:relative;overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
 @media(max-width:640px){#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 190px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
@@ -2981,7 +2983,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
   const b=document.createElement("button"); b.id="botb"; b.type="button"; b.title="小助手"; b.setAttribute("aria-label","小助手");
   const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
-  p.innerHTML=`<div class="bh"><span>小助手</span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
+  p.innerHTML=`<div class="bh"><span>小助手</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
   document.body.append(b,p);
   const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
   /* 重點紅字：⟦r|…⟧紅（漲）、⟦g|…⟧綠（跌）、⟦w|…⟧警訊；Gemini 的 **…** 當紅字。只用 DOM 文字節點，不吃 HTML */
@@ -3007,12 +3009,14 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   let busy=false;
   async function go(a,q,label){
     if(busy) return; busy=true; b.classList.add("busy"); window.__botTalk(1);
+    const BT=p.querySelector("#bott"), tag=label||(a==="stock"?"🔎 查 "+q.toUpperCase():"💬 提問");   /* 使用者 11/28：標題右邊顯示目前點的是哪一項，點的按鈕也反白；查詢中加 ⏳ */
+    BT.textContent=tag+" ⏳"; C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label));
     add(label||q,true,true); const w=add("查詢中…",false,true); toTop(w);
     try{
       const r=await fetch("/api/bot",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({a,q,m:US?"US":"TW"}),cache:"no-store"});
       rich(w,r.status===401?"登入已過期，請重新登入管理者專區。":((await r.json()).text||"查不到資料"));
     }catch(e){rich(w,"連線失敗，請稍後再試。")}
-    busy=false; b.classList.remove("busy"); window.__botTalk(0); toTop(w);
+    busy=false; b.classList.remove("busy"); window.__botTalk(0); BT.textContent=tag+" ✅"; toTop(w);
   }
   F.onsubmit=e=>{e.preventDefault();const q=I.value.trim();if(!q) return;I.value="";go((US?/^[A-Za-z][A-Za-z.\-]{0,5}$/:/^\d{4,6}[A-Za-z]?$/).test(q)?"stock":"chat",q)};
   /* 換圖動畫：自動眨眼；回答中張嘴／微笑輪流（像在說話）；打開時揮手 */
