@@ -752,6 +752,38 @@ function botStockTxt(d, s, news) {
     L.push("📰【近期新聞】", ...(n.length ? n.map(x => `・${blk(x.link, x.title)}（${x.src}）${x.w ? "——" + x.w : ""}`) : ["近 3 天查不到相關新聞"])); }
   return L.join("\n");
 }
+async function botFin(code, env, origin) {                                   // 個股財務檔 /f/<代號>.json（rev＝[月份, 千元, 年增%]），讀不到回 null
+  try { const u = origin + "/f/" + code + ".json", r = env && env.ASSETS ? await env.ASSETS.fetch(new Request(u)) : await fetch(u); return r.ok ? await r.json() : null; } catch (e) { return null; }
+}
+async function botRevHi(d, env, origin) {                                    // 11/28 月營收創新高清單：標籤「月營收創新高」，成交值前 15 檔，不用 AI
+  if (d.__us) return botHead(d) + "\n美股沒有月營收資料（不做）。";
+  const hit = Object.values(d.stocks).filter(s => s && (s.tags || []).includes("月營收創新高")), top = hit.filter(s => s.chg != null).sort((a, b) => bval(b) - bval(a)).slice(0, 15);
+  const fin = await Promise.all(top.map(s => botFin(s.code, env, origin)));
+  const L = [botHead(d), `📈【月營收創新高（共 ${hit.length} 檔，列成交值前 ${top.length}；🌟＝年增也創新高）】`];
+  top.forEach((s, i) => { const r = fin[i] && fin[i].rev && fin[i].rev[0], yo = fin[i] && fin[i].yoyHi;
+    L.push(`${bem(s.chg)} ${s.code} ${s.name}　${s.close}　${bpc(s.chg, 2, -5)}\n　　${r ? `${+r[0].slice(5)}月 ${r[1] >= 1e5 ? Math.round(r[1] / 1e5).toLocaleString("en-US") + " 億" : Math.round(r[1] / 10).toLocaleString("en-US") + " 萬"}　年增 ${bpc(r[2], 1)}${yo ? " 🌟" : ""}` : "月營收查不到"}`); });
+  if (!top.length) L.push("今天沒有符合的個股");
+  return L.join("\n");
+}
+async function botMops(d, env, origin) {                                    // 11/28 最新重訊：news-data 的 mops.json；「今天」＝上一交易日 13:30（台灣）之後，同前端 mopsCut；法說會單獨一組；不用 AI
+  if (d.__us) return botHead(d) + "\n美股沒有重訊資料（不做）。";
+  let list;
+  try { const r = await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/mops.json", { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 300, "404": 60, "500-599": 0 } } }); if (!r.ok) throw 0; list = await r.json(); } catch (e) { return botHead(d) + "\n重訊資料暫時查不到。"; }
+  const td = new Date(Date.now() + 288e5).toISOString().slice(0, 10), ds = d.dates || [], last = ds[ds.length - 1], pd = last >= td ? ds[ds.length - 2] : last;
+  if (!pd) return botHead(d) + "\n重訊：查不到上一個交易日。";
+  const cut = Date.parse(pd + "T13:30:00+08:00") / 1000, by = new Map();
+  for (const x of list) { if (!(x.t >= cut) || !d.stocks[x.c]) continue; (by.get(x.c) || by.set(x.c, []).get(x.c)).push(x); }
+  const IR = /法人說明會|法說會|說明會|受邀參加/, NOISE = /有價證券.*(公布|集中交易|處置|注意)|公布注意|達公布/, tm = t => new Date((t + 28800) * 1000).toISOString().slice(5, 16).replace("-", "/").replace("T", " ");
+  const ttl = x => { const t = x.s.replace(/^(公告)?本公司/, "").replace(/^[：:，,]/, ""); return t.length > 36 ? t.slice(0, 36) + "…" : t; };
+  const ir = [], ot = []; let noise = 0;
+  for (const [c, xs] of by) { xs.sort((a, b) => a.t - b.t); const A = xs.filter(x => IR.test(x.s)), B = xs.filter(x => !IR.test(x.s) && !NOISE.test(x.s)); noise += xs.filter(x => NOISE.test(x.s)).length; if (A.length) ir.push([c, A]); if (B.length) ot.push([c, B]); }
+  const val = c => bval(d.stocks[c]), fmt = ([c, xs]) => { const s = d.stocks[c]; return `${bem(s.chg)} ${c} ${s.name}　${bpc(s.chg, 2, -5)}\n　　${tm(xs[0].t)}　${ttl(xs[0])}${xs.length > 1 ? `（另 ${xs.length - 1} 則）` : ""}`; };
+  ir.sort((a, b) => val(b[0]) - val(a[0])); ot.sort((a, b) => val(b[0]) - val(a[0]));
+  const L = [botHead(d), `📢【最新重訊（${pd.slice(5).replace("-", "/")} 13:30 之後；連續重複只算第一次）】`, `共 ${by.size} 檔有公告，以下依成交值排序`];
+  L.push(`🎤【法說會／法人說明會（共 ${ir.length} 檔，列前 ${Math.min(8, ir.length)}）】`, ...(ir.length ? ir.slice(0, 8).map(fmt) : ["沒有"]));
+  L.push(`📋【其他重訊（共 ${ot.length} 檔，列前 ${Math.min(12, ot.length)}；已略過 ${noise} 則注意／處置公告）】`, ...(ot.length ? ot.slice(0, 12).map(fmt) : ["沒有"]));
+  return L.join("\n");
+}
 async function botGemini(env, system, user) {
   if (!env.GEMINI_BOT_KEY) throw new Error("no key");
   for (const model of ["gemini-3.5-flash", "gemini-3.5-flash-lite"]) {
@@ -768,11 +800,26 @@ async function botGemini(env, system, user) {
   throw new Error("gemini");
 }
 const BOT_SYS = "你是股票型態網站（台股／美股）的小助手。只能根據下面「網站資料」回答；資料裡沒有的就說「查不到」，不要猜、不要補數字。全部用繁體中文、口氣簡短白話；不給買賣建議、不預測漲跌。回答開頭標註資料日期；每一點開頭加一個合適的 emoji（例如 📈📉📰💰），讓畫面好讀；並把每點最關鍵的詞（重大事件、重要數字）用 **兩個星號** 框起來，每點最多兩處。";
+const botNorm = t => String(t).normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");   // 標題正規化：全形轉半形、去標點空白
+const botGram = t => { const g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };
+const botSim = (a, b) => { if (!a.size || !b.size) return 0; let k = 0; for (const x of a) if (b.has(x)) k++; return k / Math.min(a.size, b.size); };   // 2-gram 重疊 ÷ 較短標題
+const BOT_SRC = { "經濟日報": 3, "工商時報": 3, "鉅亨網": 3, "中央社": 3, "MoneyDJ": 2, "優分析": 2, "科技新報": 2 };   // 來源可靠度，其餘（轉載、Yahoo）1
+const botScore = x => (BOT_SRC[x.src] || 1) - (/會員|付費|訂閱|專屬|解鎖/.test(x.title) || /…$|\.\.\.$|\[…\]$/.test(x.title) ? 5 : 0) + (x.w ? 0.5 : 0);   // 付費牆（標題含會員／付費…或被截斷）大幅降權；有整理理由的略加分
+function botDedup(items) {                                                   // 11/28 新聞去重：同一檔股票的新聞，標題相似度 ≥0.6 視為同一則，只留分數最高的一則
+  const out = [];
+  for (const x of items) {
+    const g = botGram(botNorm(x.title)), same = out.find(o => o.code === x.code && botSim(o.g, g) >= 0.6);
+    if (!same) out.push({ ...x, g }); else if (botScore(x) > botScore(same)) { Object.assign(same, x, { g }); }
+  }
+  return out.map(({ g, ...r }) => r);
+}
 async function botNewsDigest(d, env, origin) {
   if (d.__us) return botHead(d) + "\n美股目前沒有新聞資料（不做美股新聞）。";
   const { byVal, byChg } = botFocus(d), picks = [...byVal.slice(0, 8), ...byChg.slice(0, 3)];
   const items = [];
-  await Promise.all(picks.map(async s => { const n = (await botNews(s.code, origin)).filter(x => Date.now() / 1000 - x.t < 36 * 3600).slice(0, 3); for (const x of n) items.push({ code: s.code, name: s.name, title: x.title, w: x.w, link: x.link, src: x.src }); }));
+  await Promise.all(picks.map(async s => { const n = (await botNews(s.code, origin)).filter(x => Date.now() / 1000 - x.t < 36 * 3600).slice(0, 8); for (const x of n) items.push({ code: s.code, name: s.name, title: x.title, w: x.w, link: x.link, src: x.src }); }));
+  const per = {}, kept = botDedup(items).sort((a, b) => botScore(b) - botScore(a)).filter(x => (per[x.code] = (per[x.code] || 0) + 1) <= 3);   // 去重後每檔留分數最高的 3 則，再依原本股票順序排回去
+  items.splice(0, items.length, ...picks.flatMap(s => kept.filter(x => x.code === s.code)));
   if (!items.length) return botHead(d) + "\n近 36 小時焦點個股查不到新聞。";
   const use = items.slice(0, 24), raw = use.map((x, i) => `[${i + 1}] ${x.code} ${x.name}：${x.title}${x.w ? "——" + x.w : ""}`).join("\n");
   const cite = t => t.replace(/\[(\d{1,2}(?:\s*[,、，]\s*\d{1,2})*)\]/g, (m, g) => g.split(/\s*[,、，]\s*/).map(n => use[Number(n) - 1]).filter(Boolean).slice(0, 1).map(x => " " + blk(x.link, "🔗" + x.src)).join(""));   // 使用者 11/28：來源附在每一則重點後面（[編號] → 可點的媒體名）
@@ -798,6 +845,8 @@ async function botRoute(req, env, u) {
     if (a === "groups") return J({ text: botStrong(d) });
     if (a === "close") return J({ text: botClose(d) });
     if (a === "focus") return J({ text: botFocusTxt(d) });
+    if (a === "rev") return J({ text: await botRevHi(d, env, u.origin) });
+    if (a === "mops") return J({ text: await botMops(d, env, u.origin) });
     if (a === "news") return J({ text: await botNewsDigest(d, env, u.origin) });
     if (a === "stock") { const c = String(b.q || "").trim().toUpperCase().replace(/[^0-9A-Z.\-]/g, "").slice(0, 10); const s = d.stocks[c]; if (!s) return J({ text: `查不到代號 ${c.slice(0, 8)}（${us ? "美股" : "只支援台股上市櫃"}）` }); return J({ text: botStockTxt(d, s, us ? [] : await botNews(c, u.origin)) }); }
     if (a === "chat") { const q = String(b.q || "").trim(); if (!q) return J({ text: "請輸入問題" }); return J({ text: await botChat(d, env, u.origin, q) }); }
