@@ -15,7 +15,7 @@
 - Worker `page()`（登入／設定頁）也讀 localStorage `work`（上班模式），改外觀兩邊都改。檢查 `scripts/tests/worker_check.js`（`test_worker.py` 叫）。
 
 ## KV 與額度
-- 免費方案每天寫 1000 次（台灣 08:00 重置），超過出錯 1101。**美股失敗重跑一天不超過 2～3 次**，手動推前先看當天用量。
+- 免費方案每天寫 1000 次（台灣 08:00 重置），超過出錯 1101。**美股失敗重跑一天不超過 2～3 次**，手動推前先看當天用量。11/28 實例：當天寫入 1217 次，us.yml 上傳全回 500（不是暫時性）；查用量：Cloudflare GraphQL `kvOperationsAdaptiveGroups`（accountTag＋datetime 範圍，看 actionType=write）。使用者 11/28：絕不付費，等 08:00 重置。
 - 美股 K 線（方案 B，`scripts/us_store.py`）：底包 `site/sh/<h%256>`＋近期包 `site/rc/<h%16>`，存日期字串；週六或近期包 >12 根時整理（約 285 筆），平日約 28 筆；`check_cap()` 一次 >400 筆就停。
 - 其他鍵：`site/*`、`state/*`、`draw/<TW|US>/<代號>`、`auth`、`meta`、`cron/*`、`deploy/*`、`recmp/*`、`fav/*`（全表在 archive_data_b.md）。
 - 美股頁存 KV：前端改動等下次 us.yml push 才換新。`site/.assetsignore` 排除 `us`、`us/*`。
