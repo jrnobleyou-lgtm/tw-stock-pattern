@@ -662,20 +662,22 @@ async function drawList(env, m = "TW", span = false) {
 
 // ───────── 11/28 網站小機器人（只給登入的管理者；第一版只做台股）─────────
 // 固定按鈕（族群／盤後大綱／焦點個股／個股）完全用網站資料算，不靠 AI；只有「新聞重點」與自由提問才請 Gemini，且只能根據撈到的資料回答。
-let botCache = { at: 0, d: null };
-async function botData(origin) {
-  if (botCache.d && Date.now() - botCache.at < 60000) return botCache.d;
-  const r = await fetch(origin + "/data.js", { cf: { cacheTtl: 60 } });
-  if (!r.ok) throw new Error("data");
-  const t = await r.text();
+const botCache = { TW: { at: 0, d: null }, US: { at: 0, d: null } };
+async function botData(origin, env, us) {                                   // 台股：公開的 /data.js；美股：KV 裡管理者專區的 data.js（呼叫前已驗證登入）
+  const c = botCache[us ? "US" : "TW"];
+  if (c.d && Date.now() - c.at < 60000) return c.d;
+  let t;
+  if (us) { t = await env.US.get("site/data.js", "text"); if (!t) throw new Error("data"); }
+  else { const r = await fetch(origin + "/data.js", { cf: { cacheTtl: 60 } }); if (!r.ok) throw new Error("data"); t = await r.text(); }
   const d = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
-  botCache = { at: Date.now(), d };
+  d.__us = !!us; c.d = d; c.at = Date.now();
   return d;
 }
 const bf = (v, n = 1) => v == null || !isFinite(v) ? "查不到" : (v > 0 ? "+" : "") + v.toFixed(n);
 const bmed = a => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
 const bval = s => (s && s.close != null && s.vol != null) ? s.close * s.vol * 1000 : 0;      // 成交值（元）；vol 單位＝張
-function botHead(d) { return `資料日期 ${d.asof}（${d.live ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
+function botHead(d) { return `${d.__us ? "美股 " : ""}資料日期 ${d.asof}（${d.live ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
+const bv = (s, d) => d.__us ? (bval(s) / 1e8).toFixed(1) + " 億美元" : Math.round(bval(s) / 1e8) + " 億";
 function botGroups(d) {                                                      // 同前端 swGroups：成交值 ≥1000 萬、至少 5 檔、中位漲跌，雙族群重疊 >50% 只留一個
   const rows = [];
   for (const g of d.groups || []) {
@@ -693,7 +695,7 @@ function botFocus(d) {                                                       // 
   const byChg = all.filter(s => bval(s) >= 1e8 && !byVal.includes(s)).sort((a, b) => b.chg - a.chg).slice(0, 5);
   return { byVal, byChg };
 }
-const bline = s => `${s.code} ${s.name}　${s.close}　${bf(s.chg, 2)}%　${s.state}${s.sub && s.sub !== s.state ? "（" + s.sub + "）" : ""}　成交值 ${Math.round(bval(s) / 1e8)} 億`;
+const bline = (s, d) => `${s.code} ${s.name}　${s.close}　${bf(s.chg, 2)}%　${s.state}${s.sub && s.sub !== s.state ? "（" + s.sub + "）" : ""}　成交值 ${bv(s, d)}`;
 function botInstLines(d) {
   const I = d.inst, F = d.fut, md = x => String(x).slice(5).replace("-", "/");
   const out = [];
@@ -706,8 +708,8 @@ function botInstLines(d) {
 function botClose(d) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8);
   const L = [botHead(d), "【族群資金（成交值前 8 名）】"];
-  for (const r of top) L.push(`${r.name}　成交值 ${Math.round(r.val)} 億　中位漲跌 ${bf(r.med, 2)}%　漲 ${r.up}／跌 ${r.dn}`);
-  L.push("【籌碼】", ...botInstLines(d));
+  for (const r of top) L.push(`${r.name}　成交值 ${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　中位漲跌 ${bf(r.med, 2)}%　漲 ${r.up}／跌 ${r.dn}`);
+  if (!d.__us) L.push("【籌碼】", ...botInstLines(d));
   return L.join("\n");
 }
 function botStrong(d) {
@@ -716,7 +718,7 @@ function botStrong(d) {
 }
 function botFocusTxt(d) {
   const { byVal, byChg } = botFocus(d);
-  return [botHead(d), "【成交值最大】", ...byVal.map(bline), "【漲幅最大（成交值 ≥1 億）】", ...(byChg.length ? byChg.map(bline) : ["查不到"])].join("\n");
+  return [botHead(d), "【成交值最大】", ...byVal.map(s => bline(s, d)), "【漲幅最大（成交值 ≥1 億）】", ...(byChg.length ? byChg.map(s => bline(s, d)) : ["查不到"])].join("\n");
 }
 async function botNews(code, origin) {
   try {
@@ -730,9 +732,9 @@ function botStockTxt(d, s, news) {
   const L = [botHead(d), `${s.code} ${s.name}（${s.industry || "—"}；族群：${(s.groups || []).join("、") || "—"}）`,
     `收盤 ${s.close}　漲跌 ${bf(s.chg, 2)}%　近 5 日 ${(s.r5 || []).map(x => bf(x, 1)).join(" ") || "查不到"}`,
     `狀態：${s.state}${s.sub ? "（" + s.sub + "）" : ""}　標籤：${s.tags || "無"}`,
-    `成交值 ${Math.round(bval(s) / 1e8)} 億　量比 ${s.vr == null ? "查不到" : s.vr}　本益比 ${s.pe == null ? "查不到" : s.pe}　殖利率 ${s.dy == null ? "查不到" : s.dy + "%"}`];
-  const n = news.filter(x => Date.now() / 1000 - x.t < 3 * 86400).slice(0, 3);
-  L.push("【近期新聞】", ...(n.length ? n.map(x => `・${x.title}（${x.src}）${x.w ? "——" + x.w : ""}`) : ["近 3 天查不到相關新聞"]));
+    `成交值 ${bv(s, d)}　量比 ${s.vr == null ? "查不到" : s.vr}　本益比 ${s.pe == null ? "查不到" : s.pe}　殖利率 ${s.dy == null ? "查不到" : s.dy + "%"}`];
+  if (!d.__us) { const n = news.filter(x => Date.now() / 1000 - x.t < 3 * 86400).slice(0, 3);
+    L.push("【近期新聞】", ...(n.length ? n.map(x => `・${x.title}（${x.src}）${x.w ? "——" + x.w : ""}`) : ["近 3 天查不到相關新聞"])); }
   return L.join("\n");
 }
 async function botGemini(env, system, user) {
@@ -748,8 +750,9 @@ async function botGemini(env, system, user) {
   }
   throw new Error("gemini");
 }
-const BOT_SYS = "你是台股網站的小助手。只能根據下面「網站資料」回答；資料裡沒有的就說「查不到」，不要猜、不要補數字。全部用繁體中文、口氣簡短白話；不給買賣建議、不預測漲跌。回答開頭標註資料日期。";
+const BOT_SYS = "你是股票型態網站（台股／美股）的小助手。只能根據下面「網站資料」回答；資料裡沒有的就說「查不到」，不要猜、不要補數字。全部用繁體中文、口氣簡短白話；不給買賣建議、不預測漲跌。回答開頭標註資料日期。";
 async function botNewsDigest(d, env, origin) {
+  if (d.__us) return botHead(d) + "\n美股目前沒有新聞資料（不做美股新聞）。";
   const { byVal, byChg } = botFocus(d), picks = [...byVal.slice(0, 6), ...byChg.slice(0, 2)];
   const items = [];
   await Promise.all(picks.map(async s => { const n = (await botNews(s.code, origin)).filter(x => Date.now() / 1000 - x.t < 36 * 3600).slice(0, 3); for (const x of n) items.push(`[${s.code} ${s.name}] ${x.title}${x.w ? "——" + x.w : ""}`); }));
@@ -758,10 +761,10 @@ async function botNewsDigest(d, env, origin) {
   catch (e) { return botHead(d) + "\n（AI 整理暫時不能用，以下是原始標題）\n" + items.slice(0, 10).join("\n"); }
 }
 async function botChat(d, env, origin, q) {
-  const codes = new Set((q.match(/\b\d{4,6}[A-Z]?\b/g) || []).filter(c => d.stocks[c]));
-  if (codes.size < 3) for (const s of Object.values(d.stocks)) if (s.name && s.name.length >= 2 && q.includes(s.name)) { codes.add(s.code); if (codes.size >= 3) break; }
-  const parts = [botHead(d), botStrong(d).split("\n").slice(1).join("\n"), botInstLines(d).join("\n")];
-  for (const c of [...codes].slice(0, 3)) parts.push(botStockTxt(d, d.stocks[c], await botNews(c, origin)));
+  const codes = new Set((q.match(d.__us ? /\b[A-Z][A-Z.\-]{1,5}\b/g : /\b\d{4,6}[A-Z]?\b/g) || []).filter(c => d.stocks[c]));
+  if (!d.__us && codes.size < 3) for (const s of Object.values(d.stocks)) if (s.name && s.name.length >= 2 && q.includes(s.name)) { codes.add(s.code); if (codes.size >= 3) break; }
+  const parts = [botHead(d), botStrong(d).split("\n").slice(1).join("\n"), ...(d.__us ? [] : [botInstLines(d).join("\n")])];
+  for (const c of [...codes].slice(0, 3)) parts.push(botStockTxt(d, d.stocks[c], d.__us ? [] : await botNews(c, origin)));
   return botGemini(env, BOT_SYS, `網站資料：\n${parts.join("\n\n")}\n\n使用者問題：${q.slice(0, 300)}`);
 }
 async function botRoute(req, env, u) {
@@ -770,12 +773,12 @@ async function botRoute(req, env, u) {
   if (req.method !== "POST") return J({ error: "POST only" }, 405);
   let b; try { b = await req.json(); } catch (e) { return J({ error: "bad json" }, 400); }
   try {
-    const d = await botData(u.origin), a = String(b.a || "");
+    const us = b.m === "US", d = await botData(u.origin, env, us), a = String(b.a || "");
     if (a === "groups") return J({ text: botStrong(d) });
     if (a === "close") return J({ text: botClose(d) });
     if (a === "focus") return J({ text: botFocusTxt(d) });
     if (a === "news") return J({ text: await botNewsDigest(d, env, u.origin) });
-    if (a === "stock") { const c = String(b.q || "").trim().toUpperCase(); const s = d.stocks[c]; if (!s) return J({ text: `查不到代號 ${c.slice(0, 8)}（只支援台股上市櫃）` }); return J({ text: botStockTxt(d, s, await botNews(c, u.origin)) }); }
+    if (a === "stock") { const c = String(b.q || "").trim().toUpperCase().replace(/[^0-9A-Z.\-]/g, "").slice(0, 10); const s = d.stocks[c]; if (!s) return J({ text: `查不到代號 ${c.slice(0, 8)}（${us ? "美股" : "只支援台股上市櫃"}）` }); return J({ text: botStockTxt(d, s, us ? [] : await botNews(c, u.origin)) }); }
     if (a === "chat") { const q = String(b.q || "").trim(); if (!q) return J({ text: "請輸入問題" }); return J({ text: await botChat(d, env, u.origin, q) }); }
     return J({ error: "bad action" }, 400);
   } catch (e) { return J({ text: "暫時查不到資料或 AI 忙碌，請稍後再試。" }); }
