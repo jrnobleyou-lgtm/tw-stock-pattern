@@ -2949,7 +2949,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 
 /* ───────── 11/28 小機器人（右下圓鈕；只有登入管理者、台股頁看得到；後端 /api/bot）。動畫：圓鈕緩慢上下浮動、星星閃爍，回答中輕輕跳動；系統設定「減少動態效果」時不動 ───────── */
 (function(){
-  if(!/(?:^|;\s*)adm=1/.test(document.cookie)) return;
+  if(D.market==="US"&&!/(?:^|;\s*)adm=1/.test(document.cookie)) return;   /* 11/28 使用者：台股小助手開放給所有人；美股仍只給登入的管理者 */
   const US=D.market==="US", K=US?"u":"t";   /* 使用者 11/28：粉色是台股、黑色是美股 */
   const st=document.createElement("style");
   st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:102px;height:108px;opacity:.5;transition:opacity .5s;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
@@ -2974,7 +2974,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 #botm a.lk{color:#facc15;background:var(--lkbg);border-radius:6px;padding:1px 7px;font-weight:800;text-decoration:none;white-space:nowrap}   /* 使用者 11/28：連結黃字（選 C：黃字＋深色膠囊底，台股深紫褐、美股深紫） */#botm .rd{color:#a4001e}#botm .gn{color:#0a6b38}#botm .rd,#botm .gn{font-weight:800}#botm .wr{color:#a4001e;font-weight:800;background:rgba(255,226,102,.75);border-radius:4px;padding:0 3px}
 #botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}@media(max-width:640px){#botc{gap:5px;padding:6px 8px}#botc button{padding:3px 8px;font-size:13px}}
 #botc button{padding:4px 12px;border-radius:999px;border:1px solid var(--cb);background:var(--cbg);color:var(--cfg);font-family:inherit;font-weight:800;font-size:14px;line-height:1.6;cursor:pointer}
-#botf{display:flex;gap:6px;padding:4px 12px 12px}
+#botf{display:flex;gap:6px;padding:4px 12px 4px}#botd{padding:0 14px 8px;font-size:11px;line-height:1.4;opacity:.7;text-align:center}
 #botf input{flex:1;min-width:0;padding:7px 10px;border-radius:10px;border:1px solid var(--ib);background:rgba(255,255,255,.92);color:var(--fg);font:inherit;font-size:16px;font-weight:700}
 #botf button{padding:7px 14px;border-radius:10px;border:0;background:var(--btn);color:#fff;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer}
 @keyframes botfl{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-4px) rotate(-1.6deg)}50%{transform:translateY(-6px) rotate(0)}75%{transform:translateY(-3px) rotate(1.6deg)}}
@@ -2985,7 +2985,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
   const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫":"嫦伊"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.textContent="AI小助手　"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
   const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
-  p.innerHTML=`<div class="bh"><span>${NM}</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
+  p.innerHTML=`<div class="bh"><span>${NM}</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form><div id="botd">內容由程式與 AI 根據公開資料整理，可能有誤，不構成投資建議。</div>`;
   document.body.append(b,p);
   const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
   /* 重點紅字：⟦r|…⟧紅（漲）、⟦g|…⟧綠（跌）、⟦w|…⟧警訊；Gemini 的 **…** 當紅字。只用 DOM 文字節點，不吃 HTML */
