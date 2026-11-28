@@ -464,6 +464,9 @@ html.mc3 .stt td.sn1 .sn,html.mc3 .stt td.sn1 .tvm{font-weight:700}html.mc3 .cv2
 .wtm{font-size:13px;margin:2px 0 6px;color:#e5e7eb;line-height:1.5}.wtm b{font-weight:700}.wtm .wtk{display:inline-block;white-space:nowrap;margin-right:12px}
 @media(max-width:900px){html.mc2 .stt td.tg,html.mc2 .stt th.tg{min-width:0;width:100%}html.mc2 .stt td.tg .tag{white-space:normal;display:inline-block}}
 @media(max-width:640px){.stt td.sn1{padding-right:4px}.stt td.sn1 .sn{max-width:4.6em}.stt td.tg{min-width:300px}}
+/* 11/28 使用者選 C＋紫色毛玻璃：置頂欄左下角「收合／展開」鈕（所有頁面；狀態記在瀏覽器）。收合後只剩一條細條（標題＋展開鈕）；--hh 由 ResizeObserver 自動跟著變 */
+#hcb{position:absolute;left:0;bottom:0;padding:0 12px;height:22px;border-radius:0 12px 0 0;border:1px solid rgba(167,139,250,.9);border-left:0;border-bottom:0;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.04)),rgba(167,139,250,.22);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);color:#fff;font:800 12px/1 inherit;cursor:pointer;z-index:31;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 10px rgba(167,139,250,.55),0 2px 6px rgba(0,0,0,.35)}
+html.hc header{padding:0 10px;height:34px;overflow:hidden;align-items:center}html.hc header>*:not(#hcb):not(#ttl){display:none!important}html.hc #ttl>*:not(h1){display:none!important}html.hc #ttl h1{font-size:14px;margin:0 0 0 86px;line-height:34px}
 </style>
 </head>
 <body>
@@ -472,6 +475,7 @@ html.mc3 .stt td.sn1 .sn,html.mc3 .stt td.sn1 .tvm{font-weight:700}html.mc3 .cv2
   <div class="arow"><span class="mute" id="asof"></span><div class="tl" id="tl"><button class="btn" id="xl" type="button" aria-haspopup="true" aria-expanded="false">🧰 小工具 ▾</button><div class="tlm" id="tlm" hidden><a href="https://timber-quiet-heart-sapphire.grok.me/" target="_blank" rel="noopener noreferrer">🔗 停利停損試算器 ↗<small>算停利、停損價位</small></a><a href="https://taiex-four-schools.vercel.app/" target="_blank" rel="noopener noreferrer">🔗 台股玄學預測回預測 ↗<small>四種玄學回預測走勢</small></a></div></div></div></div><button class="btn" id="work" title="切換成低調的上班背景">上班模式</button>
   <div class="hr"><form id="sf" class="sf" autocomplete="off"><input id="sq" type="search" enterkeyhint="search" placeholder="自訂搜尋：台積電 2330 聯亞…"><button class="btn" type="submit">搜尋</button></form><div id="idx"></div><nav><a href="#" id="n-home">族群統計</a><a href="#scr" id="n-scr">型態篩選</a><a href="#mix" id="n-mix">綜合篩選</a><a href="#etf" id="n-etf">ETF專區</a><a href="#funds" id="n-funds">專業機構多空比及市場情緒</a><a href="#mydraw" id="n-draw" style="display:none">我的畫線✏️</a><a href="#myfav" id="n-fav">我的自選💖</a><a href="/admin/" id="n-mkt">管理者專區</a></nav><div class="fz"><button class="btn" id="hbk" onclick="goPrev()">← 返回上一頁</button><button class="btn" id="cmpb" type="button" style="display:none" title="畫了線不用等下一次排程：按一下，立刻重算全市場，並把你畫的線和系統的形態比對">🔍 全市場型態比對</button><a href="/admin/settings" id="n-set" style="display:none">設定</a><span class="mute">字體</span><button class="btn" id="fzm" title="縮小字體">A−</button><button class="btn" id="fzp" title="放大字體">A＋</button></div></div>
   <p class="mute" style="flex-basis:100%;margin:0;font-size:13px">每日收盤後自動更新，依族群統計台股有多少檔轉強、弱轉強、型態好、盤整、走弱，並在 K 線圖上標出盤整區間與突破訊號。</p>
+<button id="hcb" type="button" aria-label="收合或展開置頂欄">︿ 收合</button>
 </header>
 <div class="wrap" id="app"></div>
 <footer class="wrap mute" style="font-size:12px;padding-bottom:40px">資料來自公開市場資訊（價格未做除權息還原）。本站內容由程式自動計算，僅供研究與資訊參考，不構成任何投資建議；型態判定為系統規則，可能與實際看盤有落差，請自行判斷、風險自負。　<a href="#about" style="color:inherit;text-decoration:underline">聯絡我們／免責聲明</a></footer>
@@ -2607,6 +2611,7 @@ function restoreNav(h){ if(navBack&&navPos[h]!=null){const y=navPos[h];[0,120,40
   apply();
 })();
 
+(function(){const b=document.getElementById("hcb"),R=document.documentElement,get=()=>{try{return localStorage.getItem("hdrc")==="1"}catch(_){return false}},set=v=>{try{localStorage.setItem("hdrc",v?"1":"0")}catch(_){}},ap=v=>{R.classList.toggle("hc",v);b.textContent=v?"﹀ 展開":"︿ 收合"};ap(get());b.onclick=()=>{const v=!R.classList.contains("hc");ap(v);set(v)}})();   /* 11/28 置頂欄收合鈕 */
 (function(){const h=document.querySelector("header"),f=()=>document.documentElement.style.setProperty("--hh",h.offsetHeight+"px");if(window.ResizeObserver)new ResizeObserver(f).observe(h);f()})();   // 型態標籤列貼在頁首下方
 {const tb=document.getElementById("xl"),tm=document.getElementById("tlm");if(tb&&tm){const cl=()=>{tm.hidden=true;tb.setAttribute("aria-expanded","false")};tb.onclick=e=>{e.stopPropagation();tm.hidden=!tm.hidden;tb.setAttribute("aria-expanded",String(!tm.hidden))};tm.onclick=e=>{e.stopPropagation();if(e.target.closest("a"))setTimeout(cl,0)};document.addEventListener("click",cl);document.addEventListener("keydown",e=>{if(e.key==="Escape")cl()})}}
 {const v=window.MCV||3;document.documentElement.classList.add("mt"+(window.MTV||2),"ai"+(window.AIV||2),"xl"+(window.XLV||1),"fl"+(window.FLV||2));document.documentElement.classList.add("mc"+v,"bx"+(window.MBX||2));document.documentElement.classList.add("mbc"+(window.MBC||4))}
