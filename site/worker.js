@@ -678,6 +678,10 @@ const bmed = a => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; r
 const bval = s => (s && s.close != null && s.vol != null) ? s.close * s.vol * 1000 : 0;      // 成交值（元）；vol 單位＝張
 const BOT_GEM = [["航太國防", "🎖️"], ["航空", "✈️"], ["航運", "🚢"], ["造船", "🚢"], ["資安", "🔐"], ["傳產", "🏭"], ["營建", "🏗️"], ["生技", "💊"], ["醫療", "💊"], ["網路", "💻"], ["軟體", "💻"], ["消費", "🛍️"], ["零售", "🛍️"], ["電子零組件", "🔌"], ["能源/原物料", "🛢️"], ["原物料", "🛢️"], ["機器人", "🤖"], ["網通", "📡"], ["半導體設備", "🔧"], ["IC設計", "🧠"], ["面板", "📺"], ["光學", "📺"], ["汽車", "🚗"], ["金融", "🏦"], ["電池", "🔋"], ["液冷", "💧"], ["電源", "❄️"], ["散熱", "❄️"], ["封裝", "📦"], ["光通訊", "💡"], ["CPO", "💡"], ["PCB", "🧩"], ["載板", "🧩"], ["AI伺服器", "🖥️"], ["伺服器", "🖥️"], ["被動元件", "🧲"], ["衛星", "🛰️"], ["重電", "⚡"], ["電力", "⚡"], ["記憶體", "💾"], ["半導體耗材", "🧪"], ["CCL", "🧱"], ["材料", "🧱"], ["功率半導體", "⚙️"], ["廠務", "🧼"], ["無塵室", "🧼"], ["探針卡", "📌"], ["晶圓代工", "💿"], ["矽晶圓", "💠"], ["電信", "📞"], ["玻璃基板", "🪟"], ["FOPLP", "🪟"], ["半導體", "🔬"]];   // 11/28 使用者：每個族群用自己的 emoji；對不上的用 🏷️
 const botGem = name => { for (const [k, e] of BOT_GEM) if (String(name).includes(k)) return e; return "🏷️"; };
+// 重點紅字（使用者 11/28）：⟦r|…⟧＝漲／好消息（深紅）、⟦g|…⟧＝跌（深綠，台股習慣漲紅跌綠）、⟦w|…⟧＝警訊（深紅粗體＋螢光底）；前端轉成顏色。給 Gemini 的資料要先用 botPlain 去掉標記。
+const botPlain = t => String(t).replace(/⟦[rgw]\|(.*?)⟧/g, "$1");
+const bmk = (v, txt, warnAt) => v == null || !isFinite(v) ? txt : (warnAt != null && v <= warnAt) ? `⟦w|${txt}⟧` : v > 0 ? `⟦r|${txt}⟧` : v < 0 ? `⟦g|${txt}⟧` : txt;
+const bpc = (v, n, warnAt) => bmk(v, bf(v, n) + "%", warnAt);
 const bem = v => v > 0 ? "📈" : v < 0 ? "📉" : "➖";            // 11/28 使用者：加 emoji 好閱讀
 function botHead(d) { return `📅 ${d.__us ? "美股 " : ""}資料日期 ${d.asof}（${d.live ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
 const bv = (s, d) => d.__us ? (bval(s) / 1e8).toFixed(1) + " 億美元" : Math.round(bval(s) / 1e8) + " 億";
@@ -698,25 +702,30 @@ function botFocus(d) {                                                       // 
   const byChg = all.filter(s => bval(s) >= 1e8 && !byVal.includes(s)).sort((a, b) => b.chg - a.chg).slice(0, 5);
   return { byVal, byChg };
 }
-const bline = (s, d) => `${bem(s.chg)} ${s.code} ${s.name}　${s.close}　${bf(s.chg, 2)}%　${s.state}${s.sub && s.sub !== s.state ? "（" + s.sub + "）" : ""}　成交值 ${bv(s, d)}`;
+const bline = (s, d) => `${bem(s.chg)} ${s.code} ${s.name}　${s.close}　${bpc(s.chg, 2, -5)}　${s.state}${s.sub && s.sub !== s.state ? "（" + s.sub + "）" : ""}　成交值 ${bv(s, d)}`;
+function botFutChg(F) {                                                      // 淨部位變化：net<0 時 chg<0＝空單增加（警訊）
+  const n = Math.abs(F.chg).toLocaleString("en-US");
+  if (F.net < 0) return F.chg < 0 ? `⟦w|空單增加 ${n} 口⟧` : F.chg > 0 ? `⟦r|空單減少 ${n} 口⟧` : "與前一日持平";
+  return F.chg > 0 ? `⟦r|多單增加 ${n} 口⟧` : F.chg < 0 ? `⟦g|多單減少 ${n} 口⟧` : "與前一日持平";
+}
 function botInstLines(d) {
   const I = d.inst, F = d.fut, md = x => String(x).slice(5).replace("-", "/");
   const out = [];
-  if (I && I.foreign != null) out.push(`💴 三大法人（上市，${md(I.date)}）：🌏外資 ${bf(I.foreign)} 億、🏦投信 ${bf(I.trust)} 億、🧾自營商 ${bf(I.dealer)} 億`);
+  if (I && I.foreign != null) out.push(`💴 三大法人（上市，${md(I.date)}）：🌏外資 ${bmk(I.foreign, bf(I.foreign) + " 億", -100)}、🏦投信 ${bmk(I.trust, bf(I.trust) + " 億")}、🧾自營商 ${bmk(I.dealer, bf(I.dealer) + " 億")}`);
   else out.push("💴 三大法人：查不到");
-  if (F && F.net != null) out.push(`📊 台指期外資（${md(F.date)}）：${F.net < 0 ? "淨空" : "淨多"} ${Math.abs(F.net).toLocaleString("en-US")} 口，較前一日${F.chg == null ? "：查不到" : (F.chg > 0 ? "增加 " : "減少 ") + Math.abs(F.chg).toLocaleString("en-US") + " 口"}`);
+  if (F && F.net != null) out.push(`📊 台指期外資（${md(F.date)}）：${F.net < 0 ? "淨空" : "淨多"} ${Math.abs(F.net).toLocaleString("en-US")} 口，${F.chg == null ? "較前一日變化查不到" : botFutChg(F)}`);
   else out.push("📊 台指期外資：查不到");
   return out;
 }
 function botClose(d) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8);
   const L = [botHead(d), "💰【族群資金（成交值前 8 名）】"];
-  for (const r of top) L.push(`${botGem(r.name)} ${r.name}　成交值 ${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　中位漲跌 ${bf(r.med, 2)}%　漲 ${r.up}／跌 ${r.dn}`);
+  for (const r of top) L.push(`${botGem(r.name)} ${r.name}　成交值 ${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　中位漲跌 ${bpc(r.med, 2, -3)}　漲 ${r.up}／跌 ${r.dn}`);
   if (!d.__us) L.push("🏦【籌碼】", ...botInstLines(d));
   return L.join("\n");
 }
 function botStrong(d) {
-  const g = botGroups(d), f = r => `${botGem(r.name)} ${r.name}　中位漲跌 ${bf(r.med, 2)}%　漲 ${r.up}／跌 ${r.dn}（共 ${r.n} 檔）`;
+  const g = botGroups(d), f = r => `${botGem(r.name)} ${r.name}　中位漲跌 ${bpc(r.med, 2, -3)}　漲 ${r.up}／跌 ${r.dn}（共 ${r.n} 檔）`;
   return [botHead(d), "🔥【強勢族群】", ...(g.strong.length ? g.strong.map(f) : ["今天沒有符合條件的強勢族群"]), "🧊【弱勢族群】", ...(g.weak.length ? g.weak.map(f) : ["今天沒有符合條件的弱勢族群"])].join("\n");
 }
 function botFocusTxt(d) {
@@ -733,7 +742,7 @@ async function botNews(code, origin) {
 }
 function botStockTxt(d, s, news) {
   const L = [botHead(d), `🔎 ${s.code} ${s.name}（${s.industry || "—"}；族群：${(s.groups || []).join("、") || "—"}）`,
-    `${bem(s.chg)} 收盤 ${s.close}　漲跌 ${bf(s.chg, 2)}%　近 5 日 ${(s.r5 || []).map(x => bf(x, 1)).join(" ") || "查不到"}`,
+    `${bem(s.chg)} 收盤 ${s.close}　漲跌 ${bpc(s.chg, 2, -5)}　近 5 日 ${(s.r5 || []).map(x => bmk(x, bf(x, 1))).join(" ") || "查不到"}`,
     `🧭 狀態：${s.state}${s.sub ? "（" + s.sub + "）" : ""}　標籤：${s.tags || "無"}`,
     `📊 成交值 ${bv(s, d)}　量比 ${s.vr == null ? "查不到" : s.vr}　本益比 ${s.pe == null ? "查不到" : s.pe}　殖利率 ${s.dy == null ? "查不到" : s.dy + "%"}`];
   if (!d.__us) { const n = news.filter(x => Date.now() / 1000 - x.t < 3 * 86400).slice(0, 3);
@@ -753,14 +762,14 @@ async function botGemini(env, system, user) {
   }
   throw new Error("gemini");
 }
-const BOT_SYS = "你是股票型態網站（台股／美股）的小助手。只能根據下面「網站資料」回答；資料裡沒有的就說「查不到」，不要猜、不要補數字。全部用繁體中文、口氣簡短白話；不給買賣建議、不預測漲跌。回答開頭標註資料日期；每一點開頭加一個合適的 emoji（例如 📈📉📰💰），讓畫面好讀。";
+const BOT_SYS = "你是股票型態網站（台股／美股）的小助手。只能根據下面「網站資料」回答；資料裡沒有的就說「查不到」，不要猜、不要補數字。全部用繁體中文、口氣簡短白話；不給買賣建議、不預測漲跌。回答開頭標註資料日期；每一點開頭加一個合適的 emoji（例如 📈📉📰💰），讓畫面好讀；並把每點最關鍵的詞（重大事件、重要數字）用 **兩個星號** 框起來，每點最多兩處。";
 async function botNewsDigest(d, env, origin) {
   if (d.__us) return botHead(d) + "\n美股目前沒有新聞資料（不做美股新聞）。";
   const { byVal, byChg } = botFocus(d), picks = [...byVal.slice(0, 6), ...byChg.slice(0, 2)];
   const items = [];
   await Promise.all(picks.map(async s => { const n = (await botNews(s.code, origin)).filter(x => Date.now() / 1000 - x.t < 36 * 3600).slice(0, 3); for (const x of n) items.push(`[${s.code} ${s.name}] ${x.title}${x.w ? "——" + x.w : ""}`); }));
   if (!items.length) return botHead(d) + "\n近 36 小時焦點個股查不到新聞。";
-  try { return botHead(d) + "\n" + await botGemini(env, BOT_SYS, `網站資料（今天焦點個股的近期新聞）：\n${items.join("\n")}\n\n請整理成 5 個以內的重點，每點一行，開頭寫個股代號與名稱。`); }
+  try { return botHead(d) + "\n" + await botGemini(env, BOT_SYS, `網站資料（今天焦點個股的近期新聞）：\n${botPlain(items.join("\n"))}\n\n請整理成 5 個以內的重點，每點一行，開頭寫個股代號與名稱。`); }
   catch (e) { return botHead(d) + "\n（AI 整理暫時不能用，以下是原始標題）\n" + items.slice(0, 10).join("\n"); }
 }
 async function botChat(d, env, origin, q) {
@@ -768,7 +777,7 @@ async function botChat(d, env, origin, q) {
   if (!d.__us && codes.size < 3) for (const s of Object.values(d.stocks)) if (s.name && s.name.length >= 2 && q.includes(s.name)) { codes.add(s.code); if (codes.size >= 3) break; }
   const parts = [botHead(d), botStrong(d).split("\n").slice(1).join("\n"), ...(d.__us ? [] : [botInstLines(d).join("\n")])];
   for (const c of [...codes].slice(0, 3)) parts.push(botStockTxt(d, d.stocks[c], d.__us ? [] : await botNews(c, origin)));
-  return botGemini(env, BOT_SYS, `網站資料：\n${parts.join("\n\n")}\n\n使用者問題：${q.slice(0, 300)}`);
+  return botGemini(env, BOT_SYS, `網站資料：\n${botPlain(parts.join("\n\n"))}\n\n使用者問題：${q.slice(0, 300)}`);
 }
 async function botRoute(req, env, u) {
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json", "cache-control": "no-store" } });
