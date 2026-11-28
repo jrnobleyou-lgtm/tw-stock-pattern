@@ -45,6 +45,10 @@ jobs:
         env:
           US_REPAIR: ${{ inputs.repair }}
         run: python3 scripts/us_fetch.py
+      - name: 全美股缺日檢查（只列清單，不改資料；失敗不影響其他）
+        if: ${{ inputs.trial == '' }}
+        continue-on-error: true
+        run: python3 scripts/us_gapcheck.py
       - name: 美股指數與期貨 10 年日K（失敗不影響其他）
         if: ${{ inputs.trial == '' }}
         continue-on-error: true
