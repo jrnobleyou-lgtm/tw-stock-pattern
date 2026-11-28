@@ -752,6 +752,19 @@ function botStockTxt(d, s, news) {
     L.push("📰【近期新聞】", ...(n.length ? n.map(x => `・${blk(x.link, x.title)}（${x.src}）${x.w ? "——" + x.w : ""}`) : ["近 3 天查不到相關新聞"])); }
   return L.join("\n");
 }
+async function botFin(code, env, origin) {                                   // 個股財務檔 /f/<代號>.json（rev＝[月份, 千元, 年增%]），讀不到回 null
+  try { const u = origin + "/f/" + code + ".json", r = env && env.ASSETS ? await env.ASSETS.fetch(new Request(u)) : await fetch(u); return r.ok ? await r.json() : null; } catch (e) { return null; }
+}
+async function botRevHi(d, env, origin) {                                    // 11/28 月營收創新高清單：標籤「月營收創新高」，成交值前 15 檔，不用 AI
+  if (d.__us) return botHead(d) + "\n美股沒有月營收資料（不做）。";
+  const hit = Object.values(d.stocks).filter(s => s && (s.tags || []).includes("月營收創新高")), top = hit.filter(s => s.chg != null).sort((a, b) => bval(b) - bval(a)).slice(0, 15);
+  const fin = await Promise.all(top.map(s => botFin(s.code, env, origin)));
+  const L = [botHead(d), `📈【月營收創新高（共 ${hit.length} 檔，列成交值前 ${top.length}；🌟＝年增也創新高）】`];
+  top.forEach((s, i) => { const r = fin[i] && fin[i].rev && fin[i].rev[0], yo = fin[i] && fin[i].yoyHi;
+    L.push(`${bem(s.chg)} ${s.code} ${s.name}　${s.close}　${bpc(s.chg, 2, -5)}\n　　${r ? `${+r[0].slice(5)}月 ${r[1] >= 1e5 ? Math.round(r[1] / 1e5).toLocaleString("en-US") + " 億" : Math.round(r[1] / 10).toLocaleString("en-US") + " 萬"}　年增 ${bpc(r[2], 1)}${yo ? " 🌟" : ""}` : "月營收查不到"}`); });
+  if (!top.length) L.push("今天沒有符合的個股");
+  return L.join("\n");
+}
 async function botGemini(env, system, user) {
   if (!env.GEMINI_BOT_KEY) throw new Error("no key");
   for (const model of ["gemini-3.5-flash", "gemini-3.5-flash-lite"]) {
@@ -798,6 +811,7 @@ async function botRoute(req, env, u) {
     if (a === "groups") return J({ text: botStrong(d) });
     if (a === "close") return J({ text: botClose(d) });
     if (a === "focus") return J({ text: botFocusTxt(d) });
+    if (a === "rev") return J({ text: await botRevHi(d, env, u.origin) });
     if (a === "news") return J({ text: await botNewsDigest(d, env, u.origin) });
     if (a === "stock") { const c = String(b.q || "").trim().toUpperCase().replace(/[^0-9A-Z.\-]/g, "").slice(0, 10); const s = d.stocks[c]; if (!s) return J({ text: `查不到代號 ${c.slice(0, 8)}（${us ? "美股" : "只支援台股上市櫃"}）` }); return J({ text: botStockTxt(d, s, us ? [] : await botNews(c, u.origin)) }); }
     if (a === "chat") { const q = String(b.q || "").trim(); if (!q) return J({ text: "請輸入問題" }); return J({ text: await botChat(d, env, u.origin, q) }); }

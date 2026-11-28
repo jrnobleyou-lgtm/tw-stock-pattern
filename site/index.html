@@ -3004,13 +3004,13 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
     richLine(el,ln) }) };
   const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");rich(e,t);M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
   const toTop=e=>{M.scrollTop=Math.max(0,e.offsetTop-6)};   /* 使用者 11/28：回答出來後捲到回答第一行，不要捲到最底 */
-  const CH=[["🔥 今日強弱族群","groups"],["💰 盤後大綱","close"],["🚀 當天焦點個股","focus"],["📰 當天新聞重點","news"],["🔎 查個股（輸入代號）","ask"]];
-  for(const [t,a] of CH){if(US&&a==="news") continue;const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
+  const CH=[["🔥 今日強弱族群","groups"],["💰 盤後大綱","close"],["🚀 當天焦點個股","focus"],["📰 當天新聞重點","news"],["📈 月營收創高","rev"],["🔎 查個股（輸入代號）","ask"]];
+  for(const [t,a] of CH){if(US&&(a==="news"||a==="rev")) continue;const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
   let busy=false;
   async function go(a,q,label){
     if(busy) return; busy=true; b.classList.add("busy"); window.__botTalk(1);
     const BT=p.querySelector("#bott"), pk=US?"紫色":"粉色";   /* 使用者 11/28：標題右邊依點的按鈕提示「什麼可以點」（族群、個股、新聞連結）；點的按鈕也反白 */
-    const HINT={groups:`👆 點${pk}族群名 → 開族群頁`,close:`👆 點${pk}族群名 → 開族群頁`,focus:`👆 點${pk}個股 → 開 K 線`,news:`👆 ${pk}個股開 K 線；黃色開新聞原文`,stock:US?`👆 美股沒有新聞連結`:`👆 黃色標題 → 開新聞原文`,chat:`👆 ${pk}個股／族群可點開`};
+    const HINT={groups:`👆 點${pk}族群名 → 開族群頁`,close:`👆 點${pk}族群名 → 開族群頁`,focus:`👆 點${pk}個股 → 開 K 線`,news:`👆 ${pk}個股開 K 線；黃色開新聞原文`,rev:`👆 點${pk}個股 → 開 K 線`,stock:US?`👆 美股沒有新聞連結`:`👆 黃色標題 → 開新聞原文`,chat:`👆 ${pk}個股／族群可點開`};
     const hint=HINT[a]||""; BT.textContent="⏳ 查詢中…"; C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label));
     add(label||q,true,true); const w=add("查詢中…",false,true); toTop(w);
     try{
