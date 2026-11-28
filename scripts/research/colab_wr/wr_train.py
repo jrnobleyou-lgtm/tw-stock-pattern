@@ -40,14 +40,18 @@ for code, g in df.groupby("code"):
         for t in range(i + 1, i + H + 1):
             if l[t] <= e * SL: break
             if h[t] >= e * TP: win = 1; break
+        ap_ = atr[i] / c[i]; win2 = 0                             # 第二版標籤（控制波動）：停利＝2.5 倍 ATR%、停損＝1.5 倍 ATR%（ATR% 每檔自己的波動），20 天內先到停利算贏
+        for t in range(i + 1, i + H + 1):
+            if l[t] <= e * (1 - 1.5 * ap_): break
+            if h[t] >= e * (1 + 2.5 * ap_): win2 = 1; break
         d = g.date[i]
-        out.append({"code": code, "date": d, "win": win, "ret20": c[i + H] / e - 1,
+        out.append({"code": code, "date": d, "win": win, "win2": win2, "ret20": c[i + H] / e - 1,
             "rng60": hi60[i] / lo60[i] - 1, "off_lo250": c[i] / lo250[i] - 1, "off_hi250": c[i] / hi250[i] - 1,
             "c_ma5": c[i] / ma5[i] - 1, "c_ma20": c[i] / ma20[i] - 1, "c_ma60": c[i] / ma60[i] - 1, "ma20_slope": ma20[i] / ma20[i - 5] - 1, "ma60_slope": ma60[i] / ma60[i - 10] - 1,
             "vol_x": v[i] / vm[i], "day_ret": c[i] / c[i - 1] - 1, "body": (c[i] - o[i]) / max(h[i] - l[i], 1e-9), "atr_pct": atr[i] / c[i],
             "mk60": float(mk60.asof(d)) if mk60 is not None else np.nan, "mk20": float(mk20.asof(d)) if mk20 is not None else np.nan})
 R = pd.DataFrame(out).dropna(subset=["rng60", "off_lo250"]); R.to_csv(os.path.join(a.out, "signals.csv"), index=False)
-F = [x for x in R.columns if x not in ("code", "date", "win", "ret20")]
+F = [x for x in R.columns if x not in ("code", "date", "win", "win2", "ret20")]
 tr_, te_ = R[R.date < a.split], R[R.date >= a.split]
 R = R.replace([np.inf, -np.inf], np.nan).dropna(subset=F)
 tr_, te_ = R[R.date < a.split], R[R.date >= a.split]
@@ -66,4 +70,18 @@ for f in F:                                                             # 置換
     x = b.copy(); x[f] = rng.permutation(x[f].values); imp.append((f, float(auc - roc_auc_score(te_.win, m.predict_proba(x)[:, 1]))))
 rep["importance"] = sorted(imp, key=lambda z: -z[1]); print("特徵重要度（AUC 掉幅）：", ", ".join(f"{f} {v:.3f}" for f, v in rep["importance"][:8]))
 for y, d in te_.groupby(te_.date.dt.year): print(f"{y}：{len(d)} 筆，基準勝率 {d.win.mean():.1%}，模型前 10% 勝率 {d[d.dec == 9].win.mean():.1%}")
+json.dump(rep, open(os.path.join(a.out, "report.json"), "w"), ensure_ascii=False, indent=1)
+
+# ── 第二版：控制波動。(1) 每個波動三等分（ATR%）內，模型前 30% 的勝率對比該組基準；(2) 用「ATR 倍數」標籤、並拿掉 atr_pct 特徵重練
+te_["atr_grp"] = pd.qcut(te_.atr_pct, 3, labels=["低波動", "中波動", "高波動"])
+print("\n【控制波動 1】同一波動組內，模型分數前 30% vs 該組全部（原標籤 win）")
+for gname, d in te_.groupby("atr_grp", observed=True):
+    top = d[d.p >= d.p.quantile(0.7)]; print(f"{gname}：{len(d)} 筆，基準勝率 {d.win.mean():.1%}，前 30% 勝率 {top.win.mean():.1%}，20 日報酬 基準 {d.ret20.mean():+.1%} → 前 30% {top.ret20.mean():+.1%}")
+F2 = [f for f in F if f != "atr_pct"]
+m2 = HistGradientBoostingClassifier(max_depth=4, learning_rate=0.05, max_iter=300, l2_regularization=1.0, random_state=0).fit(tr_[F2], tr_.win2)
+p2 = m2.predict_proba(te_[F2])[:, 1]; te_["p2"] = p2; auc2 = roc_auc_score(te_.win2, p2)
+print(f"\n【控制波動 2】ATR 倍數標籤（拿掉 atr_pct 特徵）：基準勝率 {te_.win2.mean():.1%}，AUC {auc2:.3f}")
+te_["dec2"] = pd.qcut(te_.p2.rank(method="first"), 10, labels=False)
+for k in (9, 8, 7, 0): d = te_[te_.dec2 == k]; print(f"預測第 {k + 1} 分位：{len(d)} 筆，勝率 {d.win2.mean():.1%}，20 日平均報酬 {d.ret20.mean():+.1%}")
+rep["win2"] = {"base": float(te_.win2.mean()), "auc": float(auc2), "top10": float(te_[te_.dec2 == 9].win2.mean()), "bottom10": float(te_[te_.dec2 == 0].win2.mean())}
 json.dump(rep, open(os.path.join(a.out, "report.json"), "w"), ensure_ascii=False, indent=1)
