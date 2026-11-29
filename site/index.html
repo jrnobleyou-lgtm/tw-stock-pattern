@@ -1557,6 +1557,9 @@ const MA_COL={5:"#facc15",10:"#7FDBFF",20:"#AF73E8",60:"#e5e7eb",120:"#FF9D70",2
 const MA2Y=(typeof DATA!=="undefined"&&DATA.market==="US")?504:480;   /* 11/21 使用者：加 2 年均線（台股約 240 個交易日一年＝480 日、美股約 252＝504 日） */
 MA_COL[MA2Y]="#F472B6";
 const MA_ALL=[5,10,20,60,120,250,MA2Y], maTxt=n=>n===MA2Y?"2年線("+n+")":n+"日";
+/* 11/29 使用者：大盤指數的週K、月K 均線資訊欄，註明約幾個月／幾年幾個月（半年也要寫） */
+const maSpan=(n,tf)=>{const m=tf==="W"?Math.round(n*12/52):n; if(tf==="W"&&m<1)return ""; const y=Math.floor(m/12), r=m%12;
+  const s=m===6?"半年":y?(y+"年"+(r?r+"個月":"")):(m+"個月"); return (tf==="W"&&!(m===n))||(tf==="M"&&m>=12)?"（約"+s+"）":""};
 const MD=d=>d.slice(5);
 const textW=(t,fs)=>{let w=0;for(const ch of String(t))w+=/[⺀-鿿＀-￯]/.test(ch)?fs:fs*0.58;return w};
 
@@ -1628,7 +1631,7 @@ class Chart{
     const row3=this.btn("list","自訂區間"+(this.custom.length?`（${this.custom.length}）`:""),this.listOpen)+this.btn("scissor","✂️ 剪刀",!!this.scMode)+this.btn("boxon","區間框",this.boxOn)+((this.s.geo||[]).some(g=>/趨勢通道/.test(g.kind))?this.btn("chn",(()=>{const g=(this.s.geo||[]).find(g=>/趨勢通道/.test(g.kind)),nm=g&&/上升/.test(g.kind)?"上升通道":"下降通道";return this.chn?nm+"："+this.chnWhich():nm})(),!!this.chn):"")+(this.isAdmin?this.btn("draw","✏️ 畫線",!!this.drMode):"")+this.btn("adj","還原價",this.adjOn,hasAdj?"":'disabled title="這檔沒有除權息調整"')+this.btn("sup","支撐",this.sup)+this.btn("pb","回檔%",this.pb)+this.btn("rb","反彈%",this.rb)+this.btn("bv","大量高低",this.bv);
     const row4=this.btn("older","◀ 早",0,'title="看更早"')+this.btn("newer","近 ▶",0,'title="看更近"')+this.btn("out","−",0,'title="縮小"')+this.btn("in","+",0,'title="放大"')+this.btn("reset","重設");
     const allOn=MA_ALL.every(n=>this.maOn[n]);
-    const maopts=this.maOpen?`<div class="chips">${this.btn("maall",allOn?"✓ 全選":"全選",allOn)}${MA_ALL.map(n=>`<button class="btn ${this.maOn[n]?"on":""}" data-a="ma-${n}" style="${this.maOn[n]?"":"border-color:"+MA_COL[n]}">${this.maOn[n]?"✓ ":""}${maTxt(n)}</button>`).join("")}</div>`:"";
+    const maopts=this.maOpen?`<div class="chips">${this.btn("maall",allOn?"✓ 全選":"全選",allOn)}${MA_ALL.map(n=>`<button class="btn ${this.maOn[n]?"on":""}" data-a="ma-${n}" style="${this.maOn[n]?"":"border-color:"+MA_COL[n]}">${this.maOn[n]?"✓ ":""}${/大盤|台指期/.test(this.s.group||"")&&this.tf!=="D"&&n!==MA2Y?n+(this.tf==="W"?"週":"個月"):maTxt(n)}</button>`).join("")}</div>`:"";
     const B0=this.bars,dmin=B0.length?B0[0].d:"",dmax=B0.length?B0[B0.length-1].d:"";
     const list=this.listOpen?`<div class="rangebar" style="flex-wrap:wrap"><span style="flex:none">起</span><input type="date" id="cr-from" min="${dmin}" max="${dmax}" value="${this.crFrom||""}"><span style="flex:none">止</span><input type="date" id="cr-to" min="${dmin}" max="${dmax}" value="${this.crTo||dmax}"><button class="btn on" data-a="crapply">套用</button><button class="btn" data-a="crsave">儲存</button></div>
       <div class="chips">${this.custom.length?this.custom.map((r,i)=>`<span class="chip2"><button class="btn" data-a="use-${i}">${MD(r.from)}～${MD(r.to)}</button><button class="btn" data-a="del-${i}" title="刪除">×</button></span>`).join(""):'<span class="mute" style="font-size:12px">輸入起止日期後按「套用」看這段的統計；按「儲存」留下來，下次可以直接點。</span>'}</div>`:"";
@@ -2364,7 +2367,7 @@ class Chart{
       <div>距高 <b style="color:var(--down)">${(st.fromHi*100).toFixed(2)}%</b>　距低 <b style="color:var(--up)">+${(st.fromLo*100).toFixed(2)}%</b></div>
       ${this.sup&&this.supRes?(this.supRes.front?`<div style="color:#38bdf8">前低支撐 <b>${fmt(this.supRes.front.L)}</b>（${MD(B[this.supRes.front.i].d)}）</div>`:"")+(this.supRes.recent?`<div style="color:#ff8a8a">近期支撐 <b>${fmt(this.supRes.recent.L)}</b>（${MD(B[this.supRes.recent.i].d)}）</div>`:"")+(!this.supRes.front&&!this.supRes.recent?`<div class="mute">尚無支撐</div>`:""):""}`:"";
     // 右側：均線數值（隨選取的 K 棒）
-    const lv=MA_ALL.filter(n=>this.maOn[n]).map(n=>`<span style="color:${MA_COL[n]}">${maTxt(n)} <b>${f2(this.ma[n][cur])}</b></span>`);
+    const lv=MA_ALL.filter(n=>this.maOn[n]).map(n=>{const ix=/大盤|台指期/.test(this.s.group||"")&&this.tf!=="D"&&n!==MA2Y; return `<span style="color:${MA_COL[n]}">${ix?n+(this.tf==="W"?"週":"個月")+`<small style="opacity:.75">${maSpan(n,this.tf)}</small>`:maTxt(n)} <b>${f2(this.ma[n][cur])}</b></span>`});
     if(this.ind.boll){const bb=this.get("boll")[cur];if(bb)lv.push(`<span style="color:#209A43">布林 上 <b>${f2(bb.u)}</b> 中 <b>${f2(bb.m)}</b> 下 <b>${f2(bb.l)}</b></span>`)}
     this.el.querySelector("#legendv").innerHTML=lv.join("");
   }
@@ -2984,9 +2987,12 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const US=D.market==="US", K=US?"u":"t";   /* 使用者 11/28：粉色是台股、黑色是美股 */
   const st=document.createElement("style");
   st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:102px;height:108px;opacity:.5;transition:opacity .5s;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
-#botb .bn{position:absolute;left:50%;top:-24px;transform:translateX(-50%);white-space:nowrap;padding:1px 10px;border-radius:999px;font:800 12px/1.6 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#fff;background:${US?"linear-gradient(180deg,#8b6df0,#6d4ad6)":"linear-gradient(180deg,#e0529a,#b0245f)"};border:1px solid rgba(255,255,255,.65);pointer-events:none;text-shadow:none}   /* 11/28 使用者：人物頭上加「AI小助手＋名字」 */
-#botb.busy{animation:botjp .5s ease-in-out infinite}
+#botb .bn{position:absolute;right:4px;top:-24px;white-space:nowrap;padding:1px 10px;border-radius:999px;font:800 12px/1.6 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#fff;background:${US?"linear-gradient(180deg,#8b6df0,#6d4ad6)":"linear-gradient(180deg,#e0529a,#b0245f)"};border:1px solid rgba(255,255,255,.65);pointer-events:none;text-shadow:none}   /* 11/28 使用者：人物頭上加「AI小助手＋名字」 */
+
 #botb:hover,#botb:active,#botb.busy,#botb.act{opacity:1;transition:opacity .2s}
+#botb .bs{position:absolute;right:100%;bottom:34px;margin-right:2px;white-space:nowrap;padding:3px 11px;border-radius:14px 14px 4px 14px;font:700 12.5px/1.5 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#4a1a38;background:#fff;border:1.5px solid ${US?"#8b6df0":"#e0529a"};box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none;opacity:0;transform:translateY(4px) scale(.9);transform-origin:100% 100%;transition:opacity .18s,transform .18s}
+#botb .bs.on{opacity:1;transform:none}
+#botb.pk{animation:botjp .4s ease-in-out 2}   /* 11/29 使用者：點人物會跳一下＋冒對話泡；滑鼠移過去揮手；回答完開心一下 */
 @media(min-width:901px){#botb{opacity:1}}   /* 11/29 使用者：電腦版小助手待機不要半透明，手機版保留 */
 #botp{position:fixed;right:12px;bottom:calc(184px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 220px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
 #botp *{text-shadow:none}
@@ -3015,7 +3021,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 @media(prefers-reduced-motion:reduce){#botb,#botb::before,#botb::after{animation:none}}`;
   document.head.appendChild(st);
   {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
-  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫":"嫦伊"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.textContent="AI小助手　"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
+  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫Viola":"桃奈Momona"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.textContent="AI小助手　"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
   const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
   p.innerHTML=`<div class="bh"><span>${NM}</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form><div id="botd">內容由程式與 AI 根據公開資料整理，可能有誤，不構成投資建議。</div>`;
   document.body.append(b,p);
@@ -3051,7 +3057,7 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
   const showHelp=label=>{ C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label)); p.querySelector("#bott").textContent=""; add(label,true,true); const w=add(HELP.join("\n"),false,true); toTop(w) };
   let busy=false;
   async function go(a,q,label){
-    if(busy) return; busy=true; b.classList.add("busy"); window.__botTalk(1);
+    if(busy) return; busy=true; b.classList.add("busy"); window.__botTalk(1,{groups:"group",close:"outline",focus:"focus",news:"news"}[a]||"think");window.__botSay&&window.__botSay({groups:"幫你看強弱族群～",close:"翻翻盤後大綱…",focus:"找焦點個股中🔍",news:"讀新聞中📰",rev:"翻月營收中📈",mops:"看最新重訊📢"}[a]||"我想想…🤔",0);
     const BT=p.querySelector("#bott"), pk=US?"紫色":"粉色";   /* 使用者 11/28：標題右邊依點的按鈕提示「什麼可以點」（族群、個股、新聞連結）；點的按鈕也反白 */
     const HINT={groups:`👆 點${pk}族群名 → 開族群頁`,close:`👆 點${pk}族群名 → 開族群頁`,focus:`👆 點${pk}個股 → 開 K 線`,news:`👆 ${pk}個股開 K 線；黃色開新聞原文`,rev:`👆 點${pk}個股 → 開 K 線`,mops:`👆 點${pk}個股 → 開 K 線`,stock:US?`👆 美股沒有新聞連結`:`👆 黃色標題 → 開新聞原文`,chat:`👆 ${pk}個股／族群可點開`};
     const hint=HINT[a]||""; BT.textContent="⏳ 查詢中…"; C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label));
@@ -3060,7 +3066,7 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
       const r=await fetch("/api/bot",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({a,q,m:US?"US":"TW"}),cache:"no-store"});
       rich(w,r.status===401?"登入已過期，請重新登入管理者專區。":((await r.json()).text||"查不到資料"));
     }catch(e){rich(w,"連線失敗，請稍後再試。")}
-    busy=false; b.classList.remove("busy"); window.__botTalk(0); BT.textContent=hint; toTop(w);
+    busy=false; b.classList.remove("busy"); window.__botTalk(0); window.__botDone&&window.__botDone(); BT.textContent=hint; toTop(w);
   }
   window.__botGo=go;
   F.onsubmit=e=>{e.preventDefault();const q=I.value.trim();if(!q) return;I.value="";go((US?/^[A-Za-z][A-Za-z.\-]{0,5}$/:/^\d{4,6}[A-Za-z]?$/).test(q)?"stock":"chat",q)};
@@ -3072,9 +3078,20 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
   if(!still){
     const blink=()=>{ if(!document.hidden&&!talk&&!waveT){setF("b");setTimeout(()=>{if(!talk&&!waveT)setF(base)},150)} setTimeout(blink,2500+Math.random()*2500) }; setTimeout(blink,2500);
     const idle=()=>{ if(!document.hidden&&!talk&&!waveT&&!p.classList.contains("on")){ if(Math.random()<.5) wave(); else {waveT=1;b.classList.add("act");setF("s");setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1600)} } setTimeout(idle,7000+Math.random()*7000) }; setTimeout(idle,6000);
-    window.__botTalk=on=>{ clearInterval(talk); talk=0; if(on){let t=0;talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };
+    window.__botTalk=(on,act)=>{ clearInterval(talk); talk=0; if(on){let t=0; if(act){ const f=()=>{b.style.backgroundImage=`url(/bot-${K}-${act}${t++%5+1}.webp)`}; f(); talk=setInterval(f,230) } else talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };   /* 11/29 使用者：點按鈕時依功能播動作（思考／強弱族群／盤後大綱／焦點個股／新聞重點），每組 5 格循環 */
+    let preA=0; window.__botPre=()=>{ if(preA) return; preA=1; for(const g of ["think","group","outline","focus","news"]) for(let i=1;i<=5;i++) new Image().src=`/bot-${K}-${g}${i}.webp`; for(const g of ["cheer","shy"]) for(let i=1;i<=3;i++) new Image().src=`/bot-${K}-${g}${i}.webp` };
   } else window.__botTalk=()=>{};
   const wave=()=>{ if(still) return; waveT=1; b.classList.add("act"); setF("w"); setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1400) };
+  {const bs=document.createElement("span"); bs.className="bs"; b.appendChild(bs); let bt=0;
+    const say=(s,ms)=>{ clearTimeout(bt); if(!s){bs.classList.remove("on");return} bs.textContent=s; bs.classList.add("on"); if(ms) bt=setTimeout(()=>bs.classList.remove("on"),ms) };
+    window.__botSay=say;
+    const POKE=["嘿嘿～被你發現啦♡","有什麼想問我的嗎？","今天也要加油喔～✨","摸摸頭～我好開心♡"];
+    b.addEventListener("click",()=>{ if(still) return; b.classList.remove("pk"); void b.offsetWidth; b.classList.add("pk"); setTimeout(()=>b.classList.remove("pk"),850); setTimeout(()=>{if(!talk){ {let n=0;const iv=setInterval(()=>{b.style.backgroundImage=`url(/bot-${K}-shy${[1,2,3,2,3][n]}.webp)`;if(++n>4){clearInterval(iv);if(!talk)setF(base)}},400)} }},40); say(POKE[Math.floor(Math.random()*POKE.length)],1700) });   /* B：點人物 */
+    if(matchMedia("(hover:hover)").matches){
+      b.addEventListener("mouseenter",()=>{ if(still||talk||p.classList.contains("on")) return; waveT=1; setF("w"); say("點我聊聊～♡",0) });   /* 滑鼠移過去（沒點） */
+      b.addEventListener("mouseleave",()=>{ if(still||talk) return; waveT=0; setF(base); say("") }) }
+    window.__botDone=()=>{ if(still) return; say("查好囉！♡",2200); waveT=1; let n=0; const iv=setInterval(()=>{ b.style.backgroundImage=`url(/bot-${K}-cheer${[1,2,3,2,1,2,3][n++]}.webp)`; if(n>6){clearInterval(iv);waveT=0;setF(base)} },230) };   /* C：回答完開心一下 */
+  }
   const mq=matchMedia("(max-width:640px)"), vv=window.visualViewport;
   const fitP=()=>{ if(!mq.matches||!p.classList.contains("on")){p.style.top=p.style.height="";return}
     const vh=vv?vv.height:innerHeight, kb=vv?(innerHeight-vv.height-vv.offsetTop)>120:false;
@@ -3083,7 +3100,7 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
   addEventListener("keydown",e=>{ if(e.key==="Escape"&&p.classList.contains("on")&&!document.querySelector(".modal,#lzoom.on")){ open(false); e.stopImmediatePropagation(); e.preventDefault() } },true);   /* 11/28 使用者：小視窗開著按 ESC 先關小視窗（K 線視窗開著時，ESC 仍先關 K 線） */
   document.addEventListener("pointerdown",e=>{ if(document.querySelector(".modal,#lzoom.on")) return;   /* 11/28 使用者：開著 K 線視窗時點 ✕／空白，只關 K 線、回到機器人視窗，不要把機器人一起關掉 */
     if(p.classList.contains("on")&&!p.contains(e.target)&&!b.contains(e.target)) open(false) });   /* 點空白處也關 */
-  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&!M.children.length) add("👋 嗨！我是"+NM+"，我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
+  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&window.__botPre) window.__botPre();if(v&&!M.children.length) add("嗨～我是"+NM+"！今天有什麼需要我幫忙的呢？♡\n我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":""))};
   b.onclick=()=>open(!p.classList.contains("on")); p.querySelector(".bh button").onclick=()=>open(false);
 })();
 
