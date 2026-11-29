@@ -748,6 +748,16 @@ function botTrend(bars, th) {                                                // 
   const MN = [[5, "5 日"], [10, "10 日"], [20, "月線"], [60, "季線"], [120, "半年線"], [240, "年線"]], ML = MN.filter(([n]) => cl.length > n).map(([n, nm]) => ({ n, nm, v: ma(n, k) }));   // 11/28 使用者：現在都在年線附近，要看每天最靠近的線，不是只有 20／60
   const LL = ML.filter(x => x.n >= 20), pick = (arr) => { const u = arr.filter(x => x.v > c).sort((p, q) => p.v - q.v)[0] || null, d = arr.filter(x => x.v <= c).sort((p, q) => q.v - p.v)[0] || null; return { u, d, n: [u, d].filter(Boolean).sort((p, q) => Math.abs(p.v / c - 1) - Math.abs(q.v / c - 1))[0] || null }; }, PA = pick(ML), PL = pick(LL), upL = PA.u, dnL = PA.d, near = PA.n, nearL = PL.n; //.sort((p, q) => p.v - q.v)[0] || null, dnL = LL.filter(x => x.v <= c).sort((p, q) => q.v - p.v)[0] || null, near = [upL, dnL].filter(Boolean).sort((p, q) => Math.abs(p.v / c - 1) - Math.abs(q.v / c - 1))[0] || null;
   const low20 = c <= Math.min(...cl.slice(-20)), bias = c / m60 - 1;
+  // 11/29 使用者：每條均線的方向要各自寫（季線向下就寫季線向下，不是只有月線）；黃金／死亡交叉（近 10 日發生）與「接近交叉」（差距 ≤1.5% 且比 5 日前縮小）都要寫
+  const MNM = { 20: "月線", 60: "季線", 120: "半年線", 240: "年線" }, SL = {};
+  for (const n of [20, 60, 120, 240]) if (cl.length > n + 5) { const r = ma(n, k) / ma(n, k - 5) - 1; SL[n] = Math.abs(r) < 0.001 ? "走平" : r > 0 ? "向上" : "向下"; }
+  const CR = [], AP = [];
+  for (const [sn, ln] of [[20, 60], [60, 120], [120, 240], [20, 120], [60, 240], [20, 240]]) {
+    if (cl.length < ln + 12) continue;
+    const g = i => ma(sn, i) - ma(ln, i); let ev = null;
+    for (let j = 0; j < 10 && !ev; j++) { const a = g(k - j), b = g(k - j - 1); if (a > 0 && b <= 0) ev = "黃金交叉"; else if (a < 0 && b >= 0) ev = "死亡交叉"; if (ev) CR.push({ s: MNM[sn], l: MNM[ln], t: ev, ago: j }); }
+    if (!ev) { const g0 = g(k), pct = Math.abs(g0) / ma(ln, k); if (pct <= 0.015 && Math.abs(g0) < Math.abs(g(k - 5))) AP.push({ s: MNM[sn], l: MNM[ln], gap: pct * 100, t: g0 > 0 ? "死亡交叉" : "黃金交叉", sUp: SL[sn] }); }
+  }
   let stage;
   if (arr === "空頭排列" && low20) stage = "下跌中";
   else if (arr === "空頭排列" && bounce != null && bounce >= 0.05 && c > m5) stage = "空頭排列中的反彈";
@@ -755,7 +765,7 @@ function botTrend(bars, th) {                                                // 
   else if (arr === "多頭排列" && dd <= -0.05) stage = "上漲後拉回";
   else if (arr === "均線糾結") stage = "盤整";
   else stage = "方向不明";
-  return { c, m5, m20, m60, ML, upL, dnL, near, nearL, m20Up: m20 > m20b, arr, stage, hi, lo, dd, bounce, frac, above5, hs, ls, vol, bias };
+  return { SL, CR, AP, c, m5, m20, m60, ML, upL, dnL, near, nearL, m20Up: m20 > m20b, arr, stage, hi, lo, dd, bounce, frac, above5, hs, ls, vol, bias };
 }
 function botWeek(bars) {                                                     // 週五才用：本週（週一到最後一根）對比上週五收盤
   const k = bars.length - 1, last = bars[k], wd = x => new Date(x[0] + "T00:00:00Z").getUTCDay();
@@ -789,7 +799,9 @@ function botIdx(d, name, key, bars, us, th) {                                // 
     A(`🧭 走勢：⟦w|${T.stage}⟧${T.stage === "空頭排列中的反彈" && T.above5 ? `（站上 5 日線第 ${T.above5} 天）` : ""}${T.hs && T.ls ? `；波段${T.hs === T.ls ? "高點、低點都" + T.hs : "高點" + T.hs + "、低點" + T.ls}` : ""}`);
     A(`📍 距 60 日收盤高點 ${bn2(T.hi, c < 1000 ? 2 : 0)} ${bpc(T.dd * 100, 1)}${T.bounce != null ? `；距 60 日收盤低點 ${bn2(T.lo, c < 1000 ? 2 : 0)} ${bpc(T.bounce * 100, 1)}（收復跌幅約 ${Math.round(T.frac * 10)} 成）` : ""}${T.vol != null && T.vol < 0.8 ? "；反彈量能小於下跌時" : T.vol != null && T.vol > 1.2 ? "；反彈量能大於下跌時" : ""}${Math.abs(T.bias) >= 0.1 ? `；與 60 日線差距大（${bf(T.bias * 100, 1)}%）` : ""}`);
     const d0 = c < 1000 ? 2 : 0, ab = T.ML.filter(x => c >= x.v).map(x => x.nm), be = T.ML.filter(x => c < x.v).map(x => x.nm), fx = x => `${x.nm}${/線$/.test(x.nm) ? "" : "線"}`;
-    A(`📏 均線：收盤在${ab.length ? " ⟦r|" + ab.map(x => x.replace(/線$/, "")).join("、") + (ab.every(x => /線$/.test(x)) ? "" : "線") + "之上⟧" : ""}${ab.length && be.length ? "；" : ""}${be.length ? "⟦g|" + be.join("、") + (/線$/.test(be[be.length - 1]) ? "" : "線") + "之下⟧" : ""}（月線${T.m20Up ? "向上" : "向下"}）`);
+    A(`📏 均線：收盤在${ab.length ? " ⟦r|" + ab.map(x => x.replace(/線$/, "")).join("、") + (ab.every(x => /線$/.test(x)) ? "" : "線") + "之上⟧" : ""}${ab.length && be.length ? "；" : ""}${be.length ? "⟦g|" + be.join("、") + (/線$/.test(be[be.length - 1]) ? "" : "線") + "之下⟧" : ""}（${[20, 60, 120, 240].filter(n => T.SL[n]).map(n => ({ 20: "月線", 60: "季線", 120: "半年線", 240: "年線" }[n]) + T.SL[n]).join("、")}）`);
+    { const parts = [...T.CR.map(x => `⟦${x.t === "黃金交叉" ? "r" : "g"}|${x.s}與${x.l}${x.t}（${x.ago === 0 ? "今天" : x.ago + " 個交易日前"}）⟧`), ...T.AP.map(x => `⟦w|${x.s}${x.sUp || ""}，與${x.l}僅差 ${x.gap.toFixed(1)}%，差距縮小中，接近${x.t}（尚未發生）⟧`)];
+      A(`🔀 均線交叉：${parts.length ? parts.join("；") : "近 10 個交易日沒有黃金／死亡交叉，也沒有接近中的組合"}`); }
     const ft = (x, up) => `${fx(x)} ${bn2(x.v, d0)}（${up ? "高於" : "低於"}收盤 ${Math.abs((x.v / c - 1) * 100).toFixed(1)}%）`, o = T.near === T.upL ? T.dnL : T.upL;
     if (T.near) A(`🎯 最靠近的均線：⟦w|${ft(T.near, T.near === T.upL)}⟧${o ? "；另一側：" + ft(o, o === T.upL) : ""}`);
   }
@@ -805,7 +817,8 @@ async function botIdxLines(d, env) {
   if (a && b) {
     const na = defs[0][0].replace("指數", ""), nb = defs[1][0].replace("指數", ""), ra = botRel(a), rb = botRel(b), mid = ra === rb ? `${na}、${nb}都${ra}` : `${na}${ra}、${nb}${rb}`;
     const nr = [[defs[0][0], a], [defs[1][0], b]].filter(([, t]) => t.nearL && Math.abs(t.nearL.v / t.c - 1) <= 0.03).map(([n, t]) => `${n.replace("指數", "")}貼近${t.nearL.nm}${/線$/.test(t.nearL.nm) ? "" : "線"}（在收盤${t.nearL.v > t.c ? "上" : "下"}方 ${Math.abs((t.nearL.v / t.c - 1) * 100).toFixed(1)}%）`);
-    const bo = (nr.length ? "；" + nr.join("、") : "") + (a.bounce != null && a.bounce >= 0.05 ? `；${na}自 60 日低點反彈約 ${(a.bounce * 100).toFixed(0)}%` : "");
+    const xs = [[na, a], [nb, b]].flatMap(([n, t]) => { const x = t.CR[0] ? `${t.CR[0].s}與${t.CR[0].l}${t.CR[0].t}` : t.AP[0] ? `${t.AP[0].s}與${t.AP[0].l}接近${t.AP[0].t}（尚未發生）` : null; return x ? [n + x] : []; });
+    const bo = (nr.length ? "；" + nr.join("、") : "") + (xs.length ? "；" + xs.join("、") : "") + (a.bounce != null && a.bounce >= 0.05 ? `；${na}自 60 日低點反彈約 ${(a.bounce * 100).toFixed(0)}%` : "");
     let tail = "";
     if (!d.__us) { const I = d.inst, F = d.fut, p = []; if (I && I.foreign != null) p.push(I.foreign < 0 ? "外資賣超" : I.foreign > 0 ? "外資買超" : "外資持平"); if (F && F.net != null && F.chg != null && F.chg !== 0) p.push(F.net < 0 ? (F.chg < 0 ? "期貨空單增加" : "期貨空單減少") : (F.chg > 0 ? "期貨多單增加" : "期貨多單減少")); if (p.length) tail = "；" + p.join("、"); }
     else { const g = x => x && x.length > 20 ? (x[x.length - 1][4] / x[x.length - 21][4] - 1) * 100 : null, n = g(defs[0][2]), m = g(defs[1][2]); if (n != null && m != null) tail = `；費半近 20 日比那指${m >= n ? "多" : "少"} ${Math.abs(m - n).toFixed(1)} 個百分點`; }
