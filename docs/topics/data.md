@@ -33,3 +33,4 @@
 - 畫線 PUT 自動送重算（`autoRecmp`，3 分內合併，cron 補送 `recmp/dirty/*`）；結果 `recmp.json`、KV `recmp/log`。
 - 永久備份 KV `drawarc/<TW|US>/<代號>`，只增不減（刪除只標 `del`；舊畫線 cron 一次性補，旗標 `drawarc/_init`）；管理者 `GET /api/draw-archive`（設定頁「匯出畫線備份」）。
 - 美股缺日：`us_fetch.py` 用小時線拼空白日；`us.yml` 手動欄位 `repair`＝代號補舊洞；缺日清單 `scripts/us_gapcheck.py`。
+- 11/29 晚：個股三大法人 `scripts/inst.py`（證交所 T86＋櫃買，單位張，檔 `data/inst/YYYY/MMDD.json`，掛在 update.yml 每輪補缺的日子，兩邊都有才存；證交所要放慢，每次間隔 6 秒；10/23、10/26 抓不到，可能休市）。集保 `scripts/tdcc.py`（opendata.tdcc.com.tw 只有最新一週，存 `data/tdcc/YYYY-MM-DD.json`）；`tdcc.yml` 由 Worker 每週六台灣 12:00 起每小時叫一次到週日 12:00，抓到新一週就 commit 並叫 update.yml（force）。兩者經 `analyze.py` 併進 `f/<代號>.json`；都不寫 KV。本雲端環境已開放 opendata.tdcc.com.tw 供測試。
