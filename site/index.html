@@ -1241,7 +1241,7 @@ async function loadChip(s,np){
     const L=TD.length, last=T.p[L-1], hs=T.h;
     const BIG=[[15,"1000 張以上"],[12,"400 張以上"],[11,"200 張以上"],[10,"100 張以上"]];
     const big=k=>{let a=0;for(let l=TH;l<=15;l++)a+=T.p[k][l-1];return a}, small=k=>{let a=0;for(let l=1;l<=SM;l++)a+=T.p[k][l-1];return a};
-    const spark=(ys,col,fmt)=>{const W=640,H=150,P=8,mn=Math.min(...ys),mxv=Math.max(...ys),r=(mxv-mn)||1;const x=i=>P+i*(W-2*P)/Math.max(1,ys.length-1),y=v=>H-14-(v-mn)/r*(H-34);
+    const spark=(ys,col,fmt)=>{if(ys.length<4)return `<div class="mute" style="font-size:12px;padding:6px 0">已累積 ${ys.length} 週，滿 4 週才畫走勢圖</div>`;const W=640,H=150,P=8,mn=Math.min(...ys),mxv=Math.max(...ys),r=(mxv-mn)||1;const x=i=>P+i*(W-2*P)/Math.max(1,ys.length-1),y=v=>H-14-(v-mn)/r*(H-34);
       const d=ys.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1)).join("");
       return `<svg class="chipsv" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}L${x(ys.length-1)},${H-14}L${x(0)},${H-14}Z" fill="${col}" opacity=".18"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.2"/>${ys.map((v,i)=>ys.length<=30?`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.6" fill="${col}"/>`:"").join("")}<text x="${P}" y="12" fill="#9aa5c0" font-size="11">${fmt(mxv)}</text><text x="${P}" y="${H-2}" fill="#9aa5c0" font-size="11">${fmt(mn)}</text></svg>`};
     const draw=()=>{
@@ -1252,8 +1252,6 @@ async function loadChip(s,np){
         body=`<div class="chipt">${TD[L-1].slice(5).replace("-","/")} 當週，各持股級距的股東人數與持股比例${pp?"（變動＝相比上一週）":"（累積 2 週以上才有變動）"}</div>
           <table class="ct pyr"><tr><th>持股級距</th><th>股東人數</th><th>持股比例</th></tr>
           ${[14,13,12,11,10,9,8,7,6,5,4,3,2,1,0].map(l=>{const dp=pp?last[l]-pp[l]:null,dN=prevN?curN[l]-prevN[l]:null;return `<tr><td>${TD_LV[l]}</td><td>${fm(curN[l])}${arw(dN,fm(Math.abs(dN)))}</td><td><i style="width:${(last[l]/mxp*100).toFixed(0)}%"></i><span>${pc(last[l])}${dp!=null&&Math.abs(dp)>=0.005?arw(dp,Math.abs(dp).toFixed(2)):""}</span></td></tr>`}).join("")}</table>`;
-      }else if(L<4){
-        body=`<div class="mute" style="padding:26px 6px;text-align:center;line-height:1.9">集保每週公布一次，網站從 ${TD[0].slice(5).replace("-","/")} 才開始累積。<br>目前已累積 <b>${L}</b> 週，滿 4 週後這裡會畫出走勢。<br>現在可以先看「級距分布」。</div>`;
       }else if(mode==="trend"){
         const bs=BIG.map(([l,t])=>`<option value="${l}" ${l===TH?"selected":""}>${t}</option>`).join("");
         const B=TD.map((_,k)=>big(k)), Sx=TD.map((_,k)=>small(k));
