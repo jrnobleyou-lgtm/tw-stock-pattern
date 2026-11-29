@@ -2987,7 +2987,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const US=D.market==="US", K=US?"u":"t";   /* 使用者 11/28：粉色是台股、黑色是美股 */
   const st=document.createElement("style");
   st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:102px;height:108px;opacity:.5;transition:opacity .5s;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
-#botb .bn{position:absolute;left:50%;top:-24px;transform:translateX(-50%);white-space:nowrap;padding:1px 10px;border-radius:999px;font:800 12px/1.6 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#fff;background:${US?"linear-gradient(180deg,#8b6df0,#6d4ad6)":"linear-gradient(180deg,#e0529a,#b0245f)"};border:1px solid rgba(255,255,255,.65);pointer-events:none;text-shadow:none}   /* 11/28 使用者：人物頭上加「AI小助手＋名字」 */
+#botb .bn{position:absolute;right:4px;top:-24px;white-space:nowrap;padding:1px 10px;border-radius:999px;font:800 12px/1.6 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#fff;background:${US?"linear-gradient(180deg,#8b6df0,#6d4ad6)":"linear-gradient(180deg,#e0529a,#b0245f)"};border:1px solid rgba(255,255,255,.65);pointer-events:none;text-shadow:none}   /* 11/28 使用者：人物頭上加「AI小助手＋名字」 */
 #botb.busy{animation:botjp .5s ease-in-out infinite}
 #botb:hover,#botb:active,#botb.busy,#botb.act{opacity:1;transition:opacity .2s}
 @media(min-width:901px){#botb{opacity:1}}   /* 11/29 使用者：電腦版小助手待機不要半透明，手機版保留 */
@@ -3018,7 +3018,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 @media(prefers-reduced-motion:reduce){#botb,#botb::before,#botb::after{animation:none}}`;
   document.head.appendChild(st);
   {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
-  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫":"嫦伊"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.textContent="AI小助手　"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
+  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫Viola":"桃奈Momona"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.textContent="AI小助手　"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
   const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
   p.innerHTML=`<div class="bh"><span>${NM}</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form><div id="botd">內容由程式與 AI 根據公開資料整理，可能有誤，不構成投資建議。</div>`;
   document.body.append(b,p);
@@ -3086,7 +3086,7 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
   addEventListener("keydown",e=>{ if(e.key==="Escape"&&p.classList.contains("on")&&!document.querySelector(".modal,#lzoom.on")){ open(false); e.stopImmediatePropagation(); e.preventDefault() } },true);   /* 11/28 使用者：小視窗開著按 ESC 先關小視窗（K 線視窗開著時，ESC 仍先關 K 線） */
   document.addEventListener("pointerdown",e=>{ if(document.querySelector(".modal,#lzoom.on")) return;   /* 11/28 使用者：開著 K 線視窗時點 ✕／空白，只關 K 線、回到機器人視窗，不要把機器人一起關掉 */
     if(p.classList.contains("on")&&!p.contains(e.target)&&!b.contains(e.target)) open(false) });   /* 點空白處也關 */
-  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&!M.children.length) add("👋 嗨！我是"+NM+"，我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
+  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&!M.children.length) add("嗨～我是"+NM+"！今天有什麼需要我幫忙的呢？♡\n我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":""))};
   b.onclick=()=>open(!p.classList.contains("on")); p.querySelector(".bh button").onclick=()=>open(false);
 })();
 
