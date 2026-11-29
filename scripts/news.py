@@ -705,6 +705,12 @@ def main(out):
         d = day_stat                                    # 預估改用 Claude Haiku 的費用：輸入約 1.3 token／字加每批提示詞 700，輸出每篇約 450（含思考）；每百萬 token 輸入 0.10、輸出 0.50 美元
         d["usd"] = round((d["chars"] * 1.3 + d["batches"] * 700) * 0.10 / 1e6 + d["articles"] * 450 * 0.50 / 1e6, 4)
         json.dump(daily, open(P("daily.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+        try:                                            # 11/29 月統計存檔：每月 1 號後第一輪把上個月存成 month/<YYYY-MM>.json（失敗不影響新聞）
+            import news_month
+            nm_ = news_month.archive(out, daily, datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d"))
+            if nm_: print("月統計已存檔：", nm_)
+        except Exception as e:
+            print("月統計存檔失敗（略過）：", repr(e)[:120], file=sys.stderr)
 
     arts = []
     with cf.ThreadPoolExecutor(8) as ex:

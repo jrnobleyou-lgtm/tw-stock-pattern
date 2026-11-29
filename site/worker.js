@@ -260,12 +260,12 @@ async function usRoute(req, env, u) {
     let dayTbl = '<div class="m">讀不到</div>';
     try {
       const dj = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/daily.json", { cf: { cacheTtl: 300 } })).json();
-      const ds = Object.keys(dj).sort().reverse().slice(0, 14), sum = (f) => ds.reduce((s, k) => s + (f(dj[k]) || 0), 0);
+      const ds = Object.keys(dj).sort().reverse().slice(0, 30), sum = (f) => ds.reduce((s, k) => s + (f(dj[k]) || 0), 0);
       const lite = (d) => Object.entries(d.by || {}).filter(([k]) => /lite/.test(k)).reduce((s, [, v]) => s + v, 0);
       const th = ["日期", "判斷篇數", "有個股", "上修", "持平", "下修", "優先名單", "其他", "flash-lite", "flash", "忙碌 503", "額度 429", "預估 Haiku（美元）"];
       const tr = ds.map(k => { const d = dj[k], fl = (d.articles || 0) - lite(d); return `<tr><td class="n">${k.slice(5)}</td><td class="n">${d.articles}</td><td class="n">${d.withStock}</td><td class="n" style="color:#f87171">${d.up}</td><td class="n">${d.flat}</td><td class="n" style="color:#4ade80">${d.down}</td><td class="n">${d.pri ?? "—"}</td><td class="n">${d.non ?? "—"}</td><td class="n">${lite(d)}</td><td class="n">${fl}</td><td class="n">${d.busy}</td><td class="n">${d.quota}</td><td class="n">${(d.usd || 0).toFixed(2)}</td></tr>`; }).join("");
       const full = ds.filter(k => dj[k].runs >= 20), avg = full.length ? full.reduce((s, k) => s + (dj[k].usd || 0), 0) / full.length : null;   // 一整天（≥20 輪）才算進平均
-      dayTbl = `<div class="xs" style="margin-top:8px"><table class="st"><tr>${th.map(x => `<th>${x}</th>`).join("")}</tr>${tr}</table></div><div class="m" style="margin-top:6px">近 14 天合計判斷 ${sum(d => d.articles)} 篇，預估 Haiku 費用 ${sum(d => d.usd).toFixed(2)} 美元；${avg != null ? `完整天數（${full.length} 天）平均每天 ${avg.toFixed(2)} 美元，一個月約 ${(avg * 30).toFixed(1)} 美元` : "還沒有完整一天的資料，累積幾天後才估得準"}。<br>預估算法：輸入約每字 1.3 token＋每批提示詞 700，輸出每篇約 450 token（含思考），Haiku 5.5 每百萬 token 輸入 0.10、輸出 0.50 美元。「有個股」＝AI 認出主要公司且不是盤面的篇數。</div>`;
+      dayTbl = `<div class="xs" style="margin-top:8px"><table class="st"><tr>${th.map(x => `<th>${x}</th>`).join("")}</tr>${tr}</table></div><div class="m" style="margin-top:6px">近 30 天合計判斷 ${sum(d => d.articles)} 篇，預估 Haiku 費用 ${sum(d => d.usd).toFixed(2)} 美元；${avg != null ? `完整天數（${full.length} 天）平均每天 ${avg.toFixed(2)} 美元，一個月約 ${(avg * 30).toFixed(1)} 美元` : "還沒有完整一天的資料，累積幾天後才估得準"}。<br>預估算法：輸入約每字 1.3 token＋每批提示詞 700，輸出每篇約 450 token（含思考），Haiku 5.5 每百萬 token 輸入 0.10、輸出 0.50 美元。「有個股」＝AI 認出主要公司且不是盤面的篇數。</div>`;
       // 11/17 使用者：長期追蹤各 AI 型號的工作狀況（API 的 KPI）：呼叫、成功、忙碌 503、額度 429、格式錯、不存在、平均秒數
       const ar = [];
       for (const k of ds) for (const [m, v] of Object.entries((dj[k] || {}).api || {})) {
@@ -276,6 +276,7 @@ async function usRoute(req, env, u) {
     } catch (e) {}
     // 11/20 使用者：新聞判斷日報做成設定頁小區塊（算前一天；數字都是 daily.json／meta.json 直接算，不靠 AI）；手機通知仍由每天 07:47 的排程送
     let botBlk = ""; try { botBlk = await botStatsHtml(env); } catch (e) {}
+    let mBlk = ""; try { mBlk = await newsMonthHtml(); } catch (e) {}
     let rptBlk = "";
     try {
       const E = (x) => String(x ?? "").replace(/[<>&]/g, ""), dj = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/daily.json", { cf: { cacheTtl: 300 } })).json();
@@ -318,7 +319,7 @@ async function usRoute(req, env, u) {
       .map(([a, b]) => `<tr><td class="k">${a}</td><td>${b ?? "—"}</td></tr>`).join("");
     return page("管理者專區｜資料庫狀態與管理", `<style>.bk{position:sticky;top:10px;z-index:20;align-self:flex-start;display:inline-block;margin:0 0 12px;padding:12px 22px;border-radius:999px;color:#fff;font-weight:800;font-size:19px;text-decoration:none;border:1px solid rgba(99,102,241,.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(99,102,241,.26) 100%),rgba(15,18,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(99,102,241,.22),0 0 12px rgba(99,102,241,.45),0 4px 14px rgba(0,0,0,.5)}
 @media(min-width:1300px){.bk{position:fixed;left:max(16px,calc(50vw - 480px - 175px));top:16px;margin:0}}</style><a href="/admin/" id="bk" class="bk">← 回上一頁</a><h1>資料庫狀態與管理</h1><table class="st">${rows}</table>
-${rptBlk}${botBlk}${cmpBlk}${arcBlk}<button type="button" class="ghost" onclick="const d=document.getElementById('daytbl');d.hidden=!d.hidden;this.firstChild.textContent=d.hidden?'▸ ':'▾ '"><span>▸ </span>每日新聞判斷統計（按一下展開／收合）</button><div id="daytbl" hidden>${dayTbl}</div>
+${rptBlk}${botBlk}${cmpBlk}${arcBlk}<button type="button" class="ghost" onclick="const d=document.getElementById('daytbl');d.hidden=!d.hidden;this.firstChild.textContent=d.hidden?'▸ ':'▾ '"><span>▸ </span>每日新聞判斷統計（按一下展開／收合）</button><div id="daytbl" hidden>${dayTbl}</div>${mBlk}
 <h1 style="font-size:16px;margin-top:6px">更改密碼</h1><form method="post" style="display:flex;flex-direction:column;gap:8px">
 <input type="password" name="cur" placeholder="目前密碼" autocomplete="current-password" required><input type="password" name="n1" placeholder="新密碼（至少 6 個字）" autocomplete="new-password" required><input type="password" name="n2" placeholder="再輸入一次新密碼" autocomplete="new-password" required><button>更改密碼</button></form>${msg}
 <div class="m"><a href="/admin/logout">登出</a></div><script>try{var r=document.referrer?new URL(document.referrer):null,k="setBack";if(r&&r.origin===location.origin&&r.pathname!=="/admin/settings"&&r.pathname!=="/admin/login")sessionStorage.setItem(k,r.pathname+r.search+r.hash);var b=sessionStorage.getItem(k);if(b){var a=document.getElementById("bk");a.href=b;a.textContent=b.indexOf("/admin/")===0?"← 回美股":"← 回台股"}}catch(_){}</script>`, true);
@@ -723,6 +724,36 @@ function botInstLines(d) {
   return out;
 }
 const bn2 = (x, n = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
+// 11/29 使用者：新聞判斷「月統計」——每月 1 號凌晨 scripts/news_month.py 把上個月存成 news-data 的 month/<YYYY-MM>.json；設定頁每個月一顆按鈕，點開獨立視窗（像 K 線視窗）：
+// 每天一列＋合計＋日均＋較上月日均（▲紅／▼綠）
+async function newsMonthHtml() {
+  const R = "https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/month/", J = async f => { const r = await fetch(R + f, { cf: { cacheTtl: 300 } }); if (!r.ok) throw 0; return r.json(); };
+  let idx = []; try { idx = await J("index.json"); } catch (e) { /* 還沒有 */ }
+  if (!Array.isArray(idx) || !idx.length) return `<div class="m" style="margin-top:10px"><b>月統計</b>：每月 1 號凌晨自動整理上個月，每個月多一顆按鈕；第一份（11 月）12/1 出現。</div>`;
+  idx = idx.filter(x => /^\d{4}-\d{2}$/.test(x)).sort(); const files = {};
+  await Promise.all(idx.map(async m => { try { files[m] = await J(m + ".json"); } catch (e) { /* 略過 */ } }));
+  const K = [["articles", "判斷篇數", 1], ["withStock", "有個股", 1], ["up", "上修", 1], ["flat", "持平", 0], ["down", "下修", 1], ["pri", "優先名單", 0], ["non", "其他", 0], ["busy", "忙碌 503", 0], ["quota", "額度 429", 0], ["usd", "預估 Haiku（美元）", 0]];
+  const fmt = (k, v) => k === "usd" ? v.toFixed(2) : String(Math.round(v)), RED = "#f87171", GRN = "#4ade80";
+  const arrow = (a, b) => b > 0 ? (a > b ? `<span style="color:${RED};font-weight:700">▲${((a / b - 1) * 100).toFixed(0)}%</span>` : a < b ? `<span style="color:${GRN};font-weight:700">▼${((1 - a / b) * 100).toFixed(0)}%</span>` : "—") : "—";
+  const avgOf = f => { const d = Object.values(f.days), o = {}; for (const [k] of K) o[k] = d.reduce((t, x) => t + (x[k] || 0), 0) / (d.length || 1); return o; };
+  let btns = "", mods = "";
+  for (const [i, m] of idx.entries()) {
+    const f = files[m]; if (!f) continue;
+    const ks = Object.keys(f.days).sort(), n = ks.length, pm = idx[i - 1], pf = pm && files[pm], av = avgOf(f), pa = pf ? avgOf(pf) : null, tot = {};
+    for (const [k] of K) tot[k] = ks.reduce((t, d) => t + (f.days[d][k] || 0), 0);
+    const rows = ks.map(d => `<tr><td>${d.slice(5)}</td>${K.map(([k, , star]) => { const v = f.days[d][k] || 0; return `<td class="n"${k === "up" ? ` style="color:${RED}"` : k === "down" ? ` style="color:${GRN}"` : ""}>${fmt(k, v)}</td>`; }).join("")}</tr>`).join("");
+    const trow = (label, o, cls) => `<tr class="${cls}"><td>${label}</td>${K.map(([k]) => `<td class="n">${fmt(k, o[k])}</td>`).join("")}</tr>`;
+    const cmp = `<tr class="mmc"><td>較上月日均</td>${K.map(([k]) => `<td class="n">${pa ? arrow(av[k], pa[k]) : "—"}</td>`).join("")}</tr>`;
+    const first = ks[0].slice(5).replace("-", "/"), last = ks[n - 1].slice(5).replace("-", "/");
+    btns += `<button type="button" class="ghost mmb" data-m="${m}">${m} 月統計 ▸</button> `;
+    mods += `<div class="mmo" id="mm-${m}" hidden><div class="mmp"><div class="mmh"><b>${m} 月新聞判斷統計（${first}～${last}，共 ${n} 天）</b><button type="button" class="ghost mmx">✕ 關閉（ESC）</button></div>
+<div class="m" style="margin-bottom:8px">合計判斷 ${fmt("articles", tot.articles)} 篇，日均 ${fmt("articles", av.articles)} 篇 ${pa ? arrow(av.articles, pa.articles) + "（較上月日均 " + fmt("articles", pa.articles) + " 篇）" : "（沒有上月資料可比）"}；上修 ${fmt("up", tot.up)}、下修 ${fmt("down", tot.down)}；預估 Haiku 費用合計 ${tot.usd.toFixed(2)} 美元。▲紅＝比上月日均高、▼綠＝比上月日均低。</div>
+<div class="xs"><table class="st"><tr><th>日期</th>${K.map(([, h]) => `<th>${h}</th>`).join("")}</tr>${rows}${trow("合計", tot, "mmt")}${trow("日均", av, "mmt")}${cmp}</table></div></div></div>`;
+  }
+  const css = `<style>.mmb{margin:4px 6px 0 0}.mmo{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}.mmo[hidden]{display:none}.mmp{background:#0e1424;border:1px solid #33425f;border-radius:14px;padding:16px 18px;max-width:1100px;width:100%;box-shadow:0 10px 40px #000}.mmh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}.mmh b{font-size:17px}.mmt td{font-weight:800;border-top:2px solid #4c5d80;background:#141c30}.mmc td{font-weight:700}</style>`;
+  const js = `<script>(function(){var o=null;function c(){if(o){o.hidden=true;o=null;document.body.style.overflow=""}}document.querySelectorAll(".mmb").forEach(function(b){b.onclick=function(){c();o=document.getElementById("mm-"+b.dataset.m);o.hidden=false;document.body.style.overflow="hidden"}});document.querySelectorAll(".mmx").forEach(function(b){b.onclick=c});document.querySelectorAll(".mmo").forEach(function(m){m.addEventListener("click",function(e){if(e.target===m)c()})});document.addEventListener("keydown",function(e){if(e.key==="Escape")c()})})()</script>`;
+  return `${css}<div class="m" style="margin-top:12px"><b>月統計</b>（每月 1 號凌晨自動整理上個月；點按鈕開視窗）</div><div>${btns}</div>${mods}${js}`;
+}
 // 11/28 大盤分析（Opus 顧問版面）：全部用指數日 K 的「收盤價」規則式計算，不用 AI、不預測、不給買賣建議；先算數字（botTrend）、再組文字（botIdx）
 function botPivots(cl, th) {                                                 // ZigZag 轉折：收盤從上一個極值反向走超過門檻才確認（回傳已確認的高點 H／低點 L）
   const P = []; let dir = 0, ext = 0;

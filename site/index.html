@@ -362,6 +362,7 @@ html.mt2{--mute:#e5e7eb}html.mt3{--mute:#fff}   /* 11/18 使用者：淡灰小�
 /* 11/29 使用者選定：AI 摘要＝青藍毛玻璃，字全白、只有①②③小標題黃色 */
 .mtabs .btn[data-mt="s"].on{color:#fff;font-weight:700;border-color:rgba(90,200,230,.9);background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.02)),rgba(90,200,230,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 12px rgba(90,200,230,.45)}
 .sumc{margin:6px 4px;padding:14px 18px;border-radius:12px;color:#fff;line-height:1.8;font:400 18px/1.8 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;border:1px solid rgba(90,200,230,.85);background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 60%),rgba(90,200,230,.14);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 14px rgba(90,200,230,.35),0 4px 10px rgba(0,0,0,.35)}
+.sumc .smrv{margin:2px 0 4px;font-weight:700}.sumc .smstar{color:#ffd54a;font-weight:800}.sumc .smup{color:#ff6b6b;font-weight:800}.sumc .smdn{color:#4ade80;font-weight:800}   /* 紅＝利多、綠＝利空（台股漲紅跌綠） */
 .sumc p{margin:10px 0}.sumc b{color:#ffd54a;font-weight:700;font-size:20px}.sumc small{color:#fff;opacity:.85;font-size:14px}.sumc .sumt{display:inline-block;margin-right:8px;padding:0 10px;border-radius:8px;font-weight:700;font-size:17px;color:#fff;background:rgba(90,200,230,.3);border:1px solid rgba(90,200,230,.7)}
 @media(min-width:901px){.sumc{font-size:23px;padding:18px 24px}.sumc b{font-size:26px}.sumc small{font-size:18px}.sumc .sumt{font-size:21px}}   /* 11/29 使用者：手機版字體可以，電腦版再更大 */
 #newsp{flex:1;min-height:0;overflow:auto;display:none;padding:2px 4px 10px;color:#e5e7eb;font-size:14px}
@@ -1174,8 +1175,14 @@ async function loadSum(s,np){
   const x=await sumGet(s.code);
   if(!x){np.innerHTML='<div class="mute" style="padding:30px;text-align:center">目前沒有 AI 摘要</div>';return}
   const esc=t=>String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  const hl=t=>{   /* 11/29 使用者：重點判讀紅字（利多）綠字（利空）；片語由 AI 挑、必須原樣在文字裡，長的先配、不重疊 */
+    const ph=[...(x.pu||[]).map(w=>[w,"up"]),...(x.pd||[]).map(w=>[w,"dn"])].filter(([w])=>w&&t.includes(w)).sort((a,b)=>b[0].length-a[0].length),R=[];
+    for(const [w,c] of ph){let i=t.indexOf(w);while(i>=0&&R.some(r=>i<r[1]&&i+w.length>r[0]))i=t.indexOf(w,i+1);if(i>=0)R.push([i,i+w.length,c])}
+    R.sort((a,b)=>a[0]-b[0]);let o="",p=0;for(const [a,b,c] of R){o+=esc(t.slice(p,a))+`<span class="sm${c}">${esc(t.slice(a,b))}</span>`;p=b}return o+esc(t.slice(p))};
+  const ar=v=>v==null?"—":v>0?`<span class="smup">▲${v}%</span>`:v<0?`<span class="smdn">▼${Math.abs(v)}%</span>`:"持平";   /* 紅＝上升、綠＝下降 */
+  const rvLine=r=>r?`<div class="smrv">📈 ${+r.m.slice(5)} 月營收 ${r.v.toLocaleString("en-US")} 億${r.hi?` <span class="smstar">⭐ 創歷史新高</span><small>（${r.since} 起）</small>`:""}　月增 ${ar(r.mom)}　年增 ${ar(r.yoy)}</div>`:"";
   np.innerHTML=`<div class="sumc"><div class="sumh"><span class="sumt">${esc(x.b)}</span><small>${esc(s.name)} ${esc(s.code)}・AI 整理（${esc(x.d)}），僅供參考，不是投資建議</small></div>
-    <p><b>① 營收／獲利</b><br>${esc(x.r)}</p><p><b>② 近期消息</b><br>${esc(x.n)}</p><p><b>③ 整體判斷</b><br>${esc(x.j)}</p></div>`;
+    <p><b>① 營收／獲利</b><br>${rvLine(x.rv)}${hl(x.r)}</p><p><b>② 近期消息</b><br>${hl(x.n)}</p><p><b>③ 整體判斷</b><br>${hl(x.j)}</p></div>`;
 }
 async function loadNews(s,np){
   np.innerHTML='<div class="mute" style="padding:30px;text-align:center">載入中…</div>';

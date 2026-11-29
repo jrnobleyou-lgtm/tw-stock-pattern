@@ -9,10 +9,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TW = timezone(timedelta(hours=8))
 MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash")
-MAX_CALLS, GAP, NEWS_DAYS, NEWS_MAX = 150, 5, 30, 10
+MAX_CALLS, GAP, NEWS_DAYS, NEWS_MAX = 220, 5, 30, 10      # 11/29 使用者同意從 150 提高到 220，讓 187 檔一次做完
 BIAS = ("偏多", "偏空", "中性")
 PROMPT = ("你是台股資料整理助理。只根據下面資料，用繁體中文輸出 JSON（不要其他文字）：{\"b\":\"偏多、偏空或中性\",\"r\":\"營收與獲利趨勢，一到兩句，要有數字\","
-          "\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「無」\",\"j\":\"整體判斷與理由，一句話\"}。"
+          "\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「無」\",\"j\":\"整體判斷與理由，一句話\","
+          "\"pu\":[\"利多、成長的重點片語\"],\"pd\":[\"利空、衰退的重點片語\"]}。pu、pd 的片語必須原樣出現在 r、n、j 的文字裡，每個 12 字以內，各最多 4 個，沒有就給空陣列。"
           "規則：不要給買賣建議、不要預測股價、資料沒有的不要編造；b 要依營收獲利與消息的實際方向判斷，偏空就寫偏空。\n\n")
 
 
@@ -44,6 +45,19 @@ def build_ctx(code, name, items, eps, rev_all, months, now):
     return "\n".join(L), n
 
 
+def rev_facts(code, rev_all):
+    """11/29 使用者：摘要要有「月營收創歷史新高」星星＋對比上月（月增）、去年同月（年增）的升降箭頭。全部用 data/rev 直接算，不靠 AI。
+    歷史新高＝最新一個月的營收 ≥ 這檔所有更早月份（資料從 data/rev 最早月份起，至少 13 個月才標）。回傳 None＝沒有資料。"""
+    ms = [m for m in sorted(rev_all) if rev_all[m].get(code)]
+    if not ms:
+        return None
+    ym = ms[-1]; v = rev_all[ym][code]
+    y, mo = int(ym[:4]), int(ym[5:7]); pm = f"{y - (mo == 1)}-{(mo - 2) % 12 + 1:02d}"
+    pv, yv = rev_all.get(pm, {}).get(code), rev_all.get(f"{y - 1}-{mo:02d}", {}).get(code)
+    return {"m": ym, "v": round(v / 1e5, 1), "mom": round((v / pv - 1) * 100, 1) if pv else None, "yoy": round((v / yv - 1) * 100, 1) if yv else None,
+            "hi": len(ms) >= 13 and all(v >= rev_all[m][code] for m in ms[:-1]), "since": ms[0]}
+
+
 def parse(txt):
     """把 AI 回的文字整理成 {b,r,n,j}；格式不對回 None。"""
     try:
@@ -53,7 +67,12 @@ def parse(txt):
         if out["b"] not in BIAS or not out["r"] or not out["j"]:
             return None
         out["n"] = out["n"] or "無"
-        return {k: v[:300] for k, v in out.items()}
+        out = {k: v[:300] for k, v in out.items()}
+        body = out["r"] + out["n"] + out["j"]
+        for k in ("pu", "pd"):                     # 11/29 紅字（利多）綠字（利空）重點：只收真的出現在文字裡、長度合理的片語
+            v = d.get(k) if isinstance(d.get(k), list) else []
+            out[k] = [x.strip() for x in v if isinstance(x, str) and 2 <= len(x.strip()) <= 20 and x.strip() in body][:4]
+        return out
     except Exception:
         return None
 
@@ -114,7 +133,7 @@ def main(nd):
             except Exception as e:
                 print(c, model, "失敗", str(e)[:80]); time.sleep(GAP)
         if got:
-            res[c] = {**got, "d": today}
+            res[c] = {**got, "d": today, "rv": rev_facts(c, rev_all)}
         elif c in old:
             res[c] = old[c]
     if len(res) < len(cand) * 0.5 and old:
