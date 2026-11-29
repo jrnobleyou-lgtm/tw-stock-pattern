@@ -17,6 +17,23 @@ class Engine(unittest.TestCase):
         self.assertEqual(ev["dir"], "down")
         self.assertNotEqual(ev["state"], "false_breakdown")
 
+
+class AfterBreakoutHold(unittest.TestCase):
+    """11/29 使用者（華航 2610）：區間 11/09 向上突破並確認（第 15 天、未過期），收盤仍在區間上緣之上，只因為 5/10/20 日線糾結就標「盤整」不對。"""
+    @staticmethod
+    def run_cls(code):
+        B = load(code); T = len(B) - 1; cl = [b["c"] for b in B]
+        ma = {n: EN.sma(cl, n) for n in (5, 10, 20, 60)}
+        box, ev = EN.current_box(B, T)
+        return B, box, ev, EN.classify(B, ma[5], ma[10], ma[20], ma[60], T, box, ev)
+
+    def test_2610_holding_above_confirmed_breakout_is_not_range_bound(self):
+        B, box, ev, (state, tags, sub) = self.run_cls("2610")
+        self.assertEqual((ev["dir"], ev["state"], bool(ev.get("expired"))), ("up", "confirmed", False))
+        self.assertGreater(B[-1]["c"], box["hi"])
+        self.assertNotEqual(state, "盤整"); self.assertNotIn("均線糾結", tags)
+        self.assertEqual(sub, "突破後守上緣"); self.assertTrue(any(t.startswith("突破後守上緣") for t in tags))
+
 if __name__ == "__main__":
     unittest.main()
 

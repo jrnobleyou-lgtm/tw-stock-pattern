@@ -133,8 +133,11 @@ def main(nd):
                 got = parse(ask(key, model, PROMPT + ctx))
                 time.sleep(GAP)
                 if got: break
-            except Quota:
-                print("額度用完（429），停止", model); st["stop"] = True; break
+            except Quota:                       # 11/29 使用者同意：只有主力型號（flash-lite）額度用完才全部停止；備援型號用完只放棄這一檔的備援
+                print("額度用完（429）", model)
+                if model == MODELS[0]:
+                    st["stop"] = True
+                break
             except Exception as e:
                 print(c, model, "失敗", str(e)[:80]); time.sleep(GAP)
         return c, got

@@ -405,6 +405,12 @@ def classify(B, ma5, ma10, ma20, ma60, T, box, ev):
     elif weak or (ma20[T] is not None and c < ma20[T] and ma20[T] < ma20[max(T - 3, 0)]):
         state, sub = "走弱", "破底走弱"            # 沒區間也不是強勢回檔：空頭走勢
         tags.append("空頭排列")
+    elif (box is not None and ev and ev.get("dir") == "up" and ev.get("state") == "confirmed" and not ev.get("expired")
+          and ev["day"] > STRONG_WINDOW and c > box["hi"]):
+        # 11/29 使用者（華航 2610）：區間向上突破並確認、尚在有效期內（SIGNAL_LIFE 20 日）、收盤仍站在區間上緣之上，
+        # 就不能只因為 5/10/20 日線糾結而標「盤整」→ 型態好（突破後守上緣）；突破前 3 天仍是「轉強」，區間過期或收回上緣之下就回到原本規則
+        state, sub = "型態好", "突破後守上緣"
+        tags.append(f"突破後守上緣・第{ev['day']}日")
     else:
         state = "盤整"
         tags.append("均線糾結")
