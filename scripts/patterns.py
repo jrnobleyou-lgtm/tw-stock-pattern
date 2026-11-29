@@ -101,6 +101,22 @@ def _quad_fit(y):
 
 
 # ───────────────────────── 雙底 / 雙頂 ─────────────────────────
+PRE_NEAR = True      # 11/29 使用者（長榮航太 2645）：W／M 的起點用第一個底（頂）前最近的明顯高（低）點，不要拉到三個月前的波段點
+
+
+def _pre_pt(B, P, k, i1, want_high):
+    """W／M 畫在最前面的起點。舊做法＝前一個波段點；新做法＝第一個底（頂）前 20 根內最高（最低）的點，且要比底（頂）高（低）至少 3%。"""
+    if not PRE_NEAR:
+        return [[P[k - 1][0], P[k - 1][1]]] if k > 0 and P[k - 1][2] == ("H" if want_high else "L") else []
+    a = max(0, i1 - 20)
+    if i1 - a < 3:
+        return []
+    if want_high:
+        j = max(range(a, i1), key=lambda x: B[x]["h"])
+        return [[j, B[j]["h"]]] if B[j]["h"] >= B[i1]["l"] * 1.03 else []
+    j = min(range(a, i1), key=lambda x: B[x]["l"])
+    return [[j, B[j]["l"]]] if B[j]["l"] <= B[i1]["h"] * 0.97 else []
+
 def double_bottom_top(B, T, P):
     out = []
     for k in range(len(P) - 2):
@@ -129,11 +145,11 @@ def double_bottom_top(B, T, P):
             if gap > 0.08:
                 if st not in ("confirmed", "near"):
                     continue                             # 不對稱的只在接近或突破頸線時才標，避免太多雜訊
-                pre = [[P[k - 1][0], P[k - 1][1]]] if k > 0 and P[k - 1][2] == "H" else []
+                pre = _pre_pt(B, P, k, i1, True)
                 out.append({"kind": "雙重底（不對稱）", "dir": "bull", "status": st, "day": d, "neck": p2, "key_i": i3,
                             "pts": pre + [[i1, p1], [i2, p2], [i3, p3]] + ([[T, B[T]["c"]]] if T > i3 else [])})
                 continue
-            pre = [[P[k - 1][0], P[k - 1][1]]] if k > 0 and P[k - 1][2] == "H" else []   # 畫成完整的 W：前一個高點 → 底 → 頸 → 底 → 現在
+            pre = _pre_pt(B, P, k, i1, True)   # 畫成完整的 W：前一個高點 → 底 → 頸 → 底 → 現在
             out.append({"kind": "雙重底", "dir": "bull", "status": st, "day": d, "neck": p2, "key_i": i3,
                         "pts": pre + [[i1, p1], [i2, p2], [i3, p3]] + ([[T, B[T]["c"]]] if T > i3 else [])})
         elif t1 == "H" and t3 == "H":            # 雙重頂
@@ -142,7 +158,7 @@ def double_bottom_top(B, T, P):
             if max(B[j]["h"] for j in range(i3, T + 1)) > max(p1, p3) * 1.03:
                 continue
             st, d = _status(B, T, i3, p2, False)
-            pre = [[P[k - 1][0], P[k - 1][1]]] if k > 0 and P[k - 1][2] == "L" else []   # 畫成完整的 M
+            pre = _pre_pt(B, P, k, i1, False)   # 畫成完整的 M
             out.append({"kind": "雙重頂", "dir": "bear", "status": st, "day": d, "neck": p2, "key_i": i3,
                         "pts": pre + [[i1, p1], [i2, p2], [i3, p3]] + ([[T, B[T]["c"]]] if T > i3 else [])})
     return out
