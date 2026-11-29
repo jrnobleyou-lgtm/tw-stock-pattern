@@ -375,7 +375,8 @@ def cup_handle(B, T):
 
 
 # ───────────────────────── 平底杯（11/29 實驗版，預設不啟用） ─────────────────────────
-FLAT_CUP = False          # 實驗開關：True 才會放進 detect_geometry；使用者看過全市場實驗結果才決定上線
+FLAT_CUP = True           # 11/29 使用者說上線：顯示名仍是「杯柄」（前端、篩選、標籤全沿用），g["flat"]=1 標記是平底杯
+FLAT_CUP_HMAX = 0.12      # 柄深絕對上限（2939、4807 柄深 18～19% 排除；2610 為 11.6%）
 FLAT_CUP_BASE = 0.4       # 杯底橫向（收盤落在杯底區的頭尾跨度）占杯寬下限
 
 
@@ -415,7 +416,7 @@ def flat_cup(B, T):
     _, left_i, bottom, depth, idx = best
     handle_low = min(B[i]["l"] for i in range(r + 1, T + 1))
     hdepth = (rim - handle_low) / rim
-    if not (0.01 <= hdepth <= 0.75 * depth):
+    if not (0.01 <= hdepth <= min(0.75 * depth, FLAT_CUP_HMAX)):
         return []
     c = B[T]["c"]
     brk = next((x for x in range(r + 1, T + 1) if B[x]["c"] > rim), None)
@@ -430,7 +431,7 @@ def flat_cup(B, T):
     hl = min(range(r + 1, T + 1), key=lambda i: B[i]["l"])
     bi = min(range(left_i, r + 1), key=lambda i: B[i]["l"])
     pts = [[left_i, B[left_i]["h"]], [idx[0], B[idx[0]]["c"]], [bi, bottom], [idx[-1], B[idx[-1]]["c"]], [r, rim], [hl, B[hl]["l"]]]
-    return [{"kind": "平底杯", "dir": "bull", "status": st, "day": d, "neck": round(rim, 2),
+    return [{"kind": "杯柄", "flat": 1, "dir": "bull", "status": st, "day": d, "neck": round(rim, 2),
              "pts": pts, "pivots": [left_i, r, hl], "depth": round(depth, 3), "hdepth": round(hdepth, 3),
              "base": round((idx[-1] - idx[0] + 1) / (r - left_i), 2)}]
 
@@ -716,7 +717,8 @@ def resolve_conflicts(gs, T):
             if "島型" in g["kind"] and g["status"] == "confirmed" and g.get("day", 0) > 3:     # 11/17 Fable 審查：島型第 4～10 天只加標籤，打架時也不蓋過其他形態
                 return 2.5
             return RANK.get(g["status"], 5)
-        order = sorted(gs, key=lambda g: (rk(g), 0 if g["kind"] == "平底杯" else 1, -len(piv(g)), -g.get("key_i", max(i for i, _ in g["pts"]))))
+        has_hs = any("頭肩" in h["kind"] for h in gs)          # 11/29 平底杯同級優先，但不去擠掉頭肩
+        order = sorted(gs, key=lambda g: (rk(g), 0 if g.get("flat") and not has_hs else 1, -len(piv(g)), -g.get("key_i", max(i for i, _ in g["pts"]))))
         keep = []
         for g in order:
             a0, a1 = span(g)

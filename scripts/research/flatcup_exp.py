@@ -21,7 +21,7 @@ for code, dd in by.items():
     PT.FLAT_CUP = False; base = [g for g in PT.detect_geometry(B, T) if g["status"] in OK]
     PT.FLAT_CUP = True; new = [g for g in PT.detect_geometry(B, T) if g["status"] in OK]
     PT.FLAT_CUP = False
-    kept = [g for g in new if g["kind"] == "平底杯"]
+    kept = [g for g in new if g.get("flat")]
     bk = [g["kind"] for g in base]
     rec = {"狀態": solo[0]["status"], "杯深": solo[0]["depth"], "柄深": solo[0]["hdepth"], "杯底占比": solo[0]["base"], "原有": bk, "開啟後": [g["kind"] for g in new]}
     if kept:

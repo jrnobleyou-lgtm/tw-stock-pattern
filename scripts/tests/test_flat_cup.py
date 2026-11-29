@@ -15,22 +15,24 @@ class FlatCup(unittest.TestCase):
         B = load("2610"); T = len(B) - 1
         g = PT.flat_cup(B, T)
         self.assertEqual(len(g), 1)
-        self.assertEqual(g[0]["kind"], "平底杯")
+        self.assertEqual(g[0]["kind"], "杯柄"); self.assertTrue(g[0]["flat"])
         self.assertGreaterEqual(g[0]["base"], 0.4)
 
-    def test_off_by_default(self):
+    def test_2610_kept_after_conflicts(self):
+        # 使用者 11/29：2610 要留下杯柄（同級打架時平底杯優先於雙重頂）
         B = load("2610"); T = len(B) - 1
-        self.assertFalse(PT.FLAT_CUP)
-        self.assertNotIn("平底杯", [g["kind"] for g in PT.detect_geometry(B, T)])
+        g = PT.detect_geometry(B, T)
+        self.assertEqual([x["kind"] for x in g], ["杯柄"])
+        self.assertTrue(g[0]["flat"])
 
-    def test_enabled_flag_keeps_2610(self):
-        # 2610 同時有「雙重頂（成形中）」共用轉折點；使用者 11/29 選 B：同級時平底杯優先
+    def test_deep_handle_rejected(self):
+        # 柄深 >12% 不算（2939、4807 實驗時柄深 18～19%）
         B = load("2610"); T = len(B) - 1
-        PT.FLAT_CUP = True
+        PT.FLAT_CUP_HMAX = 0.10
         try:
-            self.assertIn("平底杯", [g["kind"] for g in PT.detect_geometry(B, T)])
+            self.assertEqual(PT.flat_cup(B, T), [])
         finally:
-            PT.FLAT_CUP = False
+            PT.FLAT_CUP_HMAX = 0.12
 
     def test_no_cup_in_steady_downtrend(self):
         B = [{"d": str(i), "o": 100 - i * .3, "h": 101 - i * .3, "l": 99 - i * .3, "c": 100 - i * .3, "v": 1} for i in range(150)]
