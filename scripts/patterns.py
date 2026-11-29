@@ -430,7 +430,17 @@ def flat_cup(B, T):
         st = "near" if c >= rim * 0.97 else "forming"
     hl = min(range(r + 1, T + 1), key=lambda i: B[i]["l"])
     bi = min(range(left_i, r + 1), key=lambda i: B[i]["l"])
-    pts = [[left_i, B[left_i]["h"]], [idx[0], B[idx[0]]["c"]], [bi, bottom], [idx[-1], B[idx[-1]]["c"]], [r, rim], [hl, B[hl]["l"]]]
+    # 圓滑曲線（11/29 使用者嫌折線醜）：兩端是杯緣、中間是平的杯底；y＝杯底＋(杯緣−杯底)×|u|^3.5，u 由 −1 到 1
+    bot = min(B[i]["c"] for i in idx)
+    N = 24
+    curve = []
+    for k in range(N + 1):
+        u = 2 * k / N - 1
+        top = B[left_i]["h"] + (rim - B[left_i]["h"]) * k / N
+        xi = left_i + round((r - left_i) * k / N)
+        if not curve or curve[-1][0] != xi:
+            curve.append([xi, bot + (top - bot) * abs(u) ** 3.5])
+    pts = curve + [[r, rim], [hl, B[hl]["l"]]]
     return [{"kind": "杯柄", "flat": 1, "dir": "bull", "status": st, "day": d, "neck": round(rim, 2),
              "pts": pts, "pivots": [left_i, r, hl], "depth": round(depth, 3), "hdepth": round(hdepth, 3),
              "base": round((idx[-1] - idx[0] + 1) / (r - left_i), 2)}]
