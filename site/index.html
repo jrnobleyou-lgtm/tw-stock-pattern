@@ -391,11 +391,15 @@ html.mt2{--mute:#e5e7eb}html.mt3{--mute:#fff}   /* 11/18 使用者：淡灰小�
 .nw .eps{display:flex;gap:8px;flex-wrap:wrap}.nw .eps div{border:1px solid #333;border-radius:8px;padding:6px 14px;text-align:center;min-width:80px}.nw .eps b{display:block;font-size:18px}.nw .eps span{font-size:11px;color:var(--mute)}
 .wtsum{margin:8px 0;padding:8px 12px;border:1px solid var(--line-t);border-radius:10px;background:rgba(0,0,0,.35);font-size:14px;line-height:1.6}.wtsum .wtn{display:flex;gap:6px;margin-bottom:6px}.wtsum .wtn .btn{padding:4px 10px;line-height:1.3}.wtsum .wtn .btn small{display:block;white-space:nowrap;font-size:11px;font-weight:400;margin-top:1px}
 #alertbar{position:sticky;top:60px;z-index:29;margin:6px 8px 0;background:#b91c1c;color:#fff;border:1px solid #fecaca;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;display:flex;gap:10px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.5)}   /* 11/19 使用者：放頁首正下方（底部沒人看），跟著捲動不消失 */#alertbar span{flex:1}#alertbar button{background:transparent;border:1px solid #fecaca;color:#fff;border-radius:8px;padding:2px 10px;font-size:14px}
-.chip{padding:8px 6px;max-width:680px;margin:0 auto}.chip h4{margin:4px 0 8px}.chip h4 small{margin-left:8px;color:var(--mute);font-weight:400;font-size:12px}
-.chipn{display:flex;gap:6px;margin:0 0 8px}.chipn .btn{padding:3px 14px}.chipn .btn.on{background:var(--btnon,#e0b43a);color:#1a1a1a}
+.chip{padding:8px 6px;max-width:720px;margin:0 auto}.chip h4{margin:4px 0 8px}.chip h4 small{margin-left:8px;color:var(--mute);font-weight:400;font-size:12px}
+.chip .up{color:#ff6b6b}.chip .dn{color:#4ade80}.chip .mute{color:var(--mute)}   /* 11/29 使用者：買賣超紅綠（紅＝買超、綠＝賣超）；版面不要跟三竹一樣（避免仿冒），改成「四張累計卡＋逐日明細（數字後面有橫條）」 */
+.chipn{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}.chipn .btn{padding:3px 14px}.chipn .btn.on{background:var(--btnon,#e0b43a);color:#1a1a1a}
+.chipc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}.chipc div{padding:8px 10px;border-radius:12px;background:rgba(120,160,255,.10);border:1px solid rgba(140,170,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.25);text-align:center}
+.chipc small{display:block;color:var(--mute);font-size:12px}.chipc b{display:block;font-size:19px;font-variant-numeric:tabular-nums;margin-top:2px}
+.chipt{font-size:13px;color:var(--mute);margin:2px 0 4px}
 .ct{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.ct th{font-size:13px;color:var(--mute);font-weight:500;text-align:right;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.12)}.ct th:first-child,.ct td:first-child{text-align:left}
-.ct td{text-align:right;padding:8px;font-size:15px;border-bottom:1px solid rgba(255,255,255,.07)}.ct tr.cs td{background:rgba(120,160,255,.13);font-size:16px}.ct tr.cs td:first-child{color:#8ab4ff;font-weight:700}
-@media(max-width:600px){.ct td{padding:7px 5px;font-size:14px}.ct th{padding:5px}}
+.ct td{position:relative;text-align:right;padding:8px;font-size:15px;border-bottom:1px solid rgba(255,255,255,.07)}.ct td i{position:absolute;right:0;top:20%;height:60%;border-radius:3px;opacity:.20;background:currentColor}.ct td span{position:relative}
+@media(max-width:600px){.ct td{padding:7px 4px;font-size:13.5px}.ct th{padding:5px 4px;font-size:12px}.chipc{grid-template-columns:repeat(2,1fr)}.chipc b{font-size:17px}}
 .nw .qt small{font-size:10px;margin-left:3px}.nw .qt td,.nw .qt th{padding:5px 8px;white-space:nowrap}.nw .qt th{font-size:12px;color:var(--mute);font-weight:500}@media(max-width:600px){.nw .qt{font-size:11px}.nw .qt td,.nw .qt th{padding:5px 3px}.nw .qt small{display:block;margin-left:0}}   /* 11/19 手機整張表放得下（原本營益率、淨利率被切掉） */
 .nw .hib{display:inline-block;background:#7c2d12;color:#fed7aa;border-radius:999px;padding:1px 9px;font-size:12px;margin-right:6px}
 .nw2>div{min-width:0}.nw2{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:22px}
@@ -1202,11 +1206,15 @@ async function loadChip(s,np){
     for(let i=L-1;i>=from;i--){const r=R[i]||[0,0,0];rows.push([DS[i],r[0],r[1],r[2],r[0]+r[1]+r[2]])}
     const sum=[0,0,0,0];rows.forEach(r=>{for(let k=0;k<4;k++)sum[k]+=r[k+1]});
     const td=(v,b)=>`<td class="${cl(v)}">${b?"<b>"+fm(v)+"</b>":fm(v)}</td>`;
-    np.innerHTML=`<div class="chip"><h4>三大法人買賣超<small>單位：張，紅＝買超、綠＝賣超</small></h4>
-      <div class="chipn">${[5,10,20,30].map(n=>`<button class="btn ${n===N?"on":""}" data-cn="${n}">${n} 日</button>`).join("")}</div>
-      <table class="ct"><tr><th>日期</th><th>外資</th><th>投信</th><th>自營商</th><th>合計</th></tr>
-      <tr class="cs"><td>${rows.length<N?rows.length:N} 日</td>${sum.map(v=>td(v,1)).join("")}</tr>
-      ${rows.map(r=>`<tr><td>${r[0].slice(5).replace("-","/")}</td>${r.slice(1).map(v=>td(v)).join("")}</tr>`).join("")}</table>
+    const mx=[1,1,1,1];rows.forEach(r=>{for(let k=0;k<4;k++)mx[k]=Math.max(mx[k],Math.abs(r[k+1]))});
+    const NM=["外資","投信","自營商","三大合計"], dn=rows.length<N?rows.length:N;
+    const cell=(v,k)=>`<td class="${cl(v)}"><i style="width:${Math.min(100,Math.abs(v)/mx[k]*100).toFixed(0)}%"></i><span>${fm(v)}</span></td>`;
+    np.innerHTML=`<div class="chip"><h4>法人進出<small>單位：張，紅＝買超、綠＝賣超</small></h4>
+      <div class="chipn">${[5,10,20,30].map(n=>`<button class="btn ${n===N?"on":""}" data-cn="${n}">近 ${n} 日</button>`).join("")}</div>
+      <div class="chipc">${sum.map((v,k)=>`<div class="${cl(v)}"><small>${NM[k]}</small><b>${v>0?"+":""}${fm(v)}</b></div>`).join("")}</div>
+      <div class="chipt">近 ${dn} 個交易日逐日明細</div>
+      <table class="ct"><tr><th>日期</th><th>外資</th><th>投信</th><th>自營商</th><th>三大合計</th></tr>
+      ${rows.map(r=>`<tr><td>${r[0].slice(5).replace("-","/")}</td>${r.slice(1).map((v,k)=>cell(v,k)).join("")}</tr>`).join("")}</table>
       <div class="src">資料：證交所、櫃買中心每日盤後公布。外資含外資自營商，自營商含自行買賣與避險。${DS.length<N?`（目前只累積 ${DS.length} 個交易日）`:""}</div></div>`;
     np.querySelectorAll("[data-cn]").forEach(b=>b.onclick=()=>{N=+b.dataset.cn;try{localStorage.setItem("chipN",N)}catch(e){}draw()});
   };
