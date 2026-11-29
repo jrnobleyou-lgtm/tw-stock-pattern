@@ -359,6 +359,10 @@ html.mt2{--mute:#e5e7eb}html.mt3{--mute:#fff}   /* 11/18 使用者：淡灰小�
 .mrt{display:flex;flex-direction:column;align-items:flex-end;gap:6px}@media(max-width:900px){.mrt{display:contents}}   /* 11/23 電腦版：K線圖／消息在上、上一檔／下一檔在下；關閉改右上角 ✕ */
 @media(min-width:901px){.mpanel{position:relative}.mhead #mclose{order:1;flex:none;margin-left:2px}.mhead .mtitle{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}   /* 11/26 使用者：電腦版關閉鈕顯示「✕ 關閉（ESC）」並排在同一排最右 */
 .mtabs{display:flex;gap:4px}.mtabs .btn.on{background:#4c1d95;border-color:#a78bfa;color:#fff}
+/* 11/29 使用者選定：AI 摘要＝青藍毛玻璃，字全白、只有①②③小標題黃色 */
+.mtabs .btn[data-mt="s"].on{color:#fff;font-weight:700;border-color:rgba(90,200,230,.9);background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.02)),rgba(90,200,230,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 12px rgba(90,200,230,.45)}
+.sumc{margin:6px 4px;padding:12px 14px;border-radius:12px;color:#fff;line-height:1.7;border:1px solid rgba(90,200,230,.85);background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 60%),rgba(90,200,230,.14);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 14px rgba(90,200,230,.35),0 4px 10px rgba(0,0,0,.35)}
+.sumc p{margin:8px 0}.sumc b{color:#ffd54a;font-weight:800}.sumc small{color:#fff;opacity:.85}.sumc .sumt{display:inline-block;margin-right:8px;padding:0 9px;border-radius:8px;font-weight:700;color:#fff;background:rgba(90,200,230,.3);border:1px solid rgba(90,200,230,.7)}
 #newsp{flex:1;min-height:0;overflow:auto;display:none;padding:2px 4px 10px;color:#e5e7eb;font-size:14px}
 .nw h4:has(.nbias){display:flex;flex-wrap:wrap;align-items:center;gap:6px 0}.nw .nbs{margin:0 0 6px}.nw .src.nbs{color:#fde68a}.nw .src.nbs .up{color:#f87171}.nw .src.nbs .dn{color:#4ade80}
 .nw h4 .nbias{margin-left:10px;display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:4px 14px;border-radius:999px;font-size:13px;font-weight:600;line-height:1.3;-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3)}
@@ -1160,6 +1164,18 @@ function mopsCut(){   /* 上一交易日 13:30（台灣）：今天是交易日�
 }
 function revTxt(v){return v>=1e5?(v/1e5).toFixed(2)+"億":Math.round(v/10).toLocaleString()+"萬"}
 function pctTxt(x){return x==null?"—":`<span class="${x>0?"up":x<0?"dn":""}">${x>0?"+":""}${x}%</span>`}
+const __sumC={};
+function sumGet(code){   /* 個股 AI 摘要（scripts/summary.py 每天 19:00 產生）；沒有或超過 7 天就當沒有 */
+  if(!__sumC[code])__sumC[code]=fetch("/api/sum?c="+code).then(r=>r.ok?r.json():null).then(j=>{const x=j&&j.s;return x&&x.d&&Date.now()-Date.parse(x.d+"T12:00:00+08:00")<7*864e5?x:null}).catch(()=>null);
+  return __sumC[code];
+}
+async function loadSum(s,np){
+  const x=await sumGet(s.code);
+  if(!x){np.innerHTML='<div class="mute" style="padding:30px;text-align:center">目前沒有 AI 摘要</div>';return}
+  const esc=t=>String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  np.innerHTML=`<div class="sumc"><div class="sumh"><span class="sumt">${esc(x.b)}</span><small>${esc(s.name)} ${esc(s.code)}・AI 整理（${esc(x.d)}），僅供參考，不是投資建議</small></div>
+    <p><b>① 營收／獲利</b><br>${esc(x.r)}</p><p><b>② 近期消息</b><br>${esc(x.n)}</p><p><b>③ 整體判斷</b><br>${esc(x.j)}</p></div>`;
+}
 async function loadNews(s,np){
   np.innerHTML='<div class="mute" style="padding:30px;text-align:center">載入中…</div>';
   const [f,n]=await Promise.all([fetch("f/"+s.code+".json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null),D.market==="US"?Promise.resolve(null):fetch("/api/news?c="+s.code).then(r=>r.ok?r.json():null).catch(()=>null)]);
@@ -1258,13 +1274,13 @@ function mountModal(s, headHTML, opts){
   closeModal();
   document.body.style.overflow="hidden";
   const el=document.createElement("div"); el.className="modal";
-  const nt=opts&&opts.news?`<span class="mtabs"><button class="btn on" data-mt="k">K線圖</button><button class="btn" data-mt="n">消息</button></span><span class="nfzb" style="display:none"><button class="btn" data-nz="-1" title="消息字體縮小">A－</button><button class="btn" data-nz="1" title="消息字體放大（最多三次）">A＋</button></span>`:"";
+  const nt=opts&&opts.news?`<span class="mtabs"><button class="btn on" data-mt="k">K線圖</button><button class="btn" data-mt="n">消息</button>${D.market==="US"?"":'<button class="btn" data-mt="s" style="display:none">✨AI 摘要</button>'}</span><span class="nfzb" style="display:none"><button class="btn" data-nz="-1" title="消息字體縮小">A－</button><button class="btn" data-nz="1" title="消息字體放大（最多三次）">A＋</button></span>`:"";
   el.innerHTML=`<div class="mpanel"><div class="mhead">${headHTML}${nt}<button class="btn" id="mclose" title="關閉（ESC）">✕ 關閉（ESC）</button></div><div id="chart"></div><div id="newsp"></div></div>`;
   {const ZS=innerWidth<=900?[1,1.08,1.16,1.25]:[1,1.15,1.3,1.45];const gz=()=>{try{return Math.min(3,Math.max(0,+localStorage.getItem("nz")||0))}catch(e){return 0}};   /* 11/18 使用者：K 線視窗「消息」頁字體可放大，最多三次 */
     const az=()=>{const z=gz(),np=el.querySelector("#newsp");if(np)np.style.zoom=ZS[z];el.querySelectorAll("[data-nz]").forEach(b=>b.disabled=(+b.dataset.nz>0&&z>=3)||(+b.dataset.nz<0&&z<=0))};
     el.querySelectorAll("[data-nz]").forEach(b=>b.onclick=()=>{try{localStorage.setItem("nz",Math.min(3,Math.max(0,gz()+ +b.dataset.nz)))}catch(e){}az()});az();}
-  if(nt) el.querySelectorAll("[data-mt]").forEach(b=>b.onclick=()=>{const n=b.dataset.mt==="n";el.querySelectorAll("[data-mt]").forEach(x=>x.classList.toggle("on",x===b));
-    el.querySelector(".mpanel").classList.toggle("nws",n);el.querySelector("#chart").style.display=n?"none":"";if(window.__fitUp)window.__fitUp();const np=el.querySelector("#newsp");const nzb=el.querySelector(".nfzb");if(nzb)nzb.style.display=n?"inline-flex":"none";np.style.display=n?"block":"none";if(n&&!np.dataset.ok){np.dataset.ok=1;loadNews(s,np)}});
+  if(nt) el.querySelectorAll("[data-mt]").forEach(b=>b.onclick=()=>{const mt=b.dataset.mt,n=mt==="n"||mt==="s";el.querySelectorAll("[data-mt]").forEach(x=>x.classList.toggle("on",x===b));
+    el.querySelector(".mpanel").classList.toggle("nws",n);el.querySelector("#chart").style.display=n?"none":"";if(window.__fitUp)window.__fitUp();const np=el.querySelector("#newsp");const nzb=el.querySelector(".nfzb");if(nzb)nzb.style.display=n?"inline-flex":"none";np.style.display=n?"block":"none";if(n&&np.dataset.ok!==mt){np.dataset.ok=mt;mt==="s"?loadSum(s,np):loadNews(s,np)}});
   el.addEventListener("click",e=>{ if(e.target===el) goBack(); });                       // 點視窗外：關閉返回
   el.querySelector(".mpanel").addEventListener("click",e=>{ if(!e.target.closest("#cv") && !e.target.closest("button") && !e.target.closest("input,textarea,select,label")) chart && chart.clear(); });   // 圖以外的空白處（含右側欄、下方資訊欄）點一下就關閉 K 棒資訊
   el.querySelector("#mclose").onclick=goBack;
@@ -1274,6 +1290,7 @@ function mountModal(s, headHTML, opts){
     el.querySelectorAll("[data-nv]").forEach(b=>b.onclick=()=>navGo(+b.dataset.nv));
     const pl=el.querySelector(".nvb small");if(pl){pl.classList.add("nvp");pl.title="點一下，從清單直接選股票";pl.onclick=e=>{e.stopPropagation();navList(pl,cx)}}}}
   document.body.appendChild(el); modalEl=el;
+  if(nt&&D.market!=="US"){const sb=el.querySelector('[data-mt="s"]');if(sb)sumGet(s.code).then(x=>{if(x&&el.isConnected)sb.style.display=""})}   /* 11/29 使用者：沒新聞（沒有摘要）就不顯示「AI 摘要」分頁 */
   if(window.__keepTab==="n"){window.__keepTab=null;const nb=el.querySelector('[data-mt="n"]');if(nb)nb.click()}
   chart=new Chart(el.querySelector("#chart"), s, opts||{});
   {const pn=el.querySelector(".mpanel"),hd=el.querySelector(".mhead"),ch=el.querySelector("#chart");   /* 11/26 電腦版：右側按鈕區往上補到標題列第一排下面 */

@@ -562,6 +562,7 @@ function jobsAt(t) {                                       // t 為 UTC 時間�
   if (wk && (hm === 810 || hm === 870 || hm === 1150)) jobs.push("us_intraday.yml");   // 11/24 美股盤中更新（GitHub 自己的排程會漏跑）：UTC 13:30／14:30／19:10 各叫一次，涵蓋夏冬令；不在盤中時段腳本自己結束，同時只會跑一個（concurrency）
   if (d === 6 && hm === 1260) jobs.push("weekly-adjust.yml");                       // 台灣 週日 05:00 除權息檢查
   if ((hm >= 1320 || hm <= 930) && hm % ((hm >= 1320 ? d <= 4 : wk) ? 30 : 60) === 0) jobs.push("news.yml");   // 台灣 06:00–23:30 個股新聞：平日每 30 分、週末每小時
+  if (wk && hm === 660) jobs.push("summary.yml");                                  // 11/29 台灣 19:00 個股 AI 摘要（只算平日；結果存 news-data sum.json）
   if (hm === 1020 || hm === 1170) jobs.push("news.yml");                           // 11/21 使用者：台灣 01:00、03:30 各補一輪新聞（夜間 RSS 只留最新 20 篇，避免漏）
   return jobs;
 }
@@ -1175,6 +1176,16 @@ export default {
         const items = ((await r.json())[c] || []).filter(x => /^https:\/\//.test(x.link || "")).slice(0, 60);
         return new Response(JSON.stringify({ items }), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=300" } });
       } catch (e) { return new Response(JSON.stringify({ items: [], error: "unavailable" }), { status: 200, headers: { "content-type": "application/json" } }); }
+    }
+    if (u.pathname === "/api/sum") {                                     // 個股 AI 摘要：scripts/summary.py 每天 19:00 產生，存 news-data 的 sum.json（沒新聞的股票沒有，前端就不顯示分頁）
+      const c = u.searchParams.get("c") || "", J = (o, cc) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json", "cache-control": cc || "public, max-age=300" } });
+      if (!/^[0-9]{4,6}[A-Z]?$/.test(c)) return new Response(JSON.stringify({ error: "bad code" }), { status: 400, headers: { "content-type": "application/json" } });
+      try {
+        const r = await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/sum.json", { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 300, "404": 60, "500-599": 0 } } });
+        if (!r.ok) throw 0;
+        const d = await r.json(), x = (d.s || {})[c];
+        return J(x ? { s: x } : { s: null });
+      } catch (e) { return J({ s: null }, "no-store"); }
     }
     if (u.pathname !== "/api/quote") return new Response("Not found", { status: 404 });
     const sym = u.searchParams.get("s") || "";
