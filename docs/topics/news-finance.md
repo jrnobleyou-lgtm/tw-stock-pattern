@@ -40,4 +40,4 @@
 - `nlp_small.py`：Gemini 判成一篇一檔事件／法人的文章，小模型（roberta ONNX）也判，只記 `daily.json shadow`、`meta.json shadow`，不顯示。
 - `news.yml` 用 `NLP_TOKEN` 下載私人專案 `tw-stock-model` Release `nlp-v1`（3 塊）；門檻 7 天一致率 ≥73%、下修召回 ≥60% 才談分流。
 - 摘要試做 `scripts/research/summary_trial.py`＋`summary_trial.yml`（只在 GitHub 跑、不上網站）。勝率研究 `colab_wr/wr_train.py` 不上線。
-- 個股 AI 摘要（11/29）：`scripts/summary.py`（優先名單且近 30 天有 AI 判斷新聞的股票，Gemini 寫 `{b,r,n,j}`，每次最多 150 次呼叫、429 即停）→ news-data `sum.json`；Worker `/api/sum?c=`；超過 7 天前端當沒有。測試 `test_summary.py`。
+- 個股 AI 摘要（11/29）：`scripts/summary.py`→news-data `sum.json`→Worker `/api/sum?c=`；每次最多 150 次呼叫、429 即停；測試 `test_summary.py`。
