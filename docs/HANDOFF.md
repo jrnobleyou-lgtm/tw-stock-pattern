@@ -55,7 +55,7 @@
 
 ## 待辦（11/29 更新；濃縮前原文在 `docs/archive/archive_handoff_1129.md`）
 ### 進行中
-1. **AI 摘要已做好、在工作分支，等使用者看截圖說「推」才推 main（使用者 11/29：交接檔濃縮與摘要「等 1、2 都好了一起推」）**：青藍毛玻璃、字全白、①②③小標題黃；K 線視窗第三分頁「✨AI 摘要」，沒摘要（沒新聞）整個分頁隱藏。`scripts/summary.py`＋`summary.yml`（Worker 平日台灣 19:00 觸發，存 news-data `sum.json`）、Worker `/api/sum?c=`、前端 `sumGet`／`loadSum`。推 main 後：手動跑一次 `summary` workflow（force=yes）看工作紀錄與網站；美股不做（沒新聞）。
+1. **AI 摘要 11/29 推 main 上線**（青藍毛玻璃、BIZ UDPGothic、電腦 23px；個股視窗第三分頁「✨AI 摘要」，沒摘要整個分頁隱藏；`scripts/summary.py`＋`summary.yml` 平日台灣 19:00 由 Worker 觸發存 news-data `sum.json`，Worker `/api/sum?c=`）。**推完待做**：手動跑 `summary` workflow（force=yes）看工作紀錄與網站有沒有摘要；重跑一次 `us.yml`（讓美股頁帶新版：拿掉使用說明）。美股摘要不做（沒新聞）。
 2. **美股頁更新**：11/29 台灣 12:35 已手動觸發 `us.yml`（當天 KV 寫入 0）；跑完後檢查 💖、搜尋框、新頁首、10 年週月K、指數頁首、盤後 6 卡（我沒有美股密碼，登入後請使用者確認）。
 3. 小助手限流：使用者 11/29 連點沒跳提示——因為他登入的是管理者，**管理者設計上不限流**；要驗證請用沒登入的無痕視窗連點 25 次（或不驗證）。07:47 日報看有沒有小助手統計；排程 `trig_01X9ndFEtWwRGmbi9khx1PtS` 已執行完，可 `delete_trigger`。
 4. GitHub 若出現 403（11/28 曾被自動停權、已解除）：請使用者到 claude.ai 連接器重連 GitHub，不要反覆授權。
