@@ -374,6 +374,67 @@ def cup_handle(B, T):
              "r2": round(r2, 2), "depth": round(depth, 3), "hdepth": round(hdepth, 3)}]
 
 
+# ───────────────────────── 平底杯（11/29 實驗版，預設不啟用） ─────────────────────────
+FLAT_CUP = False          # 實驗開關：True 才會放進 detect_geometry；使用者看過全市場實驗結果才決定上線
+FLAT_CUP_BASE = 0.4       # 杯底橫向（收盤落在杯底區的頭尾跨度）占杯寬下限
+
+
+def flat_cup(B, T):
+    """平底杯：左右杯緣差 ≤8%、杯深 12～35%、杯底橫向占杯寬 ≥40%、之後小回檔 1%～杯深×0.75（華航 2610 這類杯底平像箱子、圓弧吻合度低的杯柄）。"""
+    if T < 45:
+        return []
+    lo, hi = max(0, T - 24), T - 3
+    if hi <= lo:
+        return []
+    r = max(range(lo, hi + 1), key=lambda i: B[i]["h"])
+    rim = B[r]["h"]
+    best = None
+    for W in (45, 60, 80, 100, 120):
+        a0 = r - W
+        if a0 < 0:
+            continue
+        left_i = max(range(a0, a0 + max(4, W // 4)), key=lambda i: B[i]["h"])
+        left = B[left_i]["h"]
+        if abs(rim / left - 1) > 0.08:
+            continue
+        bottom = min(B[i]["l"] for i in range(left_i, r + 1))
+        depth = (rim - bottom) / rim
+        if not (0.12 <= depth <= 0.35):
+            continue
+        zone = bottom + 0.3 * (min(rim, left) - bottom)
+        idx = [i for i in range(left_i, r + 1) if B[i]["c"] <= zone]
+        if not idx or (idx[-1] - idx[0] + 1) < FLAT_CUP_BASE * (r - left_i):
+            continue
+        if len(idx) < 0.5 * (idx[-1] - idx[0] + 1):             # 杯底區內要有一半以上的 K 棒真的在底部
+            continue
+        sc = (idx[-1] - idx[0] + 1) / (r - left_i)
+        if best is None or sc > best[0]:
+            best = (sc, left_i, bottom, depth, idx)
+    if not best:
+        return []
+    _, left_i, bottom, depth, idx = best
+    handle_low = min(B[i]["l"] for i in range(r + 1, T + 1))
+    hdepth = (rim - handle_low) / rim
+    if not (0.01 <= hdepth <= 0.75 * depth):
+        return []
+    c = B[T]["c"]
+    brk = next((x for x in range(r + 1, T + 1) if B[x]["c"] > rim), None)
+    if brk is not None:
+        d = T - brk + 1
+        st = "confirmed" if d <= BREAK_WINDOW else "old"
+        if c < rim * 0.98:
+            st = "failed"
+    else:
+        d = None
+        st = "near" if c >= rim * 0.97 else "forming"
+    hl = min(range(r + 1, T + 1), key=lambda i: B[i]["l"])
+    bi = min(range(left_i, r + 1), key=lambda i: B[i]["l"])
+    pts = [[left_i, B[left_i]["h"]], [idx[0], B[idx[0]]["c"]], [bi, bottom], [idx[-1], B[idx[-1]]["c"]], [r, rim], [hl, B[hl]["l"]]]
+    return [{"kind": "平底杯", "dir": "bull", "status": st, "day": d, "neck": round(rim, 2),
+             "pts": pts, "pivots": [left_i, r, hl], "depth": round(depth, 3), "hdepth": round(hdepth, 3),
+             "base": round((idx[-1] - idx[0] + 1) / (r - left_i), 2)}]
+
+
 # ───────────────────────── 三角形 / 楔形 ─────────────────────────
 def _line(pts):
     """最小平方直線 (slope, intercept)，x 為索引。"""
@@ -614,6 +675,8 @@ def detect_geometry(B, T):
     res += v_shape(B, T)
     res += rounded(B, T)
     res += cup_handle(B, T)
+    if FLAT_CUP:
+        res += flat_cup(B, T)
     res += triangles(B, T)
     res += island(B, T)
     # 去重（同形態保留最近、狀態較新的一個）
