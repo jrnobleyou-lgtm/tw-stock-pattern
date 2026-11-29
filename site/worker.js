@@ -908,7 +908,7 @@ async function botRevHi(d, env, origin) {                                    // 
   if (!top.length) L.push("今天沒有符合的個股");
   return L.join("\n");
 }
-async function botMops(d, env, origin) {                                    // 11/28 最新重訊：news-data 的 mops.json；「今天」＝上一交易日 13:30（台灣）之後，同前端 mopsCut；法說會單獨一組；不用 AI
+async function botMops(d, env, origin, page = 0) {                                    // 11/28 最新重訊：news-data 的 mops.json；「今天」＝上一交易日 13:30（台灣）之後，同前端 mopsCut；法說會單獨一組；不用 AI
   if (d.__us) return botHead(d) + "\n美股沒有重訊資料（不做）。";
   let list;
   try { const r = await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/mops.json", { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 300, "404": 60, "500-599": 0 } } }); if (!r.ok) throw 0; list = await r.json(); } catch (e) { return botHead(d) + "\n重訊資料暫時查不到。"; }
@@ -923,8 +923,12 @@ async function botMops(d, env, origin) {                                    // 1
   const val = c => bval(d.stocks[c]), fmt = ([c, xs]) => { const s = d.stocks[c]; return `${bem(s.chg)} ${c} ${s.name}　${bpc(s.chg, 2, -5)}\n　　${tm(xs[0].t)}　${ttl(xs[0])}${xs.length > 1 ? `（另 ${xs.length - 1} 則）` : ""}`; };
   ir.sort((a, b) => val(b[0]) - val(a[0])); ot.sort((a, b) => val(b[0]) - val(a[0]));
   const L = [botHead(d), `📢【最新重訊（${pd.slice(5).replace("-", "/")} 13:30 之後；連續重複只算第一次）】`, `共 ${by.size} 檔有公告，以下依成交值排序`];
-  L.push(`🎤【法說會／法人說明會（共 ${ir.length} 檔，列前 ${Math.min(8, ir.length)}）】`, ...(ir.length ? ir.slice(0, 8).map(fmt) : ["沒有"]));
-  L.push(`📋【其他重訊（共 ${ot.length} 檔，列前 ${Math.min(12, ot.length)}；已略過 ${noise} 則注意／處置公告）】`, ...(ot.length ? ot.slice(0, 12).map(fmt) : ["沒有"]));
+  const A0 = page ? 8 + (page - 1) * 8 : 0, A1 = 8 + page * 8, O0 = page ? 12 + (page - 1) * 12 : 0, O1 = 12 + page * 12;   // 11/29 使用者：每頁 20 檔（法說 8＋其他 12），最後「看更多」按了才給下一頁
+  const ia = ir.slice(A0, A1), oa = ot.slice(O0, O1), more = ir.length > A1 || ot.length > O1;
+  L.push(`本次列出 ${ia.length + oa.length} 檔（法說會 ${ia.length}、其他 ${oa.length}）；累計已列 ${Math.min(ir.length, A1) + Math.min(ot.length, O1)}／共 ${ir.length + ot.length}`);
+  L.push(`🎤【法說會／法人說明會（共 ${ir.length} 檔，第 ${A0 + 1}～${A0 + ia.length} 檔）】`, ...(ia.length ? ia.map(fmt) : ["沒有"]));
+  L.push(`📋【其他重訊（共 ${ot.length} 檔，第 ${O0 + 1}～${O0 + oa.length} 檔；已略過 ${noise} 則注意／處置公告）】`, ...(oa.length ? oa.map(fmt) : ["沒有"]));
+  if (more && page < 30) L.push(`⟦m|mops|${page + 1}|👇 看更多（再列 20 檔）⟧`);
   return L.join("\n");
 }
 const botG = { until: 0 };                                                    // Gemini 額度用完（429）旗標：記憶體＋共用狀態（Quota），15 分鐘內全站不再打 Gemini
@@ -1040,7 +1044,7 @@ async function botRoute(req, env, u) {
     if (a === "close") return J({ text: await botMemoize(bk(a), () => botClose(d, env)) });
     if (a === "focus") return J({ text: await botMemoize(bk(a), async () => botFocusTxt(d)) });
     if (a === "rev") return J({ text: await botMemoize(bk(a), () => botRevHi(d, env, u.origin)) });
-    if (a === "mops") return J({ text: await botMemoize(bk(a), () => botMops(d, env, u.origin)) });
+    if (a === "mops") { const pg = Math.max(0, Math.min(30, parseInt(b.q, 10) || 0)); return J({ text: await botMemoize(bk(a + ":" + pg), () => botMops(d, env, u.origin, pg)) }); }
     if (a === "stock") { const c = String(b.q || "").trim().toUpperCase().replace(/[^0-9A-Z.\-]/g, "").slice(0, 10); const s = d.stocks[c]; if (!s) return J({ text: `查不到代號 ${c.slice(0, 8)}（${us ? "美股" : "只支援台股上市櫃"}）` }); return J({ text: await botMemoize(bk("s" + c), async () => botStockTxt(d, s, us ? [] : await botNews(c, u.origin))) }); }
     if (a === "news") {
       if (us) return J({ text: await botNewsDigest(d, env, u.origin) });
