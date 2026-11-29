@@ -3049,7 +3049,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 @media(prefers-reduced-motion:reduce){#botb,#botb::before,#botb::after{animation:none}}`;
   document.head.appendChild(st);
   {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
-  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫Viola":"桃奈Momona"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.innerHTML="<small style=\"display:block;font-size:10px;font-weight:700;opacity:.92\">AI小助手</small>"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
+  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫Viola":"桃奈Momona"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.innerHTML="<small style=\"display:block;font-size:11px;font-weight:800;color:#fff;opacity:1\">AI小助手</small>"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
   const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
   p.innerHTML=`<div class="bh"><span>${NM}</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form><div id="botd">內容由程式與 AI 根據公開資料整理，可能有誤，不構成投資建議。</div>`;
   document.body.append(b,p);
