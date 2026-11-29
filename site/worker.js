@@ -1015,14 +1015,20 @@ async function shadowCardHtml() {                                             //
   return `<h1 style="font-size:16px;margin:14px 0 6px">小模型對帳（影子模式）</h1><div class="m">${o.on === false ? `<span style="color:#fbbf24">⚠️ 小模型沒啟用：${E(o.why || "")}</span>　` : "✅ 小模型運作中　"}Gemini 判斷「一篇一檔」的文章時，小模型也各判一次，只比對、不影響網站上的新聞。門檻：近 7 天一致率 ≥ 73%，而且「下修」文章小模型抓到的比例 ≥ 60% 才談正式分流。</div>
 <div class="xs" style="margin-top:6px"><table class="st"><tr><th rowspan="2">日期</th><th rowspan="2">判斷篇數</th><th colspan="2">兩邊一致</th><th colspan="3">Gemini 判上修</th><th colspan="3">Gemini 判下修</th></tr><tr><th>篇數</th><th>一致率</th><th>篇數</th><th>小模型也判上修</th><th>召回率</th><th>篇數</th><th>小模型也判下修</th><th>召回率</th></tr>${R.map(tr).join("") || '<tr><td colspan="10">還沒有資料</td></tr>'}<tr style="font-weight:700"><td class="n">近 ${R.length} 天</td><td class="n">${T.n}</td><td class="n">${T.ag}</td><td class="n">${col(ac, 73)}</td><td class="n">${T.up}</td><td class="n">${T.uh}</td><td class="n">${pc(T.uh, T.up)}</td><td class="n">${T.dn}</td><td class="n">${T.dh}</td><td class="n">${col(rc, 60)}</td></tr></table></div>${T.dn < 20 ? `<div class="m" style="color:#fbbf24">下修的樣本才 ${T.dn} 篇，召回率還不可信（建議累積到 20 篇以上再看）。</div>` : ""}`;
 }
-async function botStatsHtml(env) {                                            // 設定頁「小助手使用統計」（最近 14 天；管理者自己的使用只算在最右欄）
+async function botStatsHtml(env) {                                            // 設定頁「小助手使用統計」（最近 14 天；11/29 使用者：訪客和我自己分成兩列對比，我自己再分台股／美股）
   const o = await botStatsRows(env, 14); if (!o) return `<h1 style="font-size:16px;margin:14px 0 6px">小助手使用統計</h1><div class="m">統計服務還沒啟用（Durable Object 沒綁定）。</div>`;
   const days = Object.keys(o).sort().reverse(), g = (r, k) => r[k] || 0, A = ["groups", "close", "focus", "stock", "news", "rev", "mops", "chat"];
-  const tr = days.map(d => { const r = o[d], use = A.reduce((t, k) => t + g(r, "act:" + k), 0), blk = g(r, "blk:rate") + g(r, "blk:chatday") + g(r, "blk:chatall") + g(r, "blk:newsai");
-    return `<tr><td class="n">${d.slice(5)}</td><td class="n">${g(r, "visitors")}</td><td class="n"><b>${use}</b></td>${A.slice(0, 4).map(k => `<td class="n">${g(r, "act:" + k)}</td>`).join("")}<td class="n">${g(r, "act:rev")}</td><td class="n">${g(r, "act:mops")}</td><td class="n">${g(r, "act:news")}（AI ${g(r, "news:ai")}／快取 ${g(r, "news:cache")}）</td><td class="n">${g(r, "chat")}${g(r, "ai:fail") ? `（失敗 ${g(r, "ai:fail")}）` : ""}</td><td class="n" style="${blk ? "color:#fbbf24" : ""}">${blk}</td><td class="n" style="${g(r, "ai:quota429") ? "color:#f87171" : ""}">${g(r, "ai:quota429")}</td><td class="n">${g(r, "admin")}</td></tr>`; }).join("");
-  return `<h1 style="font-size:16px;margin:14px 0 6px">小助手使用統計（最近 14 天）</h1><div class="m">訪客＝當天不同的人（只存加鹽雜湊，不存 IP）；使用次數＝訪客按鈕＋聊天；被擋＝連點過快、每人每日聊天 ${BOT_LIM.chatDay} 次、全站聊天 ${BOT_LIM.chatAll} 次、新聞整理 ${BOT_LIM.newsAi} 次的上限；額度用完＝Gemini 回 429 的次數。</div>
-<div class="xs" style="margin-top:6px"><table class="st"><tr><th>日期</th><th>訪客</th><th>使用</th><th>強弱</th><th>盤後</th><th>焦點</th><th>個股</th><th>營收</th><th>重訊</th><th>新聞</th><th>聊天</th><th>被擋</th><th>額度用完</th><th>我自己</th></tr>${tr || '<tr><td colspan="14">還沒有資料</td></tr>'}</table></div>
-<div class="m" style="margin-top:8px">這台裝置：<b id="bme">…</b>　<button type="button" class="ghost" onclick="const m=/(?:^|;\s*)bot_me=1/.test(document.cookie);document.cookie='bot_me='+(m?'0':'1')+';Path=/;Max-Age=31536000;Secure;SameSite=Lax';location.reload()"><span id="bmb">標記為我自己</span></button>　<span class="mute">標記後，這台裝置（登入過期、無痕以外）的小助手使用會算在「我自己」那欄，不算訪客；不給任何權限，聊天次數限制照樣套用。每台裝置各按一次，一年有效。</span></div><script>(function(){var m=/(?:^|;\s*)bot_me=1/.test(document.cookie);document.getElementById("bme").textContent=m?"已標記為我自己":"還沒標記";document.getElementById("bmb").textContent=m?"取消標記":"標記為我自己"})()</script>`;
+  const cells = (r, pre, vis) => { const a = (k) => g(r, pre + "act:" + k), use = A.reduce((t, k) => t + a(k), 0), old = pre === "me:" && !use && g(r, "admin") > 0;   // 11/29 以前只記總數、沒分功能
+    if (old) return [vis, `<b>${g(r, "admin")}</b>`, ...Array(7).fill("—"), "（未分功能）"].map(x => `<td class="n">${x}</td>`).join("");
+    return [vis, `<b>${use}</b>`, a("groups"), a("close"), a("focus"), a("stock"), a("rev"), a("mops"), a("news"), a("chat")].map(x => `<td class="n">${x}</td>`).join(""); };
+  const tr = days.map(d => { const r = o[d], blk = g(r, "blk:rate") + g(r, "blk:chatday") + g(r, "blk:chatall") + g(r, "blk:newsai");
+    const vcell = cells(r, "", g(r, "visitors"));
+    const usR = g(r, "usme:act:groups") + g(r, "usme:act:close") + g(r, "usme:act:focus") + g(r, "usme:act:stock") + g(r, "usme:act:chat") + g(r, "usme:act:news");
+    return `<tr><td class="n" rowspan="${usR ? 3 : 2}">${d.slice(5)}</td><td class="n">訪客</td>${vcell}<td class="n" style="${blk ? "color:#fbbf24" : ""}">${blk}</td><td class="n" style="${g(r, "ai:quota429") ? "color:#f87171" : ""}">${g(r, "ai:quota429")}</td></tr>
+<tr style="background:rgba(120,160,255,.10)"><td class="n"><b>我自己</b>（台股）</td>${cells(r, "me:", "—")}<td class="n">—</td><td class="n">—</td></tr>${usR ? `<tr style="background:rgba(167,139,250,.12)"><td class="n"><b>我自己</b>（美股）</td>${cells(r, "usme:", "—")}<td class="n">—</td><td class="n">—</td></tr>` : ""}`; }).join("");
+  return `<h1 style="font-size:16px;margin:14px 0 6px">小助手使用統計（最近 14 天）</h1><div class="m">每天兩列對比：<b>訪客</b>＝當天不同的沒登入的人（只存加鹽雜湊，不存 IP）；<b>我自己</b>＝管理者登入，或已標記為我自己的裝置（美股小助手只有管理者能用，所以美股只有「我自己」）。使用＝按鈕＋聊天次數；被擋＝連點過快、每人每日聊天 ${BOT_LIM.chatDay} 次、全站聊天 ${BOT_LIM.chatAll} 次、新聞整理 ${BOT_LIM.newsAi} 次的上限；額度用完＝Gemini 回 429 的次數（只算訪客）。</div>
+<div class="xs" style="margin-top:6px"><table class="st"><tr><th>日期</th><th>身分</th><th>人數</th><th>使用</th><th>強弱</th><th>盤後</th><th>焦點</th><th>個股</th><th>營收</th><th>重訊</th><th>新聞</th><th>聊天</th><th>被擋</th><th>額度用完</th></tr>${tr || '<tr><td colspan="14">還沒有資料</td></tr>'}</table></div>
+<div class="m" style="margin-top:8px">這台裝置：<b id="bme">…</b>　<button type="button" class="ghost" onclick="const m=/(?:^|;\\s*)bot_me=1/.test(document.cookie);document.cookie='bot_me='+(m?'0':'1')+';Path=/;Max-Age=31536000;Secure;SameSite=Lax';location.reload()"><span id="bmb">標記為我自己</span></button>　<span class="mute">標記後，這台裝置（沒登入也一樣）的小助手使用會算在「我自己」，不算訪客；不給任何權限，聊天次數限制照樣套用。每台裝置各按一次，一年有效。</span></div><script>(function(){var m=/(?:^|;\\s*)bot_me=1/.test(document.cookie);document.getElementById("bme").textContent=m?"已標記為我自己":"還沒標記";document.getElementById("bmb").textContent=m?"取消標記":"標記為我自己"})()</script>`;
 }
 // ───────── 11/28 小機器人公開版（Opus 顧問設計）：台股公開、美股仍要登入；限流／每日上限／統計／共用快取都放在 Durable Object「Quota」（SQLite，不用 KV 寫入額度）
 const BOT_ACTS = new Set(["groups", "close", "focus", "stock", "news", "rev", "mops", "chat"]);
@@ -1048,6 +1054,7 @@ async function botRoute(req, env, u) {
   if (us && !admin) return J({ error: "請先登入管理者專區" }, 401);   // 美股只給管理者：一定要保留，否則訪客改參數就能讀到 KV 裡的美股資料
   const day = twDay(); let left = null;
   const mine = !admin && /(?:^|;\s*)bot_me=1(?:;|$)/.test(req.headers.get("cookie") || "");   // 11/29 使用者：設定頁把這台裝置標記為「我自己」——只影響統計（算在「我自己」那欄），不給任何權限、限流照樣套用
+  if (us) botDO(env, { op: "hit", day, h: "", act: a, admin: true, us: true }).catch(() => {});   // 11/29 使用者：美股小助手只有管理者能用，記在「我自己（美股）」
   if (!us) {
     const h = (await botSha(day + ":" + (req.headers.get("cf-connecting-ip") || "x"))).slice(0, 16);   // 訪客只存「當天加鹽的雜湊」，不存 IP
     if (a === "chat" && !admin && await botFlag(env)) return J({ text: "今天 AI 額度用完了，請改用上面的按鈕，明天再試。" });
@@ -1097,7 +1104,7 @@ export class Quota {                                                          //
     const j = await req.json(), now = Date.now(), R = o => new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } });
     if (j.op === "hit") {
       const { day, h, act } = j;
-      if (j.admin) { this.inc(day, "admin"); return R({ ok: true }); }
+      if (j.admin) { this.inc(day, "admin"); const q = j.us ? "usme:" : "me:"; this.inc(day, q + "act:" + act); return R({ ok: true }); }
       if (this.sql.exec("INSERT OR IGNORE INTO ipd(day,h) VALUES(?,?)", day, h).rowsWritten > 0 && !j.mine) this.inc(day, "visitors");
       const mn = Math.floor(now / 60000); let r = this.one("SELECT mn,n,cmn,cn FROM ipm WHERE h=?", h) || { mn, n: 0, cmn: mn, cn: 0 };
       if (r.mn !== mn) { r.mn = mn; r.n = 0; } if (r.cmn !== mn) { r.cmn = mn; r.cn = 0; }
@@ -1111,7 +1118,7 @@ export class Quota {                                                          //
         if (tot >= BOT_LIM.chatAll) { this.inc(day, "blk:chatall"); return R({ ok: false, why: "chatall", msg: "今天全站的聊天額度用完了，請改用上面的按鈕，明天再試。" }); }
         this.sql.exec("UPDATE ipd SET chat=chat+1 WHERE day=? AND h=?", day, h); this.inc(day, "chat"); r.cn++; left = BOT_LIM.chatDay - c - 1;
       }
-      r.n++; this.sql.exec("INSERT OR REPLACE INTO ipm(h,mn,n,cmn,cn) VALUES(?,?,?,?,?)", h, r.mn, r.n, r.cmn, r.cn); this.inc(day, j.mine ? "admin" : "act:" + act);
+      r.n++; this.sql.exec("INSERT OR REPLACE INTO ipm(h,mn,n,cmn,cn) VALUES(?,?,?,?,?)", h, r.mn, r.n, r.cmn, r.cn); if (j.mine) { this.inc(day, "admin"); this.inc(day, "me:act:" + act); if (act === "chat") this.inc(day, "mc"); } else this.inc(day, "act:" + act);
       if (Math.random() < 0.02) { this.sql.exec("DELETE FROM ipm WHERE mn<?", mn - 5); this.sql.exec("DELETE FROM cache WHERE exp<?", now); }
       return R({ ok: true, left });
     }
