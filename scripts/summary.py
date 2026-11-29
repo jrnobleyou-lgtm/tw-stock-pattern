@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TW = timezone(timedelta(hours=8))
 MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash")
-MAX_CALLS, GAP, NEWS_DAYS, NEWS_MAX = 220, 5, 30, 10      # 11/29 使用者同意從 150 提高到 220，讓 187 檔一次做完
+MAX_CALLS, GAP, NEWS_DAYS, NEWS_MAX, WORKERS = 220, 5, 30, 10, 2      # 11/29 使用者同意從 150 提高到 220，讓 187 檔一次做完
 BIAS = ("偏多", "偏空", "中性")
 PROMPT = ("你是台股資料整理助理。只根據下面資料，用繁體中文輸出 JSON（不要其他文字）：{\"b\":\"偏多、偏空或中性\",\"r\":\"營收與獲利趨勢，一到兩句，要有數字\","
           "\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「無」\",\"j\":\"整體判斷與理由，一句話\","
@@ -111,31 +111,41 @@ def main(nd):
     names = sorted(f[:-5] for f in os.listdir(rd))
     rev_all = {ym: load_json(os.path.join(rd, ym + ".json"), {}) for ym in names}
     last3 = names[-3:]
-    now = time.time(); old = prev.get("s", {}); res = {}; calls = 0; stop = False
+    now = time.time(); old = prev.get("s", {}); res = {}
     cand = []
     for c in sorted(pri):
         ctx, n = build_ctx(c, nm.get(c, ""), items, eps, rev_all, last3, now)
         if n > 0:
             cand.append((c, ctx))
     print(f"優先 {len(pri)} 檔，近 30 天有消息 {len(cand)} 檔")
-    for c, ctx in cand:
-        if stop or calls >= MAX_CALLS:
-            if c in old: res[c] = old[c]
-            continue
+    import threading, concurrent.futures as cf
+    lock = threading.Lock(); st = {"calls": 0, "stop": False}
+
+    def one(item):                              # 11/29 使用者同意：同時問 2 檔（原本一檔一檔排隊約 25 分鐘），每個工人每次呼叫後仍等 GAP 秒，整體每分鐘次數不超過限制
+        c, ctx = item
         got = None
         for model in MODELS:
+            with lock:
+                if st["stop"] or st["calls"] >= MAX_CALLS:
+                    break
+                st["calls"] += 1
             try:
-                calls += 1; got = parse(ask(key, model, PROMPT + ctx))
+                got = parse(ask(key, model, PROMPT + ctx))
                 time.sleep(GAP)
                 if got: break
             except Quota:
-                print("額度用完（429），停止", model); stop = True; break
+                print("額度用完（429），停止", model); st["stop"] = True; break
             except Exception as e:
                 print(c, model, "失敗", str(e)[:80]); time.sleep(GAP)
-        if got:
-            res[c] = {**got, "d": today, "rv": rev_facts(c, rev_all)}
-        elif c in old:
-            res[c] = old[c]
+        return c, got
+
+    with cf.ThreadPoolExecutor(WORKERS) as ex:
+        for c, got in ex.map(one, cand):
+            if got:
+                res[c] = {**got, "d": today, "rv": rev_facts(c, rev_all)}
+            elif c in old:
+                res[c] = old[c]
+    calls = st["calls"]
     if len(res) < len(cand) * 0.5 and old:
         print("成功不到一半，不覆蓋舊的"); return
     json.dump({"d": today, "s": res}, open(os.path.join(nd, "sum.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
