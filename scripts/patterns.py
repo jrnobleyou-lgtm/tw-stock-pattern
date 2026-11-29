@@ -687,7 +687,12 @@ def detect_geometry(B, T):
     res += rounded(B, T)
     res += cup_handle(B, T)
     if FLAT_CUP:
-        res += flat_cup(B, T)
+        # 11/29 使用者（潤弘 2597）：已突破過期的 W 雙重底才是正解，杯柄不要搶（雙重底兩個底都落在杯子裡就不出平底杯）
+        olds = [g for g in res if g["kind"].startswith("雙重底") and g["status"] == "old"]
+        for fc in flat_cup(B, T):
+            lo_, hi_ = min(fc["pivots"]), max(fc["pivots"])
+            if not any(lo_ <= g["pts"][1][0] <= hi_ and lo_ <= g["pts"][3][0] <= hi_ for g in olds if len(g["pts"]) >= 4):
+                res.append(fc)
     res += triangles(B, T)
     res += island(B, T)
     # 去重（同形態保留最近、狀態較新的一個）
