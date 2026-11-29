@@ -464,6 +464,9 @@ html.mc3 .stt td.sn1 .sn,html.mc3 .stt td.sn1 .tvm{font-weight:700}html.mc3 .cv2
 .wtm{font-size:13px;margin:2px 0 6px;color:#e5e7eb;line-height:1.5}.wtm b{font-weight:700}.wtm .wtk{display:inline-block;white-space:nowrap;margin-right:12px}
 @media(max-width:900px){html.mc2 .stt td.tg,html.mc2 .stt th.tg{min-width:0;width:100%}html.mc2 .stt td.tg .tag{white-space:normal;display:inline-block}}
 @media(max-width:640px){.stt td.sn1{padding-right:4px}.stt td.sn1 .sn{max-width:4.6em}.stt td.tg{min-width:300px}}
+/* 11/28 使用者選 C＋紫色毛玻璃：置頂欄左下角「收合／展開」鈕（所有頁面；狀態記在瀏覽器）。收合後只剩一條細條（標題＋展開鈕）；--hh 由 ResizeObserver 自動跟著變 */
+#hcb{position:absolute;left:0;bottom:0;padding:0 12px;height:22px;border-radius:0 12px 0 0;border:1px solid rgba(167,139,250,.9);border-left:0;border-bottom:0;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.04)),rgba(167,139,250,.22);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);color:#fff;font:800 12px/1 inherit;cursor:pointer;z-index:31;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 10px rgba(167,139,250,.55),0 2px 6px rgba(0,0,0,.35)}
+html.hc header{padding:0 10px;height:34px;overflow:hidden;align-items:center}html.hc header>*:not(#hcb):not(#ttl){display:none!important}html.hc #ttl>*:not(h1){display:none!important}html.hc #ttl h1{font-size:14px;margin:0 0 0 86px;line-height:34px}
 </style>
 </head>
 <body>
@@ -472,6 +475,7 @@ html.mc3 .stt td.sn1 .sn,html.mc3 .stt td.sn1 .tvm{font-weight:700}html.mc3 .cv2
   <div class="arow"><span class="mute" id="asof"></span><div class="tl" id="tl"><button class="btn" id="xl" type="button" aria-haspopup="true" aria-expanded="false">🧰 小工具 ▾</button><div class="tlm" id="tlm" hidden><a href="https://timber-quiet-heart-sapphire.grok.me/" target="_blank" rel="noopener noreferrer">🔗 停利停損試算器 ↗<small>算停利、停損價位</small></a><a href="https://taiex-four-schools.vercel.app/" target="_blank" rel="noopener noreferrer">🔗 台股玄學預測回預測 ↗<small>四種玄學回預測走勢</small></a></div></div></div></div><button class="btn" id="work" title="切換成低調的上班背景">上班模式</button>
   <div class="hr"><form id="sf" class="sf" autocomplete="off"><input id="sq" type="search" enterkeyhint="search" placeholder="自訂搜尋：台積電 2330 聯亞…"><button class="btn" type="submit">搜尋</button></form><div id="idx"></div><nav><a href="#" id="n-home">族群統計</a><a href="#scr" id="n-scr">型態篩選</a><a href="#mix" id="n-mix">綜合篩選</a><a href="#etf" id="n-etf">ETF專區</a><a href="#funds" id="n-funds">專業機構多空比及市場情緒</a><a href="#mydraw" id="n-draw" style="display:none">我的畫線✏️</a><a href="#myfav" id="n-fav">我的自選💖</a><a href="/admin/" id="n-mkt">管理者專區</a></nav><div class="fz"><button class="btn" id="hbk" onclick="goPrev()">← 返回上一頁</button><button class="btn" id="cmpb" type="button" style="display:none" title="畫了線不用等下一次排程：按一下，立刻重算全市場，並把你畫的線和系統的形態比對">🔍 全市場型態比對</button><a href="/admin/settings" id="n-set" style="display:none">設定</a><span class="mute">字體</span><button class="btn" id="fzm" title="縮小字體">A−</button><button class="btn" id="fzp" title="放大字體">A＋</button></div></div>
   <p class="mute" style="flex-basis:100%;margin:0;font-size:13px">每日收盤後自動更新，依族群統計台股有多少檔轉強、弱轉強、型態好、盤整、走弱，並在 K 線圖上標出盤整區間與突破訊號。</p>
+<button id="hcb" type="button" aria-label="收合或展開置頂欄">︿ 收合</button>
 </header>
 <div class="wrap" id="app"></div>
 <footer class="wrap mute" style="font-size:12px;padding-bottom:40px">資料來自公開市場資訊（價格未做除權息還原）。本站內容由程式自動計算，僅供研究與資訊參考，不構成任何投資建議；型態判定為系統規則，可能與實際看盤有落差，請自行判斷、風險自負。　<a href="#about" style="color:inherit;text-decoration:underline">聯絡我們／免責聲明</a></footer>
@@ -2607,6 +2611,7 @@ function restoreNav(h){ if(navBack&&navPos[h]!=null){const y=navPos[h];[0,120,40
   apply();
 })();
 
+(function(){const b=document.getElementById("hcb"),R=document.documentElement,get=()=>{try{return localStorage.getItem("hdrc")==="1"}catch(_){return false}},set=v=>{try{localStorage.setItem("hdrc",v?"1":"0")}catch(_){}},ap=v=>{R.classList.toggle("hc",v);b.textContent=v?"﹀ 展開":"︿ 收合"};ap(get());b.onclick=()=>{const v=!R.classList.contains("hc");ap(v);set(v)}})();   /* 11/28 置頂欄收合鈕 */
 (function(){const h=document.querySelector("header"),f=()=>document.documentElement.style.setProperty("--hh",h.offsetHeight+"px");if(window.ResizeObserver)new ResizeObserver(f).observe(h);f()})();   // 型態標籤列貼在頁首下方
 {const tb=document.getElementById("xl"),tm=document.getElementById("tlm");if(tb&&tm){const cl=()=>{tm.hidden=true;tb.setAttribute("aria-expanded","false")};tb.onclick=e=>{e.stopPropagation();tm.hidden=!tm.hidden;tb.setAttribute("aria-expanded",String(!tm.hidden))};tm.onclick=e=>{e.stopPropagation();if(e.target.closest("a"))setTimeout(cl,0)};document.addEventListener("click",cl);document.addEventListener("keydown",e=>{if(e.key==="Escape")cl()})}}
 {const v=window.MCV||3;document.documentElement.classList.add("mt"+(window.MTV||2),"ai"+(window.AIV||2),"xl"+(window.XLV||1),"fl"+(window.FLV||2));document.documentElement.classList.add("mc"+v,"bx"+(window.MBX||2));document.documentElement.classList.add("mbc"+(window.MBC||4))}
@@ -2949,10 +2954,11 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 
 /* ───────── 11/28 小機器人（右下圓鈕；只有登入管理者、台股頁看得到；後端 /api/bot）。動畫：圓鈕緩慢上下浮動、星星閃爍，回答中輕輕跳動；系統設定「減少動態效果」時不動 ───────── */
 (function(){
-  if(!/(?:^|;\s*)adm=1/.test(document.cookie)) return;
+  if(D.market==="US"&&!/(?:^|;\s*)adm=1/.test(document.cookie)) return;   /* 11/28 使用者：台股小助手開放給所有人；美股仍只給登入的管理者 */
   const US=D.market==="US", K=US?"u":"t";   /* 使用者 11/28：粉色是台股、黑色是美股 */
   const st=document.createElement("style");
   st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:102px;height:108px;opacity:.5;transition:opacity .5s;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
+#botb .bn{position:absolute;left:50%;top:-24px;transform:translateX(-50%);white-space:nowrap;padding:1px 10px;border-radius:999px;font:800 12px/1.6 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#fff;background:${US?"linear-gradient(180deg,#8b6df0,#6d4ad6)":"linear-gradient(180deg,#e0529a,#b0245f)"};border:1px solid rgba(255,255,255,.65);pointer-events:none;text-shadow:none}   /* 11/28 使用者：人物頭上加「AI小助手＋名字」 */
 #botb.busy{animation:botjp .5s ease-in-out infinite}
 #botb:hover,#botb:active,#botb.busy,#botb.act{opacity:1;transition:opacity .2s}
 #botp{position:fixed;right:12px;bottom:calc(184px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 220px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
@@ -2965,15 +2971,15 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 #botc button.on{background:var(--btn);color:#fff;border-color:var(--btn)}#botc button:active{transform:scale(.95)}
 #botp .bh button{margin-left:auto;background:none;border:0;color:var(--fg);font-size:18px;cursor:pointer}
 #botm{position:relative;overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
-@media(min-width:641px){#botb{bottom:0}#botp{bottom:112px;width:min(560px,calc(100vw - 24px));height:min(820px,calc(100vh - 140px));max-height:none}}   /* 11/28 使用者：電腦版視窗太小、人物要貼到最底；視窗加寬加高 */
-@media(max-width:640px){#botb{bottom:0}#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 122px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
+@media(min-width:641px){#botb{bottom:0}#botp{bottom:138px;width:min(560px,calc(100vw - 24px));height:min(820px,calc(100vh - 140px));max-height:none}}   /* 11/28 使用者：電腦版視窗太小、人物要貼到最底；視窗加寬加高 */
+@media(max-width:640px){#botb{bottom:0}#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 148px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
 #botm .bm{margin:6px 8px;padding:9px 12px;border-radius:12px;background:var(--tint);white-space:pre-wrap;word-break:break-word;line-height:1.6;max-width:92%}
 #botm .bm.me{margin-left:auto;background:var(--me)}
 #botm a.sk{color:#fff;font-weight:800;text-decoration:none;background:var(--skbg);border-radius:999px;padding:1px 9px;cursor:pointer;text-shadow:none}   /* 使用者 11/28 選 D：膠囊白字；台股粉、美股紫 */
 #botm a.lk{color:#facc15;background:var(--lkbg);border-radius:6px;padding:1px 7px;font-weight:800;text-decoration:none;white-space:nowrap}   /* 使用者 11/28：連結黃字（選 C：黃字＋深色膠囊底，台股深紫褐、美股深紫） */#botm .rd{color:#a4001e}#botm .gn{color:#0a6b38}#botm .rd,#botm .gn{font-weight:800}#botm .wr{color:#a4001e;font-weight:800;background:rgba(255,226,102,.75);border-radius:4px;padding:0 3px}
 #botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}@media(max-width:640px){#botc{gap:5px;padding:6px 8px}#botc button{padding:3px 8px;font-size:13px}}
 #botc button{padding:4px 12px;border-radius:999px;border:1px solid var(--cb);background:var(--cbg);color:var(--cfg);font-family:inherit;font-weight:800;font-size:14px;line-height:1.6;cursor:pointer}
-#botf{display:flex;gap:6px;padding:4px 12px 12px}
+#botf{display:flex;gap:6px;padding:4px 12px 4px}#botd{padding:0 14px 8px;font-size:11px;line-height:1.4;opacity:.7;text-align:center}
 #botf input{flex:1;min-width:0;padding:7px 10px;border-radius:10px;border:1px solid var(--ib);background:rgba(255,255,255,.92);color:var(--fg);font:inherit;font-size:16px;font-weight:700}
 #botf button{padding:7px 14px;border-radius:10px;border:0;background:var(--btn);color:#fff;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer}
 @keyframes botfl{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-4px) rotate(-1.6deg)}50%{transform:translateY(-6px) rotate(0)}75%{transform:translateY(-3px) rotate(1.6deg)}}
@@ -2982,18 +2988,19 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 @media(prefers-reduced-motion:reduce){#botb,#botb::before,#botb::after{animation:none}}`;
   document.head.appendChild(st);
   {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
-  const b=document.createElement("button"); b.id="botb"; b.type="button"; b.title="小助手"; b.setAttribute("aria-label","小助手");
+  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫":"嫦伊"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.textContent="AI小助手　"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
   const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
-  p.innerHTML=`<div class="bh"><span>小助手</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form>`;
+  p.innerHTML=`<div class="bh"><span>${NM}</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form><div id="botd">內容由程式與 AI 根據公開資料整理，可能有誤，不構成投資建議。</div>`;
   document.body.append(b,p);
   const M=p.querySelector("#botm"), C=p.querySelector("#botc"), F=p.querySelector("#botf"), I=F.querySelector("input");
   /* 重點紅字：⟦r|…⟧紅（漲）、⟦g|…⟧綠（跌）、⟦w|…⟧警訊；Gemini 的 **…** 當紅字。只用 DOM 文字節點，不吃 HTML */
-  const richLine=(el,t)=>{ const re=/⟦i\|([A-Z0-9]{2,6})\|(.*?)⟧|⟦l\|(https:\/\/[^|⟦⟧\s]+)\|(.*?)⟧|⟦([rgw])\|(.*?)⟧|\*\*(.+?)\*\*/g; let i=0,m; t=String(t);
+  const richLine=(el,t)=>{ const re=/⟦p\|([#\/\w\-%.]+)\|(.*?)⟧|⟦i\|([A-Z0-9]{2,6})\|(.*?)⟧|⟦l\|(https:\/\/[^|⟦⟧\s]+)\|(.*?)⟧|⟦([rgw])\|(.*?)⟧|\*\*(.+?)\*\*/g; let i=0,m; t=String(t);
     const tx=x=>{x=x.replace(/[⟦⟧]/g,"");if(x)el.appendChild(document.createTextNode(x))};
     while((m=re.exec(t))){ tx(t.slice(i,m.index));
-      if(m[1]){const a=document.createElement("a");a.className="sk";a.href="#i-"+m[1];a.title="開指數 K 線";a.textContent=m[2].replace(/[⟦⟧]/g,"");el.appendChild(a)}   /* 11/28 大盤分析：指數名稱做成膠囊，點了開指數 K 線（#i-TWII／#i-OTC／#i-SPX…） */
-      else if(m[3]){const a=document.createElement("a");a.href=m[3];a.target="_blank";a.rel="noopener noreferrer";a.className="lk";a.textContent=m[4].replace(/[⟦⟧]/g,"");el.appendChild(a)}
-      else{const sp=document.createElement("span"); sp.className=m[5]==="g"?"gn":m[5]==="w"?"wr":"rd"; sp.textContent=(m[6]||m[7]).replace(/[⟦⟧]/g,""); el.appendChild(sp)} i=re.lastIndex }
+      if(m[1]){const a=document.createElement("a");a.className="sk gp";a.href=m[1]==="home"?"#":/^\//.test(m[1])?m[1]:"#"+m[1];a.title="開這個頁面";a.textContent=m[2].replace(/[⟦⟧]/g,"");a.addEventListener("click",()=>setTimeout(()=>open(false),0));el.appendChild(a)}   /* 11/28 使用說明：網站頁面名稱做成膠囊，點了直接過去（先收起小視窗） */
+      else if(m[3]){const a=document.createElement("a");a.className="sk";a.href="#i-"+m[3];a.title="開指數 K 線";a.textContent=m[4].replace(/[⟦⟧]/g,"");el.appendChild(a)}   /* 11/28 大盤分析：指數名稱做成膠囊，點了開指數 K 線（#i-TWII／#i-OTC／#i-SPX…） */
+      else if(m[5]){const a=document.createElement("a");a.href=m[5];a.target="_blank";a.rel="noopener noreferrer";a.className="lk";a.textContent=m[6].replace(/[⟦⟧]/g,"");el.appendChild(a)}
+      else{const sp=document.createElement("span"); sp.className=m[7]==="g"?"gn":m[7]==="w"?"wr":"rd"; sp.textContent=(m[8]||m[9]).replace(/[⟦⟧]/g,""); el.appendChild(sp)} i=re.lastIndex }
     tx(t.slice(i)) };
   /* 使用者 11/28：回答裡每行開頭的個股（代號＋名稱）可以點，直接開 K 線（#s-代號，跟網站其他地方同一條路）；只認行首，避免把「2027年」「EPS」當代號 */
   const PRE=/^((?:[\p{Extended_Pictographic}\uFE0F\u200d]\s*)*)(\d{4,6}[A-Z]?|[A-Z][A-Z0-9.\-]{0,5})(?=[\s：（(　])(\s*[^\s：（(　]+)?/u;
@@ -3007,8 +3014,12 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
     richLine(el,ln) }) };
   const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");rich(e,t);M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
   const toTop=e=>{M.scrollTop=Math.max(0,e.offsetTop-6)};   /* 使用者 11/28：回答出來後捲到回答第一行，不要捲到最底 */
-  const CH=[["🔥 強弱族群","groups"],["💰 盤後大綱","close"],["🚀 焦點個股","focus"],["📰 新聞重點","news"],["📈 月營收創高","rev"],["📢 最新重訊","mops"],["🔎 查個股","ask"]];
-  for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops")) continue;const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
+  const CH=[["🔥 強弱族群","groups"],["💰 盤後大綱","close"],["🚀 焦點個股","focus"],["📰 新聞重點","news"],["📈 月營收創高","rev"],["📢 最新重訊","mops"],["🔎 查個股","ask"],["📖 使用說明","help"]];
+    /* 11/28 使用者：選項加「網站使用說明」（固定文字，不呼叫後端、不用 AI） */
+  const HELP=US?["📖【網站使用說明（美股）】（粉紫膠囊都能點，點了直接過去）","🏠 ⟦p|home|族群統計⟧：首頁。上面五張卡看全市場有幾檔轉強、弱轉強、型態好、盤整、走弱；下面是強弱族群，點族群名稱進族群頁。","🎯【五種型態】每天收盤後自動判斷；點名稱看那幾檔，⟦p|learn|📖 什麼是股票型態？⟧","🔴 ⟦p|st-"+encodeURIComponent("轉強")+"|轉強⟧：帶量突破盤整區間上緣、站回 5／10 日線、從低點 3 天內反彈 20% 以上，或底部形態剛突破頸線。","🩷 ⟦p|st-"+encodeURIComponent("弱轉強")+"|弱轉強⟧：符合轉強，但均線還沒排成多頭（從弱勢剛翻上來）。","🟠 ⟦p|st-"+encodeURIComponent("型態好")+"|型態好⟧：多頭排列（5 日＞10 日＞20 日線、20 日線向上），或多頭回檔守住 10 日線。","⚪ ⟦p|st-"+encodeURIComponent("盤整")+"|盤整⟧：股價在盤整區間裡，或均線糾結、方向不明。","🟢 ⟦p|st-"+encodeURIComponent("走弱")+"|走弱⟧：多頭後連 3 天收在 5、10 日線下、跌破盤整區間下緣、空頭走勢，或頂部形態跌破頸線。","🔎 搜尋：最上面的搜尋框，輸入代號或名稱（例如 NVDA）。","📈 ⟦p|scr|型態篩選⟧、🧮 ⟦p|mix|綜合篩選⟧：用狀態、型態、強勢、三率三升、大量 K 棒等條件挑股票；每個按鈕按下去，上面會寫它的條件。","🕯️ 點任何一檔股票開 K 線視窗：可看日／週／月 K、財報、上一檔／下一檔；按「✕ 關閉」或 ESC 回到原本的頁面。","💖 ⟦p|myfav|我的自選⟧：點代號左邊的愛心加入；✏️ ⟦p|mydraw|我的畫線⟧：可在 K 線上畫線。","📊 ⟦p|funds|專業機構多空比及市場情緒⟧：期貨部位與市場情緒。","🌎 ⟦p|/|台股⟧：切回台股頁。","🧰 小工具、上班模式（低調背景）、A－／A＋（字體大小）在頁首。","🤖 "+NM+"（右下角人物）：點開用按鈕問——強弱族群、盤後大綱（大盤走勢、族群資金）、焦點個股、查個股（輸入代號）；也可以直接打字問。點個股、指數、族群名稱可直接打開；按 ESC 關閉小視窗。","⚠️ 本站由程式自動計算，僅供研究與資訊參考，不構成投資建議。"]
+    :["📖【網站使用說明】（粉紅膠囊都能點，點了直接過去）","🏠 ⟦p|home|族群統計⟧：首頁。上面五張卡看全市場有幾檔轉強、弱轉強、型態好、盤整、走弱；下面是強弱族群，點族群名稱進族群頁。","🎯【五種型態】每天收盤後自動判斷；點名稱看那幾檔，⟦p|learn|📖 什麼是股票型態？⟧","🔴 ⟦p|st-"+encodeURIComponent("轉強")+"|轉強⟧：帶量突破盤整區間上緣、站回 5／10 日線、從低點 3 天內反彈 20% 以上，或底部形態剛突破頸線。","🩷 ⟦p|st-"+encodeURIComponent("弱轉強")+"|弱轉強⟧：符合轉強，但均線還沒排成多頭（從弱勢剛翻上來）。","🟠 ⟦p|st-"+encodeURIComponent("型態好")+"|型態好⟧：多頭排列（5 日＞10 日＞20 日線、20 日線向上），或多頭回檔守住 10 日線。","⚪ ⟦p|st-"+encodeURIComponent("盤整")+"|盤整⟧：股價在盤整區間裡，或均線糾結、方向不明。","🟢 ⟦p|st-"+encodeURIComponent("走弱")+"|走弱⟧：多頭後連 3 天收在 5、10 日線下、跌破盤整區間下緣、空頭走勢，或頂部形態跌破頸線。","🔎 搜尋：最上面的搜尋框，輸入代號或名稱（例如 2330、台積電）。","📈 ⟦p|scr|型態篩選⟧：依五種狀態和各種型態挑股票；每個按鈕按下去，上面會寫它的條件。","🧮 ⟦p|mix|綜合篩選⟧：本週強勢、今日強勢、月營收創新高、今天有重訊、本益比、站上大量線等組合條件。","🕯️ 點任何一檔股票開 K 線視窗：可切「K線圖／消息」（新聞、重訊、月營收、EPS、目標價），看日／週／月 K、上一檔／下一檔；按「✕ 關閉」或 ESC 回到原本的頁面。","🏦 ⟦p|etf|ETF專區⟧：ETF 清單與成分；⟦p|funds|專業機構多空比及市場情緒⟧：期貨部位與市場情緒。","💖 ⟦p|myfav|我的自選⟧：點代號左邊的愛心加入；✏️ ⟦p|mydraw|我的畫線⟧：登入後可在 K 線上畫線。","🌎 ⟦p|/admin/|管理者專區⟧：切換到美股頁（需登入）。","🧰 小工具、上班模式（低調背景）、A－／A＋（字體大小）在頁首。","🤖 "+NM+"（右下角人物）：點開用按鈕問——強弱族群、盤後大綱（大盤走勢、族群資金、籌碼）、焦點個股、新聞重點、月營收創高、最新重訊、查個股（輸入代號）；也可以直接打字問。點個股、指數、族群名稱可直接打開；按 ESC 關閉小視窗。","⚠️ 本站由程式自動計算，僅供研究與資訊參考，不構成投資建議。"];
+for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops")) continue;const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="help"?showHelp(t):a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
+  const showHelp=label=>{ C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label)); p.querySelector("#bott").textContent=""; add(label,true,true); const w=add(HELP.join("\n"),false,true); toTop(w) };
   let busy=false;
   async function go(a,q,label){
     if(busy) return; busy=true; b.classList.add("busy"); window.__botTalk(1);
@@ -3037,12 +3048,12 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const mq=matchMedia("(max-width:640px)"), vv=window.visualViewport;
   const fitP=()=>{ if(!mq.matches||!p.classList.contains("on")){p.style.top=p.style.height="";return}
     const vh=vv?vv.height:innerHeight, kb=vv?(innerHeight-vv.height-vv.offsetTop)>120:false;
-    p.style.top=((vv?vv.offsetTop:0)+6)+"px"; p.style.height=Math.max(200,vh-(kb?12:122))+"px" };
+    p.style.top=((vv?vv.offsetTop:0)+6)+"px"; p.style.height=Math.max(200,vh-(kb?12:148))+"px" };
   if(vv){vv.addEventListener("resize",fitP);vv.addEventListener("scroll",fitP)} mq.addEventListener&&mq.addEventListener("change",fitP); I.addEventListener("focus",()=>{setTimeout(fitP,300);setTimeout(fitP,700)});
   addEventListener("keydown",e=>{ if(e.key==="Escape"&&p.classList.contains("on")&&!document.querySelector(".modal,#lzoom.on")){ open(false); e.stopImmediatePropagation(); e.preventDefault() } },true);   /* 11/28 使用者：小視窗開著按 ESC 先關小視窗（K 線視窗開著時，ESC 仍先關 K 線） */
   document.addEventListener("pointerdown",e=>{ if(document.querySelector(".modal,#lzoom.on")) return;   /* 11/28 使用者：開著 K 線視窗時點 ✕／空白，只關 K 線、回到機器人視窗，不要把機器人一起關掉 */
     if(p.classList.contains("on")&&!p.contains(e.target)&&!b.contains(e.target)) open(false) });   /* 點空白處也關 */
-  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&!M.children.length) add("👋 嗨！我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
+  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&!M.children.length) add("👋 嗨！我是"+NM+"，我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":"")+"")};
   b.onclick=()=>open(!p.classList.contains("on")); p.querySelector(".bh button").onclick=()=>open(false);
 })();
 
