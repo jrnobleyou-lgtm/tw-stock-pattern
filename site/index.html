@@ -1557,6 +1557,9 @@ const MA_COL={5:"#facc15",10:"#7FDBFF",20:"#AF73E8",60:"#e5e7eb",120:"#FF9D70",2
 const MA2Y=(typeof DATA!=="undefined"&&DATA.market==="US")?504:480;   /* 11/21 使用者：加 2 年均線（台股約 240 個交易日一年＝480 日、美股約 252＝504 日） */
 MA_COL[MA2Y]="#F472B6";
 const MA_ALL=[5,10,20,60,120,250,MA2Y], maTxt=n=>n===MA2Y?"2年線("+n+")":n+"日";
+/* 11/29 使用者：大盤指數的週K、月K 均線資訊欄，註明約幾個月／幾年幾個月（半年也要寫） */
+const maSpan=(n,tf)=>{const m=tf==="W"?Math.round(n*12/52):n; if(tf==="W"&&m<1)return ""; const y=Math.floor(m/12), r=m%12;
+  const s=m===6?"半年":y?(y+"年"+(r?r+"個月":"")):(m+"個月"); return (tf==="W"&&!(m===n))||(tf==="M"&&m>=12)?"（約"+s+"）":""};
 const MD=d=>d.slice(5);
 const textW=(t,fs)=>{let w=0;for(const ch of String(t))w+=/[⺀-鿿＀-￯]/.test(ch)?fs:fs*0.58;return w};
 
@@ -2364,7 +2367,7 @@ class Chart{
       <div>距高 <b style="color:var(--down)">${(st.fromHi*100).toFixed(2)}%</b>　距低 <b style="color:var(--up)">+${(st.fromLo*100).toFixed(2)}%</b></div>
       ${this.sup&&this.supRes?(this.supRes.front?`<div style="color:#38bdf8">前低支撐 <b>${fmt(this.supRes.front.L)}</b>（${MD(B[this.supRes.front.i].d)}）</div>`:"")+(this.supRes.recent?`<div style="color:#ff8a8a">近期支撐 <b>${fmt(this.supRes.recent.L)}</b>（${MD(B[this.supRes.recent.i].d)}）</div>`:"")+(!this.supRes.front&&!this.supRes.recent?`<div class="mute">尚無支撐</div>`:""):""}`:"";
     // 右側：均線數值（隨選取的 K 棒）
-    const lv=MA_ALL.filter(n=>this.maOn[n]).map(n=>`<span style="color:${MA_COL[n]}">${maTxt(n)} <b>${f2(this.ma[n][cur])}</b></span>`);
+    const lv=MA_ALL.filter(n=>this.maOn[n]).map(n=>{const ix=/大盤|台指期/.test(this.s.group||"")&&this.tf!=="D"&&n!==MA2Y; return `<span style="color:${MA_COL[n]}">${ix?n+(this.tf==="W"?"週":"個月")+`<small style="opacity:.75">${maSpan(n,this.tf)}</small>`:maTxt(n)} <b>${f2(this.ma[n][cur])}</b></span>`});
     if(this.ind.boll){const bb=this.get("boll")[cur];if(bb)lv.push(`<span style="color:#209A43">布林 上 <b>${f2(bb.u)}</b> 中 <b>${f2(bb.m)}</b> 下 <b>${f2(bb.l)}</b></span>`)}
     this.el.querySelector("#legendv").innerHTML=lv.join("");
   }
