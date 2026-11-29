@@ -314,6 +314,9 @@ def rounded(B, T):
 
 
 # ───────────────────────── 杯柄 ─────────────────────────
+CUP_R2, CUP_HANDLE_FRAC = 0.65, 0.5     # 杯子吻合度下限、柄深上限＝杯深的幾倍（11/29 使用者：華航 2610 肉眼是杯柄但差一點，先做全市場實驗再決定放寬與否）
+
+
 def cup_handle(B, T):
     if T < 45:
         return []
@@ -333,7 +336,7 @@ def cup_handle(B, T):
         if not fit:
             continue
         a, b, c, r2 = fit
-        if a <= 0 or r2 < 0.65:
+        if a <= 0 or r2 < CUP_R2:
             continue
         xv = -b / (2 * a)
         if not (0.3 * W <= xv <= 0.7 * W):
@@ -351,7 +354,7 @@ def cup_handle(B, T):
     r2, W, a0, left_hi_i, bottom, depth, (qa, qb, qc) = best
     handle_low = min(B[i]["l"] for i in range(r + 1, T + 1))
     hdepth = (rim - handle_low) / rim
-    if not (0.01 <= hdepth <= min(0.5 * depth, 0.15)):
+    if not (0.01 <= hdepth <= min(CUP_HANDLE_FRAC * depth, 0.15)):
         return []
     c = B[T]["c"]
     brk = next((x for x in range(r + 1, T + 1) if B[x]["c"] > rim), None)
