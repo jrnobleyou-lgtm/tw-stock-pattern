@@ -716,7 +716,7 @@ def resolve_conflicts(gs, T):
             if "島型" in g["kind"] and g["status"] == "confirmed" and g.get("day", 0) > 3:     # 11/17 Fable 審查：島型第 4～10 天只加標籤，打架時也不蓋過其他形態
                 return 2.5
             return RANK.get(g["status"], 5)
-        order = sorted(gs, key=lambda g: (rk(g), -len(piv(g)), -g.get("key_i", max(i for i, _ in g["pts"]))))
+        order = sorted(gs, key=lambda g: (rk(g), 0 if g["kind"] == "平底杯" else 1, -len(piv(g)), -g.get("key_i", max(i for i, _ in g["pts"]))))
         keep = []
         for g in order:
             a0, a1 = span(g)

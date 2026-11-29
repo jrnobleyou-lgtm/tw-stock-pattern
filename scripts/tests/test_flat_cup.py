@@ -23,12 +23,12 @@ class FlatCup(unittest.TestCase):
         self.assertFalse(PT.FLAT_CUP)
         self.assertNotIn("平底杯", [g["kind"] for g in PT.detect_geometry(B, T)])
 
-    def test_enabled_flag_runs(self):
-        # 2610 目前同時有「雙重頂（成形中）」共用轉折點，打架後留雙重頂（11/29 實驗結果）；這裡只確認開關開了不會壞
+    def test_enabled_flag_keeps_2610(self):
+        # 2610 同時有「雙重頂（成形中）」共用轉折點；使用者 11/29 選 B：同級時平底杯優先
         B = load("2610"); T = len(B) - 1
         PT.FLAT_CUP = True
         try:
-            PT.detect_geometry(B, T)
+            self.assertIn("平底杯", [g["kind"] for g in PT.detect_geometry(B, T)])
         finally:
             PT.FLAT_CUP = False
 
