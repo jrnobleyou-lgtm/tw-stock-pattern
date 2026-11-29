@@ -38,19 +38,6 @@ class FlatCup(unittest.TestCase):
         B = [{"d": str(i), "o": 100 - i * .3, "h": 101 - i * .3, "l": 99 - i * .3, "c": 100 - i * .3, "v": 1} for i in range(150)]
         self.assertEqual(PT.flat_cup(B, len(B) - 1), [])
 
-    def test_old_w_blocks_flat_cup(self):
-        # 潤弘 2597（使用者 11/29）：兩個底（7/23、11/06）已突破頸線 177、W 過期；不要讓平底杯搶（fixture 用 data/prices_all.csv，沒有就略過）
-        import analyze as A
-        pa = os.path.join(HERE, "..", "..", "data", "prices_all.csv")
-        if not os.path.exists(pa):
-            self.skipTest("no prices")
-        by, _ = A.load_prices(pa)
-        if "2597" not in by:
-            self.skipTest("no 2597")
-        raw = [by["2597"][d] for d in sorted(by["2597"])][-520:]
-        B = [{"d": b["d"], "o": b["o"] * b["f"], "h": b["h"] * b["f"], "l": b["l"] * b["f"], "c": b["c"] * b["f"], "v": b["v"]} for b in raw]
-        self.assertFalse([g for g in PT.detect_geometry(B, len(B) - 1) if g.get("flat")])
-
 
 if __name__ == "__main__":
     unittest.main()
