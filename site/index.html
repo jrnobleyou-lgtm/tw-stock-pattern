@@ -2988,7 +2988,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const st=document.createElement("style");
   st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:102px;height:108px;opacity:.5;transition:opacity .5s;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
 #botb .bn{position:absolute;right:4px;top:-24px;white-space:nowrap;padding:1px 10px;border-radius:999px;font:800 12px/1.6 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#fff;background:${US?"linear-gradient(180deg,#8b6df0,#6d4ad6)":"linear-gradient(180deg,#e0529a,#b0245f)"};border:1px solid rgba(255,255,255,.65);pointer-events:none;text-shadow:none}   /* 11/28 使用者：人物頭上加「AI小助手＋名字」 */
-#botb.busy{animation:botjp .5s ease-in-out infinite}
+
 #botb:hover,#botb:active,#botb.busy,#botb.act{opacity:1;transition:opacity .2s}
 @media(min-width:901px){#botb{opacity:1}}   /* 11/29 使用者：電腦版小助手待機不要半透明，手機版保留 */
 #botp{position:fixed;right:12px;bottom:calc(184px + env(safe-area-inset-bottom));z-index:42;width:min(380px,calc(100vw - 24px));max-height:min(520px,calc(100vh - 220px));display:none;flex-direction:column;border-radius:18px;overflow:hidden;font-family:"BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;font-size:15px;font-weight:700;text-shadow:none;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);border:1px solid var(--bd);background:linear-gradient(180deg,rgba(255,255,255,.92),var(--bg2));color:var(--fg);box-shadow:0 0 14px var(--gl),0 4px 14px rgba(0,0,0,.5)}
@@ -3054,7 +3054,7 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
   const showHelp=label=>{ C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label)); p.querySelector("#bott").textContent=""; add(label,true,true); const w=add(HELP.join("\n"),false,true); toTop(w) };
   let busy=false;
   async function go(a,q,label){
-    if(busy) return; busy=true; b.classList.add("busy"); window.__botTalk(1);
+    if(busy) return; busy=true; b.classList.add("busy"); window.__botTalk(1,{groups:"group",close:"outline",focus:"focus",news:"news"}[a]||"think");
     const BT=p.querySelector("#bott"), pk=US?"紫色":"粉色";   /* 使用者 11/28：標題右邊依點的按鈕提示「什麼可以點」（族群、個股、新聞連結）；點的按鈕也反白 */
     const HINT={groups:`👆 點${pk}族群名 → 開族群頁`,close:`👆 點${pk}族群名 → 開族群頁`,focus:`👆 點${pk}個股 → 開 K 線`,news:`👆 ${pk}個股開 K 線；黃色開新聞原文`,rev:`👆 點${pk}個股 → 開 K 線`,mops:`👆 點${pk}個股 → 開 K 線`,stock:US?`👆 美股沒有新聞連結`:`👆 黃色標題 → 開新聞原文`,chat:`👆 ${pk}個股／族群可點開`};
     const hint=HINT[a]||""; BT.textContent="⏳ 查詢中…"; C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label));
@@ -3075,7 +3075,8 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
   if(!still){
     const blink=()=>{ if(!document.hidden&&!talk&&!waveT){setF("b");setTimeout(()=>{if(!talk&&!waveT)setF(base)},150)} setTimeout(blink,2500+Math.random()*2500) }; setTimeout(blink,2500);
     const idle=()=>{ if(!document.hidden&&!talk&&!waveT&&!p.classList.contains("on")){ if(Math.random()<.5) wave(); else {waveT=1;b.classList.add("act");setF("s");setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1600)} } setTimeout(idle,7000+Math.random()*7000) }; setTimeout(idle,6000);
-    window.__botTalk=on=>{ clearInterval(talk); talk=0; if(on){let t=0;talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };
+    window.__botTalk=(on,act)=>{ clearInterval(talk); talk=0; if(on){let t=0; if(act){ const f=()=>{b.style.backgroundImage=`url(/bot-${K}-${act}${t++%5+1}.webp)`}; f(); talk=setInterval(f,230) } else talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };   /* 11/29 使用者：點按鈕時依功能播動作（思考／強弱族群／盤後大綱／焦點個股／新聞重點），每組 5 格循環 */
+    let preA=0; window.__botPre=()=>{ if(preA) return; preA=1; for(const g of ["think","group","outline","focus","news"]) for(let i=1;i<=5;i++) new Image().src=`/bot-${K}-${g}${i}.webp` };
   } else window.__botTalk=()=>{};
   const wave=()=>{ if(still) return; waveT=1; b.classList.add("act"); setF("w"); setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1400) };
   const mq=matchMedia("(max-width:640px)"), vv=window.visualViewport;
@@ -3086,7 +3087,7 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
   addEventListener("keydown",e=>{ if(e.key==="Escape"&&p.classList.contains("on")&&!document.querySelector(".modal,#lzoom.on")){ open(false); e.stopImmediatePropagation(); e.preventDefault() } },true);   /* 11/28 使用者：小視窗開著按 ESC 先關小視窗（K 線視窗開著時，ESC 仍先關 K 線） */
   document.addEventListener("pointerdown",e=>{ if(document.querySelector(".modal,#lzoom.on")) return;   /* 11/28 使用者：開著 K 線視窗時點 ✕／空白，只關 K 線、回到機器人視窗，不要把機器人一起關掉 */
     if(p.classList.contains("on")&&!p.contains(e.target)&&!b.contains(e.target)) open(false) });   /* 點空白處也關 */
-  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&!M.children.length) add("嗨～我是"+NM+"！今天有什麼需要我幫忙的呢？♡\n我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":""))};
+  const open=v=>{p.classList.toggle("on",v);b.classList.toggle("act",v);fitP();if(v) wave();if(v&&window.__botPre) window.__botPre();if(v&&!M.children.length) add("嗨～我是"+NM+"！今天有什麼需要我幫忙的呢？♡\n我可以幫你看今天的族群、個股和新聞 ✨\n👇 點下面的按鈕，或直接輸入問題。\n（只根據網站資料回答，不給買賣建議）"+(US?"\n（美股版：沒有新聞與籌碼資料）":""))};
   b.onclick=()=>open(!p.classList.contains("on")); p.querySelector(".bh button").onclick=()=>open(false);
 })();
 
