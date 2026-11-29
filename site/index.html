@@ -391,6 +391,23 @@ html.mt2{--mute:#e5e7eb}html.mt3{--mute:#fff}   /* 11/18 使用者：淡灰小�
 .nw .eps{display:flex;gap:8px;flex-wrap:wrap}.nw .eps div{border:1px solid #333;border-radius:8px;padding:6px 14px;text-align:center;min-width:80px}.nw .eps b{display:block;font-size:18px}.nw .eps span{font-size:11px;color:var(--mute)}
 .wtsum{margin:8px 0;padding:8px 12px;border:1px solid var(--line-t);border-radius:10px;background:rgba(0,0,0,.35);font-size:14px;line-height:1.6}.wtsum .wtn{display:flex;gap:6px;margin-bottom:6px}.wtsum .wtn .btn{padding:4px 10px;line-height:1.3}.wtsum .wtn .btn small{display:block;white-space:nowrap;font-size:11px;font-weight:400;margin-top:1px}
 #alertbar{position:sticky;top:60px;z-index:29;margin:6px 8px 0;background:#b91c1c;color:#fff;border:1px solid #fecaca;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;display:flex;gap:10px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.5)}   /* 11/19 使用者：放頁首正下方（底部沒人看），跟著捲動不消失 */#alertbar span{flex:1}#alertbar button{background:transparent;border:1px solid #fecaca;color:#fff;border-radius:8px;padding:2px 10px;font-size:14px}
+.chip{padding:8px 6px;max-width:720px;margin:0 auto}.chip h4{margin:4px 0 8px}.chip h4 small{margin-left:8px;color:var(--mute);font-weight:400;font-size:12px}
+.chipv{display:flex;gap:10px;margin:0 0 14px;--gc:245,196,81}   /* 使用者選定：琥珀金 */
+.chipv .btn{flex:1;max-width:250px;padding:9px 12px;font-weight:800;font-size:15px;border-radius:14px;color:#fff;border:1.5px solid rgba(var(--gc),.85);background:linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,.04) 55%),rgba(14,18,36,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 10px rgba(var(--gc),.35),0 4px 10px rgba(0,0,0,.35);text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.chipv .btn.on{background:linear-gradient(180deg,rgba(255,255,255,.50),rgba(var(--gc),.22) 60%),rgba(14,18,36,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 0 16px rgba(var(--gc),.7),0 4px 10px rgba(0,0,0,.35)}
+.chipsel{margin:0 0 8px;font-size:13px;color:var(--mute)}.chipsel select{background:#12162a;color:#fff;border:1px solid rgba(140,170,255,.5);border-radius:8px;padding:3px 8px;font-size:13px}
+.chipg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}.chipg.one{grid-template-columns:1fr}.chipg>div{padding:8px 10px;border-radius:12px;background:rgba(120,160,255,.08);border:1px solid rgba(140,170,255,.3)}.chipg small{color:var(--mute);font-size:12px}.chipg b{display:block;font-size:20px;margin:0 0 2px}.chipsv{width:100%;height:130px;display:block}
+.ar{display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:12px;font-weight:800;font-style:normal;font-variant-numeric:tabular-nums}.ar::before{content:"";width:8px;height:8px;background:currentColor;clip-path:polygon(50% 0,100% 100%,0 100%);filter:drop-shadow(0 0 3px currentColor)}.ar.up{color:#ff6b6b}.ar.dn{color:#4ade80}.ar.dn::before{transform:rotate(180deg)}   /* 11/29 使用者：增減用紅綠箭頭（我們自己的三角形樣式，不用三竹的） */
+.ct.pyr td small{margin-left:5px;font-size:11px}.ct.pyr td:nth-child(3){text-align:left;padding-left:10px}.ct.pyr td:nth-child(3) i{left:8px;right:auto;background:#7aa2ff;opacity:.35}.ct.pyr th:nth-child(3){text-align:left;padding-left:10px}
+@media(max-width:600px){.chipg{grid-template-columns:1fr}.chipv .btn{font-size:13px;padding:7px 4px}}
+.chip .up{color:#ff6b6b}.chip .dn{color:#4ade80}.chip .mute{color:var(--mute)}   /* 11/29 使用者：買賣超紅綠（紅＝買超、綠＝賣超）；版面不要跟三竹一樣（避免仿冒），改成「四張累計卡＋逐日明細（數字後面有橫條）」 */
+.chipn{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}.chipn .btn{padding:3px 14px}.chipn .btn.on{background:var(--btnon,#e0b43a);color:#1a1a1a}
+.chipc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}.chipc div{padding:8px 10px;border-radius:12px;background:rgba(120,160,255,.10);border:1px solid rgba(140,170,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.25);text-align:center}
+.chipc small{display:block;color:var(--mute);font-size:12px}.chipc b{display:block;font-size:19px;font-variant-numeric:tabular-nums;margin-top:2px}
+.chipt{font-size:13px;color:var(--mute);margin:2px 0 4px}
+.ct{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.ct th{font-size:13px;color:var(--mute);font-weight:500;text-align:right;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.12)}.ct th:first-child,.ct td:first-child{text-align:left}
+.ct td{position:relative;text-align:right;padding:8px;font-size:15px;border-bottom:1px solid rgba(255,255,255,.07)}.ct td i{position:absolute;right:0;top:20%;height:60%;border-radius:3px;opacity:.20;background:currentColor}.ct td span{position:relative}
+@media(max-width:600px){.ct td{padding:7px 4px;font-size:13.5px}.ct th{padding:5px 4px;font-size:12px}.chipc{grid-template-columns:repeat(2,1fr)}.chipc b{font-size:17px}}
 .nw .qt small{font-size:10px;margin-left:3px}.nw .qt td,.nw .qt th{padding:5px 8px;white-space:nowrap}.nw .qt th{font-size:12px;color:var(--mute);font-weight:500}@media(max-width:600px){.nw .qt{font-size:11px}.nw .qt td,.nw .qt th{padding:5px 3px}.nw .qt small{display:block;margin-left:0}}   /* 11/19 手機整張表放得下（原本營益率、淨利率被切掉） */
 .nw .hib{display:inline-block;background:#7c2d12;color:#fed7aa;border-radius:999px;padding:1px 9px;font-size:12px;margin-right:6px}
 .nw2>div{min-width:0}.nw2{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:22px}
@@ -1184,6 +1201,79 @@ async function loadSum(s,np){
   np.innerHTML=`<div class="sumc"><div class="sumh"><span class="sumt">${esc(x.b)}</span><small>${esc(s.name)} ${esc(s.code)}・AI 整理（${esc(x.d)}），僅供參考，不是投資建議</small></div>
     <p><b>① 營收／獲利</b><br>${rvLine(x.rv)}${hl(x.r)}</p><p><b>② 近期消息</b><br>${hl(x.n)}</p><p><b>③ 整體判斷</b><br>${hl(x.j)}</p></div>`;
 }
+/* 11/29 使用者：K 線視窗新分頁「籌碼」——上面兩顆按鈕：「法人進出」（個股三大法人買賣超，N 日累計卡＋逐日明細）、「集保大戶持股比例」（集保戶股權分散表：級距分布、持股比例走勢、股東人數）。版面不要跟三竹一樣（避免仿冒）。
+   資料 f/<代號>.json 的 inst（scripts/inst.py）、tdcc（scripts/tdcc.py，每週一份，累積滿 4 週才畫走勢）。紅＝買超／增加、綠＝賣超／減少。 */
+const TD_LV=["1 張以下","1～5 張","5～10 張","10～15 張","15～20 張","20～30 張","30～40 張","40～50 張","50～100 張","100～200 張","200～400 張","400～600 張","600～800 張","800～1000 張","1000 張以上"];
+async function loadChip(s,np){
+  np.innerHTML='<div class="mute" style="padding:30px;text-align:center">載入中…</div>';
+  const f=await fetch("f/"+s.code+".json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const I=(f&&f.inst)||{}, DS=I.d||[], R=I.r||[], T=(f&&f.tdcc)||{}, TD=T.d||[];
+  const fm=v=>v==null?"—":Math.round(v).toLocaleString("en-US"), sg=v=>(v>0?"+":"")+fm(v), arw=(v,txt)=>v?`<em class="ar ${v>0?"up":"dn"}">${txt}</em>`:"", cl=v=>v>0?"up":v<0?"dn":"mute", pc=v=>v==null?"—":v.toFixed(2)+"%";
+  let view=(window.__chipV&&(window.__chipV==="inst"?DS.length:TD.length))?window.__chipV:(DS.length?"inst":"tdcc");
+  const top=()=>`<div class="chipv"><button class="btn ${view==="inst"?"on":""}" data-cv="inst">法人進出</button><button class="btn ${view==="tdcc"?"on":""}" data-cv="tdcc">集保大戶持股比例</button></div>`;
+  const bars=(()=>{try{const B=stockBars(s),m=new Map(B.map(b=>[b.d,b.c]));return d=>{let v=m.get(d);if(v!=null)return v;for(let k=B.length-1;k>=0;k--)if(B[k].d<=d)return B[k].c;return null}}catch(e){return()=>null}})();
+  /* ── 法人進出 ── */
+  const viewInst=box=>{
+    if(!DS.length){box.innerHTML='<div class="mute" style="padding:30px;text-align:center">目前沒有三大法人資料</div>';return}
+    let N=10;try{N=+localStorage.getItem("chipN")||10}catch(e){} if(![5,10,20,30].includes(N))N=10;
+    const draw=()=>{
+      const L=DS.length, from=Math.max(0,L-N), rows=[];
+      for(let i=L-1;i>=from;i--){const r=R[i]||[0,0,0];rows.push([DS[i],r[0],r[1],r[2],r[0]+r[1]+r[2]])}
+      const sum=[0,0,0,0];rows.forEach(r=>{for(let k=0;k<4;k++)sum[k]+=r[k+1]});
+      const mx=[1,1,1,1];rows.forEach(r=>{for(let k=0;k<4;k++)mx[k]=Math.max(mx[k],Math.abs(r[k+1]))});
+      const NM=["外資","投信","自營商","三大合計"], dn=rows.length<N?rows.length:N;
+      const cell=(v,k)=>`<td class="${cl(v)}"><i style="width:${Math.min(100,Math.abs(v)/mx[k]*100).toFixed(0)}%"></i><span>${fm(v)}</span></td>`;
+      box.innerHTML=`<h4>法人進出<small>單位：張，紅＝買超、綠＝賣超</small></h4>
+        <div class="chipn">${[5,10,20,30].map(n=>`<button class="btn ${n===N?"on":""}" data-cn="${n}">近 ${n} 日</button>`).join("")}</div>
+        <div class="chipc">${sum.map((v,k)=>`<div class="${cl(v)}"><small>${NM[k]}</small><b>${sg(v)}</b></div>`).join("")}</div>
+        <div class="chipt">近 ${dn} 個交易日逐日明細</div>
+        <table class="ct"><tr><th>日期</th><th>外資</th><th>投信</th><th>自營商</th><th>三大合計</th></tr>
+        ${rows.map(r=>`<tr><td>${r[0].slice(5).replace("-","/")}</td>${r.slice(1).map((v,k)=>cell(v,k)).join("")}</tr>`).join("")}</table>
+        <div class="src">資料：證交所、櫃買中心每日盤後公布。外資含外資自營商，自營商含自行買賣與避險。${DS.length<N?`（目前只累積 ${DS.length} 個交易日）`:""}</div>`;
+      box.querySelectorAll("[data-cn]").forEach(b=>b.onclick=()=>{N=+b.dataset.cn;try{localStorage.setItem("chipN",N)}catch(e){}draw()});
+    };
+    draw();
+  };
+  /* ── 集保大戶持股比例 ── */
+  const viewTdcc=box=>{
+    if(!TD.length){box.innerHTML='<div class="mute" style="padding:30px;text-align:center">目前沒有集保資料（ETF 不提供）</div>';return}
+    let mode="pyr", TH=15, SM=6;
+    const L=TD.length, last=T.p[L-1], hs=T.h;
+    const BIG=[[15,"1000 張以上"],[12,"400 張以上"],[11,"200 張以上"],[10,"100 張以上"]];
+    const big=k=>{let a=0;for(let l=TH;l<=15;l++)a+=T.p[k][l-1];return a}, small=k=>{let a=0;for(let l=1;l<=SM;l++)a+=T.p[k][l-1];return a};
+    const spark=(ys,col,fmt)=>{const W=640,H=150,P=8,mn=Math.min(...ys),mxv=Math.max(...ys),r=(mxv-mn)||1;const x=i=>P+i*(W-2*P)/Math.max(1,ys.length-1),y=v=>H-14-(v-mn)/r*(H-34);
+      const d=ys.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1)).join("");
+      return `<svg class="chipsv" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}L${x(ys.length-1)},${H-14}L${x(0)},${H-14}Z" fill="${col}" opacity=".18"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.2"/>${ys.map((v,i)=>ys.length<=30?`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.6" fill="${col}"/>`:"").join("")}<text x="${P}" y="12" fill="#9aa5c0" font-size="11">${fmt(mxv)}</text><text x="${P}" y="${H-2}" fill="#9aa5c0" font-size="11">${fmt(mn)}</text></svg>`};
+    const draw=()=>{
+      const sw=`<div class="chipn">${[["pyr","級距分布（金字塔）"],["trend","持股比例走勢"],["hold","股東人數"]].map(([k,t])=>`<button class="btn ${mode===k?"on":""}" data-cm="${k}">${t}</button>`).join("")}</div>`;
+      let body="";
+      if(mode==="pyr"){
+        const prevN=T.n[0]!==T.n[1]&&T.n.length>1?T.n[0]:null, curN=T.n[T.n.length-1], pp=L>1?T.p[L-2]:null, mxp=Math.max(...last);
+        body=`<div class="chipt">${TD[L-1].slice(5).replace("-","/")} 當週，各持股級距的股東人數與持股比例${pp?"（變動＝相比上一週）":"（累積 2 週以上才有變動）"}</div>
+          <table class="ct pyr"><tr><th>持股級距</th><th>股東人數</th><th>持股比例</th></tr>
+          ${[14,13,12,11,10,9,8,7,6,5,4,3,2,1,0].map(l=>{const dp=pp?last[l]-pp[l]:null,dN=prevN?curN[l]-prevN[l]:null;return `<tr><td>${TD_LV[l]}</td><td>${fm(curN[l])}${arw(dN,fm(Math.abs(dN)))}</td><td><i style="width:${(last[l]/mxp*100).toFixed(0)}%"></i><span>${pc(last[l])}${dp!=null&&Math.abs(dp)>=0.005?arw(dp,Math.abs(dp).toFixed(2)):""}</span></td></tr>`}).join("")}</table>`;
+      }else if(L<4){
+        body=`<div class="mute" style="padding:26px 6px;text-align:center;line-height:1.9">集保每週公布一次，網站從 ${TD[0].slice(5).replace("-","/")} 才開始累積。<br>目前已累積 <b>${L}</b> 週，滿 4 週後這裡會畫出走勢。<br>現在可以先看「級距分布」。</div>`;
+      }else if(mode==="trend"){
+        const bs=BIG.map(([l,t])=>`<option value="${l}" ${l===TH?"selected":""}>${t}</option>`).join("");
+        const B=TD.map((_,k)=>big(k)), Sx=TD.map((_,k)=>small(k));
+        body=`<div class="chipsel">大戶：<select data-th>${bs}</select>　散戶：30 張以下</div>
+          <div class="chipg"><div><small>大戶持股比例</small><b class="up">${pc(B[L-1])}</b>${spark(B,"#ff6b6b",v=>v.toFixed(1)+"%")}</div><div><small>散戶持股比例</small><b class="dn">${pc(Sx[L-1])}</b>${spark(Sx,"#4ade80",v=>v.toFixed(1)+"%")}</div></div>
+          <table class="ct"><tr><th>日期</th><th>大戶</th><th>週變動</th><th>散戶</th><th>收盤價</th></tr>${TD.map((d,k)=>k).reverse().slice(0,26).map(k=>{const dv=k?B[k]-B[k-1]:null,pr=bars(TD[k]);return `<tr><td>${TD[k].slice(5).replace("-","/")}</td><td>${pc(B[k])}</td><td>${dv==null||Math.abs(dv)<0.005?"—":arw(dv,Math.abs(dv).toFixed(2)+"%")}</td><td>${pc(Sx[k])}</td><td>${pr==null?"—":pr}</td></tr>`}).join("")}</table>`;
+      }else{
+        body=`<div class="chipg one"><div><small>股東總人數</small><b>${fm(hs[L-1])} 人</b>${spark(hs,"#8ab4ff",v=>fm(v))}</div></div>
+          <table class="ct"><tr><th>日期</th><th>股東人數</th><th>人數增減</th><th>收盤價</th></tr>${TD.map((d,k)=>k).reverse().slice(0,26).map(k=>{const dv=k?hs[k]-hs[k-1]:null,pr=bars(TD[k]);return `<tr><td>${TD[k].slice(5).replace("-","/")}</td><td>${fm(hs[k])}</td><td>${dv==null||dv===0?"—":arw(dv,fm(Math.abs(dv)))}</td><td>${pr==null?"—":pr}</td></tr>`}).join("")}</table>`;
+      }
+      box.innerHTML=`<h4>集保大戶持股比例<small>集保結算所每週公布（週五資料）</small></h4>${sw}${body}<div class="src">資料：集保結算所股權分散表。1 張＝1,000 股。大戶比例與散戶比例是占集保庫存的比例。</div>`;
+      box.querySelectorAll("[data-cm]").forEach(b=>b.onclick=()=>{mode=b.dataset.cm;draw()});
+      const sl=box.querySelector("[data-th]");if(sl)sl.onchange=()=>{TH=+sl.value;draw()};
+    };
+    draw();
+  };
+  const draw=()=>{np.innerHTML=`<div class="chip">${top()}<div id="chipbox"></div></div>`;const box=np.querySelector("#chipbox");(view==="inst"?viewInst:viewTdcc)(box);
+    np.querySelectorAll("[data-cv]").forEach(b=>b.onclick=()=>{view=b.dataset.cv;window.__chipV=view;draw()})};
+  draw();
+}
 async function loadNews(s,np){
   np.innerHTML='<div class="mute" style="padding:30px;text-align:center">載入中…</div>';
   const [f,n]=await Promise.all([fetch("f/"+s.code+".json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null),D.market==="US"?Promise.resolve(null):fetch("/api/news?c="+s.code).then(r=>r.ok?r.json():null).catch(()=>null)]);
@@ -1282,13 +1372,13 @@ function mountModal(s, headHTML, opts){
   closeModal();
   document.body.style.overflow="hidden";
   const el=document.createElement("div"); el.className="modal";
-  const nt=opts&&opts.news?`<span class="mtabs"><button class="btn on" data-mt="k">K線圖</button><button class="btn" data-mt="n">消息</button>${D.market==="US"?"":'<button class="btn" data-mt="s" style="display:none">✨AI 摘要</button>'}</span><span class="nfzb" style="display:none"><button class="btn" data-nz="-1" title="消息字體縮小">A－</button><button class="btn" data-nz="1" title="消息字體放大（最多三次）">A＋</button></span>`:"";
+  const nt=opts&&opts.news?`<span class="mtabs"><button class="btn on" data-mt="k">K線圖</button><button class="btn" data-mt="n">消息</button>${D.market==="US"?"":'<button class="btn" data-mt="c">籌碼</button><button class="btn" data-mt="s" style="display:none">✨AI 摘要</button>'}</span><span class="nfzb" style="display:none"><button class="btn" data-nz="-1" title="消息字體縮小">A－</button><button class="btn" data-nz="1" title="消息字體放大（最多三次）">A＋</button></span>`:"";
   el.innerHTML=`<div class="mpanel"><div class="mhead">${headHTML}${nt}<button class="btn" id="mclose" title="關閉（ESC）">✕ 關閉（ESC）</button></div><div id="chart"></div><div id="newsp"></div></div>`;
   {const ZS=innerWidth<=900?[1,1.08,1.16,1.25]:[1,1.15,1.3,1.45];const gz=()=>{try{return Math.min(3,Math.max(0,+localStorage.getItem("nz")||0))}catch(e){return 0}};   /* 11/18 使用者：K 線視窗「消息」頁字體可放大，最多三次 */
     const az=()=>{const z=gz(),np=el.querySelector("#newsp");if(np)np.style.zoom=ZS[z];el.querySelectorAll("[data-nz]").forEach(b=>b.disabled=(+b.dataset.nz>0&&z>=3)||(+b.dataset.nz<0&&z<=0))};
     el.querySelectorAll("[data-nz]").forEach(b=>b.onclick=()=>{try{localStorage.setItem("nz",Math.min(3,Math.max(0,gz()+ +b.dataset.nz)))}catch(e){}az()});az();}
-  if(nt) el.querySelectorAll("[data-mt]").forEach(b=>b.onclick=()=>{const mt=b.dataset.mt,n=mt==="n"||mt==="s";el.querySelectorAll("[data-mt]").forEach(x=>x.classList.toggle("on",x===b));
-    el.querySelector(".mpanel").classList.toggle("nws",n);el.querySelector("#chart").style.display=n?"none":"";if(window.__fitUp)window.__fitUp();const np=el.querySelector("#newsp");const nzb=el.querySelector(".nfzb");if(nzb)nzb.style.display=n?"inline-flex":"none";np.style.display=n?"block":"none";if(n&&np.dataset.ok!==mt){np.dataset.ok=mt;mt==="s"?loadSum(s,np):loadNews(s,np)}});
+  if(nt) el.querySelectorAll("[data-mt]").forEach(b=>b.onclick=()=>{const mt=b.dataset.mt,n=mt==="n"||mt==="s"||mt==="c";el.querySelectorAll("[data-mt]").forEach(x=>x.classList.toggle("on",x===b));
+    el.querySelector(".mpanel").classList.toggle("nws",n);el.querySelector("#chart").style.display=n?"none":"";if(window.__fitUp)window.__fitUp();const np=el.querySelector("#newsp");const nzb=el.querySelector(".nfzb");if(nzb)nzb.style.display=n?"inline-flex":"none";np.style.display=n?"block":"none";if(n&&np.dataset.ok!==mt){np.dataset.ok=mt;mt==="s"?loadSum(s,np):mt==="c"?loadChip(s,np):loadNews(s,np)}});
   el.addEventListener("click",e=>{ if(e.target===el) goBack(); });                       // 點視窗外：關閉返回
   el.querySelector(".mpanel").addEventListener("click",e=>{ if(!e.target.closest("#cv") && !e.target.closest("button") && !e.target.closest("input,textarea,select,label")) chart && chart.clear(); });   // 圖以外的空白處（含右側欄、下方資訊欄）點一下就關閉 K 棒資訊
   el.querySelector("#mclose").onclick=goBack;
@@ -2987,7 +3077,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const US=D.market==="US", K=US?"u":"t";   /* 使用者 11/28：粉色是台股、黑色是美股 */
   const st=document.createElement("style");
   st.textContent=`#botb{position:fixed;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:41;width:102px;height:108px;opacity:.5;transition:opacity .5s;padding:0;border:0;background:url(/bot-${K}1.webp) center bottom/contain no-repeat;filter:drop-shadow(0 0 8px ${US?"rgba(167,139,250,.75)":"rgba(249,168,212,.8)"}) drop-shadow(0 4px 8px rgba(0,0,0,.5));cursor:pointer;animation:botfl 3.2s ease-in-out infinite;-webkit-tap-highlight-color:transparent}
-#botb .bn{position:absolute;right:4px;top:-24px;white-space:nowrap;padding:1px 10px;border-radius:999px;font:800 12px/1.6 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#fff;background:${US?"linear-gradient(180deg,#8b6df0,#6d4ad6)":"linear-gradient(180deg,#e0529a,#b0245f)"};border:1px solid rgba(255,255,255,.65);pointer-events:none;text-shadow:none}   /* 11/28 使用者：人物頭上加「AI小助手＋名字」 */
+#botb .bn{position:absolute;left:50%;transform:translateX(-50%);top:-38px;white-space:nowrap;text-align:center;padding:1px 9px 2px;border-radius:12px;font:800 12px/1.35 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#fff;background:${US?"linear-gradient(180deg,#8b6df0,#6d4ad6)":"linear-gradient(180deg,#e0529a,#b0245f)"};border:1px solid rgba(255,255,255,.65);pointer-events:none;text-shadow:none}   /* 11/28 使用者：人物頭上加「AI小助手＋名字」 */
 
 #botb:hover,#botb:active,#botb.busy,#botb.act{opacity:1;transition:opacity .2s}
 #botb .bs{position:absolute;right:100%;bottom:34px;margin-right:2px;white-space:nowrap;padding:3px 11px;border-radius:14px 14px 4px 14px;font:700 12.5px/1.5 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;color:#4a1a38;background:#fff;border:1.5px solid ${US?"#8b6df0":"#e0529a"};box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none;opacity:0;transform:translateY(4px) scale(.9);transform-origin:100% 100%;transition:opacity .18s,transform .18s}
@@ -3021,7 +3111,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 @media(prefers-reduced-motion:reduce){#botb,#botb::before,#botb::after{animation:none}}`;
   document.head.appendChild(st);
   {const lk=document.createElement("link");lk.rel="stylesheet";lk.href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap";document.head.appendChild(lk)}   /* 使用者 11/28 選字體 A：BIZ UDPGothic（Google Fonts）；載不到就用 Noto Sans TC */
-  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫Viola":"桃奈Momona"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.textContent="AI小助手　"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
+  const b=document.createElement("button"); b.id="botb"; b.type="button"; const NM=US?"嫣紫Viola":"桃奈Momona"; b.title=NM; b.setAttribute("aria-label",NM); {const sp=document.createElement("span"); sp.className="bn"; sp.innerHTML="<small style=\"display:block;font-size:11px;font-weight:800;color:#fff;opacity:1\">AI小助手</small>"+NM; b.appendChild(sp)}   /* 11/28 使用者命名：台股粉色＝嫦伊、美股紫色＝嫣紫 */
   const p=document.createElement("div"); p.id="botp"; p.className=US?"us":"tw";
   p.innerHTML=`<div class="bh"><span>${NM}</span><span class="bt" id="bott"></span><button type="button" aria-label="關閉">✕</button></div><div id="botm"></div><div id="botc"></div><form id="botf"><input placeholder="輸入問題或股票代號…" maxlength="200" autocomplete="off"><button>送出</button></form><div id="botd">內容由程式與 AI 根據公開資料整理，可能有誤，不構成投資建議。</div>`;
   document.body.append(b,p);
@@ -3053,7 +3143,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
   const HELP=US?["📖【網站使用說明（美股）】（粉紫膠囊都能點，點了直接過去）","🏠 ⟦p|home|族群統計⟧：首頁。上面五張卡看全市場有幾檔轉強、弱轉強、型態好、盤整、走弱；下面是強弱族群，點族群名稱進族群頁。","🎯【五種型態】每天收盤後自動判斷；點名稱看那幾檔，⟦p|learn|📖 什麼是股票型態？⟧","🔴 ⟦p|st-"+encodeURIComponent("轉強")+"|轉強⟧：帶量突破盤整區間上緣、站回 5／10 日線、從低點 3 天內反彈 20% 以上，或底部形態剛突破頸線。","🩷 ⟦p|st-"+encodeURIComponent("弱轉強")+"|弱轉強⟧：符合轉強，但均線還沒排成多頭（從弱勢剛翻上來）。","🟠 ⟦p|st-"+encodeURIComponent("型態好")+"|型態好⟧：多頭排列（5 日＞10 日＞20 日線、20 日線向上），或多頭回檔守住 10 日線。","⚪ ⟦p|st-"+encodeURIComponent("盤整")+"|盤整⟧：股價在盤整區間裡，或均線糾結、方向不明。","🟢 ⟦p|st-"+encodeURIComponent("走弱")+"|走弱⟧：多頭後連 3 天收在 5、10 日線下、跌破盤整區間下緣、空頭走勢，或頂部形態跌破頸線。","🔎 搜尋：最上面的搜尋框，輸入代號或名稱（例如 NVDA）。","📈 ⟦p|scr|型態篩選⟧、🧮 ⟦p|mix|綜合篩選⟧：用狀態、型態、強勢、三率三升、大量 K 棒等條件挑股票；每個按鈕按下去，上面會寫它的條件。","🕯️ 點任何一檔股票開 K 線視窗：可看日／週／月 K、財報、上一檔／下一檔；按「✕ 關閉」或 ESC 回到原本的頁面。","💖 ⟦p|myfav|我的自選⟧：點代號左邊的愛心加入；✏️ ⟦p|mydraw|我的畫線⟧：可在 K 線上畫線。","📊 ⟦p|funds|專業機構多空比及市場情緒⟧：期貨部位與市場情緒。","🌎 ⟦p|/|台股⟧：切回台股頁。","🧰 小工具、上班模式（低調背景）、A－／A＋（字體大小）在頁首。","🤖 "+NM+"（右下角人物）：點開用按鈕問——強弱族群、盤後大綱（大盤走勢、族群資金）、焦點個股、查個股（輸入代號）；也可以直接打字問。點個股、指數、族群名稱可直接打開；按 ESC 關閉小視窗。","⚠️ 本站由程式自動計算，僅供研究與資訊參考，不構成投資建議。"]
     :["📖【網站使用說明】（粉紅膠囊都能點，點了直接過去）","🏠 ⟦p|home|族群統計⟧：首頁。上面五張卡看全市場有幾檔轉強、弱轉強、型態好、盤整、走弱；下面是強弱族群，點族群名稱進族群頁。","🎯【五種型態】每天收盤後自動判斷；點名稱看那幾檔，⟦p|learn|📖 什麼是股票型態？⟧","🔴 ⟦p|st-"+encodeURIComponent("轉強")+"|轉強⟧：帶量突破盤整區間上緣、站回 5／10 日線、從低點 3 天內反彈 20% 以上，或底部形態剛突破頸線。","🩷 ⟦p|st-"+encodeURIComponent("弱轉強")+"|弱轉強⟧：符合轉強，但均線還沒排成多頭（從弱勢剛翻上來）。","🟠 ⟦p|st-"+encodeURIComponent("型態好")+"|型態好⟧：多頭排列（5 日＞10 日＞20 日線、20 日線向上），或多頭回檔守住 10 日線。","⚪ ⟦p|st-"+encodeURIComponent("盤整")+"|盤整⟧：股價在盤整區間裡，或均線糾結、方向不明。","🟢 ⟦p|st-"+encodeURIComponent("走弱")+"|走弱⟧：多頭後連 3 天收在 5、10 日線下、跌破盤整區間下緣、空頭走勢，或頂部形態跌破頸線。","🔎 搜尋：最上面的搜尋框，輸入代號或名稱（例如 2330、台積電）。","📈 ⟦p|scr|型態篩選⟧：依五種狀態和各種型態挑股票；每個按鈕按下去，上面會寫它的條件。","🧮 ⟦p|mix|綜合篩選⟧：本週強勢、今日強勢、月營收創新高、今天有重訊、本益比、站上大量線等組合條件。","🕯️ 點任何一檔股票開 K 線視窗：可切「K線圖／消息」（新聞、重訊、月營收、EPS、目標價），看日／週／月 K、上一檔／下一檔；按「✕ 關閉」或 ESC 回到原本的頁面。","🏦 ⟦p|etf|ETF專區⟧：ETF 清單與成分；⟦p|funds|專業機構多空比及市場情緒⟧：期貨部位與市場情緒。","💖 ⟦p|myfav|我的自選⟧：點代號左邊的愛心加入；✏️ ⟦p|mydraw|我的畫線⟧：登入後可在 K 線上畫線。","🌎 ⟦p|/admin/|管理者專區⟧：切換到美股頁（需登入）。","🧰 小工具、上班模式（低調背景）、A－／A＋（字體大小）在頁首。","🤖 "+NM+"（右下角人物）：點開用按鈕問——強弱族群、盤後大綱（大盤走勢、族群資金、籌碼）、焦點個股、新聞重點、月營收創高、最新重訊、查個股（輸入代號）；也可以直接打字問。點個股、指數、族群名稱可直接打開；按 ESC 關閉小視窗。","⚠️ 本站由程式自動計算，僅供研究與資訊參考，不構成投資建議。"];
 for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) continue;   /* 11/29 使用者：美股小助手不要「使用說明」按鈕 */
-  const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>a==="help"?showHelp(t):a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t);C.appendChild(x)}
+  const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>{if(a==="help"||a==="ask")window.__botPlay&&window.__botPlay(a==="help"?"help":"focus",a==="help"?"來看看使用說明～📖":"找哪一檔呢？🔍");return a==="help"?showHelp(t):a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t)};C.appendChild(x)}
   const showHelp=label=>{ C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label)); p.querySelector("#bott").textContent=""; add(label,true,true); const w=add(HELP.join("\n"),false,true); toTop(w) };
   let busy=false;
   async function go(a,q,label){
@@ -3079,7 +3169,7 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
     const blink=()=>{ if(!document.hidden&&!talk&&!waveT){setF("b");setTimeout(()=>{if(!talk&&!waveT)setF(base)},150)} setTimeout(blink,2500+Math.random()*2500) }; setTimeout(blink,2500);
     const idle=()=>{ if(!document.hidden&&!talk&&!waveT&&!p.classList.contains("on")){ if(Math.random()<.5) wave(); else {waveT=1;b.classList.add("act");setF("s");setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1600)} } setTimeout(idle,7000+Math.random()*7000) }; setTimeout(idle,6000);
     window.__botTalk=(on,act)=>{ clearInterval(talk); talk=0; if(on){let t=0; if(act){ const f=()=>{b.style.backgroundImage=`url(/bot-${K}-${act}${t++%5+1}.webp)`}; f(); talk=setInterval(f,230) } else talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };   /* 11/29 使用者：點按鈕時依功能播動作（思考／強弱族群／盤後大綱／焦點個股／新聞重點），每組 5 格循環 */
-    let preA=0; window.__botPre=()=>{ if(preA) return; preA=1; for(const g of ["think","group","outline","focus","news"]) for(let i=1;i<=5;i++) new Image().src=`/bot-${K}-${g}${i}.webp`; for(const g of ["cheer","shy"]) for(let i=1;i<=3;i++) new Image().src=`/bot-${K}-${g}${i}.webp` };
+    let preA=0; window.__botPre=()=>{ if(preA) return; preA=1; for(const g of ["think","group","outline","focus","news","help"]) for(let i=1;i<=5;i++) new Image().src=`/bot-${K}-${g}${i}.webp`; for(const g of ["cheer","shy"]) for(let i=1;i<=3;i++) new Image().src=`/bot-${K}-${g}${i}.webp` };
   } else window.__botTalk=()=>{};
   const wave=()=>{ if(still) return; waveT=1; b.classList.add("act"); setF("w"); setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1400) };
   {const bs=document.createElement("span"); bs.className="bs"; b.appendChild(bs); let bt=0;
@@ -3090,6 +3180,7 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
     if(matchMedia("(hover:hover)").matches){
       b.addEventListener("mouseenter",()=>{ if(still||talk||p.classList.contains("on")) return; waveT=1; setF("w"); say("點我聊聊～♡",0) });   /* 滑鼠移過去（沒點） */
       b.addEventListener("mouseleave",()=>{ if(still||talk) return; waveT=0; setF(base); say("") }) }
+    window.__botPlay=(act,say)=>{ if(still||busy||!act) return; window.__botTalk&&window.__botTalk(1,act); say&&window.__botSay&&window.__botSay(say,2400); setTimeout(()=>{ if(!busy&&window.__botTalk) window.__botTalk(0) },2200) };   /* 使用說明、查個股也要有動畫（不用等 AI，播約 2 秒） */
     window.__botDone=()=>{ if(still) return; say("查好囉！♡",2200); waveT=1; let n=0; const iv=setInterval(()=>{ b.style.backgroundImage=`url(/bot-${K}-cheer${[1,2,3,2,1,2,3][n++]}.webp)`; if(n>6){clearInterval(iv);waveT=0;setF(base)} },230) };   /* C：回答完開心一下 */
   }
   const mq=matchMedia("(max-width:640px)"), vv=window.visualViewport;

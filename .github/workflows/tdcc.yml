@@ -1,0 +1,36 @@
+name: tdcc
+# 集保戶股權分散表（每週一份，官方只提供最新一週，所以每週存起來累積）。
+# 觸發：Cloudflare Worker 每週六台灣 12:00 起每小時叫一次（jobsAt），直到抓到新一週為止（抓到後同一週再叫只會略過）；也可手動執行。
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: tdcc
+  cancel-in-progress: false
+jobs:
+  tdcc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 抓集保最新一週（資料日期已經存過就略過）
+        run: python3 scripts/tdcc.py
+      - name: 有新的一週就提交，並叫網站重建
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(git status --porcelain data/tdcc)" ]; then
+            git config user.name "github-actions"
+            git config user.email "actions@users.noreply.github.com"
+            git add data/tdcc
+            git commit -m "tdcc $(date -u +%F)"
+            git push || (git pull --rebase -q origin main && git push)
+            gh workflow run update.yml -f force=true --ref main
+          else
+            echo "這週沒有新資料"
+          fi
