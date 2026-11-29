@@ -3079,18 +3079,18 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
     const blink=()=>{ if(!document.hidden&&!talk&&!waveT){setF("b");setTimeout(()=>{if(!talk&&!waveT)setF(base)},150)} setTimeout(blink,2500+Math.random()*2500) }; setTimeout(blink,2500);
     const idle=()=>{ if(!document.hidden&&!talk&&!waveT&&!p.classList.contains("on")){ if(Math.random()<.5) wave(); else {waveT=1;b.classList.add("act");setF("s");setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1600)} } setTimeout(idle,7000+Math.random()*7000) }; setTimeout(idle,6000);
     window.__botTalk=(on,act)=>{ clearInterval(talk); talk=0; if(on){let t=0; if(act){ const f=()=>{b.style.backgroundImage=`url(/bot-${K}-${act}${t++%5+1}.webp)`}; f(); talk=setInterval(f,230) } else talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };   /* 11/29 使用者：點按鈕時依功能播動作（思考／強弱族群／盤後大綱／焦點個股／新聞重點），每組 5 格循環 */
-    let preA=0; window.__botPre=()=>{ if(preA) return; preA=1; for(const g of ["think","group","outline","focus","news"]) for(let i=1;i<=5;i++) new Image().src=`/bot-${K}-${g}${i}.webp` };
+    let preA=0; window.__botPre=()=>{ if(preA) return; preA=1; for(const g of ["think","group","outline","focus","news"]) for(let i=1;i<=5;i++) new Image().src=`/bot-${K}-${g}${i}.webp`; for(const g of ["cheer","shy"]) for(let i=1;i<=3;i++) new Image().src=`/bot-${K}-${g}${i}.webp` };
   } else window.__botTalk=()=>{};
   const wave=()=>{ if(still) return; waveT=1; b.classList.add("act"); setF("w"); setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1400) };
   {const bs=document.createElement("span"); bs.className="bs"; b.appendChild(bs); let bt=0;
     const say=(s,ms)=>{ clearTimeout(bt); if(!s){bs.classList.remove("on");return} bs.textContent=s; bs.classList.add("on"); if(ms) bt=setTimeout(()=>bs.classList.remove("on"),ms) };
     window.__botSay=say;
     const POKE=["嘿嘿～被你發現啦♡","有什麼想問我的嗎？","今天也要加油喔～✨","摸摸頭～我好開心♡"];
-    b.addEventListener("click",()=>{ if(still) return; b.classList.remove("pk"); void b.offsetWidth; b.classList.add("pk"); setTimeout(()=>b.classList.remove("pk"),850); setTimeout(()=>{if(!talk){b.style.backgroundImage=`url(/bot-${K}-focus4.webp)`;setTimeout(()=>{if(!talk)setF(base)},1500)}},40); say(POKE[Math.floor(Math.random()*POKE.length)],1700) });   /* B：點人物 */
+    b.addEventListener("click",()=>{ if(still) return; b.classList.remove("pk"); void b.offsetWidth; b.classList.add("pk"); setTimeout(()=>b.classList.remove("pk"),850); setTimeout(()=>{if(!talk){ if(US){let n=0;const iv=setInterval(()=>{b.style.backgroundImage=`url(/bot-${K}-shy${[1,2,3,2,3][n]}.webp)`;if(++n>4){clearInterval(iv);if(!talk)setF(base)}},400)} else {b.style.backgroundImage=`url(/bot-${K}-focus4.webp)`;setTimeout(()=>{if(!talk)setF(base)},1500)} }},40);   /* 桃奈的「害羞」圖還沒收到，先用舊表情 */ say(POKE[Math.floor(Math.random()*POKE.length)],1700) });   /* B：點人物 */
     if(matchMedia("(hover:hover)").matches){
       b.addEventListener("mouseenter",()=>{ if(still||talk||p.classList.contains("on")) return; waveT=1; setF("w"); say("點我聊聊～♡",0) });   /* 滑鼠移過去（沒點） */
       b.addEventListener("mouseleave",()=>{ if(still||talk) return; waveT=0; setF(base); say("") }) }
-    window.__botDone=()=>{ if(still) return; say("查好囉！♡",2200); waveT=1; let n=0; const iv=setInterval(()=>{ b.style.backgroundImage=`url(/bot-${K}-group${n++%2?3:2}.webp)`; if(n>6){clearInterval(iv);waveT=0;setF(base)} },230) };   /* C：回答完開心一下 */
+    window.__botDone=()=>{ if(still) return; say("查好囉！♡",2200); waveT=1; let n=0; const iv=setInterval(()=>{ b.style.backgroundImage=`url(/bot-${K}-cheer${[1,2,3,2,1,2,3][n++]}.webp)`; if(n>6){clearInterval(iv);waveT=0;setF(base)} },230) };   /* C：回答完開心一下 */
   }
   const mq=matchMedia("(max-width:640px)"), vv=window.visualViewport;
   const fitP=()=>{ if(!mq.matches||!p.classList.contains("on")){p.style.top=p.style.height="";return}
