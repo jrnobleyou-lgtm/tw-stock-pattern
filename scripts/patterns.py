@@ -644,6 +644,8 @@ def resolve_conflicts(gs, T):
     def span(g):
         idx = [i for i, _ in g["pts"]] + (list(g["rect"][:2]) if g.get("rect") else [])
         return min(idx), max(idx)
+    # 11/29 使用者（長榮航太 2645）：V 形底的轉折點完全包含在成立中（已突破／接近／成形中）的 W 雙重底裡＝V 只是 W 的後半段，W 才是完整結構，只留 W（不論 V 的狀態較高）
+    gs = [g for g in gs if not (g["kind"] == "V形底" and any(h is not g and h["kind"] in ("雙重底", "雙重底（不對稱）") and h["status"] in ("confirmed", "near", "forming") and piv(g) <= piv(h) for h in gs))]
     # 同級：比較完整的（轉折點多，例：W 包含後半段的 V）優先，再來比較新的
     def rk(g):
         # V 形底放寬到 10 天顯示後，超過 5 天的 V 只算「成形中」之下的等級，不蓋過其他形態（TSM 固定檢查）

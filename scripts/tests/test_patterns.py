@@ -15,6 +15,14 @@ def geo(code):
 def kinds(code):
     return [g["kind"] for g in geo(code)]
 
+class WContainsV(unittest.TestCase):
+    def test_2645_w_bottom_not_replaced_by_its_right_half_v(self):
+        # 11/29 使用者（長榮航太 2645）：肉眼是 W 雙重底（139／142 兩底、頸線 169），系統卻標「V形底」——V 只是 W 的後半段（共用 507、513 兩個轉折點），
+        # V 已突破（第 6 天）排在「成形中」的 W 之上。規則：V 形底的轉折點完全包含在成立中的 W 底裡，W 是較完整的結構，只留 W。
+        k = kinds("2645")
+        self.assertIn("雙重底", k)
+        self.assertNotIn("V形底", k)
+
 class Patterns(unittest.TestCase):
     def test_tsm_only_falling_wedge(self):
         # 11/14 使用者：頭肩頂（兩邊 76 天 vs 37 天）、頭肩底（右肩是今天）都不該算；三個形態共用 11/05 等多個轉折點只留一個
