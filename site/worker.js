@@ -699,10 +699,10 @@ function botGroups(d) {                                                      // 
     const L = g.stocks.map(c => d.stocks[c]).filter(s => s && s.chg != null && bval(s) >= 1e7);
     if (L.length < 5) continue;
     const ch = L.map(s => s.chg);
-    rows.push({ name: g.name, n: L.length, med: bmed(ch), up: ch.filter(x => x > 0).length, dn: ch.filter(x => x < 0).length, val: L.reduce((a, s) => a + bval(s), 0) / 1e8, set: new Set(g.stocks) });
+    rows.push({ name: g.name, n: L.length, med: bmed(ch), mean: ch.reduce((a, x) => a + x, 0) / ch.length, up: ch.filter(x => x > 0).length, dn: ch.filter(x => x < 0).length, val: L.reduce((a, s) => a + bval(s), 0) / 1e8, set: new Set(g.stocks) });
   }
   const pick = (list, ok) => { const out = []; for (const r of list) { if (!ok(r)) continue; if (out.some(o => { let k = 0; for (const c of r.set) if (o.set.has(c)) k++; return k > 0.5 * Math.min(r.set.size, o.set.size); })) continue; out.push(r); if (out.length >= 5) break; } return out; };
-  return { rows, strong: pick([...rows].sort((a, b) => b.med - a.med), r => r.up / r.n >= 0.6 && r.med >= 2), weak: pick([...rows].sort((a, b) => a.med - b.med), r => r.dn / r.n >= 0.6 && r.med < 0) };
+  return { rows, strong: pick([...rows].sort((a, b) => b.med - a.med), r => r.up / r.n >= 0.6 && r.med > 0 && r.mean >= 2), weak: pick([...rows].sort((a, b) => a.med - b.med), r => r.dn / r.n >= 0.6 && r.med < 0) };
 }
 function botFocus(d) {                                                       // 成交值前 8 ＋ 漲幅前 5（成交值 ≥1 億）
   const all = Object.values(d.stocks).filter(s => s && s.chg != null && bval(s) > 0);
