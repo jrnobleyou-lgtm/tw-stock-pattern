@@ -562,11 +562,14 @@ def main():
             usfin = {c: us_fin.view(r) for c, r in json.load(open(os.path.join(ROOT, "data", "us", "fin.json"))).items()}
         except Exception as e:
             print("美股財報資料讀不到（略過）", repr(e)[:80])
+    tdccs = {}
     insts = {}                                              # 11/29 使用者：個股三大法人買賣超（scripts/inst.py 每天抓、data/inst/）→ f/<代號>.json 的 inst，籌碼分頁用
     if full and not us:
         try:
             import inst as INST
             insts = INST.build_all(60)
+            import tdcc as TDCC
+            tdccs = TDCC.build_all(52)
         except Exception as e:
             print("三大法人資料讀不到（略過）", repr(e)[:80])
     revs, epss, mgs, epsy = {}, {}, {}, {}                           # 11/16 使用者：月營收創新高／年增新高、消息分頁的月營收（scripts/revenue.py）
@@ -832,6 +835,8 @@ def main():
                     print("目標價彙總失敗", code, repr(e)[:60])
             if insts.get(code):
                 fin["inst"] = insts[code]
+            if tdccs.get(code) and not (st.get("etf") if isinstance(st, dict) else False):
+                fin["tdcc"] = tdccs[code]
             if fin:
                 with open(os.path.join(OUT, "f", code + ".json"), "w") as f:
                     json.dump(fin, f, ensure_ascii=False, separators=(",", ":"))

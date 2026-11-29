@@ -563,6 +563,7 @@ function jobsAt(t) {                                       // t 為 UTC 時間�
   if (wk && hm >= 1320 && hm <= 1410 && hm % 30 === 0) jobs.push("update.yml");     // 台灣 隔天 06:00–07:30 上市收盤資料
   if (d >= 2 && d <= 6 && hm === 10) jobs.push("us.yml");                          // 台灣 08:10 美股（等 KV 每日寫入額度在台灣 08:00 重置後）
   if (wk && (hm === 810 || hm === 870 || hm === 1150)) jobs.push("us_intraday.yml");   // 11/24 美股盤中更新（GitHub 自己的排程會漏跑）：UTC 13:30／14:30／19:10 各叫一次，涵蓋夏冬令；不在盤中時段腳本自己結束，同時只會跑一個（concurrency）
+  if ((d === 6 && hm >= 240) || (d === 0 && hm <= 240)) { if (hm % 60 === 0) jobs.push("tdcc.yml"); }   // 11/29 使用者：集保股權分散表，台灣週六 12:00 起每小時抓一次、抓到新一週後再叫只會略過（到週日 12:00）
   if (d === 6 && hm === 1260) jobs.push("weekly-adjust.yml");                       // 台灣 週日 05:00 除權息檢查
   if ((hm >= 1320 || hm <= 930) && hm % ((hm >= 1320 ? d <= 4 : wk) ? 30 : 60) === 0) jobs.push("news.yml");   // 台灣 06:00–23:30 個股新聞：平日每 30 分、週末每小時
   if (wk && hm === 660) jobs.push("summary.yml");                                  // 11/29 台灣 19:00 個股 AI 摘要（只算平日；結果存 news-data sum.json）
