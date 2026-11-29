@@ -40,5 +40,5 @@
 - `nlp_small.py`：Gemini 判成一篇一檔事件／法人的文章，小模型（roberta ONNX）也判，只記 `daily.json shadow`、`meta.json shadow`，不顯示。
 - `news.yml` 用 `NLP_TOKEN` 下載私人專案 `tw-stock-model` Release `nlp-v1`（3 塊）；門檻 7 天一致率 ≥73%、下修召回 ≥60% 才談分流。
 - 摘要試做 `scripts/research/summary_trial.py`＋`summary_trial.yml`（只在 GitHub 跑、不上網站）。勝率研究 `colab_wr/wr_train.py` 不上線。
-- 個股 AI 摘要（11/29）：`scripts/summary.py`→news-data `sum.json`→Worker `/api/sum?c=`；每次最多 220 次呼叫、429 即停；`rv`（月營收、月增、年增、創歷史新高⭐，程式算）＋AI 挑的 `pu`／`pd` 紅綠片語；測試 `test_summary.py`。
-- 月統計（11/29）：`scripts/news_month.py` 每月 1 號後存 news-data `month/<YYYY-MM>.json`＋`index.json`；設定頁 `newsMonthHtml()` 每月一顆按鈕開視窗（日均、較上月日均 ▲紅▼綠）；每日表改近 30 天。
+- AI 摘要（11/29）：`summary.py`→news-data `sum.json`→`/api/sum?c=`；每次 ≤220 次呼叫；`rv`（月營收／月增／年增／創歷史新高⭐，程式算）＋AI 片語 `pu`／`pd`（紅綠）。
+- 月統計（11/29）：`news_month.py` 存 `month/<YYYY-MM>.json`；設定頁 `newsMonthHtml()` 按鈕開視窗；每日表近 30 天。
