@@ -237,7 +237,9 @@ async function usRoute(req, env, u) {
       const nm = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/meta.json", { cf: { cacheTtl: 300 } })).json();
       const NM = { udn: "經濟日報", ctee: "工商時報", cnyes: "鉅亨網", moneydj: "MoneyDJ", cna: "中央社", uanalyze: "優分析", technews: "科技新報", yahoo: "Yahoo股市", search: "鉅亨逐檔搜尋" };
       const z = nm.zero || {};
-      nwRow = `${new Date(nm.t * 1000).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false })}　共 ${nm.n} 篇<br>` + Object.entries(nm.src || {}).map(([k, v]) => {
+      let todayN = null;      // 11/29 使用者：最後一輪旁邊要顯示「當天」篇數（和下面每日統計表的「判斷篇數」同一個數字），不是庫存累積總數（meta.n 是近 30 天全部）
+      try { const dj1 = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/daily.json", { cf: { cacheTtl: 300 } })).json(), td = (dj1[new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)] || {}).articles; if (typeof td === "number") todayN = td; } catch (e) { /* 讀不到就不顯示篇數 */ }
+      nwRow = `${new Date(nm.t * 1000).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", hour12: false })}${todayN != null ? `　今天判斷 ${todayN} 篇` : ""}<br>` + Object.entries(nm.src || {}).map(([k, v]) => {
         const bad = (z[k] || 0) >= 3 || typeof v !== "number";
         const t = typeof v === "number" ? `${v} 篇` : "抓取失敗";
         return `<span style="${bad ? "color:#f87171;font-weight:bold" : ""}">${NM[k] || k} ${t}${(z[k] || 0) >= 3 ? `（連續 ${z[k]} 輪沒抓到）` : ""}</span>`;
