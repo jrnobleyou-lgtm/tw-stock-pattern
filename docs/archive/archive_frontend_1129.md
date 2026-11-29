@@ -1,6 +1,7 @@
 # 封存：frontend.md 11/29 濃縮前原文
 
-11/29 濃縮時：措辭縮短、同節合併；新增 bot.md 移來的置頂欄收合鈕 `#hcb` 一行。拿掉或簡化的細節：`TTV`／`TTA`、`.mtitle` 滑過內容「代號 名稱・族群・產業」、`.cl .info` 的 `minmax(70px,1fr)`、`--up`＝`#chart.offsetTop` 減第一排下一列 offsetTop、`#mclose` 手機用 `font-size:0`＋`::before`、消息頁切換上下一檔仍留消息頁、11/26 漏測無鈕的事故、`.fgl`、cookie `adm=1` 判斷管理者、`test_bigvol*.py`、週鈕預設週K（`__bvCtx==="W"`）、`.tri`／`.trpop`、杯柄調整的 `idxOfDate`／`dateOfIdx`、杯弧改法起因（2610 驗證）、`worker.js dispatchRecmp`。以下為濃縮前全文。
+11/29 濃縮時：措辭縮短、同節合併；新增 bot.md 移來的置頂欄收合鈕 `#hcb` 一行。拿掉或簡化的細節：`TTV`／`TTA`、`.mtitle` 滑過內容「代號 名稱・族群・產業」、`.cl .info` 的 `minmax(70px,1fr)`、`--up`＝`#chart.offsetTop` 減第一排下一列 offsetTop、`#mclose` 手機用 `font-size:0`＋`::before`、消息頁切換上下一檔仍留消息頁、11/26 漏測無鈕的事故、
+`.fgl`、cookie `adm=1` 判斷管理者、`test_bigvol*.py`、週鈕預設週K（`__bvCtx==="W"`）、`.tri`／`.trpop`、杯柄調整的 `idxOfDate`／`dateOfIdx`、杯弧改法起因（2610 驗證）、`worker.js dispatchRecmp`。以下為濃縮前全文。
 
 ---
 

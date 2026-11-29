@@ -1,6 +1,8 @@
 # 封存：news-finance.md 11/29 濃縮前原文
 
-11/29 濃縮時：措辭縮短；「11/26 使用者同意 gemini-3.5-flash 當備援」依 HANDOFF 11/27 記載改寫為「11/27 起不用 3.5-flash 備援」；加入 HANDOFF 的「本雲端打 FinMind 一律 402」與小模型門檻。拿掉或簡化的細節：優分析網址格式 `/articles/<數字>`、改版排查的「網址正規化、標題取最長片段、每家獨立 try/except」、`dirby`＝各型號上修／持平／下修篇數、`rptBlk` 讀 daily.json／meta.json、目標價「超過 70 天也留」與 worker／`summarize` 同規則、名稱並排或「分別」不收、`due()` 函式名、EPS `single()`／`ytd()`、三率檔名 `margin_cum/fm.json`、回補環境變數 `REV_DIR`／`EPS_FM`／`MARGIN_FM` 指到 scratchpad、FinMind 金鑰在 network secret（api.finmindtrade.com）、免費版逐檔、每檔欄位 `pe/pb/dy/pq/pl` 與 data.js `valDate`、小模型 fp32／`NLP_MODEL_DIR`／shadow 欄位（n、agree、hi_*、tab 混淆表；on／why／secs）、下載失敗自動清殘缺資料夾、摘要試做內容（5 檔、近 30 天新聞判斷＋月營收年增＋累計 EPS、三句摘要）與「本雲端無法直接呼叫 Gemini 金鑰」、勝率 AUC 0.54。以下為濃縮前全文。
+11/29 濃縮時：措辭縮短；「11/26 使用者同意 gemini-3.5-flash 當備援」依 HANDOFF 11/27 記載改寫為「11/27 起不用 3.5-flash 備援」；加入 HANDOFF 的「本雲端打 FinMind 一律 402」與小模型門檻。拿掉或簡化的細節：優分析網址格式 `/articles/<數字>`、改版排查的「網址正規化、標題取最長片段、每家獨立 try/except」、`dirby`＝各型號上修／持平／下修篇數、
+`rptBlk` 讀 daily.json／meta.json、目標價「超過 70 天也留」與 worker／`summarize` 同規則、名稱並排或「分別」不收、`due()` 函式名、EPS `single()`／`ytd()`、三率檔名 `margin_cum/fm.json`、回補環境變數 `REV_DIR`／`EPS_FM`／`MARGIN_FM` 指到 scratchpad、FinMind 金鑰在 network secret（api.finmindtrade.com）、
+免費版逐檔、每檔欄位 `pe/pb/dy/pq/pl` 與 data.js `valDate`、小模型 fp32／`NLP_MODEL_DIR`／shadow 欄位（n、agree、hi_*、tab 混淆表；on／why／secs）、下載失敗自動清殘缺資料夾、摘要試做內容（5 檔、近 30 天新聞判斷＋月營收年增＋累計 EPS、三句摘要）與「本雲端無法直接呼叫 Gemini 金鑰」、勝率 AUC 0.54。以下為濃縮前全文。
 
 ---
 

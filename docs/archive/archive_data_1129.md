@@ -1,6 +1,8 @@
 # 封存：data.md 11/29 濃縮前原文
 
-11/29 濃縮時：措辭縮短；拿掉或簡化的細節——`EX` 正規式收大小寫、Yahoo 無 `^TWOII`、cookie Path=/ 與 Worker 補 `adm=1`、`draw-list` 鍵只看 span、`/api/targets?c=&close=` 參數、看門狗 09:20–13:40 的說明（已在 HANDOFF 排程節）、11/28 KV 寫入 1217 次實例、美股底包存日期字串、`analyze.py cached()` 涵蓋項目（新聞／重訊／畫線／PE／股數）、`site/cache/` 不進版控、ETF `build()` 有 `SITE_URL` 才呼叫與 `etf.json live{date,hms}`、`/api/draw-list?span=1` 對 chan 附 `pts`、`recompare.yml` 的 `LIVE_DIR=live` 與移除畫線補回系統通道、`us_recompare.yml` 的 `US_NO_FETCH=1` 與 `us_sync.py pull-live／push-partial`、SNDK 缺日實例與小時線參數 `range=1mo&interval=1h`、台股畫線 `/api/draw?m=TW` 公開可讀。以下為濃縮前全文。
+11/29 濃縮時：措辭縮短；拿掉或簡化的細節——`EX` 正規式收大小寫、Yahoo 無 `^TWOII`、cookie Path=/ 與 Worker 補 `adm=1`、`draw-list` 鍵只看 span、`/api/targets?c=&close=` 參數、看門狗 09:20–13:40 的說明（已在 HANDOFF 排程節）、11/28 KV 寫入 1217 次實例、美股底包存日期字串、`analyze.py cached()` 涵蓋項目（新聞／重訊／畫線／PE／股數）、
+`site/cache/` 不進版控、ETF `build()` 有 `SITE_URL` 才呼叫與 `etf.json live{date,hms}`、`/api/draw-list?span=1` 對 chan 附 `pts`、`recompare.yml` 的 `LIVE_DIR=live` 與移除畫線補回系統通道、`us_recompare.yml` 的 `US_NO_FETCH=1` 與 `us_sync.py pull-live／push-partial`、
+SNDK 缺日實例與小時線參數 `range=1mo&interval=1h`、台股畫線 `/api/draw?m=TW` 公開可讀。以下為濃縮前全文。
 
 ---
 
