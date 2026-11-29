@@ -105,10 +105,10 @@ PRE_NEAR = True      # 11/29 使用者（長榮航太 2645）：W／M 的起點�
 
 
 def _pre_pt(B, P, k, i1, want_high):
-    """W／M 畫在最前面的起點。舊做法＝前一個波段點；新做法＝第一個底（頂）前 20 根內最高（最低）的點，且要比底（頂）高（低）至少 3%。"""
+    """W／M 畫在最前面的起點。舊做法＝前一個波段點；新做法＝第一個底（頂）前 10 根內最高（最低）的點，且要比底（頂）高（低）至少 3%。"""
     if not PRE_NEAR:
         return [[P[k - 1][0], P[k - 1][1]]] if k > 0 and P[k - 1][2] == ("H" if want_high else "L") else []
-    a = max(0, i1 - 20)
+    a = max(0, i1 - 10)
     if i1 - a < 3:
         return []
     if want_high:
