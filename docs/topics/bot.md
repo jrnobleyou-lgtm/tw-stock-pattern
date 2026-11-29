@@ -13,6 +13,8 @@
 - 前端：`site/index.html` 最後的 IIFE（`#botb`／`#botp`，名字 `NM`）；圖 `site/bot-t1～4.webp`（台）、`bot-u1～4.webp`（美，絕對路徑）。
 - 後端：`site/worker.js` `botRoute`（`POST /api/bot`，body `{a,q,m}`）；data.js 由 `env.ASSETS` 讀，美股讀 KV `site/data.js`、`site/idx.json`。
 - 按鈕：`groups`／`close`（盤後大綱）／`focus`／`stock`／月營收創高 `botRevHi`／最新重訊 `botMops`（news-data `mops.json`）用資料算；`news`／`chat` 用 Gemini（3.5-flash→flash-lite，429 立刻停）。
+- 重訊分頁（11/29）：每頁 法說 8＋其他 12＝20 檔，標題寫「本次列出 N 檔／累計／共」，最後 `⟦m|mops|頁|看更多⟧` 按鈕（前端 `window.__botGo`）；後端 `botMops(d,env,origin,page)`，請求 `q`＝頁碼（0～30）。
+- 強弱族群（11/29）：強勢＝6 成上漲＋中位數>0＋平均 ≥+2%，依平均排序、顯示平均（中位寫括號）；弱勢維持中位數。台股前端 `swGroups` 同步。
 - 新聞去重 `botDedup`（標題 2-gram ≥0.6 視為同則，留來源可靠、無付費牆者）。
 - 盤後大綱：`botIdx`／`botTrend`（ZigZag 門檻加權／那指 5%、櫃買／費半 7%；K 線 <65 根寫「資料不足」）；均線 5／10／20／60／120／240，總結只講 20 日以上且距離 ≤3% 的；週五加對比上週五。
 - Gemini：新聞 `max_tokens 6000`＋`reasoning_effort:low`、整理 5～8 點附來源連結（最多 12 則）；聊天 `botSysChat`（一般問題可答、不輸出網址、300 字內、`max_tokens` 2500、逾時 15 秒）；訪客看到的 AI 輸出經 `botClean` 去標記與網址，錯誤不顯示內部原因。
