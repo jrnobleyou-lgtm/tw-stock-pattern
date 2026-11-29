@@ -23,7 +23,6 @@
 - 只改資料檔推 main 不一定觸發 update.yml（路徑已含 `data/rev/**`、`data/eps_*.json`、`data/fin_meta.json`、margin 檔、族群檔），其他要手動觸發。
 - 美股頁（存在 KV）要等 `us.yml` 跑完才會更新；`us.yml` 同時只跑一個，新觸發會取消排隊中的舊的。
 - 不能用：`gh run cancel`（被擋，等結束或請使用者按）、`git push -f`（被擋）。
-- GitHub 帳號 11/28 曾被自動停權又解除（申訴中）：若又出現 403，請使用者到 claude.ai 連接器重連 GitHub，不要反覆授權。
 
 ## 2. 排程
 - 觸發主力＝Cloudflare Worker cron `*/10`（`jobsAt()`，secret `GH_TOKEN` 呼叫 workflow_dispatch）；`cron/last` 記最後觸發、新聞失敗記 `cron/newsfail`。
@@ -48,28 +47,22 @@
 
 ## 使用者已定、不要再提
 - 登入防連續猜密碼不做；美股新聞／月營收不做；Haiku 付費不買（免費 Gemini 夠用）；權值股門檻、本週強勢（大型）5% 維持；KD 條件維持；GitHub 上的資料來源歷史不清；data.js 不再瘦身；NAAIM 不做（改成付費）。
-- 減資原定不補、11/24 改為補到 2024-11（見下節）；本週強勢不放寬「前幾天跌、今天漲停」（11/26）；「台達電通道比對、全市場比對紀錄、回到使用者專區」三件事早已弄好（11/26）。
 - 「長榮」＝長榮航 2618。Worker `GH_TOKEN` 不換成細部金鑰（11/27）。Cloudflare 絕不付費（KV 每天寫 1000 次，見 data.md）。
 
-## 長歷史（台股日K 5 年半、週月K 10 年；美股日K 2 年、週月K 10 年；細節見 archive_handoff_1129.md）
-- 台股日K 2021-06 起（`build_prices` `HIST_FROM=2021-06-01`），`site/h` 約 19MB；2016-01～2021-05 官方日資料＋除權息在 `data/hist_old`、`adjust_old.csv`。**FinMind 對本雲端一律 402，不要再打**。
-- 週K／月K 10 年：`scripts/build_wm.py`→`site/m/<代號>.json`（不進版控，update.yml 與盤中第一輪產生）；前端 `joinOld()`／`loadOld()`。
-- 減資補正：`data/adjust_cap.csv`（2016～2024-11，原始 `data/capred/`，由 `capred_backfill.yml`／`scripts/capred_old.py` 產生）；2024-11-11 以後靠 `adjust.csv`（Yahoo）。
-- 美股週月K＋指數期貨 K 線：`scripts/us_wm.py`、`us_sync.py push-wm`、worker `/admin/m/<代號>.json`；週六 us.yml 重抓，手動 `trial=wm` 只跑週月K。美股日K 5 年不急（`us_fetch.py` `KEEP_DAYS=800` 改 1900 並首抓 5y）。
-- 美股頁首：指數每 30 秒 `/api/quote`，SOXX 盤前盤後 `?s=SOXX&ext=1`（使用者選 C）；美股盤中 `scripts/us_intraday.py`，成交量沿用昨日。
-- 回測結論在 `docs/archive/archive_research_wkbt.md`；週K趨勢狀態 `scripts/research/wkstate.py` 等使用者看過再調規則。
+## 長歷史資料（細節 `docs/archive/archive_handoff_1129.md`）
+- 台股日K 2021-06 起、週月K 10 年（`scripts/build_wm.py`→`site/m/`）；2016～2021-05 官方資料在 `data/hist_old`；減資補正 `data/adjust_cap.csv`。**FinMind 對本雲端一律 402，不要再打**。
+- 美股週月K＋指數期貨：`scripts/us_wm.py`、`us_sync.py push-wm`，每週六 `us.yml` 重抓。回測結論 `docs/archive/archive_research_wkbt.md`。
 
 ## 待辦（11/29 更新；濃縮前原文在 `docs/archive/archive_handoff_1129.md`）
 ### 進行中
-1. **AI 摘要（使用者待選）**：個股視窗要不要放「AI 摘要」（11/28 試做 12 檔結果好，缺點沒新聞寫「資料不足」）。11/29 已出原型三款：A 第三分頁「✨AI 摘要」、B 消息頁頂折疊卡、C K線下一行；使用者要選 A／B／C，並選沒新聞時照寫或整張隱藏（我建議 A、隱藏）。選定後才做，同回合對照美股（美股沒新聞，只能用財報）。
+1. **AI 摘要（使用者 11/29 選 A：個股視窗第三分頁「✨AI 摘要」，沒新聞時整張隱藏）**：毛玻璃顏色要改，先出 2～3 色給他選，選定才做；做時同回合對照美股（美股沒新聞，只能用財報）。Gemini 只能在 GitHub Actions 上跑（本雲端打不到金鑰）；試做程式 `scripts/research/summary_trial.py`。
 2. **美股頁更新**：11/29 台灣 12:35 已手動觸發 `us.yml`（當天 KV 寫入 0）；跑完後檢查 💖、搜尋框、新頁首、10 年週月K、指數頁首、盤後 6 卡（我沒有美股密碼，登入後請使用者確認）。
-3. **小助手限流**：請使用者用自己手機／電腦連點 25 次，確認會跳「你點得太快了」；07:47 日報看有沒有小助手統計；排程 `trig_01X9ndFEtWwRGmbi9khx1PtS` 已執行完，可 `delete_trigger`。
-4. **GitHub 風控**：11/28 帳號被自動停權又解除、申訴中；若又出現 403，請使用者到 claude.ai 連接器重連 GitHub，不要反覆授權。Cloudflare KV 11/28 寫入 1230 次爆額度，11/29 起重置。
+3. 小助手限流：使用者 11/29 連點沒跳提示——因為他登入的是管理者，**管理者設計上不限流**；要驗證請用沒登入的無痕視窗連點 25 次（或不驗證）。07:47 日報看有沒有小助手統計；排程 `trig_01X9ndFEtWwRGmbi9khx1PtS` 已執行完，可 `delete_trigger`。
+4. GitHub 若出現 403（11/28 曾被自動停權、已解除）：請使用者到 claude.ai 連接器重連 GitHub，不要反覆授權。
 5. 手機寬度排版：台股頁首已用 390 寬量過；美股頁、個股視窗要使用者手機截圖給我。
 6. **新聞小模型**：影子模式已上線（`meta.shadow.on`，只對帳不顯示）；門檻 7 天一致率≥73%、下修召回≥60% 才談分流；約 12/5 看設定頁數字，再決定用累積 Gemini 標籤重訓 base（`scripts/research/news_ft/train_ft.py`，Colab 一般 GPU 約 4 分鐘）。large 模型 11/28 評估不換；**沒有要用 A100 的待辦**，A100 已斷開。型態辨識等畫線累積約 100 條（台股畫線現 2 條）。
 7. 可選新方向（使用者 11/28 要找新東西）：新聞對到個股（現約 37%）、新聞去重聚合、籌碼＋型態預測、族群輪動預測；Grok 團隊痛點（月營收創高清單、新聞去重／付費牆、法說／重訊提醒）網站有資料可做。
 ### 等使用者回覆或確認（只講一次）
-- 美股全缺日檢查（`scripts/us_gapcheck.py`）：中間缺日 7 檔、最後一天落後 328 檔（多為權證／特別股冷門代號），建議不處理；使用者問才說明。
 - 家裡電腦 A＋最大時搜尋框是否蓋到標題；設定頁（比對紀錄、靛藍回上一頁鈕）使用者還沒開過；美股「只重算畫線股」等使用者畫美股線才能驗證。
 - 觀察：事欣科 4916 目標價（只有康和 1 家，手動寫 KV）；專業機構多空比 11/30 公布；新聞補漏成功率有沒有比 69% 高、萬泰科 6190 要出現在消息頁；2412 短通道若使用者再說不像，調 `patterns.py _chan_cands`。
 - 之後再說：個股空單比例（FINRA）；ETF 成分股連結／折溢價／規模；美股 52 週新高低、相對強度、財報日跳空；重訊按鈕名稱看 `meta.mops.check`；index.html 台美分支集中成設定表（不建議現在拆）。
