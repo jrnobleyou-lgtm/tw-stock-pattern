@@ -26,7 +26,7 @@
 - 重訊 `scripts/mops.py`（鉅亨公告＋證交所／櫃買開放資料隔天校正）；「今天有重訊」＝上一交易日 13:30 後，連續重複只算第一次。
 - 目標價 `scripts/targets.py`：FactSet 速報（`factset_rows`，每 2 小時）＋具名券商句子；0.3～3 倍現價、60 天、同家留最新、≥3 家才算最高／中位數／最低。
 - 存 KV `state/targets_tw.json`，只有登入看得到（`SHOW_TARGETS` 預設關）；每檔至少留最新一筆，近 60 天沒有時標「已超過 60 天」（`out.old`）。
-- 一句多檔只收「名稱＋目標價＋價格」緊貼的（`targets._multi`）；`meta.tp_bf2` 補撈 30 天含「目標價」文章（每輪 40 篇）。待查：2454 有沒有資料。
+- 一句多檔只收「名稱＋目標價＋價格」緊貼的（`targets._multi`）；`meta.tp_bf2` 每輪補撈 40 篇。待查：2454。
 - 關注清單：KV `state/watchlist_tw`，`scripts/apply_watchlist.py` 寫入（<20 檔拒寫），來源分頁「關注股票_台股」；不放 GitHub。
 
 ## 財報與估值
@@ -40,5 +40,5 @@
 - `nlp_small.py`：Gemini 判成一篇一檔事件／法人的文章，小模型（roberta ONNX）也判，只記 `daily.json shadow`、`meta.json shadow`，不顯示。
 - `news.yml` 用 `NLP_TOKEN` 下載私人專案 `tw-stock-model` Release `nlp-v1`（3 塊）；門檻 7 天一致率 ≥73%、下修召回 ≥60% 才談分流。
 - 摘要試做 `scripts/research/summary_trial.py`＋`summary_trial.yml`（只在 GitHub 跑、不上網站）。勝率研究 `colab_wr/wr_train.py` 不上線。
-- AI 摘要（11/29）：`summary.py`→news-data `sum.json`→`/api/sum?c=`；每次 ≤220 次呼叫；`rv`（月營收／月增／年增／創歷史新高⭐，程式算）＋AI 片語 `pu`／`pd`（紅綠）。
-- 月統計（11/29）：`news_month.py` 存 `month/<YYYY-MM>.json`；設定頁 `newsMonthHtml()` 按鈕開視窗；每日表近 30 天。
+- AI 摘要：`summary.py`→news-data `sum.json`→`/api/sum?c=`（≤220 次／天；`rv` 營收事實程式算、`pu`／`pd` 紅綠片語）。
+- 月統計：`news_month.py` 存 `month/*.json`；設定頁 `newsMonthHtml()` 開視窗。
