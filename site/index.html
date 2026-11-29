@@ -3086,11 +3086,11 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
     const say=(s,ms)=>{ clearTimeout(bt); if(!s){bs.classList.remove("on");return} bs.textContent=s; bs.classList.add("on"); if(ms) bt=setTimeout(()=>bs.classList.remove("on"),ms) };
     window.__botSay=say;
     const POKE=["嘿嘿～被你發現啦♡","有什麼想問我的嗎？","今天也要加油喔～✨","摸摸頭～我好開心♡"];
-    b.addEventListener("click",()=>{ if(still) return; b.classList.remove("pk"); void b.offsetWidth; b.classList.add("pk"); setTimeout(()=>b.classList.remove("pk"),850); say(POKE[Math.floor(Math.random()*POKE.length)],1700) });   /* B：點人物 */
+    b.addEventListener("click",()=>{ if(still) return; b.classList.remove("pk"); void b.offsetWidth; b.classList.add("pk"); setTimeout(()=>b.classList.remove("pk"),850); setTimeout(()=>{if(!talk){b.style.backgroundImage=`url(/bot-${K}-focus4.webp)`;setTimeout(()=>{if(!talk)setF(base)},1500)}},40); say(POKE[Math.floor(Math.random()*POKE.length)],1700) });   /* B：點人物 */
     if(matchMedia("(hover:hover)").matches){
       b.addEventListener("mouseenter",()=>{ if(still||talk||p.classList.contains("on")) return; waveT=1; setF("w"); say("點我聊聊～♡",0) });   /* 滑鼠移過去（沒點） */
       b.addEventListener("mouseleave",()=>{ if(still||talk) return; waveT=0; setF(base); say("") }) }
-    window.__botDone=()=>{ if(still) return; say("查好囉！♡",2200); waveT=1; let n=0; const iv=setInterval(()=>{ setF(n++%2?"w":"b"); if(n>6){clearInterval(iv);waveT=0;setF(base)} },230) };   /* C：回答完開心一下 */
+    window.__botDone=()=>{ if(still) return; say("查好囉！♡",2200); waveT=1; let n=0; const iv=setInterval(()=>{ b.style.backgroundImage=`url(/bot-${K}-group${n++%2?3:2}.webp)`; if(n>6){clearInterval(iv);waveT=0;setF(base)} },230) };   /* C：回答完開心一下 */
   }
   const mq=matchMedia("(max-width:640px)"), vv=window.visualViewport;
   const fitP=()=>{ if(!mq.matches||!p.classList.contains("on")){p.style.top=p.style.height="";return}
