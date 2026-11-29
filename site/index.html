@@ -648,7 +648,7 @@ function swGroups(){
   const pick=(list,ok)=>{const out=[];for(const r of list){if(!ok(r))continue;
     if(out.some(o=>{let k=0;for(const c of r.set) if(o.set.has(c)) k++;return k>0.5*Math.min(r.set.size,o.set.size)})) continue;
     out.push(r);if(out.length>=5)break}return out};
-  return {rows,strong:pick([...rows].sort((a,b)=>b.med-a.med),r=>r.up/r.n>=0.6&&r.med>0&&r.mean>=2),
+  return {rows,strong:pick([...rows].sort((a,b)=>b.mean-a.mean),r=>r.up/r.n>=0.6&&r.med>0&&r.mean>=2),
           weak:pick([...rows].sort((a,b)=>a.med-b.med),r=>r.dn/r.n>=0.6&&r.med<0)};
 }
 /* ───────── 盤後一眼看懂：大盤卡片（加權、櫃買：收盤、漲跌、幅度、成交金額；每張標資料日期）───────── */
@@ -758,7 +758,7 @@ function swPanel(){
   const rel=(list,sortf,n)=>{const out=[];for(const r of rows.slice().sort(sortf)){if(out.some(o=>{let k=0;for(const c of r.set) if(o.set.has(c)) k++;return k>0.5*Math.min(r.set.size,o.set.size)})) continue;out.push(r);if(out.length>=n)break}return out};
   let wRel=false,sRel=false;
   if(!weak.length){weak=rel(weak,(a,b)=>a.med-b.med,3);wRel=true}      /* 使用者 11/15：沒有族群達標時，仍列相對最弱 3 個（標明未達 6 成下跌） */
-  if(!strong.length){strong=rel(strong,(a,b)=>b.med-a.med,3);sRel=true}
+  if(!strong.length){strong=rel(strong,(a,b)=>b.mean-a.mean,3);sRel=true}
   /* 11/16 使用者＋Fable 顧問：相對抗跌族群——市場基準 M＝全市場個股漲跌幅中位數（成交值 ≥1 千萬，不用加權指數，避免被台積電等權值股帶偏）；
      M ≤ -1% 才顯示；族群中位數 G ≤ 0 且跌幅不到市場一半（G ≥ M/2）、族群內 ≥60% 跌得比 M 少；排除強勢族群與跟它重疊過半的；依 G−M 排前 5，不硬湊。
      近 5 日也抗跌：近 5 日市場下跌的日子（至少 2 天），族群累積跌幅不到市場累積的一半。 */
@@ -778,14 +778,14 @@ function swPanel(){
       r.r5ok=nd>=2&&sg>=sm/2; resist.push(r); if(resist.length>=5) break;
     }
   }
-  const V=window.SWV??3, mx=Math.max(1,...strong.concat(weak).map(r=>Math.abs(r.med)));
-  const sub=(r,isS)=>isS===2?((window.KDV||"B")==="A"?`${r.r5ok?'<span class="sw5">5日也抗跌</span>':""}贏 +${(r.med-mk).toFixed(2)}%・${r.beat}/${r.n} 檔較抗跌・最抗跌 ${r.best.name}`:`贏市場 +${(r.med-mk).toFixed(2)}%・${r.beat}/${r.n} 檔跌得比市場少・最抗跌 ${r.best.name}${r.r5ok?"・近 5 日也抗跌":""}`):`${isS?r.up:r.dn}/${r.n} 檔${isS?"漲":"跌"}・${isS?"領漲":"領跌"} ${(isS?r.best:r.worst).name}`;
-  const item=(r,cls0,isS)=>{const cls=r.med>0?"c-strong":r.med<0?"c-weak":"mute", bgc=r.med>0?"bg-s":"bg-w", go=`data-swg="${r.name.replace(/"/g,"&quot;")}" title="點擊看 ${r.name.replace(/"/g,"")} 的股票"`; return V===2?`<span class="swchip" ${go}><b>${r.name}</b> <span class="${cls}">${f(r.med)}</span><small class="mute">${sub(r,isS)}</small></span>`
-    :V===3?`<div class="swbar" ${go}><b>${r.name} <span class="swgo">›</span></b><span class="swtr"><i class="${bgc}" style="width:${Math.abs(r.med)/mx*100}%"></i></span><span class="${cls}">${f(r.med)}</span><small class="mute">${sub(r,isS)}</small></div>`
-    :`<div class="swr" ${go}><b>${r.name}</b><span class="${cls}">${f(r.med)}</span><span class="mute">${sub(r,isS)}</span></div>`};
+  const V=window.SWV??3, mx=Math.max(1,...strong.map(r=>Math.abs(r.mean)),...weak.map(r=>Math.abs(r.med)));
+  const sub=(r,isS)=>isS===2?((window.KDV||"B")==="A"?`${r.r5ok?'<span class="sw5">5日也抗跌</span>':""}贏 +${(r.med-mk).toFixed(2)}%・${r.beat}/${r.n} 檔較抗跌・最抗跌 ${r.best.name}`:`贏市場 +${(r.med-mk).toFixed(2)}%・${r.beat}/${r.n} 檔跌得比市場少・最抗跌 ${r.best.name}${r.r5ok?"・近 5 日也抗跌":""}`):`${isS?"中位數 "+f(r.med)+"・":""}${isS?r.up:r.dn}/${r.n} 檔${isS?"漲":"跌"}・${isS?"領漲":"領跌"} ${(isS?r.best:r.worst).name}`;
+  const item=(r,cls0,isS)=>{const vv=isS===true?r.mean:r.med, cls=vv>0?"c-strong":vv<0?"c-weak":"mute", bgc=vv>0?"bg-s":"bg-w", go=`data-swg="${r.name.replace(/"/g,"&quot;")}" title="點擊看 ${r.name.replace(/"/g,"")} 的股票"`; return V===2?`<span class="swchip" ${go}><b>${r.name}</b> <span class="${cls}">${f(vv)}</span><small class="mute">${sub(r,isS)}</small></span>`
+    :V===3?`<div class="swbar" ${go}><b>${r.name} <span class="swgo">›</span></b><span class="swtr"><i class="${bgc}" style="width:${Math.abs(vv)/mx*100}%"></i></span><span class="${cls}">${f(vv)}</span><small class="mute">${sub(r,isS)}</small></div>`
+    :`<div class="swr" ${go}><b>${r.name}</b><span class="${cls}">${f(vv)}</span><span class="mute">${sub(r,isS)}</span></div>`};
   const col=(title,cls,list,isS,isRel)=>`<div class="swc"><h3 class="${cls}">${title}${isRel?'<span class="mute" style="font-weight:400;font-size:12px">（沒有族群'+(isS?'達 6 成上漲且平均漲幅 ≥ +2%':'達 6 成下跌')+'，列相對'+(isS?'最強':'最弱')+' 3 個）</span>':""}</h3>${V===2?`<div class="swchips">${list.map(r=>item(r,cls,isS)).join("")}</div>`:list.map(r=>item(r,cls,isS)).join("")}</div>`;
   setTimeout(fitSw,0);
-  return `<div id="swwrap"><div class="swp${mkColState()?" mkcol":""}"><div class="swh swhead">盤後一眼看懂<button class="btn mkbtn" onclick="toggleMk()"></button></div><div class="swbody">`+mktCards()+`<div class="mkr" id="macro" style="margin-top:10px"></div></div></div><div class="swp swgrp${grpColState()?" mkcol":""}"><div class="swh swhead">強弱族群<span class="mute"> ${D.live?D.live.date+" "+D.live.hms+" 盤中":D.asof}・族群內個股漲跌幅中位數，至少 5 檔、成交值太小的不算</span><button class="btn mkbtn grpbtn" onclick="toggleGrp()"></button></div><div class="swbody"><div class="swg">`+col("強勢族群","c-strong",strong,true,sRel)+col("弱勢族群","c-weak",weak,false,wRel)+(resist?`<div class="swc"><h3 class="c-strong">相對抗跌族群<span class="mute" style="font-weight:400;font-size:12px">（${US_?"成交值前 100 大個股":"全市場個股"}中位數 ${mk.toFixed(2)}%${(()=>{if(D.market==="US")return "";const t=twiiChg();return t!=null?`，加權 ${t.toFixed(2)}%`:""})()}）</span></h3>${resist.length?resist.map(r=>item(r,"c-strong",2)).join(""):'<div class="mute" style="padding:6px 0">今天沒有明顯抗跌的族群</div>'}<div class="mute" style="font-size:12px;margin-top:6px">有跌但跌不到市場一半的族群。抗跌不代表之後會漲，也可能只是還沒補跌。</div></div>`:"")+`</div></div></div></div>`;
+  return `<div id="swwrap"><div class="swp${mkColState()?" mkcol":""}"><div class="swh swhead">盤後一眼看懂<button class="btn mkbtn" onclick="toggleMk()"></button></div><div class="swbody">`+mktCards()+`<div class="mkr" id="macro" style="margin-top:10px"></div></div></div><div class="swp swgrp${grpColState()?" mkcol":""}"><div class="swh swhead">強弱族群<span class="mute"> ${D.live?D.live.date+" "+D.live.hms+" 盤中":D.asof}・強勢看平均漲幅（6 成上漲、中位數 > 0、平均 ≥ +2%）、弱勢看中位數，至少 5 檔、成交值太小的不算</span><button class="btn mkbtn grpbtn" onclick="toggleGrp()"></button></div><div class="swbody"><div class="swg">`+col("強勢族群","c-strong",strong,true,sRel)+col("弱勢族群","c-weak",weak,false,wRel)+(resist?`<div class="swc"><h3 class="c-strong">相對抗跌族群<span class="mute" style="font-weight:400;font-size:12px">（${US_?"成交值前 100 大個股":"全市場個股"}中位數 ${mk.toFixed(2)}%${(()=>{if(D.market==="US")return "";const t=twiiChg();return t!=null?`，加權 ${t.toFixed(2)}%`:""})()}）</span></h3>${resist.length?resist.map(r=>item(r,"c-strong",2)).join(""):'<div class="mute" style="padding:6px 0">今天沒有明顯抗跌的族群</div>'}<div class="mute" style="font-size:12px;margin-top:6px">有跌但跌不到市場一半的族群。抗跌不代表之後會漲，也可能只是還沒補跌。</div></div>`:"")+`</div></div></div></div>`;
 }
 
 /* 11/19 使用者：首頁族群表自己選排序（不再固定幫他排）。def＝原本順序（轉強＋型態好比例高的在前，樣本少的最後） */

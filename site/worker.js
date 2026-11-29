@@ -702,7 +702,7 @@ function botGroups(d) {                                                      // 
     rows.push({ name: g.name, n: L.length, med: bmed(ch), mean: ch.reduce((a, x) => a + x, 0) / ch.length, up: ch.filter(x => x > 0).length, dn: ch.filter(x => x < 0).length, val: L.reduce((a, s) => a + bval(s), 0) / 1e8, set: new Set(g.stocks) });
   }
   const pick = (list, ok) => { const out = []; for (const r of list) { if (!ok(r)) continue; if (out.some(o => { let k = 0; for (const c of r.set) if (o.set.has(c)) k++; return k > 0.5 * Math.min(r.set.size, o.set.size); })) continue; out.push(r); if (out.length >= 5) break; } return out; };
-  return { rows, strong: pick([...rows].sort((a, b) => b.med - a.med), r => r.up / r.n >= 0.6 && r.med > 0 && r.mean >= 2), weak: pick([...rows].sort((a, b) => a.med - b.med), r => r.dn / r.n >= 0.6 && r.med < 0) };
+  return { rows, strong: pick([...rows].sort((a, b) => b.mean - a.mean), r => r.up / r.n >= 0.6 && r.med > 0 && r.mean >= 2), weak: pick([...rows].sort((a, b) => a.med - b.med), r => r.dn / r.n >= 0.6 && r.med < 0) };
 }
 function botFocus(d) {                                                       // 成交值前 8 ＋ 漲幅前 5（成交值 ≥1 億）
   const all = Object.values(d.stocks).filter(s => s && s.chg != null && bval(s) > 0);
@@ -871,8 +871,9 @@ async function botClose(d, env) {
   return L.join("\n");
 }
 function botStrong(d) {
-  const g = botGroups(d), f = r => `${botGem(r.name)} ${r.name}　中位漲跌 ${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}${WJ}（共${NB}${r.n}${NB}檔）`;
-  return [botHead(d), "🔥【強勢族群】", ...(g.strong.length ? g.strong.map(f) : ["今天沒有符合條件的強勢族群"]), "🧊【弱勢族群】", ...(g.weak.length ? g.weak.map(f) : ["今天沒有符合條件的弱勢族群"])].join("\n");
+  const g = botGroups(d), f = r => `${botGem(r.name)} ${r.name}　中位漲跌 ${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}${WJ}（共${NB}${r.n}${NB}檔）`,
+    fs = r => `${botGem(r.name)} ${r.name}　平均漲跌 ${bpc(r.mean, 2, -3)}（中位 ${bpc(r.med, 2, -3)}）　${bud(r.up, r.dn)}${WJ}（共${NB}${r.n}${NB}檔）`;
+  return [botHead(d), "🔥【強勢族群】（6 成上漲、平均漲幅 ≥ +2%）", ...(g.strong.length ? g.strong.map(fs) : ["今天沒有符合條件的強勢族群"]), "🧊【弱勢族群】", ...(g.weak.length ? g.weak.map(f) : ["今天沒有符合條件的弱勢族群"])].join("\n");
 }
 function botFocusTxt(d) {
   const { byVal, byChg } = botFocus(d);
