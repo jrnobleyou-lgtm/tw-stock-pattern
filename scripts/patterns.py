@@ -644,30 +644,39 @@ def resolve_conflicts(gs, T):
     def span(g):
         idx = [i for i, _ in g["pts"]] + (list(g["rect"][:2]) if g.get("rect") else [])
         return min(idx), max(idx)
-    # 11/29 使用者（長榮航太 2645）：V 形底的轉折點完全包含在成立中（已突破／接近／成形中）的 W 雙重底裡＝V 只是 W 的後半段，W 才是完整結構，只留 W（不論 V 的狀態較高）
-    gs = [g for g in gs if not (g["kind"] == "V形底" and any(h is not g and h["kind"] in ("雙重底", "雙重底（不對稱）") and h["status"] in ("confirmed", "near", "forming") and piv(g) <= piv(h) for h in gs))]
-    # 同級：比較完整的（轉折點多，例：W 包含後半段的 V）優先，再來比較新的
-    def rk(g):
-        # V 形底放寬到 10 天顯示後，超過 5 天的 V 只算「成形中」之下的等級，不蓋過其他形態（TSM 固定檢查）
-        if g["kind"] == "V形底" and g["status"] == "confirmed" and g.get("day", 0) > 6:
-            return 2.5
-        if "島型" in g["kind"] and g["status"] == "confirmed" and g.get("day", 0) > 3:     # 11/17 Fable 審查：島型第 4～10 天只加標籤，打架時也不蓋過其他形態
-            return 2.5
-        return RANK.get(g["status"], 5)
-    order = sorted(gs, key=lambda g: (rk(g), -len(piv(g)), -g.get("key_i", max(i for i, _ in g["pts"]))))
-    keep = []
-    for g in order:
-        a0, a1 = span(g)
-        ok = True
-        for h in keep:
-            b0, b1 = span(h)
-            ov = max(0, min(a1, b1) - max(a0, b0))
-            if len(piv(g) & piv(h)) > 1 or ov > 0.5 * max(1, min(a1 - a0, b1 - b0)):
-                ok = False
-                break
-        if ok:
-            keep.append(g)
-    return keep
+    def run(gs):
+        # 同級：比較完整的（轉折點多，例：W 包含後半段的 V）優先，再來比較新的
+        def rk(g):
+            # V 形底放寬到 10 天顯示後，超過 5 天的 V 只算「成形中」之下的等級，不蓋過其他形態（TSM 固定檢查）
+            if g["kind"] == "V形底" and g["status"] == "confirmed" and g.get("day", 0) > 6:
+                return 2.5
+            if "島型" in g["kind"] and g["status"] == "confirmed" and g.get("day", 0) > 3:     # 11/17 Fable 審查：島型第 4～10 天只加標籤，打架時也不蓋過其他形態
+                return 2.5
+            return RANK.get(g["status"], 5)
+        order = sorted(gs, key=lambda g: (rk(g), -len(piv(g)), -g.get("key_i", max(i for i, _ in g["pts"]))))
+        keep = []
+        for g in order:
+            a0, a1 = span(g)
+            ok = True
+            for h in keep:
+                b0, b1 = span(h)
+                ov = max(0, min(a1, b1) - max(a0, b0))
+                if len(piv(g) & piv(h)) > 1 or ov > 0.5 * max(1, min(a1 - a0, b1 - b0)):
+                    ok = False
+                    break
+            if ok:
+                keep.append(g)
+        return keep
+
+    # 11/29 使用者（長榮航太 2645）：V 形底的轉折點完全包含在成立中（已突破／接近／成形中）的 W 雙重底裡＝V 只是 W 的後半段，W 才是完整結構，只留 W（不論 V 的狀態較高）。
+    # 但只在 W 打架後真的留得下來時才拿掉 V（否則 W 被別的形態擠掉，V 又被誤拿掉，兩個都沒了）
+    sub = [g for g in gs if g["kind"] == "V形底" and any(h is not g and h["kind"] in ("雙重底", "雙重底（不對稱）") and h["status"] in ("confirmed", "near", "forming") and piv(g) <= piv(h) for h in gs)]
+    if sub:
+        k2 = run([g for g in gs if g not in sub])
+        gone = [g for g in sub if any(h["kind"] in ("雙重底", "雙重底（不對稱）") and piv(g) <= piv(h) for h in k2)]
+        if gone:
+            return run([g for g in gs if g not in gone])
+    return run(gs)
 
 
 # ───────────────────────── K 線短線反轉 ─────────────────────────
