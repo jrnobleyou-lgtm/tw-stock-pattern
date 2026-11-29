@@ -471,7 +471,7 @@ def apply_patterns(state, tags, sub, geo):
             tags.append("島型量增確認")
     for g in geo:
         if g["status"] in ("near", "forming") and g["kind"] in BULL_SETUP:
-            tags.append(f"{dn(g['kind'])}{'接近頸線' if g['status'] == 'near' else '成形中'}")
+            tags.append(f"{dn(g['kind'])}{'接近頸線' if g['status'] == 'near' else '已成形待突破'}")
     setup = any(g["status"] in ("near", "forming") and g["kind"] in ("杯柄", "圓弧底") for g in geo) \
         or "準備突破" in tags
     if state == "盤整" and setup:
