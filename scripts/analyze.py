@@ -748,6 +748,25 @@ def main():
             st["stale"] = raw[T]["d"][5:]
             st["chg"], st["pc"], st["r5"] = 0, raw[T]["c"], [0]
             tags.append(f"停牌（資料至{raw[T]['d'][5:]}）")
+        if full and not us and insts.get(code) and "stale" not in st:   # 11/30 使用者：近 3／5 日法人買超賣超篩選。iv＝[外資3,投信3,合計3,外資5,投信5,合計5]（累計張數）；資料不足 3 日不放
+            rr_ = insts[code]["r"]
+            if len(rr_) >= 5:
+                st["iv"] = [v_ for n_ in (3, 5) for v_ in (sum(x[0] for x in rr_[-n_:]), sum(x[1] for x in rr_[-n_:]), sum(x[0] + x[1] + x[2] for x in rr_[-n_:]))]   # 每日 r＝[外資, 投信, 自營]；合計＝三者相加（前端目前只用外資、投信）
+                dc_ = lt_ = 0                                   # 投信連續買超天數（從最新一天往回數，遇到非買超就停）與這段累計張數：ic＝[天數, 累計張]
+                for x in reversed(rr_):
+                    if x[1] > 0:
+                        dc_ += 1
+                        lt_ += x[1]
+                    else:
+                        break
+                if dc_:
+                    st["ic"] = [dc_, lt_]
+                vm_ = {b_["d"]: b_["v"] for b_ in raw[-10:]}      # 近 5 日（外資＋投信）淨買張數 ÷ 近 5 日成交張數（％）：ir
+                d5_ = insts[code]["d"][-5:]
+                if all(d_ in vm_ for d_ in d5_):
+                    t5_ = sum(vm_[d_] for d_ in d5_) / 1000.0        # raw["v"] 是股，法人資料是張
+                    if t5_ > 0:
+                        st["ir"] = round(sum(x[0] + x[1] for x in rr_[-5:]) / t5_ * 100, 1)
         if full and "stale" not in st:           # 11/23 大量K棒（台股；11/24 美股也做：2 倍、前 3 名、近 20 日均成交值 ≥ 500 萬美元）：站上日大量高中值（bv=1）／跌破日大量低中值（bv=-1），bvd＝大量那根的日期（前端自己取高低價畫線）
             try:
                 r_ = bigvol([b["v"] * (b["c"] if us else 1) for b in raw], [b["h"] for b in bars], [b["l"] for b in bars], [b["c"] for b in bars], **(US_BV_D if us else {}))
