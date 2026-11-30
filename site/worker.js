@@ -630,10 +630,19 @@ async function restartIntraday(env) {            // 盤中循環卡住或沒起�
   return d.status === 204;
 }
 
+async function closeSnapshot(env, when) {                                    // 11/30 使用者：盤中按盤後大綱要顯示前一交易日；收盤後（14:00～隔天 08:30）每 30 分把最新的盤後大綱存一份（不寫 KV）
+  const tw = new Date(Math.round(when / 600000) * 600000 + 8 * 3600e3), hm = tw.getUTCHours() * 60 + tw.getUTCMinutes();
+  if (tw.getUTCMinutes() % 30 || !(hm >= 14 * 60 || hm <= 8 * 60 + 30)) return;
+  const d = await botData("https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev", env, false);
+  if (botIntra(d) || !d.asof) return;
+  const text = await botClose(d, env);
+  await botDO(env, { op: "cput", k: "close:last", v: JSON.stringify({ asof: d.asof, text }), ttl: 5 * 86400 });
+}
 async function runSchedule(env, when) {
   try { if (env.US) await archiveBackfill(env); } catch (e) {}
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
   try { await recmpDirtySweep(env); } catch (e) { console.log("recmp", e); }
+  try { await closeSnapshot(env, when); } catch (e) { console.log("closeSnap", e); }
   const t = new Date(Math.round(when / 600000) * 600000), jobs = jobsAt(t); let retryN = 0;
   if (env.US && env.GH_TOKEN) {                       // 11/26 Opus 架構檢查：上一輪觸發失敗的（非新聞）這輪補觸發一次；40 分鐘內才補、補過就刪
     const rt = await env.US.get("cron/retry", "json");
@@ -694,7 +703,7 @@ const bud = (u, d) => `⟦r|漲${NB}${u}⟧${WJ}／${WJ}⟦g|跌${NB}${d}⟧`;  
 const bpc = (v, n, warnAt) => bmk(v, bf(v, n) + "%", warnAt);
 const blk = (u, t) => /^https:\/\//.test(u || "") ? `⟦l|${String(u).replace(/[|⟦⟧\s]/g, c => encodeURIComponent(c))}|${String(t).replace(/[|⟦⟧]/g, " ")}⟧` : String(t);   // 連結標記：前端轉成可點的 <a>（只收 https）
 const bem = v => v > 0 ? "📈" : v < 0 ? "📉" : "➖";            // 11/28 使用者：加 emoji 好閱讀
-function botHead(d) { return `📅 ${d.__us ? "美股 " : ""}資料日期 ${d.asof}（${d.live ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
+function botHead(d) { return `📅 ${d.__us ? "美股 " : ""}資料日期 ${d.asof}（${(d.__us ? d.live : botIntra(d)) ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
 const bv = (s, d) => d.__us ? (bval(s) / 1e8).toFixed(1) + " 億美元" : Math.round(bval(s) / 1e8) + " 億";
 function botGroups(d) {                                                      // 同前端 swGroups：成交值 ≥1000 萬、至少 5 檔、中位漲跌，雙族群重疊 >50% 只留一個
   const rows = [];
@@ -724,8 +733,10 @@ function botInstLines(d) {
   const out = [];
   if (I && I.foreign != null) out.push(`💴 三大法人（上市，${md(I.date)}）：🌏外資 ${bmk(I.foreign, bf(I.foreign) + " 億", -100)}、🏦投信 ${bmk(I.trust, bf(I.trust) + " 億")}、🧾自營商 ${bmk(I.dealer, bf(I.dealer) + " 億")}`);
   else out.push("💴 三大法人：查不到");
+  if (I && I.date && d.asof && I.date < d.asof) out.push(`📌 今天（${md(d.asof)}）的三大法人還沒公布，上面先顯示 ${md(I.date)}；約 15:10～17:40 陸續更新（上市有時要到隔天早上 06:00～07:30）`);
   if (F && F.net != null) out.push(`📊 台指期外資（${md(F.date)}）：${F.net < 0 ? "淨空" : "淨多"} ${Math.abs(F.net).toLocaleString("en-US")} 口，${F.chg == null ? "較前一日變化查不到" : botFutChg(F)}`);
   else out.push("📊 台指期外資：查不到");
+  if (F && F.date && d.asof && F.date < d.asof) out.push(`📌 今天（${md(d.asof)}）的台指期外資還沒公布，上面先顯示 ${md(F.date)}；公布後會更新`);
   return out;
 }
 const bn2 = (x, n = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
@@ -819,7 +830,7 @@ function botIdx(d, name, key, bars, us, th) {                                // 
   const k = bars.length - 1, B = bars[k], P = bars[k - 1], [dt, o, h, l, c, v] = B, pc = P[4], chg = c - pc, pct = chg / pc * 100;
   const rng = h - l, body = Math.abs(c - o), up = h - Math.max(o, c), lo = Math.min(o, c) - l, red = c > o, blk = c < o;   // 台股習慣：收盤高於開盤＝紅 K
   const stale = dt !== d.asof, T = botTrend(bars, th), A = t => L.push("　　" + t);
-  const L = [`${bem(chg)} ⟦i|${key}|${name}⟧　${bn2(c)}　${bmk(chg, (chg > 0 ? "▲" : chg < 0 ? "▼" : "") + bn2(Math.abs(chg)) + "（" + bf(pct, 2) + "%）")}${stale ? `（K 線日期 ${dt}）` : d.live ? "（盤中）" : ""}`];
+  const L = [`${bem(chg)} ⟦i|${key}|${name}⟧　${bn2(c)}　${bmk(chg, (chg > 0 ? "▲" : chg < 0 ? "▼" : "") + bn2(Math.abs(chg)) + "（" + bf(pct, 2) + "%）")}${stale ? `（K 線日期 ${dt}）` : (d.__us ? d.live : botIntra(d)) ? "（盤中）" : ""}`];
   A(`🕯️ 開 ${bn2(o)}　高 ${bn2(h)}　低 ${bn2(l)}　收 ${bn2(c)}`);
   const kin = rng === 0 ? "一字線" : body / rng < 0.1 ? "十字線（開收盤幾乎相同）" : `${red ? "⟦r|紅 K⟧" : "⟦g|黑 K⟧"}，實體占振幅 ${Math.round(body / rng * 100)}%`;
   const sh = []; if (rng > 0 && up / rng >= 0.35) sh.push("長上影線（盤中高點明顯高於收盤）"); if (rng > 0 && lo / rng >= 0.35) sh.push("長下影線（盤中低點明顯低於收盤）");
@@ -862,9 +873,11 @@ async function botIdxLines(d, env) {
   }
   return { lines, sum, R };
 }
+const botIntra = d => !d.__us && !!(d.live && d.live.hms && String(d.live.hms) < "13:30");   // 11/30：台股「盤中」＝盤中循環的最新快照還沒到 13:30；13:30 之後的快照（例如 13:33）是收盤，不再算盤中
 async function botClose(d, env) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8), IL = await botIdxLines(d, env);
-  const L = [`📅 ${d.__us ? "美股（美東）" : ""}${d.asof}${d.live ? "（盤中）" : " 收盤"}｜盤後大綱`];
+  const L = [`📅 ${d.__us ? "美股（美東）" : ""}${d.asof}${(d.__us ? d.live : botIntra(d)) ? "（盤中）" : " 收盤"}｜盤後大綱`];
+  if (!d.__us && !botIntra(d)) { const pend = (d.inst && d.inst.date && d.inst.date < d.asof) || (d.fut && d.fut.date && d.fut.date < d.asof); L.push(pend ? "⏱ 收盤價與族群已更新（約 13:50 起）；法人資料還沒公布，約 15:10～17:40 陸續更新" : "⏱ 今天的收盤資料與法人資料都已更新"); }
   if (IL.sum) L.push(IL.sum);
   L.push(...IL.lines, `💰【族群資金】成交值前 8 名｜中位漲跌｜漲跌家數`);
   for (const r of top) L.push(`${botGem(r.name)} ${r.name}　${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}`);
@@ -1113,7 +1126,17 @@ async function botRoute(req, env, u) {
   try {
     const d = await botData(u.origin, env, us), bk = x => `${us ? "U" : "T"}|${x}|${d.asof}|${Math.floor(Date.now() / (d.live ? 60000 : 1800000))}`;
     if (a === "groups") return J({ text: await botMemoize(bk(a), async () => botStrong(d)) });
-    if (a === "close") return J({ text: await botMemoize(bk(a), () => botClose(d, env)) });
+    if (a === "close") {
+      if (!us && botIntra(d)) {                       // 11/30 使用者：盤中按「盤後大綱」顯示前一交易日的盤後（存在 Durable Object 的 close:last，收盤後每 30 分更新一次）
+        const c = await botDO(env, { op: "cget", k: "close:last" }), o = c && c.v ? (() => { try { return JSON.parse(c.v) } catch (e) { return null } })() : null, md = x => String(x).slice(5).replace("-", "/");
+        const tip = "⏰ 今天的盤後大綱約 13:50 先出（收盤價、族群）；法人與上櫃資料約 15:10～17:40 陸續補上（上市法人有時要到隔天早上 06:00～07:30）。";
+        if (o && o.text) return J({ text: `🕘 現在是盤中，盤後大綱要收盤後才有；以下是上一個交易日（${md(o.asof)}）的盤後大綱。\n${tip}\n\n${o.text}` });
+        return J({ text: `🕘 現在是盤中，盤後大綱要收盤後才有。\n${tip}\n想看盤中情形，請按上面的「強弱族群」。` });
+      }
+      const text = await botMemoize(bk(a), () => botClose(d, env));
+      if (!us) botDO(env, { op: "cput", k: "close:last", v: JSON.stringify({ asof: d.asof, text }), ttl: 5 * 86400 }).catch(() => {});
+      return J({ text });
+    }
     if (a === "focus") return J({ text: await botMemoize(bk(a), async () => botFocusTxt(d)) });
     if (a === "rev") return J({ text: await botMemoize(bk(a), () => botRevHi(d, env, u.origin)) });
     if (a === "mops") { const pg = Math.max(0, Math.min(30, parseInt(b.q, 10) || 0)); return J({ text: await botMemoize(bk(a + ":" + pg), () => botMops(d, env, u.origin, pg)) }); }
