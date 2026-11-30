@@ -1,4 +1,4 @@
-# 法人籌碼篩選＋防呆 Hook（11/30 上線，`6b38d51`）
+# 法人籌碼篩選＋防呆 Hook＋手機不用左右滑（11/30 上線，`6b38d51`、`8b44f8a`）
 ## 法人買賣超篩選（綜合篩選頁，台股；美股沒有個股法人資料，不做）
 - 資料：`data/inst/YYYY/MMDD.json`（`scripts/inst.py`，每天 [外資, 投信, 自營] 張）→ `analyze.py` 算進每檔：`iv`＝[外3,投3,合3,外5,投5,合5]（近 3／5 個交易日累計張）、`ic`＝[投信連買天數, 這段累計張]、`ir`＝近 5 日（外資＋投信）淨買占成交量％。需近 5 日以上資料。
 - 九顆按鈕（前端 `FILTERS` 的 `iv*`，條件在 `IVDEF`／`ivOk`，`site/index.html`）：外資買超／賣超、投信買超／賣超、土洋同買／同賣（外資、投信各自都買／賣）、外賣投買（外資賣、投信買）、投信連買3天、法人買超占量10%。金額＝張×1000×今日收盤價，**各邊 ≥1 千萬**；連買3天另要累計 ≥1 千萬；占量另要外投合計 ≥1 千萬。
@@ -11,3 +11,8 @@
 ## 防呆 Hook（使用者 11/30 同意）
 - `scripts/hooks/guard_push_main.py` ＋ `.claude/settings.json` 的 PreToolUse（Bash）：指令含 `git push … main`（含 `HEAD:main`、`git -C … push`）且沒有 `/tmp/claude-push-main-ok` 就擋（exit 2）；使用者說「可以推」後我**單獨**執行 `touch /tmp/claude-push-main-ok` 再推，一次有效、推完自動刪。推工作分支與其他指令不受影響。
 - 整理交接檔容量檢查：`python3 scripts/check_handoff.py`（超過上限印警告，不擋發布）。
+## 排序選單（8b44f8a）
+- 九頁都有「排序」下拉：條件排序（預設；連買＝天數、占量＝比例）、外資／投信／外資＋投信金額（買多→賣多）＋原本六種。`ivSv`／`ivX`、`sortList` 的 `ivd/ivf/ivt/ivs`，`window.__ivk` 記目前是哪顆；剛進頁預設 `SORTK="ivd"`。
+## 手機版不用左右滑（使用者 11/30 要求，全部篩選頁；電腦版不變）
+- 做法：手機（≤900px、`html.mc3`）把多出的欄位改放每檔下面一排：`stockTable` 的 DMI／強勢／估值／族群欄加 `xc` 隱藏，值由 `xmob()` 放進標記列上方；法人表用 `tr.ivr`（`.ivd2`），止跌反彈表（`table.ctr`）用 `.dk`／`.mo`／`tr.ctr2`。型態欄右邊留白 56→18＋`min-width:0`；置頂欄頁名 `.ptl` 手機限寬可換行（長頁名會撐寬表格）。
+- 檢查：`scripts/mobile_scroll_check.js`（預設讀線上，量 56 頁表格寬，要「需左右滑 0 頁」）。
