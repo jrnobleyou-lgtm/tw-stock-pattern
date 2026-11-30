@@ -40,3 +40,4 @@
 - `scripts/bigvol.py`：日K近 20 根內、60 根量前 5、≥前 20 均量 1.5 倍；週K近 10 週、26 週前 5、≥前 4 週 1.5 倍。欄位 `bv`／`bvd`、`bw`／`bwd`。美股用成交值（`US_BV_D/W`），不改回股數。
 - `analyze.py trend_rank()` 欄位 `tr`（0～100）＝26 週報酬（跳過最近 1 週）排名×0.5＋收盤÷52 週高排名×0.5；只當描述。`trChip`（前10%金、20%天藍）、篩選 `tr20`、排序 `tr`；美股待驗證。
 - 11/30 族群表「平均漲幅」`gAvgCell(g)`（檔數左邊，紅漲綠跌，不含新股／停牌）。使用統計前端 `trk(e,k,n)`／`trkPage(h)`：sendBeacon 送 `/api/track`（pg 頁面／fl 篩選鈕／st 五種型態／sk 個股），同事件 pg 60 秒、其餘 10 秒內不重送，美股不送；個股記在 `openStock` 的 `mountModal` 前。
+- 11/30 消息分頁新聞列（只動 `.nw .it`）：標題 `a.nl`（`nlTitle()` 把最後 1～2 字或英數詞＋SVG 圖示 `.xi` 包成不換行 `.tl`）；來源 `.nsrc` #9CA3AF、時間 `.dt` #CBD5E1、分隔線 #27272A；AI 摘要框 `.aisum` 縮小（2px 8px、11.5px）。
