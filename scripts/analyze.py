@@ -764,7 +764,7 @@ def main():
                 vm_ = {b_["d"]: b_["v"] for b_ in raw[-10:]}      # 近 5 日（外資＋投信）淨買張數 ÷ 近 5 日成交張數（％）：ir
                 d5_ = insts[code]["d"][-5:]
                 if all(d_ in vm_ for d_ in d5_):
-                    t5_ = sum(vm_[d_] for d_ in d5_)
+                    t5_ = sum(vm_[d_] for d_ in d5_) / 1000.0        # raw["v"] 是股，法人資料是張
                     if t5_ > 0:
                         st["ir"] = round(sum(x[0] + x[1] for x in rr_[-5:]) / t5_ * 100, 1)
         if full and "stale" not in st:           # 11/23 大量K棒（台股；11/24 美股也做：2 倍、前 3 名、近 20 日均成交值 ≥ 500 萬美元）：站上日大量高中值（bv=1）／跌破日大量低中值（bv=-1），bvd＝大量那根的日期（前端自己取高低價畫線）
