@@ -1119,16 +1119,15 @@ const FILTERS = [
   {k:"bwu", m:1, name:"站上週大量高中值", f:s=>s.bw===1},   /* 11/24 使用者：週K版，近 10 週內、近 26 週日均量排前 5 且 ≥ 前 4 週日均量 1.5 倍（scripts/bigvol.py bigvol_w） */
   {k:"bwd", m:1, name:"跌破週大量低中值", f:s=>s.bw===-1},
   {k:"m3up", m:1, name:"三率三升", f:s=>has(s,/三率三升/)},
-  {k:"ivfb", m:1, name:"外資買超", f:s=>ivOk(s,"ivfb")},   /* 11/30 使用者：外資、投信、外資＋投信（不含自營商）買超／賣超，加土洋同買／同賣、土洋對作；頁內小分類選近 3／5 日；金額門檻（各邊）≥1 千萬；資料 s.iv＝[外3,投3,合3,外5,投5,合5] 張（analyze.py） */
+  {k:"ivfb", m:1, name:"外資買超", f:s=>ivOk(s,"ivfb")},   /* 11/30 使用者＋Opus 顧問：外資／投信買賣超、土洋同買同賣、外賣投買、投信連買、法人占量；頁內小分類選近 3／5 日；金額門檻（各邊）≥1 千萬；資料 s.iv＝[外3,投3,合3,外5,投5,合5] 張、s.ic＝投信連買[天數,累計張]、s.ir＝近5日外投淨買占成交量％（analyze.py） */
   {k:"ivfs", m:1, name:"外資賣超", f:s=>ivOk(s,"ivfs")},
   {k:"ivtb", m:1, name:"投信買超", f:s=>ivOk(s,"ivtb")},
   {k:"ivts", m:1, name:"投信賣超", f:s=>ivOk(s,"ivts")},
-  {k:"ivdb", m:1, name:"外資+投信買超", f:s=>ivOk(s,"ivdb")},
-  {k:"ivds", m:1, name:"外資+投信賣超", f:s=>ivOk(s,"ivds")},
   {k:"ivcb", m:1, name:"土洋同買", f:s=>ivOk(s,"ivcb")},
   {k:"ivcs", m:1, name:"土洋同賣", f:s=>ivOk(s,"ivcs")},
   {k:"ivxa", m:1, name:"外賣投買", f:s=>ivOk(s,"ivxa")},
-  {k:"ivxb", m:1, name:"外買投賣", f:s=>ivOk(s,"ivxb")},
+  {k:"ivst", m:1, name:"投信連買3天", f:s=>ivOk(s,"ivst")},
+  {k:"ivrt", m:1, name:"法人買超占量10%", f:s=>ivOk(s,"ivrt")},
 ];
 const KD_UP="KD 的 K 大於 D 或差距在 5 以內，且 K 不到 80（沒過熱）";
 const DMI_WATCH="<br><b>提醒：</b>用過去兩年資料算，前三種（即將翻多、翻多前已轉強、剛翻多）出現後平均和大盤差不多、略輸，適合先列觀察名單；真正比大盤強的是「DMI多頭趨勢」（股價突破前高）。最好搭配型態（盤整區間、底部形態）一起看。";
@@ -1145,14 +1144,21 @@ const SUBF={   /* 11/16 使用者：底部反轉可以分開看（頁內小分�
     .map(([k,n,kind])=>[k,n,g=>g.kind===kind&&g.status==="confirmed"&&g.dir==="bear"])};   /* 頂部也分開（與「頂部反轉」同條件：已跌破、看跌） */
 const IVSUB=[["3","近3日",0],["5","近5日",3]];   /* 法人小分類：預設近 3 日 */
 let IVW=0;
-const IVT=1e7, IVDEF={   /* f＝外資、t＝投信（累計金額，元）；sort＝大到小排序用的值 */
-  ivfb:[(f,t)=>f>=IVT,(f,t)=>f,"外資買超"], ivfs:[(f,t)=>f<=-IVT,(f,t)=>-f,"外資賣超"],
-  ivtb:[(f,t)=>t>=IVT,(f,t)=>t,"投信買超"], ivts:[(f,t)=>t<=-IVT,(f,t)=>-t,"投信賣超"],
-  ivdb:[(f,t)=>f+t>=IVT,(f,t)=>f+t,"外資＋投信合計買超"], ivds:[(f,t)=>f+t<=-IVT,(f,t)=>-(f+t),"外資＋投信合計賣超"],
-  ivcb:[(f,t)=>f>=IVT&&t>=IVT,(f,t)=>f+t,"外資與投信都買超"], ivcs:[(f,t)=>f<=-IVT&&t<=-IVT,(f,t)=>-(f+t),"外資與投信都賣超"],
-  ivxa:[(f,t)=>f<=-IVT&&t>=IVT,(f,t)=>t-f,"外資賣超、投信買超（土洋對作）"], ivxb:[(f,t)=>f>=IVT&&t<=-IVT,(f,t)=>f-t,"外資買超、投信賣超（土洋對作）"]};
+const IVT=1e7, IVDEF={   /* f＝外資、t＝投信（累計金額，元）；[條件, 排序值（大到小）, 條件文字, 用途說明] */
+  ivfb:[(f,t)=>f>=IVT,(f,t)=>f,"外資累計買超","外資資金大，買超多半是大型股、權值股的資金流入。<br><b>怎麼用：</b>看大盤股、電子權值股的方向；外資連續買又站上均線的，可再到「型態篩選」對照。"],
+  ivfs:[(f,t)=>f<=-IVT,(f,t)=>-f,"外資累計賣超","外資在撤出。<br><b>怎麼用：</b>當作「避開／減碼提醒」名單，手上有的可以多留意；外資常因期貨避險或匯率調節，單看賣超不等於看壞。"],
+  ivtb:[(f,t)=>t>=IVT,(f,t)=>t,"投信累計買超","投信在佈局，多半是中小型股，是台股最常被追蹤的「作帳／認養」訊號。<br><b>怎麼用：</b>搭配「投信連買3天」看是不是持續買；再看型態，盤整或剛突破的更值得注意。"],
+  ivts:[(f,t)=>t<=-IVT,(f,t)=>-t,"投信累計賣超","投信在調節或結帳（季底、年底常見）。<br><b>怎麼用：</b>提醒手上有持股的人；不少同時外資在買，不代表看壞，只是投信獲利了結。"],
+  ivcb:[(f,t)=>f>=IVT&&t>=IVT,(f,t)=>f+t,"外資與投信都買超（土洋同買）","本土（投信）與洋人（外資）看法一致，是偏多訊號裡最嚴格的一種，檔數少、名單精。<br><b>怎麼用：</b>當精選觀察名單，再用型態判斷進場位置。"],
+  ivcs:[(f,t)=>f<=-IVT&&t<=-IVT,(f,t)=>-(f+t),"外資與投信都賣超（土洋同賣）","兩邊同時撤出，是偏空訊號裡最嚴格的一種，檔數很少。<br><b>怎麼用：</b>當風險警示，手上有持股的優先檢查。"],
+  ivxa:[(f,t)=>f<=-IVT&&t>=IVT,(f,t)=>t-f,"外資賣超、投信買超（土洋對作）","外資在賣、投信逆勢承接，常是中小型股被投信「認養」的早期階段。<br><b>怎麼用：</b>先看外資賣的力道；賣壓太大可能是接刀，搭配型態確認止跌再看。"],
+  ivst:[(f,t)=>0,(f,t)=>0,"投信連續買超（每天都是買超，至少 3 天）","比「近 3 日累計」更準：累計可能是一天大買、其他天小賣湊出來的，連續買才代表持續認養。表格多一欄「連買天數」。<br><b>怎麼用：</b>連買天數越多越受關注；搭配型態，盤整區間內或剛突破的優先。"],
+  ivrt:[(f,t)=>0,(f,t)=>0,"近 5 日（外資＋投信）淨買超張數 ÷ 近 5 日總成交張數 ≥ 10%","看法人在這檔股票裡的份量，不受股本大小影響；固定金額門檻對大型股太容易、小型股太難，用比例比較公平。表格多一欄「占成交量」。<br><b>怎麼用：</b>比例越高，代表近期成交量裡有越大一塊是法人買的；僅看近 5 日，沒有 3／5 日小分類。"]};
 function ivAmt(s,w){return s.iv?[s.iv[w]*1000*s.close,s.iv[w+1]*1000*s.close]:null}
-function ivOk(s,k,w){const v=ivAmt(s,w==null?IVW:w);return !!v&&IVDEF[k][0](v[0],v[1])}
+function ivOk(s,k,w){
+  if(k==="ivst") return !!s.ic&&s.ic[0]>=3&&s.ic[1]*1000*s.close>=IVT;   /* 連續 ≥3 天，且這段累計 ≥1 千萬 */
+  if(k==="ivrt"){const v=ivAmt(s,3);return s.ir!=null&&s.ir>=10&&!!v&&v[0]+v[1]>=IVT}
+  const v=ivAmt(s,w==null?IVW:w);return !!v&&IVDEF[k][0](v[0],v[1])}
 function screener(key,mix){
   if(!mix&&/^(nwup|mops|revhi|yoyhi|m3up)$/.test(key||"")){location.replace("#mix-"+key);return}   /* 舊網址 #scr-revhi 等轉到「綜合篩選」 */
   const US_=D.market==="US";
@@ -1172,9 +1178,9 @@ function screener(key,mix){
   if(IVK){IVW=(IVSUB.find(x=>x[0]===sk)||IVSUB[0])[2]; list=all.filter(cur.f)}
   const subs=SUBF[cur.k], sb=subs&&subs.find(x=>x[0]===sk);
   /* 小分類：電腦版放在所有按鈕下面（subf-o）；手機版接在被選的按鈕正下方（subf-i，11/16 使用者） */
-  const ivH=c=>`<div class="subf ${c}">`+IVSUB.map(([k,n,w])=>`<button class="btn ${IVW===w?"on":""}" data-k="${cur.k}.${k}">${n}<small>${all.filter(s=>ivOk(s,cur.k,w)).length}</small></button>`).join("")+`</div>`;
+  const ivH=c=>/^iv(st|rt)$/.test(cur.k)?"":`<div class="subf ${c}">`+IVSUB.map(([k,n,w])=>`<button class="btn ${IVW===w?"on":""}" data-k="${cur.k}.${k}">${n}<small>${all.filter(s=>ivOk(s,cur.k,w)).length}</small></button>`).join("")+`</div>`;
   const subH=c=>IVK?ivH(c):subs?`<div class="subf ${c}"><button class="btn ${sb?"":"on"}" data-k="${cur.k}">全部<small>${list.length}</small></button>`+subs.map(([k,n,f])=>`<button class="btn ${sb&&sb[0]===k?"on":""}" data-k="${cur.k}.${k}">${n}<small>${list.filter(s=>s.geo.some(f)).length}</small></button>`).join("")+`</div>`:"";
-  let h = (mix?`<p class="note" style="margin-top:0">綜合篩選：看消息與基本面（非型態）。之後會陸續放更多非技術面的條件。點股票看 K 線，切到「消息」看內容。</p>`:`<button class="btn learnb" onclick="location.hash='learn'">📖 什麼是股票型態？</button>`)+`<div class="filters">` + GF.map(x=>`<button class="btn ${x.k===cur.k?"on":""}${x.k==="wk"?" flb flbw":x.k==="td"?" flb flbd":x.k==="chup"?" chf chfu":x.k==="chdn"?" chf chfd":x.k==="bvu"?" bvg bvu":x.k==="bvd"?" bvg bvd":x.k==="bwu"?" bvg bwu":x.k==="bwd"?" bvg bwd":/^iv(fb|tb|db|cb)$/.test(x.k)?" ivg ivb":/^iv(fs|ts|ds|cs)$/.test(x.k)?" ivg ivs":x.k==="ivxa"?" ivg ivx":x.k==="ivxb"?" ivg ivy":""}" data-k="${x.k}">${x.name}<small>${all.filter(x.f).length}</small></button>`+(x.k===cur.k?subH("subf-i"):"")).join("") + `</div>` + subH("subf-o");
+  let h = (mix?`<p class="note" style="margin-top:0">綜合篩選：看消息與基本面（非型態）。之後會陸續放更多非技術面的條件。點股票看 K 線，切到「消息」看內容。</p>`:`<button class="btn learnb" onclick="location.hash='learn'">📖 什麼是股票型態？</button>`)+`<div class="filters">` + GF.map(x=>`<button class="btn ${x.k===cur.k?"on":""}${x.k==="wk"?" flb flbw":x.k==="td"?" flb flbd":x.k==="chup"?" chf chfu":x.k==="chdn"?" chf chfd":x.k==="bvu"?" bvg bvu":x.k==="bvd"?" bvg bvd":x.k==="bwu"?" bvg bwu":x.k==="bwd"?" bvg bwd":/^iv(fb|tb|cb|st|rt)$/.test(x.k)?" ivg ivb":/^iv(fs|ts|cs)$/.test(x.k)?" ivg ivs":x.k==="ivxa"?" ivg ivx":""}" data-k="${x.k}">${x.name}<small>${all.filter(x.f).length}</small></button>`+(x.k===cur.k?subH("subf-i"):"")).join("") + `</div>` + subH("subf-o");
   if(sb) list=list.filter(s=>s.geo.some(sb[2]));
   const tv=s=>s.close*s.vol;            // 成交值（收盤×成交張數）
   window.__sortExtra=cur.k==="rb3"||cur.k==="rb"?["score"]:DMI_NOTE[cur.k]?["dmid","adx"]:cur.k==="wt"?["wt","wc","wcp","wcn"]:STRK.test(cur.k)?["w5","vr","vd"]:VALK.test(cur.k)?["pe","dy","pb"]:[];
@@ -1193,12 +1199,13 @@ function screener(key,mix){
     h += sortBar([["wt","占比大到小"],["wc","貢獻點數（絕對值）"],["wcp","拉最多（漲）"],["wcn","殺最多（跌）"]])+stockTable(list,false,true,false,false,false,false,true);
   }
   else if(IVK){
-    const off=IVW, sv=s=>{const v=ivAmt(s,off);return IVDEF[cur.k][1](v[0],v[1])};
+    const off=IVW, X=cur.k==="ivst", R=cur.k==="ivrt", sv=s=>X?s.ic[0]*1e13+s.ic[1]*s.close:R?s.ir:(v=>IVDEF[cur.k][1](v[0],v[1]))(ivAmt(s,off));
     list.sort((a,b)=>sv(b)-sv(a));
     const wan=v=>{const m=Math.abs(v);return (v>0?"+":v<0?"−":"")+(m>=1e8?(m/1e8).toFixed(2)+" 億":Math.round(m/1e4)+" 萬")}, cc=v=>`style="color:${v>0?"var(--up)":v<0?"var(--down)":"inherit"}"`;
-    h += `<p class="note"><b>條件：</b>近 ${off?5:3} 個交易日累計，${IVDEF[cur.k][2]}，各邊金額 ≥ 1 千萬（張數×今日收盤價估算）。「外資＋投信」不含自營商。僅上市櫃（資料來自證交所、櫃買）。點股票看 K 線，切到「籌碼」看逐日明細。${/^iv[cx]/.test(cur.k)?"土洋＝本土（投信）與洋人（外資）。":""}</p>`+
-      `<div class="tw"><table class="stt"><thead><tr><th class="sn1">${ptl()}</th><th class="chg2">股價<br>漲跌幅</th><th class="gp">族群</th><th class="cc">外資</th><th class="cc">投信</th><th class="cc">外資＋投信</th></tr></thead><tbody>`+
-      list.map(s=>{const v=ivAmt(s,off),c=[v[0],v[1],v[0]+v[1]];return `<tr class="row" data-c="${s.code}"><td class="sn1">${fvBtn(s.code)}<b>${s.code}</b> <span class="sn">${s.name}</span><span class="tvm">成交值 ${turnover(s)}</span></td>${chgCell(s)}<td class="gp">${gtxt(s)}</td>${c.map((x,i)=>`<td class="cc" ${cc(x)}>${wan(x)}</td>`).join("")}</tr>`}).join("")+`</tbody></table></div>`;
+    const D_=IVDEF[cur.k];
+    h += `<div class="note ivnote"><b>${cur.name}</b>｜${D_[2]}${(X||R)?"":`，近 ${off?5:3} 個交易日累計，各邊金額 ≥ 1 千萬`}<br><b>這是什麼：</b>${D_[3]}<br><small>金額＝張數×今日收盤價估算；「外資＋投信」不含自營商；僅上市櫃（證交所、櫃買資料）；點股票看 K 線，切到「籌碼」看逐日明細；僅供參考，不構成投資建議。</small></div>`+
+      `<div class="tw"><table class="stt"><thead><tr><th class="sn1">${ptl()}</th><th class="chg2">股價<br>漲跌幅</th><th class="gp">族群</th>${X?'<th class="cc">連買天數</th>':R?'<th class="cc">占成交量</th>':""}<th class="cc">外資</th><th class="cc">投信</th><th class="cc">外資＋投信</th></tr></thead><tbody>`+
+      list.map(s=>{const v=ivAmt(s,X||R?3:off),c=[v[0],v[1],v[0]+v[1]];return `<tr class="row" data-c="${s.code}"><td class="sn1">${fvBtn(s.code)}<b>${s.code}</b> <span class="sn">${s.name}</span><span class="tvm">成交值 ${turnover(s)}</span></td>${chgCell(s)}<td class="gp">${gtxt(s)}</td>${X?`<td class="cc"><b>${s.ic[0]}</b> 天</td>`:R?`<td class="cc"><b>${s.ir}%</b></td>`:""}${c.map((x,i)=>`<td class="cc" ${cc(x)}>${wan(x)}</td>`).join("")}</tr>`}).join("")+`</tbody></table></div>`;
   }
   else if(STRK.test(cur.k)) h += sortBar([["w5","5日漲幅"],["vr","週量比"],["vd","日量比"]])+stockTable(list,false,true,false,false,false,true);
   else if(VALK.test(cur.k)) h += sortBar([["pe","本益比低到高"],["dy","殖利率高到低"],["pb","股價淨值比低到高"]])+stockTable(list,false,true,false,false,true);
