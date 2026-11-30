@@ -738,10 +738,10 @@ function botInstLines(d) {
   const out = [];
   if (I && I.foreign != null) out.push(`💴 三大法人（上市，${md(I.date)}）：🌏外資 ${bmk(I.foreign, bf(I.foreign) + " 億", -100)}、🏦投信 ${bmk(I.trust, bf(I.trust) + " 億")}、🧾自營商 ${bmk(I.dealer, bf(I.dealer) + " 億")}`);
   else out.push("💴 三大法人：查不到");
-  if (I && I.date && d.asof && I.date < d.asof) out.push(`📌 今天（${md(d.asof)}）的三大法人還沒出來，上面先顯示 ${md(I.date)}；請再等等，網站約 15:10 起每 30 分鐘更新一次，最晚約 17:40 前會出現（若當天沒出，隔天早上 06:00～07:30 補上）`);
+  if (I && I.date && d.asof && I.date < d.asof) out.push(`📌 今天（${md(d.asof)}）的三大法人還沒出來，上面先顯示 ${md(I.date)}；請再稍等一下喔😓 網站約 15:10 起每 30 分鐘更新一次，最晚約 17:40 前會出現（若當天沒出，隔天早上 06:00～07:30 補上）`);
   if (F && F.net != null) out.push(`📊 台指期外資（${md(F.date)}）：${F.net < 0 ? "淨空" : "淨多"} ${Math.abs(F.net).toLocaleString("en-US")} 口，${F.chg == null ? "較前一日變化查不到" : botFutChg(F)}`);
   else out.push("📊 台指期外資：查不到");
-  if (F && F.date && d.asof && F.date < d.asof) out.push(`📌 今天（${md(d.asof)}）的台指期外資還沒出來，上面先顯示 ${md(F.date)}；請再等等，網站每 30 分鐘更新一次`);
+  if (F && F.date && d.asof && F.date < d.asof) out.push(`📌 今天（${md(d.asof)}）的台指期外資還沒出來，上面先顯示 ${md(F.date)}；請再稍等一下喔😓 網站每 30 分鐘更新一次`);
   return out;
 }
 const bn2 = (x, n = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
@@ -882,7 +882,7 @@ const botIntra = d => !d.__us && !!(d.live && d.live.hms && String(d.live.hms) <
 async function botClose(d, env) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8), IL = await botIdxLines(d, env);
   const L = [`📅 ${d.__us ? "美股（美東）" : ""}${d.asof}${(d.__us ? d.live : botIntra(d)) ? "（盤中）" : " 收盤"}｜盤後大綱`];
-  if (!d.__us && !botIntra(d)) { const pend = (d.inst && d.inst.date && d.inst.date < d.asof) || (d.fut && d.fut.date && d.fut.date < d.asof); L.push(pend ? "⏱ 收盤價與族群已更新（約 13:50 起）；法人資料還沒出來，請再等等；網站約 15:10 起每 30 分鐘更新一次（最晚約 17:40 前）" : "⏱ 今天的收盤資料與法人資料都已更新"); }
+  if (!d.__us && !botIntra(d)) { const pend = (d.inst && d.inst.date && d.inst.date < d.asof) || (d.fut && d.fut.date && d.fut.date < d.asof); L.push(pend ? "⏱ 收盤價與族群已更新（約 13:50 起）；法人資料還沒出來，請再稍等一下喔😓 網站約 15:10 起每 30 分鐘更新一次（最晚約 17:40 前）" : "⏱ 今天的收盤資料與法人資料都已更新"); }
   if (IL.sum) L.push(IL.sum);
   L.push(...IL.lines, `💰【族群資金】成交值前 8 名｜中位漲跌｜漲跌家數`);
   for (const r of top) L.push(`${botGem(r.name)} ${r.name}　${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}`);
