@@ -151,6 +151,7 @@ footer.wrap{background:rgba(0,0,0,.55);border-radius:8px;padding:9px 12px;margin
 .info{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:4px 10px;font-size:12px;margin-bottom:8px;padding:6px 8px;background:#0003;border-radius:8px}
 .info span{color:var(--mute);display:block;font-size:11px}
 .info b{font-weight:600;font-variant-numeric:tabular-nums}
+@media(min-width:901px){.info,.cl .info{font-size:19px;text-align:center;gap:4px 4px;grid-template-columns:1.5fr repeat(4,1fr) 1.2fr 1.5fr}.info span{font-size:19px;white-space:nowrap}.info b{white-space:nowrap}.info>div:first-child b:has(u){white-space:normal}}   /* 11/30 使用者選 D：電腦版 K 棒資訊列標題與數字都 19 號、置中 */
 .ctrl{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .ctrl .sp{flex:1}
 .chart{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -2499,7 +2500,7 @@ class Chart{
         if(ref) prev=ref;
       }
       const chg=(b.c/prev-1)*100;
-      const dl=this.tf==="D"?b.d:this.tf==="W"?`${b.s} ~ ${b.d.slice(5)}`:b.d.slice(0,7);
+      const dl=this.tf==="D"?b.d:this.tf==="W"?`<u style="text-decoration:none;white-space:nowrap">${b.s}</u> ~ <u style="text-decoration:none;white-space:nowrap">${b.d.slice(5)}</u>`:b.d.slice(0,7);
       html=`<div><span>${lab}</span><b>${dl}</b></div><div><span>開盤</span><b style="color:${chgColor(b.o-prev)}">${fmt(b.o)}</b></div><div><span>最高</span><b style="color:${chgColor(b.h-prev)}">${fmt(b.h)}</b></div><div><span>最低</span><b style="color:${chgColor(b.l-prev)}">${fmt(b.l)}</b></div>`+
         `<div><span>收盤</span><b style="color:${chgColor(chg)}">${fmt(b.c)}</b></div><div><span>漲跌幅</span><b style="color:${chgColor(chg)}">${chg>0?"+":""}${chg.toFixed(2)}%</b></div>`+(hasVol?`<div><span>${vlab}</span><b>${D.market==="US"&&s.market==="US"?fmtUSD(b.v):b.v.toLocaleString()}</b></div>`:"");
     } else html=[lab,"開盤","最高","最低","收盤","漲跌幅"].concat(hasVol?[vlab]:[]).map(t=>`<div><span>${t}</span><b class="mute">—</b></div>`).join("");
