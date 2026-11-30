@@ -817,6 +817,12 @@ function gsSet(k,d){
   if(k==="custom"){ if(!GSO){GSE=true;GSW=gsList().map(g=>g.name)} else {GSE=false;GSW=null} }   /* 第一次選自訂：直接進編輯，從目前畫面上的順序開始 */
   else {GSE=false;GSW=null}
   GSK=k;GSD=d;try{localStorage.setItem("gsk",k);localStorage.setItem("gsd",d)}catch(e){}gsRender()}
+function gAvgCell(g){   /* 11/30 使用者：族群表「檔數」左邊加族群平均漲幅（紅漲綠跌；不含新股、停牌） */
+  const a=g.stocks.map(c=>D.stocks[c]).filter(x=>x&&!x.new&&!x.stale&&x.chg!=null).map(x=>x.chg);
+  if(!a.length) return '<td class="mute">—</td>';
+  const m=a.reduce((t,v)=>t+v,0)/a.length, r=Math.round(m*100)/100;
+  return `<td style="color:${chgColor(r)};font-weight:700">${r>0?"+":""}${r.toFixed(2)}%</td>`;
+}
 function gsVal(g,k){
   const L=g.stocks.map(c=>D.stocks[c]).filter(Boolean);
   switch(k){
@@ -867,11 +873,11 @@ function home(){
   const tot = D.total, all = STATES.reduce((a,s)=>a+tot[s],0);
   let h = ((window.XLV||1)===2?`<a class="xlb" href="https://timber-quiet-heart-sapphire.grok.me/" target="_blank" rel="noopener noreferrer">🔗 停利停損試算器 ↗</a>`:"")+`<div class="sum">` + STATES.map(s=>`<div class="chip click" data-st="${s}" title="點擊列出全部${s}的股票">${s}<b class="c-${CLS[s]}">${tot[s]}</b><span class="mute"> ${pct(tot[s],all)}</span></div>`).join("") + `<div class="chip">共<b>${all}</b>檔</div></div>`;
   h += swPanel();      /* 股票型態統計（置頂）在最上面，盤後一眼看懂放它下面（使用者 11/15） */
-  h += gsBar()+`<div class="tw"><table class="ctr"><thead><tr><th>族群</th><th>檔數</th>` + STATES.map(s=>`<th class="c-${CLS[s]}">${s}</th>`).join("") + `<th class="hide-s">分布</th><th>突破第1根</th><th>止跌反彈</th></tr></thead><tbody>`;
+  h += gsBar()+`<div class="tw"><table class="ctr"><thead><tr><th>族群</th><th title="族群內今日漲跌幅的平均（不含新股、停牌）">平均漲幅</th><th>檔數</th>` + STATES.map(s=>`<th class="c-${CLS[s]}">${s}</th>`).join("") + `<th class="hide-s">分布</th><th>突破第1根</th><th>止跌反彈</th></tr></thead><tbody>`;
   for(const g of gsList()){
     const small = g.n < 5;
     const rb = g.stocks.filter(c=>D.stocks[c].rebound).length;
-    h += `<tr class="row" data-g="${g.name}"><td>${GSK==="custom"&&GSE?`<span class="gmv"><span class="gdr" title="按住上下拖拉">🤚</span><button class="btn" data-gmv="-999" title="移到最上面"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 3 20 11H4Z"/><path d="M12 12.5 20 20.5H4Z"/></svg></button><button class="btn" data-gmv="-1" title="上移">▲</button><button class="btn" data-gmv="1" title="下移">▼</button><button class="btn" data-gmv="999" title="移到最下面"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="transform:rotate(180deg)"><path d="M12 3 20 11H4Z"/><path d="M12 12.5 20 20.5H4Z"/></svg></button></span>`:""}${g.name}${small?'<span class="tag">樣本少</span>':""}</td><td>${g.n}</td>` +
+    h += `<tr class="row" data-g="${g.name}"><td>${GSK==="custom"&&GSE?`<span class="gmv"><span class="gdr" title="按住上下拖拉">🤚</span><button class="btn" data-gmv="-999" title="移到最上面"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 3 20 11H4Z"/><path d="M12 12.5 20 20.5H4Z"/></svg></button><button class="btn" data-gmv="-1" title="上移">▲</button><button class="btn" data-gmv="1" title="下移">▼</button><button class="btn" data-gmv="999" title="移到最下面"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" style="transform:rotate(180deg)"><path d="M12 3 20 11H4Z"/><path d="M12 12.5 20 20.5H4Z"/></svg></button></span>`:""}${g.name}${small?'<span class="tag">樣本少</span>':""}</td>${gAvgCell(g)}<td>${g.n}</td>` +
       STATES.map(s=>`<td class="c-${CLS[s]}">${g.counts[s]}${small?"":`<span class="mute" style="font-size:11px"> ${pct(g.counts[s],g.n)}</span>`}${s==="走弱"&&g.counts[s]?`<div class="mute" style="font-size:11px">回檔${g.weak_pull}・<span style="color:#fb7185">破底${g.weak_break}</span></div>`:""}</td>`).join("") +
       `<td class="hide-s"><div class="bar">` + STATES.map(s=>`<i class="b-${CLS[s]}" style="width:${g.counts[s]/g.n*100}%"></i>`).join("") + `</div></td>` +
       `<td>${g.first.length? g.first.map(c=>`<span class="tag hot">${D.stocks[c].name}</span>`).join(""):'<span class="mute">-</span>'}</td>` +
@@ -1452,6 +1458,7 @@ function openStock(code){
     return;
   }
   const head=`<div class="mtitle" title="${`${s.code} ${s.name}・${(s.groups||[s.group]).join("、")}${s.industry?"・"+s.industry:""}`.replace(/"/g,"")}">${fvBtn(s.code)}<b>${s.code} ${s.name}</b> ${badge(s.state,s.sub)}${trChip(s)}<span class="mute"> ${glk(s)}・${s.industry}</span><div class="mg">${glk(s)}${s.industry?"・"+s.industry:""}</div></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span>${tags(s.tags)}</div>${valBar(s)?`<div class="pevr">${valBar(s)}</div>`:""}`;
+  trk('sk',s.code,s.name);
   mountModal(s, head, {notes:notesHTML(s),news:D.market!=="US"?/^\d/.test(s.code):!!s.fn});
   startLive(chart, D.market==="US"?code:code+(s.market==="TPEX"?".TWO":".TW"), false);
 }
@@ -2680,6 +2687,14 @@ document.addEventListener("keydown",e=>{
   if(!h){ const q=$("#sq"); q.value=""; q.focus(); window.scrollTo(0,0); return }   // 已經在最上層：回到自訂搜尋框
   goBack();
 });
+/* 11/30 使用者：網站使用統計（只台股、美股不記；分我自己／訪客由後端判斷）。只送簡短事件到 /api/track，存在 Durable Object，不寫 KV */
+const TRK={};
+function trk(e,k,n){try{if(!k||D.market==='US'||!navigator.sendBeacon)return;const key=e+'|'+k,now=Date.now(),ttl=e==='pg'?60000:10000;if(TRK[key]&&now-TRK[key]<ttl)return;TRK[key]=now;navigator.sendBeacon('/api/track',new Blob([JSON.stringify({e,k:String(k).slice(0,24),n:n?String(n).slice(0,12):undefined})],{type:'application/json'}))}catch(_){}}
+function trkPage(h){const f=h.split('-'),b=f[0];
+  if(b==='scr'||b==='mix'){trk('pg',b);trk('fl',b+':'+(h.slice(b.length+1)||(b==='scr'?'rb3':'mops')))}
+  else if(b==='st'){trk('pg','st');trk('st',h.slice(3))}
+  else if(b==='g'||b==='find'||b==='etf'||b==='funds'||b==='myfav'||b==='mydraw'||b==='learn'||b==='about')trk('pg',b==='g'?'group':b.startsWith('etf')?'etf':b);
+  else if(!h)trk('pg','home')}
 function route(){
   const h = decodeURIComponent(location.hash.slice(1));
   if(h.startsWith("s-")||h.startsWith("i-")||h.startsWith("e-")){
@@ -2689,7 +2704,7 @@ function route(){
   }
   closeModal();
   document.documentElement.classList.toggle("sub",!!h);
-  if(baseRaw!==h){ renderBase(h); window.scrollTo(0,0); restoreNav(h); }
+  if(baseRaw!==h){ renderBase(h); trkPage(h); window.scrollTo(0,0); restoreNav(h); }
   if(h&&!document.querySelector("#app .back")) $("#app").insertAdjacentHTML("afterbegin",'<button class="btn back" onclick="goPrev()">← 返回上一頁</button>');   /* 11/16 使用者：每一頁都要有返回上一頁 */
 }
 /* 返回上一頁（11/16 修）：自己記一份站內走過的頁面（navStack），回到上一頁時恢復當時捲動位置；
