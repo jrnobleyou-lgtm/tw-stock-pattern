@@ -630,15 +630,16 @@ async function restartIntraday(env) {            // 盤中循環卡住或沒起�
   return d.status === 204;
 }
 
-async function closeSnapshot(env, when) {                                    // 11/30 使用者：盤中按盤後大綱要顯示前一交易日；收盤後（14:00～隔天 08:30）每 30 分把最新的盤後大綱存一份（不寫 KV）
+async function closeSnapshot(env, when) {                                    // 11/30 使用者：盤中按盤後大綱要顯示前一交易日；收盤後（14:00～隔天 08:30）每 30 分把最新的盤後大綱存一份（不寫 KV）；另外每 10 分看一次，記下「今天的法人資料第一次出現在網站」的時間
   const tw = new Date(Math.round(when / 600000) * 600000 + 8 * 3600e3), hm = tw.getUTCHours() * 60 + tw.getUTCMinutes();
-  if (tw.getUTCMinutes() % 30 || !(hm >= 14 * 60 || hm <= 8 * 60 + 30)) return;
+  if (!(hm >= 14 * 60 || hm <= 8 * 60 + 30)) return;
   const d = await botData("https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev", env, false);
   if (botIntra(d) || !d.asof) return;
-  if (d.inst && d.inst.date === d.asof) {                                   // 記下「今天的法人資料第一次出現在網站」的時間（日報 /api/bot-daily 的 inst_seen 讀得到），累積幾天後可以把說明改成實測時間
+  if (d.inst && d.inst.date === d.asof) {                                    // 日報 /api/bot-daily 的 inst_seen 讀得到；累積幾天後可以把說明改成實測時間
     const k = "instat:" + d.asof, c = await botDO(env, { op: "cget", k });
     if (!(c && c.v)) await botDO(env, { op: "cput", k, v: tw.toISOString().slice(11, 16), ttl: 7 * 86400 });
   }
+  if (tw.getUTCMinutes() % 30) return;
   const text = await botClose(d, env);
   await botDO(env, { op: "cput", k: "close:last", v: JSON.stringify({ asof: d.asof, text }), ttl: 5 * 86400 });
 }
@@ -737,10 +738,10 @@ function botInstLines(d) {
   const out = [];
   if (I && I.foreign != null) out.push(`💴 三大法人（上市，${md(I.date)}）：🌏外資 ${bmk(I.foreign, bf(I.foreign) + " 億", -100)}、🏦投信 ${bmk(I.trust, bf(I.trust) + " 億")}、🧾自營商 ${bmk(I.dealer, bf(I.dealer) + " 億")}`);
   else out.push("💴 三大法人：查不到");
-  if (I && I.date && d.asof && I.date < d.asof) out.push(`📌 今天（${md(d.asof)}）的三大法人還沒公布，上面先顯示 ${md(I.date)}；通常 16:00 前後公布，網站約 16:10～16:40 更新（最晚 17:40；若當天沒出，隔天早上 06:00～07:30 補上）`);
+  if (I && I.date && d.asof && I.date < d.asof) out.push(`📌 今天（${md(d.asof)}）的三大法人還沒出來，上面先顯示 ${md(I.date)}；請再等等，網站約 15:10 起每 30 分鐘更新一次，最晚約 17:40 前會出現（若當天沒出，隔天早上 06:00～07:30 補上）`);
   if (F && F.net != null) out.push(`📊 台指期外資（${md(F.date)}）：${F.net < 0 ? "淨空" : "淨多"} ${Math.abs(F.net).toLocaleString("en-US")} 口，${F.chg == null ? "較前一日變化查不到" : botFutChg(F)}`);
   else out.push("📊 台指期外資：查不到");
-  if (F && F.date && d.asof && F.date < d.asof) out.push(`📌 今天（${md(d.asof)}）的台指期外資還沒公布，上面先顯示 ${md(F.date)}；公布後會更新`);
+  if (F && F.date && d.asof && F.date < d.asof) out.push(`📌 今天（${md(d.asof)}）的台指期外資還沒出來，上面先顯示 ${md(F.date)}；請再等等，網站每 30 分鐘更新一次`);
   return out;
 }
 const bn2 = (x, n = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: n, maximumFractionDigits: n });
@@ -881,7 +882,7 @@ const botIntra = d => !d.__us && !!(d.live && d.live.hms && String(d.live.hms) <
 async function botClose(d, env) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8), IL = await botIdxLines(d, env);
   const L = [`📅 ${d.__us ? "美股（美東）" : ""}${d.asof}${(d.__us ? d.live : botIntra(d)) ? "（盤中）" : " 收盤"}｜盤後大綱`];
-  if (!d.__us && !botIntra(d)) { const pend = (d.inst && d.inst.date && d.inst.date < d.asof) || (d.fut && d.fut.date && d.fut.date < d.asof); L.push(pend ? "⏱ 收盤價與族群已更新（約 13:50 起）；法人資料還沒公布，通常 16:00 前後公布、網站約 16:10～16:40 更新（最晚 17:40）" : "⏱ 今天的收盤資料與法人資料都已更新"); }
+  if (!d.__us && !botIntra(d)) { const pend = (d.inst && d.inst.date && d.inst.date < d.asof) || (d.fut && d.fut.date && d.fut.date < d.asof); L.push(pend ? "⏱ 收盤價與族群已更新（約 13:50 起）；法人資料還沒出來，請再等等；網站約 15:10 起每 30 分鐘更新一次（最晚約 17:40 前）" : "⏱ 今天的收盤資料與法人資料都已更新"); }
   if (IL.sum) L.push(IL.sum);
   L.push(...IL.lines, `💰【族群資金】成交值前 8 名｜中位漲跌｜漲跌家數`);
   for (const r of top) L.push(`${botGem(r.name)} ${r.name}　${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}`);
@@ -1133,7 +1134,7 @@ async function botRoute(req, env, u) {
     if (a === "close") {
       if (!us && botIntra(d)) {                       // 11/30 使用者：盤中按「盤後大綱」顯示前一交易日的盤後（存在 Durable Object 的 close:last，收盤後每 30 分更新一次）
         const c = await botDO(env, { op: "cget", k: "close:last" }), o = c && c.v ? (() => { try { return JSON.parse(c.v) } catch (e) { return null } })() : null, md = x => String(x).slice(5).replace("-", "/");
-        const tip = "⏰ 今天的盤後大綱約 13:50 先出（收盤價、族群）；三大法人通常 16:00 前後公布，網站約 16:10～16:40 更新（最晚 17:40；若當天沒出，隔天早上 06:00～07:30 補上）。";
+        const tip = "⏰ 今天的盤後大綱約 13:50 先出（收盤價、族群）；三大法人公布後，網站約 15:10 起每 30 分鐘更新一次，最晚約 17:40 前會出現（若當天沒出，隔天早上 06:00～07:30 補上）。";
         if (o && o.text) return J({ text: `🕘 現在是盤中，盤後大綱要收盤後才有；以下是上一個交易日（${md(o.asof)}）的盤後大綱。\n${tip}\n\n${o.text}` });
         return J({ text: `🕘 現在是盤中，盤後大綱要收盤後才有。\n${tip}\n想看盤中情形，請按上面的「強弱族群」。` });
       }
