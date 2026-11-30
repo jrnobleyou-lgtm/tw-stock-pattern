@@ -810,7 +810,7 @@ function swPanel(){
     :`<div class="swr" ${go}><b>${r.name}</b><span class="${cls}">${f(vv)}</span><span class="mute">${sub(r,isS)}</span></div>`};
   const col=(title,cls,list,isS,isRel)=>`<div class="swc"><h3 class="${cls}">${title}${isRel?'<span class="mute" style="font-weight:400;font-size:12px">（沒有族群'+(isS?'達 6 成上漲且平均漲幅 ≥ +2%':'達 6 成下跌')+'，列相對'+(isS?'最強':'最弱')+' 3 個）</span>':""}</h3>${V===2?`<div class="swchips">${list.map(r=>item(r,cls,isS)).join("")}</div>`:list.map(r=>item(r,cls,isS)).join("")}</div>`;
   setTimeout(fitSw,0);
-  return `<div id="swwrap"><div class="swp${mkColState()?" mkcol":""}"><div class="swh swhead">盤後一眼看懂<button class="btn mkbtn" onclick="toggleMk()"></button></div><div class="swbody">`+mktCards()+`<div class="mkr" id="macro" style="margin-top:10px"></div></div></div><div class="swp swgrp${grpColState()?" mkcol":""}"><div class="swh swhead">強弱族群<span class="mute"> ${D.live?D.live.date+" "+D.live.hms+" 盤中":D.asof}・強勢看平均漲幅（6 成上漲、中位數 > 0、平均 ≥ +2%）、弱勢看中位數，至少 5 檔、成交值太小的不算</span><button class="btn mkbtn grpbtn" onclick="toggleGrp()"></button></div><div class="swbody"><div class="swg">`+col("強勢族群","c-strong",strong,true,sRel)+col("弱勢族群","c-weak",weak,false,wRel)+(resist?`<div class="swc"><h3 class="c-strong">相對抗跌族群<span class="mute" style="font-weight:400;font-size:12px">（${US_?"成交值前 100 大個股":"全市場個股"}中位數 ${mk.toFixed(2)}%${(()=>{if(D.market==="US")return "";const t=twiiChg();return t!=null?`，加權 ${t.toFixed(2)}%`:""})()}）</span></h3>${resist.length?resist.map(r=>item(r,"c-strong",2)).join(""):'<div class="mute" style="padding:6px 0">今天沒有明顯抗跌的族群</div>'}<div class="mute" style="font-size:12px;margin-top:6px">有跌但跌不到市場一半的族群。抗跌不代表之後會漲，也可能只是還沒補跌。</div></div>`:"")+`</div></div></div></div>`;
+  return `<div id="swwrap"><div class="swp${mkColState()?" mkcol":""}"><div class="swh swhead">盤後一眼看懂<button class="btn mkbtn" onclick="toggleMk()"></button></div><div class="swbody">`+mktCards()+`<div class="mkr" id="macro" style="margin-top:10px"></div></div></div><div class="swp swgrp${grpColState()?" mkcol":""}"><div class="swh swhead">強弱族群<span class="mute"> ${D.live?D.live.date+" "+D.live.hms+(D.market!=="US"&&D.live.hms>="13:30"?" 收盤":" 盤中"):D.asof}・強勢看平均漲幅（6 成上漲、中位數 > 0、平均 ≥ +2%）、弱勢看中位數，至少 5 檔、成交值太小的不算</span><button class="btn mkbtn grpbtn" onclick="toggleGrp()"></button></div><div class="swbody"><div class="swg">`+col("強勢族群","c-strong",strong,true,sRel)+col("弱勢族群","c-weak",weak,false,wRel)+(resist?`<div class="swc"><h3 class="c-strong">相對抗跌族群<span class="mute" style="font-weight:400;font-size:12px">（${US_?"成交值前 100 大個股":"全市場個股"}中位數 ${mk.toFixed(2)}%${(()=>{if(D.market==="US")return "";const t=twiiChg();return t!=null?`，加權 ${t.toFixed(2)}%`:""})()}）</span></h3>${resist.length?resist.map(r=>item(r,"c-strong",2)).join(""):'<div class="mute" style="padding:6px 0">今天沒有明顯抗跌的族群</div>'}<div class="mute" style="font-size:12px;margin-top:6px">有跌但跌不到市場一半的族群。抗跌不代表之後會漲，也可能只是還沒補跌。</div></div>`:"")+`</div></div></div></div>`;
 }
 
 /* 11/19 使用者：首頁族群表自己選排序（不再固定幫他排）。def＝原本順序（轉強＋型態好比例高的在前，樣本少的最後） */
@@ -3171,16 +3171,19 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
   const showHelp=label=>{ C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label)); p.querySelector("#bott").textContent=""; add(label,true,true); const w=add(HELP.join("\n"),false,true); toTop(w) };
   let busy=false;
   async function go(a,q,label){
-    if(busy) return; busy=true; b.classList.add("busy"); window.__botTalk(1,{groups:"group",close:"outline",focus:"focus",news:"news"}[a]||"think");window.__botSay&&window.__botSay({groups:"幫你看強弱族群～",close:"翻翻盤後大綱…",focus:"找焦點個股中🔍",news:"讀新聞中📰",rev:"翻月營收中📈",mops:"看最新重訊📢"}[a]||"我想想…🤔",0);
+    if(busy) return; busy=true; let sorryF=false; b.classList.add("busy"); window.__botTalk(1,{groups:"group",close:"outline",focus:"focus",news:"news"}[a]||"think");window.__botSay&&window.__botSay({groups:"幫你看強弱族群～",close:"翻翻盤後大綱…",focus:"找焦點個股中🔍",news:"讀新聞中📰",rev:"翻月營收中📈",mops:"看最新重訊📢"}[a]||"我想想…🤔",0);
     const BT=p.querySelector("#bott"), pk=US?"紫色":"粉色";   /* 使用者 11/28：標題右邊依點的按鈕提示「什麼可以點」（族群、個股、新聞連結）；點的按鈕也反白 */
     const HINT={groups:`👆 點${pk}族群名 → 開族群頁`,close:`👆 點${pk}族群名 → 開族群頁`,focus:`👆 點${pk}個股 → 開 K 線`,news:`👆 ${pk}個股開 K 線；黃色開新聞原文`,rev:`👆 點${pk}個股 → 開 K 線`,mops:`👆 點${pk}個股 → 開 K 線`,stock:US?`👆 美股沒有新聞連結`:`👆 黃色標題 → 開新聞原文`,chat:`👆 ${pk}個股／族群可點開`};
     const hint=HINT[a]||""; BT.textContent="⏳ 查詢中…"; C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label));
     add(label||q,true,true); const w=add("查詢中…",false,true); toTop(w);
     try{
       const r=await fetch("/api/bot",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({a,q,m:US?"US":"TW"}),cache:"no-store"});
-      rich(w,r.status===401?"登入已過期，請重新登入管理者專區。":((await r.json()).text||"查不到資料"));
-    }catch(e){rich(w,"連線失敗，請稍後再試。")}
-    busy=false; b.classList.remove("busy"); window.__botTalk(0); window.__botDone&&window.__botDone(); BT.textContent=hint; toTop(w);
+      const tx=r.status===401?"登入已過期，請重新登入管理者專區。":((await r.json()).text||"查不到資料");
+      /* 11/30 使用者：按了按鈕跑不出結果（連線失敗、查不到、AI 暫時不能用、額度用完、維護中、點太快）也要有道歉動畫；登入過期不算 */
+      if(r.status!==401) sorryF=/請再稍等一下喔/.test(tx)?"不好意思，資料還沒出來～😓":r.status===429||/點得太快/.test(tx)?"點太快囉，請等一下～😓":/查不到資料|暫時不能用|額度用完|維護中|沒有資料/.test(tx)?"不好意思，這次沒查到～😓":false;
+      rich(w,tx);
+    }catch(e){rich(w,"連線失敗，請稍後再試。"); sorryF="連線失敗了，不好意思～😓"}
+    busy=false; b.classList.remove("busy"); window.__botTalk(0); (sorryF&&window.__botSorry?()=>window.__botSorry(sorryF):(window.__botDone||(()=>{})))(); BT.textContent=hint; toTop(w);
   }
   window.__botGo=go;
   F.onsubmit=e=>{e.preventDefault();const q=I.value.trim();if(!q) return;I.value="";go((US?/^[A-Za-z][A-Za-z.\-]{0,5}$/:/^\d{4,6}[A-Za-z]?$/).test(q)?"stock":"chat",q)};
@@ -3193,7 +3196,7 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
     const blink=()=>{ if(!document.hidden&&!talk&&!waveT){setF("b");setTimeout(()=>{if(!talk&&!waveT)setF(base)},150)} setTimeout(blink,2500+Math.random()*2500) }; setTimeout(blink,2500);
     const idle=()=>{ if(!document.hidden&&!talk&&!waveT&&!p.classList.contains("on")){ if(Math.random()<.5) wave(); else {waveT=1;b.classList.add("act");setF("s");setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1600)} } setTimeout(idle,7000+Math.random()*7000) }; setTimeout(idle,6000);
     window.__botTalk=(on,act)=>{ clearInterval(talk); talk=0; if(on){let t=0; if(act){ const f=()=>{b.style.backgroundImage=`url(/bot-${K}-${act}${t++%5+1}.webp)`}; f(); talk=setInterval(f,230) } else talk=setInterval(()=>setF(t++%2?"o":"s"),260)}else setF(base) };   /* 11/29 使用者：點按鈕時依功能播動作（思考／強弱族群／盤後大綱／焦點個股／新聞重點），每組 5 格循環 */
-    let preA=0; window.__botPre=()=>{ if(preA) return; preA=1; for(const g of ["think","group","outline","focus","news","help"]) for(let i=1;i<=5;i++) new Image().src=`/bot-${K}-${g}${i}.webp`; for(const g of ["cheer","shy"]) for(let i=1;i<=3;i++) new Image().src=`/bot-${K}-${g}${i}.webp` };
+    let preA=0; window.__botPre=()=>{ if(preA) return; preA=1; for(const g of ["think","group","outline","focus","news","help"]) for(let i=1;i<=5;i++) new Image().src=`/bot-${K}-${g}${i}.webp`; for(const g of ["cheer","shy"]) for(let i=1;i<=3;i++) new Image().src=`/bot-${K}-${g}${i}.webp`; if(K==="t") for(let i=1;i<=3;i++) new Image().src=`/bot-t-sorry${i}.webp` };
   } else window.__botTalk=()=>{};
   const wave=()=>{ if(still) return; waveT=1; b.classList.add("act"); setF("w"); setTimeout(()=>{waveT=0;if(!p.classList.contains("on"))b.classList.remove("act");if(!talk)setF(base)},1400) };
   {const bs=document.createElement("span"); bs.className="bs"; b.appendChild(bs); let bt=0;
@@ -3205,6 +3208,7 @@ for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) c
       b.addEventListener("mouseenter",()=>{ if(still||talk||p.classList.contains("on")) return; waveT=1; setF("w"); say("點我聊聊～♡",0) });   /* 滑鼠移過去（沒點） */
       b.addEventListener("mouseleave",()=>{ if(still||talk) return; waveT=0; setF(base); say("") }) }
     window.__botPlay=(act,say)=>{ if(still||busy||!act) return; window.__botTalk&&window.__botTalk(1,act); say&&window.__botSay&&window.__botSay(say,2400); setTimeout(()=>{ if(!busy&&window.__botTalk) window.__botTalk(0) },2200) };   /* 使用說明、查個股也要有動畫（不用等 AI，播約 2 秒） */
+    window.__botSorry=(m)=>{ if(still) return; if(K!=="t"){window.__botDone&&window.__botDone();return} say(m||"不好意思，資料還沒出來～😓",3000); waveT=1; let n=0; const iv=setInterval(()=>{ b.style.backgroundImage=`url(/bot-t-sorry${[1,2,3,2,3,2,1,2,3][n++]}.webp)`; if(n>8){clearInterval(iv);waveT=0;setF(base)} },330) };   /* 11/30 使用者：法人資料還沒出來時，嫦伊顯示「不好意思、冒汗」動畫（GPT 畫的 3 張 bot-t-sorry1～3.webp；美股那位不做） */
     window.__botDone=()=>{ if(still) return; say("查好囉！♡",2200); waveT=1; let n=0; const iv=setInterval(()=>{ b.style.backgroundImage=`url(/bot-${K}-cheer${[1,2,3,2,1,2,3][n++]}.webp)`; if(n>6){clearInterval(iv);waveT=0;setF(base)} },230) };   /* C：回答完開心一下 */
   }
   const mq=matchMedia("(max-width:640px)"), vv=window.visualViewport;
