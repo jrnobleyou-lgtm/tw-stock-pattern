@@ -1187,7 +1187,7 @@ function screener(key,mix){
     const wan=v=>{const m=Math.abs(v);return (v>0?"+":v<0?"−":"")+(m>=1e4?(m/1e4).toFixed(2)+" 億":Math.round(m)+" 萬")}, cc=(v,b)=>`style="color:${v>0?"var(--up)":v<0?"var(--down)":"inherit"}${b?";font-weight:700":""}"`;
     h += `<p class="note"><b>條件：</b>近 ${off?5:3} 個交易日，${cur.name.slice(0,-2)}累計${IVD>0?"買超":"賣超"}金額 ≥ 1 千萬（張數×今日收盤價估算）。三大法人＝外資＋投信＋自營商；僅上市櫃（資料來自證交所、櫃買）。點股票看 K 線，切到「籌碼」看逐日明細。</p>`+
       `<div class="tw"><table class="stt"><thead><tr><th class="sn1">${ptl()}</th><th class="chg2">股價<br>漲跌幅</th><th class="gp">族群</th><th class="cc">外資</th><th class="cc">投信</th><th class="cc">三大法人</th></tr></thead><tbody>`+
-      list.map(s=>{const v=s.iv.slice(off,off+3);return `<tr class="row" data-c="${s.code}"><td class="sn1">${fvBtn(s.code)}<b>${s.code}</b> <span class="sn">${s.name}</span><span class="tvm">成交值 ${turnover(s)}</span></td>${chgCell(s)}<td class="gp" style="text-align:left">${gtxt(s)}</td>${v.map((x,i)=>`<td class="cc" ${cc(x,i===IVJ)}>${wan(x*s.close/10)}</td>`).join("")}</tr>`}).join("")+`</tbody></table></div>`;
+      list.map(s=>{const v=s.iv.slice(off,off+3);return `<tr class="row" data-c="${s.code}"><td class="sn1">${fvBtn(s.code)}<b>${s.code}</b> <span class="sn">${s.name}</span><span class="tvm">成交值 ${turnover(s)}</span></td>${chgCell(s)}<td class="gp">${gtxt(s)}</td>${v.map((x,i)=>`<td class="cc" ${cc(x,i===IVJ)}>${wan(x*s.close/10)}</td>`).join("")}</tr>`}).join("")+`</tbody></table></div>`;
   }
   else if(STRK.test(cur.k)) h += sortBar([["w5","5日漲幅"],["vr","週量比"],["vd","日量比"]])+stockTable(list,false,true,false,false,false,true);
   else if(VALK.test(cur.k)) h += sortBar([["pe","本益比低到高"],["dy","殖利率高到低"],["pb","股價淨值比低到高"]])+stockTable(list,false,true,false,false,true);
