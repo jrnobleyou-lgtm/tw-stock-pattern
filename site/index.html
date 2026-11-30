@@ -917,6 +917,7 @@ const VALK=/^(pelo|pemid|pehi|dyhi|pblo|pels)$/, STRK=/^(wk|td)$/;
 const SORTS=[["tv","成交值"],["close","收盤價"],["chg","漲跌幅"],["state","目前型態（強到弱）"],["tr","趨勢排名（強到弱）"],["grp","族群"]];   /* 11/18 使用者：加「依族群」排序，旁邊雙箭頭鈕切換由大到小／由小到大（SORTD） */
 const gkey=s=>String((s.groups||[s.group])[0]||"");
 function sortList(list){
+  if(!SORTS.some(x=>x[0]===SORTK)&&!(window.__sortExtra||[]).includes(SORTK)){SORTK="tv";SORTD=1}   /* 11/30 使用者：在別頁選的專屬排序（比重、5日漲幅…）帶到其他頁會讓列表亂掉（沒有該欄位全部同分＝依代號排）；這頁沒有的排序一律改回成交值 */
   const tv=s=>s.close*s.vol;
   const f={tv:(a,b)=>tv(b)-tv(a),close:(a,b)=>b.close-a.close||tv(b)-tv(a),chg:(a,b)=>b.chg-a.chg||tv(b)-tv(a),
     pe:(a,b)=>(a.pe||1e9)-(b.pe||1e9)||tv(b)-tv(a),dy:(a,b)=>(b.dy||0)-(a.dy||0)||tv(b)-tv(a),pb:(a,b)=>(a.pb||1e9)-(b.pb||1e9)||tv(b)-tv(a),
@@ -1154,7 +1155,8 @@ function screener(key,mix){
   let h = (mix?`<p class="note" style="margin-top:0">綜合篩選：看消息與基本面（非型態）。之後會陸續放更多非技術面的條件。點股票看 K 線，切到「消息」看內容。</p>`:`<button class="btn learnb" onclick="location.hash='learn'">📖 什麼是股票型態？</button>`)+`<div class="filters">` + GF.map(x=>`<button class="btn ${x.k===cur.k?"on":""}${x.k==="wk"?" flb flbw":x.k==="td"?" flb flbd":x.k==="chup"?" chf chfu":x.k==="chdn"?" chf chfd":x.k==="bvu"?" bvg bvu":x.k==="bvd"?" bvg bvd":x.k==="bwu"?" bvg bwu":x.k==="bwd"?" bvg bwd":""}" data-k="${x.k}">${x.name}<small>${all.filter(x.f).length}</small></button>`+(x.k===cur.k?subH("subf-i"):"")).join("") + `</div>` + subH("subf-o");
   if(sb) list=list.filter(s=>s.geo.some(sb[2]));
   const tv=s=>s.close*s.vol;            // 成交值（收盤×成交張數）
-  sortList(list);            // 預設依成交值由大到小，右上角可改排序
+  window.__sortExtra=cur.k==="rb3"||cur.k==="rb"?["score"]:DMI_NOTE[cur.k]?["dmid","adx"]:cur.k==="wt"?["wt","wc","wcp","wcn"]:STRK.test(cur.k)?["w5","vr","vd"]:VALK.test(cur.k)?["pe","dy","pb"]:[];
+  sortList(list); window.__sortExtra=[];            // 預設依成交值由大到小，右上角可改排序
   if(cur.k==="rb3"||cur.k==="rb"){
     h += `<p class="note">條件：近 20 日自高點跌 10% 以上，最近 3 天內出現 20 日新低，今天收紅或收在當日區間上緣、且比昨天強、離谷底反彈 2% 以上。分數＝收紅＋K線反轉形態＋量增 1.2 倍＋收復昨日高點（≥3 分為強勢）。</p>`;
     h += sortBar([["score","分數"]]) + `<div class="tw"><table class="ctr"><thead><tr><th class="sn1">股票</th><th style="text-align:left">族群</th><th>分數</th><th>前跌%</th><th>反彈%</th><th>量比</th><th style="text-align:left">K線</th><th>成交值</th><th>收盤</th><th>漲跌%</th></tr></thead><tbody>` +
