@@ -278,6 +278,7 @@ async function usRoute(req, env, u) {
     } catch (e) {}
     // 11/20 使用者：新聞判斷日報做成設定頁小區塊（算前一天；數字都是 daily.json／meta.json 直接算，不靠 AI）；手機通知仍由每天 07:47 的排程送
     let botBlk = ""; try { botBlk = await botStatsHtml(env); } catch (e) {}
+    let siteBlk = ""; try { siteBlk = await siteStatsHtml(env); } catch (e) {}
     let shCard = ""; try { shCard = await shadowCardHtml(); } catch (e) {}
     let mBlk = ""; try { mBlk = await newsMonthHtml(); } catch (e) {}
     let rptBlk = "";
@@ -322,7 +323,7 @@ async function usRoute(req, env, u) {
       .map(([a, b]) => `<tr><td class="k">${a}</td><td>${b ?? "—"}</td></tr>`).join("");
     return page("管理者專區｜資料庫狀態與管理", `<style>.bk{position:sticky;top:10px;z-index:20;align-self:flex-start;display:inline-block;margin:0 0 12px;padding:12px 22px;border-radius:999px;color:#fff;font-weight:800;font-size:19px;text-decoration:none;border:1px solid rgba(99,102,241,.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(99,102,241,.26) 100%),rgba(15,18,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(99,102,241,.22),0 0 12px rgba(99,102,241,.45),0 4px 14px rgba(0,0,0,.5)}
 @media(min-width:1300px){.bk{position:fixed;left:max(16px,calc(50vw - 480px - 175px));top:16px;margin:0}}</style><a href="/admin/" id="bk" class="bk">← 回上一頁</a><h1>資料庫狀態與管理</h1><table class="st">${rows}</table>
-${shCard}${rptBlk}${botBlk}${cmpBlk}${arcBlk}<button type="button" class="ghost" onclick="const d=document.getElementById('daytbl');d.hidden=!d.hidden;this.firstChild.textContent=d.hidden?'▸ ':'▾ '"><span>▸ </span>每日新聞判斷統計（按一下展開／收合）</button><div id="daytbl" hidden>${dayTbl}</div>${mBlk}
+${shCard}${rptBlk}${siteBlk}${botBlk}${cmpBlk}${arcBlk}<button type="button" class="ghost" onclick="const d=document.getElementById('daytbl');d.hidden=!d.hidden;this.firstChild.textContent=d.hidden?'▸ ':'▾ '"><span>▸ </span>每日新聞判斷統計（按一下展開／收合）</button><div id="daytbl" hidden>${dayTbl}</div>${mBlk}
 <h1 style="font-size:16px;margin-top:6px">更改密碼</h1><form method="post" style="display:flex;flex-direction:column;gap:8px">
 <input type="password" name="cur" placeholder="目前密碼" autocomplete="current-password" required><input type="password" name="n1" placeholder="新密碼（至少 6 個字）" autocomplete="new-password" required><input type="password" name="n2" placeholder="再輸入一次新密碼" autocomplete="new-password" required><button>更改密碼</button></form>${msg}
 <div class="m"><a href="/admin/logout">登出</a></div><script>try{var r=document.referrer?new URL(document.referrer):null,k="setBack";if(r&&r.origin===location.origin&&r.pathname!=="/admin/settings"&&r.pathname!=="/admin/login")sessionStorage.setItem(k,r.pathname+r.search+r.hash);var b=sessionStorage.getItem(k);if(b){var a=document.getElementById("bk");a.href=b;a.textContent=b.indexOf("/admin/")===0?"← 回美股":"← 回台股"}}catch(_){}</script>`, true);
@@ -1015,6 +1016,52 @@ async function shadowCardHtml() {                                             //
   return `<h1 style="font-size:16px;margin:14px 0 6px">小模型對帳（影子模式）</h1><div class="m">${o.on === false ? `<span style="color:#fbbf24">⚠️ 小模型沒啟用：${E(o.why || "")}</span>　` : "✅ 小模型運作中　"}Gemini 判斷「一篇一檔」的文章時，小模型也各判一次，只比對、不影響網站上的新聞。門檻：近 7 天一致率 ≥ 73%，而且「下修」文章小模型抓到的比例 ≥ 60% 才談正式分流。</div>
 <div class="xs" style="margin-top:6px"><table class="st"><tr><th rowspan="2">日期</th><th rowspan="2">判斷篇數</th><th colspan="2">兩邊一致</th><th colspan="3">Gemini 判上修</th><th colspan="3">Gemini 判下修</th></tr><tr><th>篇數</th><th>一致率</th><th>篇數</th><th>小模型也判上修</th><th>召回率</th><th>篇數</th><th>小模型也判下修</th><th>召回率</th></tr>${R.map(tr).join("") || '<tr><td colspan="10">還沒有資料</td></tr>'}<tr style="font-weight:700"><td class="n">近 ${R.length} 天</td><td class="n">${T.n}</td><td class="n">${T.ag}</td><td class="n">${col(ac, 73)}</td><td class="n">${T.up}</td><td class="n">${T.uh}</td><td class="n">${pc(T.uh, T.up)}</td><td class="n">${T.dn}</td><td class="n">${T.dh}</td><td class="n">${col(rc, 60)}</td></tr></table></div>${T.dn < 20 ? `<div class="m" style="color:#fbbf24">下修的樣本才 ${T.dn} 篇，召回率還不可信（建議累積到 20 篇以上再看）。</div>` : ""}`;
 }
+// ───────── 11/30 網站使用統計（使用者要求：分「我自己」「訪客」，美股不記，只有登入的管理者在設定頁看得到）。資料放 Durable Object，不寫 KV。
+const TRK_FN = {"rb3": "強勢止跌反彈", "str": "近日反彈強勁", "rb": "止跌反彈", "b1": "突破第1根", "up": "轉強", "wup": "弱轉強", "rdy": "盤整蓄勢待發／準備突破", "cup": "杯柄", "rnd": "圓弧底", "bot": "底部反轉", "chup": "上升趨勢通道", "chdn": "下降趨勢通道", "chin": "趨勢通道", "chbk": "趨勢通道剛突破", "wdg": "下降楔形／三角形", "top": "頂部反轉", "pb": "多頭回檔", "bk": "破底走弱", "cdlu": "K線反轉（轉好）", "cdld": "K線反轉（轉壞）", "kdlo": "KD低檔鈍化", "kdhi": "KD高檔鈍化", "dmisoon": "DMI即將翻多", "dmipre": "DMI翻多前已轉強", "dmiup": "DMI剛翻多", "dmib": "DMI多頭趨勢", "wk": "本週強勢股", "td": "今日強勢股", "tr20": "趨勢排名前20%", "wt": "權值股", "nwup": "近7天消息偏多", "mops": "今天有重訊", "revhi": "月營收創新高", "yoyhi": "年增新高", "pelo": "本益比 15 倍以下", "pemid": "本益比 15～25 倍", "pehi": "本益比 25 倍以上", "dyhi": "殖利率 5% 以上", "pblo": "股價淨值比 1 以下", "pels": "近四季虧損", "bvu": "站上日大量高中值", "bvd": "跌破日大量低中值", "bwu": "站上週大量高中值", "bwd": "跌破週大量低中值", "m3up": "三率三升", "bot.w": "底部反轉・W雙重底", "bot.hs": "底部反轉・頭肩底", "bot.v": "底部反轉・V形底", "bot.isl": "底部反轉・島型反轉底", "top.m": "頂部反轉・M雙重頂", "top.hs": "頂部反轉・頭肩頂", "top.v": "頂部反轉・V形頂", "top.r": "頂部反轉・圓弧頂", "top.isl": "頂部反轉・島型反轉頂", "top.dt": "頂部反轉・下降三角形", "top.rw": "頂部反轉・上升楔形"};
+const TRK_PG = { home: "族群統計（首頁）", scr: "型態篩選", mix: "綜合篩選", st: "五種型態清單", group: "族群頁", find: "自訂搜尋", etf: "ETF 專區", funds: "多空比／情緒", myfav: "我的自選", mydraw: "我的畫線", learn: "什麼是股票型態", about: "關於" };
+async function trackRoute(req, env) {
+  const ok = (st = 204) => new Response(null, { status: st });
+  if (req.method !== "POST") return ok(405);
+  let b; try { b = await req.json(); } catch (e) { return ok(400); }
+  const e = String(b.e || ""), k = String(b.k || "");
+  if (!["pg", "fl", "st", "sk"].includes(e) || !/^[A-Za-z0-9_.:\-\u4e00-\u9fff]{1,24}$/.test(k)) return ok(400);
+  if (e === "pg" && !TRK_PG[k]) return ok(400);
+  if (e === "st" && !["轉強", "弱轉強", "型態好", "盤整", "走弱"].includes(k)) return ok(400);
+  if (e === "sk" && !/^[A-Za-z0-9]{1,8}$/.test(k)) return ok(400);
+  const cookie = req.headers.get("cookie") || "";
+  const admin = !!env.US && /(?:^|;\s*)us_auth=/.test(cookie) && await usAuthed(req, env).catch(() => false);
+  const mine = admin || /(?:^|;\s*)bot_me=1(?:;|$)/.test(cookie), day = twDay();
+  const h = (await botSha(day + ":t:" + (req.headers.get("cf-connecting-ip") || "x"))).slice(0, 16);
+  const n = e === "sk" && b.n ? String(b.n).replace(/[^A-Za-z0-9\u4e00-\u9fff\-\.* ]/g, "").slice(0, 12) : "";
+  botDO(env, { op: "trk", day, h, w: mine ? "m" : "v", e, k, n }).catch(() => {});
+  return ok();
+}
+async function siteStatsHtml(env) {                                           // 設定頁「網站使用統計」：今天／近 7 天／近 30 天 × 訪客／我自己；各表可收合
+  const r = await botDO(env, { op: "tstats", days: 30 });
+  const H = '<h1 style="font-size:16px;margin:14px 0 6px">網站使用統計</h1>';
+  if (!r) return H + '<div class="m">統計服務還沒啟用（Durable Object 沒綁定）。</div>';
+  const E = (x) => String(x ?? "").replace(/[<>&"]/g, ""), today = twDay(), d7 = new Date(Date.now() + 8 * 3600e3 - 6 * 86400e3).toISOString().slice(0, 10);
+  const nm = {}; for (const x of r.names || []) nm[x.c] = x.n;
+  const T = {};                                                              // T["e:k"] = {v:[今,7,30], m:[今,7,30]}
+  for (const x of r.rows || []) { const p = x.k.split(":"); if (p[0] !== "t") continue; const w = p[2] === undefined ? "" : p[2]; if (p[1] === "uv") continue; const id = p[1] + ":" + p.slice(3).join(":"), a = (T[id] = T[id] || { v: [0, 0, 0], m: [0, 0, 0] })[w]; if (!a) continue; a[2] += x.n; if (x.day >= d7) a[1] += x.n; if (x.day === today) a[0] += x.n; }
+  const UV = { v: [0, 0, 0], m: [0, 0, 0] };                                 // 不重複人數：只有「今天」準確；近 7／30 天用「各天人數加總」（同一人不同天算多次）
+  for (const x of r.rows || []) { const p = x.k.split(":"); if (p[1] !== "uv") continue; const a = UV[p[2]]; if (!a) continue; a[2] += x.n; if (x.day >= d7) a[1] += x.n; if (x.day === today) a[0] += x.n; }
+  const sum = (e) => { const o = { v: [0, 0, 0], m: [0, 0, 0] }; for (const [id, t] of Object.entries(T)) if (id.startsWith(e + ":")) for (const w of ["v", "m"]) for (let i = 0; i < 3; i++) o[w][i] += t[w][i]; return o; };
+  const row = (name, t, bold) => `<tr${bold ? ' style="font-weight:700"' : ""}><td>${name}</td>${["v", "m"].map(w => t[w].map(n => `<td class="n"${w === "m" ? ' style="background:rgba(120,160,255,.08)"' : ""}>${n || "—"}</td>`).join("")).join("")}</tr>`;
+  const head = (first) => `<tr><th rowspan="2">${first}</th><th colspan="3">訪客</th><th colspan="3" style="background:rgba(120,160,255,.12)">我自己</th></tr><tr><th>今天</th><th>近 7 天</th><th>近 30 天</th><th>今天</th><th>近 7 天</th><th>近 30 天</th></tr>`;
+  const tbl = (first, rows) => `<div class="xs" style="margin-top:4px"><table class="st">${head(first)}${rows || '<tr><td colspan="7">還沒有資料</td></tr>'}</table></div>`;
+  const list = (e, nameOf, lim) => Object.entries(T).filter(([id]) => id.startsWith(e + ":")).map(([id, t]) => [id.slice(e.length + 1), t]).sort((a, b) => (b[1].v[2] + b[1].m[2]) - (a[1].v[2] + a[1].m[2])).slice(0, lim || 999).map(([k, t]) => row(E(nameOf(k)), t)).join("");
+  const det = (title, body, open) => `<details${open ? " open" : ""} style="margin:10px 0 0"><summary style="cursor:pointer;font-weight:700;padding:4px 0">${title}</summary>${body}</details>`;
+  const fnm = (k) => { const [b, f] = k.split(":"); return TRK_FN[f] || f; };
+  const grp = (b, title) => det(`${title}（點開看各小按鈕）`, tbl("按鈕", Object.entries(T).filter(([id]) => id.startsWith("fl:" + b + ":")).map(([id, t]) => [id.slice(3), t]).sort((x, y) => (y[1].v[2] + y[1].m[2]) - (x[1].v[2] + x[1].m[2])).map(([k, t]) => row(E(fnm(k)), t)).join("")));
+  const sk = sum("sk"), fl = sum("fl"), st = sum("st"), pg = sum("pg");
+  return `${H}<details open><summary style="cursor:pointer;color:#9aa5c0;font-size:13px">▾ 展開／收合</summary><div class="m">只統計台股頁面（美股不記）。<b>我自己</b>＝登入管理者，或已標記的裝置；其他都算<b>訪客</b>（只存加鹽雜湊算人數，不存 IP）。近 7／30 天的「人數」是各天人數加總，同一個人不同天會重複算。</div>
+${tbl("總覽", row("人數（當天不重複）", UV, true) + row("頁面瀏覽", pg) + row("打開個股 K 線", sk) + row("點篩選按鈕", fl) + row("點五種型態", st))}
+${det("各頁面瀏覽", tbl("頁面", list("pg", (k) => TRK_PG[k] || k)))}
+${grp("scr", "型態篩選")}${grp("mix", "綜合篩選")}
+${det("五種型態（轉強／弱轉強／型態好／盤整／走弱）", tbl("型態", list("st", (k) => k)))}
+${det("熱門個股前 10 名（打開 K 線次數）", tbl("個股", list("sk", (k) => k + " " + (nm[k] || ""), 10)), true)}</details>`;
+}
 async function botStatsHtml(env) {                                            // 設定頁「小助手使用統計」（最近 14 天；11/29 使用者：訪客和我自己分成兩列對比，我自己再分台股／美股）
   const o = await botStatsRows(env, 14); if (!o) return `<h1 style="font-size:16px;margin:14px 0 6px">小助手使用統計</h1><div class="m">統計服務還沒啟用（Durable Object 沒綁定）。</div>`;
   const days = Object.keys(o).sort().reverse(), g = (r, k) => r[k] || 0, A = ["groups", "close", "focus", "stock", "news", "rev", "mops", "chat"];
@@ -1096,7 +1143,7 @@ export class Quota {                                                          //
   constructor(state) {
     this.sql = state.storage.sql;
     for (const q of ["CREATE TABLE IF NOT EXISTS stat(day TEXT, k TEXT, n INTEGER DEFAULT 0, PRIMARY KEY(day,k))", "CREATE TABLE IF NOT EXISTS ipd(day TEXT, h TEXT, chat INTEGER DEFAULT 0, PRIMARY KEY(day,h))",
-      "CREATE TABLE IF NOT EXISTS ipm(h TEXT PRIMARY KEY, mn INTEGER, n INTEGER, cmn INTEGER, cn INTEGER)", "CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY, v TEXT, exp INTEGER)"]) this.sql.exec(q);
+      "CREATE TABLE IF NOT EXISTS ipm(h TEXT PRIMARY KEY, mn INTEGER, n INTEGER, cmn INTEGER, cn INTEGER)", "CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY, v TEXT, exp INTEGER)", "CREATE TABLE IF NOT EXISTS uvd(day TEXT, h TEXT, PRIMARY KEY(day,h))", "CREATE TABLE IF NOT EXISTS skn(c TEXT PRIMARY KEY, n TEXT)"]) this.sql.exec(q);
   }
   inc(day, k, n = 1) { this.sql.exec("INSERT INTO stat(day,k,n) VALUES(?,?,?) ON CONFLICT(day,k) DO UPDATE SET n=n+?", day, k, n, n); }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
@@ -1132,10 +1179,22 @@ export class Quota {                                                          //
     if (j.op === "cget") { const r = this.one("SELECT v,exp FROM cache WHERE k=?", j.k); return R({ v: r && r.exp > now ? r.v : null }); }
     if (j.op === "cput") { this.sql.exec("INSERT OR REPLACE INTO cache(k,v,exp) VALUES(?,?,?)", j.k, String(j.v).slice(0, 20000), now + (j.ttl || 600) * 1000); return R({ ok: true }); }
     if (j.op === "flag") { this.sql.exec("INSERT OR REPLACE INTO cache(k,v,exp) VALUES('g429','1',?)", now + 900e3); this.inc(j.day, "ai:quota429"); return R({ ok: true }); }
+    if (j.op === "trk") {                                                      // 11/30 網站使用統計：w＝v 訪客／m 我自己；k 是已驗證過的短字串。每天全站上限 30000 次，防亂灌
+      const { day, h, w, e, k } = j;
+      if ((this.one("SELECT n FROM stat WHERE day=? AND k='t:all'", day) || { n: 0 }).n >= 30000) return R({ ok: false });
+      this.inc(day, "t:all"); this.inc(day, `t:${e}:${w}:${k}`);
+      if (this.sql.exec("INSERT OR IGNORE INTO uvd(day,h) VALUES(?,?)", day, w + h).rowsWritten > 0) this.inc(day, `t:uv:${w}`);
+      if (e === "sk" && j.n) this.sql.exec("INSERT OR REPLACE INTO skn(c,n) VALUES(?,?)", k, j.n);
+      return R({ ok: true });
+    }
+    if (j.op === "tstats") {
+      const from = new Date(now + 8 * 3600e3 - (j.days || 30) * 86400e3).toISOString().slice(0, 10);
+      return R({ rows: this.sql.exec("SELECT day,k,n FROM stat WHERE day>=? AND k LIKE 't:%' AND k<>'t:all'", from).toArray(), names: this.sql.exec("SELECT c,n FROM skn").toArray() });
+    }
     if (j.op === "stats") {
       const from = new Date(now + 8 * 3600e3 - (j.days || 14) * 86400e3).toISOString().slice(0, 10);
-      this.sql.exec("DELETE FROM stat WHERE day<?", new Date(now - 70 * 86400e3).toISOString().slice(0, 10)); this.sql.exec("DELETE FROM ipd WHERE day<?", new Date(now - 3 * 86400e3).toISOString().slice(0, 10));
-      return R({ rows: this.sql.exec("SELECT day,k,n FROM stat WHERE day>=?", from).toArray() });
+      this.sql.exec("DELETE FROM stat WHERE day<?", new Date(now - 70 * 86400e3).toISOString().slice(0, 10)); this.sql.exec("DELETE FROM uvd WHERE day<?", new Date(now - 3 * 86400e3).toISOString().slice(0, 10)); this.sql.exec("DELETE FROM ipd WHERE day<?", new Date(now - 3 * 86400e3).toISOString().slice(0, 10));
+      return R({ rows: this.sql.exec("SELECT day,k,n FROM stat WHERE day>=? AND k NOT LIKE 't:%'", from).toArray() });
     }
     return R({ error: "bad op" });
   }
@@ -1156,6 +1215,7 @@ export default {
       return resp;
     }
     if (u.pathname === "/api/bot") return botRoute(req, env, u);
+    if (u.pathname === "/api/track") return trackRoute(req, env);
     if (u.pathname === "/api/bot-daily") {                    // 11/28 小助手某一天的使用統計（只有加總的數字、不含任何個人資料）；每天 07:47 日報讀這支
       const d = /^\d{4}-\d{2}-\d{2}$/.test(u.searchParams.get("d") || "") ? u.searchParams.get("d") : new Date(Date.now() + 8 * 3600e3 - 86400e3).toISOString().slice(0, 10);
       const o = await botStatsRows(env, 7), r = o && o[d]; if (!o) return new Response(JSON.stringify({ error: "no quota" }), { status: 503, headers: { "content-type": "application/json" } });
