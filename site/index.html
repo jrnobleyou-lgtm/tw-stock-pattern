@@ -300,7 +300,7 @@ html.fl2 .tag.flw{background:rgba(245,158,11,.14)!important;color:#fdba74!import
 html.fl2 .tag.fld{background:rgba(239,68,68,.18)!important;color:#fecaca!important;border-color:#ef4444!important;box-shadow:0 0 9px rgba(239,68,68,.75)}
 html.fl3 .tag.flw{background:linear-gradient(0deg,#b45309 0%,#f59e0b 55%,#fde68a 100%)!important;color:#2a1200!important;border-color:#fbbf24!important}
 html.fl3 .tag.fld{background:linear-gradient(0deg,#7f1d1d 0%,#ef4444 45%,#fb923c 80%,#fde047 100%)!important;color:#fff!important;border-color:#fb923c!important;text-shadow:0 1px 2px #000a}
-.aisum{display:block;width:fit-content;max-width:100%;box-sizing:border-box;margin-top:4px;padding:4px 10px;font-size:12px;color:#fff;border-radius:8px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}   /* 11/18 使用者：不要紫色、要亮一點、框寬貼合文字；window.AIV 1 白玻璃／2 天藍／3 琥珀（待使用者選） */
+.aisum{display:block;width:fit-content;max-width:100%;box-sizing:border-box;margin-top:3px;padding:2px 8px;font-size:11.5px;line-height:1.45;color:#fff;border-radius:7px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}   /* 11/18 使用者：不要紫色、要亮一點、框寬貼合文字；window.AIV 1 白玻璃／2 天藍／3 琥珀（待使用者選） */
 html.ai1 .aisum{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
 html.ai2 .aisum{background:rgba(56,189,248,.20);border:1px solid rgba(125,211,252,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
 html.ai3 .aisum{background:rgba(251,191,36,.18);border:1px solid rgba(252,211,77,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
@@ -382,8 +382,16 @@ html.mt2{--mute:#e5e7eb}html.mt3{--mute:#fff}   /* 11/18 使用者：淡灰小�
 .npp{--g:251,191,36;--b:253,224,138;--d:44,33,10;--t:#fffbeb;position:absolute;right:0;bottom:48px;width:min(260px,86vw);display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:10px;border-radius:14px;border:1px solid rgba(var(--b),.4);background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05)),rgba(var(--d),.78);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 18px rgba(var(--g),.3),0 8px 24px rgba(0,0,0,.6);max-height:220px;overflow:auto}
 .npp button{height:34px;border-radius:9px;font-size:13px;color:var(--t);border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);cursor:pointer}.npp button.on{background:rgba(var(--g),.4);border-color:rgba(var(--b),.8);color:#fff}
 .nw h4{margin:14px 0 6px;font-size:14px;color:#c4b5fd;font-weight:600}.nw h4 small{color:var(--mute);font-weight:400;margin-left:6px}
-.nw .it{display:flex;gap:10px;padding:6px 2px;border-bottom:1px solid #222}.nw .it .dt{flex:none;width:86px;color:var(--mute);font-size:12px;padding-top:2px}
-.nw .it a{color:#e5e7eb;text-decoration:none}.nw .it a:hover{text-decoration:underline;color:#fff}
+.nw .it{display:flex;gap:10px;padding:6px 2px;border-bottom:1px solid #27272A}.nw .it .dt{flex:none;width:86px;color:#CBD5E1;font-size:12px;padding-top:2px}
+/* 11/30 使用者：新聞標題連結樣式——淡紫、無底線、標題後面接外部連結圖示；hover 變亮＋底線＋微光；已造訪不變色；鍵盤焦點明顯；只作用在新聞列 .nw .it，不影響其他連結 */
+.nw .it a.nl{color:#E4B5FF;font-weight:600;font-size:calc(1em + 1px);text-decoration:none;cursor:pointer;opacity:1;border-radius:3px;-webkit-tap-highlight-color:rgba(228,181,255,.28);transition:color .18s ease,text-shadow .18s ease,background-color .18s ease}   /* 11/30 使用者選定 B 方案：亮粉紫 #E4B5FF、字重 600、放大 1px */
+.nw .it a.nl:visited{color:#E4B5FF}
+.nw .it a.nl:hover,.nw .it a.nl:visited:hover{color:#F5DBFF;text-decoration:underline;text-underline-offset:3px;text-shadow:0 0 8px rgba(228,181,255,.55)}
+.nw .it a.nl:active{background:rgba(228,181,255,.2)}
+.nw .it a.nl:focus-visible{outline:2px solid #E4B5FF;outline-offset:2px}
+.nw .it a.nl .tl{white-space:nowrap}
+.nw .it a.nl .xi{display:inline-block;width:.95em;height:.95em;margin-left:6px;vertical-align:-.12em;color:inherit}
+.nw .it .nsrc{margin-left:10px;color:#9CA3AF;font-size:12px;white-space:nowrap}
 .nw .mk{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;margin-right:6px;vertical-align:1px}.nw .mk.mo{background:#f0d34a;color:#241c00}.nw .mk.td{background:#dc2626;color:#fff}
 .nw table{border-collapse:collapse;width:auto;min-width:300px}.nw td,.nw th{padding:5px 12px;border-bottom:1px solid #222;text-align:right}.nw td:first-child,.nw th:first-child{text-align:left}
 .nw .up{color:#f87171}.nw .dn{color:#4ade80}.nw .src{font-size:11px;color:var(--mute);margin-top:6px}
@@ -1278,6 +1286,9 @@ async function loadChip(s,np){
     np.querySelectorAll("[data-cv]").forEach(b=>b.onclick=()=>{view=b.dataset.cv;window.__chipV=view;draw()})};
   draw();
 }
+const XI='<svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>';
+/* 標題最後一小段（英數字詞或最後 2 個字）和圖示包成不換行，圖示就不會單獨掉到下一行 */
+function nlTitle(t){t=String(t);const m=/([A-Za-z0-9._%\-]{1,14}|[^\sA-Za-z0-9]{1,2})$/.exec(t),k=m?m[1].length:Math.min(2,t.length),e=x=>x.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);return e(t.slice(0,t.length-k))+'<span class="tl">'+e(t.slice(t.length-k))+XI+'</span>'}
 async function loadNews(s,np){
   np.innerHTML='<div class="mute" style="padding:30px;text-align:center">載入中…</div>';
   const [f,n]=await Promise.all([fetch("f/"+s.code+".json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null),D.market==="US"?Promise.resolve(null):fetch("/api/news?c="+s.code).then(r=>r.ok?r.json():null).catch(()=>null)]);
@@ -1288,7 +1299,7 @@ async function loadNews(s,np){
   const news=(n&&n.items||[]).filter(x=>!x.mo&&/^https:\/\//.test(x.link||"")).map(x=>({...tw(x.t,x.day),title:x.title,link:x.link,src:x.src,dir:x.d,why:x.w}));
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
   const dm=x=>!DIR||x.dir==null?"":x.dir>0?'<b class="up">▲</b> ':x.dir<0?'<b class="dn">▼</b> ':'<b class="mute">↔️</b> ';   /* 持平符號：使用者 11/17 指定 ↔️ */
-  const row=x=>`<div class="it"><div class="dt">${x.d.slice(5).replace("-","/")} ${x.t||""}</div><div>${dm(x)}${x.mo?`<span class="mk mo">重訊</span>`:""}${x.mo&&x.nw?`<span class="mk td">今天</span>`:""}${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a>`:esc(x.title)}${x.src?`<span class="mute" style="font-size:12px">　${esc(x.src)}</span>`:""}${DIR&&x.why?`<div class="aisum">✨ AI新聞摘要：${esc(x.why)}</div>`:""}</div></div>`;
+  const row=x=>`<div class="it"><div class="dt">${x.d.slice(5).replace("-","/")} ${x.t||""}</div><div>${dm(x)}${x.mo?`<span class="mk mo">重訊</span>`:""}${x.mo&&x.nw?`<span class="mk td">今天</span>`:""}${x.link?`<a class="nl" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${nlTitle(x.title)}</a>`:esc(x.title)}${x.src?`<span class="nsrc">${esc(x.src)}</span>`:""}${DIR&&x.why?`<div class="aisum">✨ AI新聞摘要：${esc(x.why)}</div>`:""}</div></div>`;
   const empty=t=>`<div class="mute" style="padding:6px 2px">${t}</div>`;
   const src=`<div class="src">新聞來源：經濟日報、工商時報、鉅亨網、MoneyDJ、中央社、優分析、科技新報、Yahoo股市（只收免費文章，點標題開原文）${mops.length?"<br>重訊：取自公開資訊觀測站公告（約每 30 分更新，隔天校正）；「今天」＝上一交易日收盤後":""}${DIR?"<br><b class='up'>▲</b>利多 <b class='dn'>▼</b>利空 ↔️中性：AI 讀全文自動整理，僅供參考，非投資建議":""}</div>`;
   const hi=f?`${f.revHi?'<span class="hib">月營收創新高</span>':""}${f.yoyHi?'<span class="hib">年增新高</span>':""}`:"";
