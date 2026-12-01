@@ -1,0 +1,40 @@
+"""離線重標註實驗：拿 sample.json（mk_sample.py 產生，含新聞內文，不可推 GitHub）用 prompt_v2 重標一次，和舊標籤（gemini 欄）比較。
+用法：python3 scripts/research/news_ft/relabel.py [--in sample.json] [--out relabel.json] [--n 90]
+只用 Gemini 免費額度（雲端環境金鑰由代理自動帶入）；一批 8 篇；不改線上 news.py。輸出：新舊一致率、各類轉移矩陣、抽查清單 relabel.json（人工看 50 篇用）。"""
+import argparse, json, os, sys, random, collections
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
+import news  # noqa: E402
+from prompt_v2 import PROMPT_V2  # noqa: E402
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--in", dest="inp", default=os.path.join(HERE, "sample.json"))
+ap.add_argument("--out", default=os.path.join(HERE, "relabel.json"))
+ap.add_argument("--n", type=int, default=90)
+a = ap.parse_args()
+S = json.load(open(a.inp, encoding="utf-8"))
+random.seed(7); random.shuffle(S)
+S = S[:a.n]
+news.PROMPT = PROMPT_V2
+prov = news.providers()
+D = {"上修": 1, "持平": 0, "下修": -1}
+out, mat = [], collections.Counter()
+for i in range(0, len(S), 8):
+    b = S[i:i + 8]
+    batch = [{"id": f"A{j}", "src": x["src"], "title": x["title"], "text": x["text"]} for j, x in enumerate(b)]
+    res, who = news.judge(batch, prov)
+    byid = {str(r.get("id")).strip(): r for r in res}
+    for j, x in enumerate(b):
+        ss = (byid.get(f"A{j}") or {}).get("stocks") or []
+        pick = next((s for s in ss if str(s.get("code", "")) == str(x["code"])), ss[0] if ss else None)
+        nd = D.get(pick.get("dir")) if pick else None
+        mat[(x["gemini"], nd)] += 1
+        out.append({"title": x["title"], "link": x["link"], "code": x["code"], "old": x["gemini"], "new": nd, "kind": pick.get("kind") if pick else None, "why_old": x["why"], "why_new": pick.get("why") if pick else None, "text": x["text"][:300]})
+    print(i + len(b), "/", len(S), who, flush=True)
+json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+n = len(out); same = sum(v for (o, nw), v in mat.items() if o == nw)
+print(f"一致 {same}/{n} = {same / max(n, 1):.0%}")
+nm = {1: "上修", 0: "持平", -1: "下修", None: "沒回/不是主要"}
+for (o, nw), v in sorted(mat.items(), key=lambda kv: -kv[1]):
+    print(f"舊{nm[o]} → 新{nm[nw]}：{v}")
