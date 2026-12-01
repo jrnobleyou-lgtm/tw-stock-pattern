@@ -7,16 +7,18 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import news  # noqa: E402
 from prompt_v2 import PROMPT_V2  # noqa: E402
+from prompt_v3 import PROMPT_V3  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--in", dest="inp", default=os.path.join(HERE, "sample.json"))
 ap.add_argument("--out", default=os.path.join(HERE, "relabel.json"))
 ap.add_argument("--n", type=int, default=90)
+ap.add_argument("--prompt", default="v2", choices=["v2", "v3"])
 a = ap.parse_args()
 S = json.load(open(a.inp, encoding="utf-8"))
 random.seed(7); random.shuffle(S)
 S = S[:a.n]
-news.PROMPT = PROMPT_V2
+news.PROMPT = PROMPT_V3 if a.prompt == "v3" else PROMPT_V2
 prov = news.providers()
 D = {"上修": 1, "持平": 0, "下修": -1}
 out, mat = [], collections.Counter()
