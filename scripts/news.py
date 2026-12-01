@@ -476,9 +476,15 @@ def list_models(key):
 def providers():
     """（名稱, 網址, 金鑰, 模型）依序嘗試：自動挑最新的 Gemini flash-lite → flash（11/17 使用者：Google 換型號要自動跟上）。"""
     out = []
-    gk = os.environ.get("GEMINI_API_KEY") or ("" if os.environ.get("CI") else "proxy-injected")   # 雲端測試環境：網路代理會換成真的金鑰
-    if gk:
-        ms = list_models(gk)
+    keys = []                                                       # 12/1 金鑰輪替：GEMINI_API_KEY、_2、_3 依序用，前一把每日額度用完就換下一把（使用者要求）
+    for n in ("GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"):
+        k = os.environ.get(n, "").strip()
+        if k and k not in keys:
+            keys.append(k)
+    if not keys and not os.environ.get("CI"):
+        keys = ["proxy-injected"]                                   # 雲端測試環境：網路代理會換成真的金鑰
+    if keys:
+        ms = list_models(keys[0])
         picked, odd = pick_models(ms) if ms else ([], [])
         MINFO.update({"listed": bool(ms), "odd": odd})
         if os.environ.get("NEWS_FORCE_MODELS"):                       # 測試用：強制指定型號（逗號分隔）
@@ -487,7 +493,8 @@ def providers():
         if not picked:
             picked = [m for m in DEFAULT_MODELS if m not in BLOCKED_MODELS]
             MINFO["fallback"] = True
-        out += [("Gemini", GEMINI, gk, m) for m in picked]
+        for i, k in enumerate(keys):
+            out += [("Gemini" if i == 0 else f"Gemini#{i + 1}", GEMINI, k, m) for m in picked]
     return out
 
 
@@ -538,7 +545,9 @@ def call(url, key, model, body):
     if "limit: 0" in out and ("429" in code or "RESOURCE_EXHAUSTED" in out):
         raise Gone(f"{model} 免費額度為 0")
     if '"code": 429' in out or '"code":429' in out or "RESOURCE_EXHAUSTED" in out or "RateLimitReached" in out or "rate limit" in out.lower():
-        raise Quota(out[:300])
+        q = Quota(out[:300])
+        q.daily = "per day" in out.lower() or "perday" in out.lower()    # 12/1：免費版每天 500 次用完（等不到下一分鐘，直接換下一把金鑰，不浪費 50 秒）
+        raise q
     try:
         d = json.loads(out)
         txt = d["choices"][0]["message"]["content"]
@@ -578,8 +587,8 @@ def judge(batch, prov):
                 ev(model, "quota")
                 EV["quota"] += 1
                 saw429 = True
-                if tryno == 0:
-                    time.sleep(WAIT_429)               # 多半是每分鐘上限，等一下再試
+                if tryno == 0 and not getattr(e, "daily", False):
+                    time.sleep(WAIT_429)               # 多半是每分鐘上限，等一下再試（每日額度用完就不等，直接換下一把金鑰）
                     continue
                 print(f"{model} 額度用完：{e}", file=sys.stderr)
                 dead = True
