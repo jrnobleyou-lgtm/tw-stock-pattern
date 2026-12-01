@@ -20,10 +20,21 @@ news.PROMPT = PROMPT_V2
 prov = news.providers()
 D = {"上修": 1, "持平": 0, "下修": -1}
 out, mat = [], collections.Counter()
+if os.path.exists(a.out):                       # 續跑：已重標過的（用連結比對）不再重做，額度用完隔天可接著做
+    out = json.load(open(a.out, encoding="utf-8"))
+    for y in out:
+        mat[(y["old"], y["new"])] += 1
+    done = {y["link"] for y in out}
+    S = [x for x in S if x["link"] not in done]
+    print("續跑：已有", len(out), "篇，剩", len(S), "篇", flush=True)
 for i in range(0, len(S), 8):
     b = S[i:i + 8]
     batch = [{"id": f"A{j}", "src": x["src"], "title": x["title"], "text": x["text"]} for j, x in enumerate(b)]
-    res, who = news.judge(batch, prov)
+    try:
+        res, who = news.judge(batch, prov)
+    except news.Quota:
+        print("Gemini 額度用完，先存已做的，明天（台灣約 15:00 後額度重置）再執行同一指令會接著做", flush=True)
+        break
     byid = {str(r.get("id")).strip(): r for r in res}
     for j, x in enumerate(b):
         ss = (byid.get(f"A{j}") or {}).get("stocks") or []
@@ -32,6 +43,7 @@ for i in range(0, len(S), 8):
         mat[(x["gemini"], nd)] += 1
         out.append({"title": x["title"], "link": x["link"], "code": x["code"], "old": x["gemini"], "new": nd, "kind": pick.get("kind") if pick else None, "why_old": x["why"], "why_new": pick.get("why") if pick else None, "text": x["text"][:300]})
     print(i + len(b), "/", len(S), who, flush=True)
+    json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 n = len(out); same = sum(v for (o, nw), v in mat.items() if o == nw)
 print(f"一致 {same}/{n} = {same / max(n, 1):.0%}")
