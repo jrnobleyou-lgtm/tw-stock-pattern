@@ -31,7 +31,16 @@ for i in range(0, len(S), 8):
     b = S[i:i + 8]
     batch = [{"id": f"A{j}", "src": x["src"], "title": x["title"], "text": x["text"]} for j, x in enumerate(b)]
     try:
-        res, who = news.judge(batch, prov)
+        try:
+            res, who = news.judge(batch, prov)
+        except news.BadBatch:                    # 回傳格式壞掉：拆成兩半各送一次（和線上做法一致）
+            res, who = [], ""
+            for half in (batch[:len(batch) // 2], batch[len(batch) // 2:]):
+                try:
+                    r2, who = news.judge(half, prov)
+                    res += r2
+                except news.BadBatch:
+                    pass                          # 這幾篇放棄，結果會標成「沒回」
     except news.Quota:
         print("Gemini 額度用完，先存已做的，明天（台灣約 15:00 後額度重置）再執行同一指令會接著做", flush=True)
         break
