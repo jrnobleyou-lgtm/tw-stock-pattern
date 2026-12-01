@@ -69,6 +69,7 @@ jobs:
       - name: 抓新聞並判斷
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}   # 備用金鑰（可不設）；第 1 把每日額度用完自動換這把
           NEWS_BACKFILL: ${{ github.event.inputs.backfill }}
           NLP_MODEL_DIR: ${{ github.workspace }}/nlp
         run: python3 scripts/news.py nd
