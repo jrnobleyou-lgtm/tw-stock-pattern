@@ -1,7 +1,7 @@
 """離線重標註實驗：拿 sample.json（mk_sample.py 產生，含新聞內文，不可推 GitHub）用 prompt_v2 重標一次，和舊標籤（gemini 欄）比較。
 用法：python3 scripts/research/news_ft/relabel.py [--in sample.json] [--out relabel.json] [--n 90]
 只用 Gemini 免費額度（雲端環境金鑰由代理自動帶入）；一批 8 篇；不改線上 news.py。輸出：新舊一致率、各類轉移矩陣、抽查清單 relabel.json（人工看 50 篇用）。"""
-import argparse, json, os, sys, random, collections
+import argparse, json, os, sys, random, collections, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
@@ -43,6 +43,7 @@ for i in range(0, len(S), 8):
         mat[(x["gemini"], nd)] += 1
         out.append({"title": x["title"], "link": x["link"], "code": x["code"], "old": x["gemini"], "new": nd, "kind": pick.get("kind") if pick else None, "why_old": x["why"], "why_new": pick.get("why") if pick else None, "text": x["text"][:300]})
     print(i + len(b), "/", len(S), who, flush=True)
+    time.sleep(news.GAP)                        # 和線上一樣每批之間等幾秒，避免被每分鐘上限擋下
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 n = len(out); same = sum(v for (o, nw), v in mat.items() if o == nw)
