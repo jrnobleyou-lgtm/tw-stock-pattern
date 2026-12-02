@@ -1741,12 +1741,28 @@ const maSpan=(n,tf)=>{const m=tf==="W"?Math.round(n*12/52):n; if(tf==="W"&&m<1)r
 const MD=d=>d.slice(5);
 const textW=(t,fs)=>{let w=0;for(const ch of String(t))w+=/[⺀-鿿＀-￯]/.test(ch)?fs:fs*0.58;return w};
 
+/* 12/2 使用者：加權／櫃買指數圖多「融資餘額」「融資維持率」兩個副圖（資料 site/mgn.json，由 scripts/mgn_mkt.py 每晚抓證交所／櫃買官方資料；維持率只有證交所整體＝上市） */
+const MGN_CALL=120;     /* 追繳線（%），要改這裡 */
+let MGN=null, MGNP=null;
+function loadMgn(){ if(!MGNP) MGNP=fetch("mgn.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{MGN=j;return j}).catch(()=>null); return MGNP }
+function calcMgn(bars,code){
+  const T=MGN&&MGN.t||{}, out={b:bars.map(()=>null),k:bars.map(()=>null),last:{}};
+  for(const [f,key,src] of [["b","b",T[code]],["k","k",T.TWII]]){
+    if(!src) continue;
+    const ds=[],vs=[]; src.d.forEach((d,i)=>{const v=src[key][i]; if(v!=null){ds.push(d);vs.push(v)}});
+    if(ds.length) out.last[f]=ds[ds.length-1];
+    let j=-1;
+    bars.forEach((b,i)=>{ while(j+1<ds.length&&ds[j+1]<=b.d) j++; if(j>=0&&ds[j]>=(b.s||b.d)) out[f][i]=vs[j] });
+  }
+  return out;
+}
 class Chart{
   constructor(el, s, opts){
     this.el=el; this.s=s; this.opts=opts||{}; this.raw=stockBars(s);
     this.tf="D"; this.geo=true; this.sup=true; this.pb=false; this.rb=false; this.bv=!!window.__bvCtx; this.adjOn=window.ADJDEF!==false&&this.raw.some(b=>Math.abs(b.f-1)>1e-6);   /* 11/16 使用者同意：有除權息還原資料的股票，打開 K 線預設用還原價（按鈕可切回原始價） */
     this.maOn={5:1,10:1,20:1,60:1,120:0,250:0,[MA2Y]:0}; this.maOpen=true;
-    this.ind={boll:0,dmi:0,kd:0,macd:0,...(s.defInd||{})};
+    this.ind={boll:0,dmi:0,kd:0,macd:0,mgb:0,mgk:0,...(s.defInd||{})};
+    this.mg=s.group==="台股大盤"; if(this.mg){this.ind.mgb=1; loadMgn().then(()=>{this.cache={};this.draw()})}   /* 12/2 使用者：打開加權、櫃買預設開融資餘額 */
     if(/^scr-kd(lo|hi)$/.test(baseRaw||"")) this.ind.kd=1;
     if(/^scr-dmi(b|up|soon|pre)$/.test(baseRaw||"")) this.ind.dmi=1;
     if(/^scr-dmi(b|up|soon|pre)$/.test(baseRaw||"")) this.ind.kd=1;   /* 11/15 使用者：從任何 DMI 篩選點進來都同時開 DMI 和 KD */      /* 從「KD低檔／高檔鈍化」篩選點進來的個股，預設開 KD */
@@ -1799,13 +1815,13 @@ class Chart{
     if(onLast) this.sel=this.bars.length-1;          // 原本點在最新那根：即時新增一根時跟著移到新的最新一根
     this.draw();
   }
-  get(k){ if(!this.cache[k]) this.cache[k]=({boll:calcBoll,dmi:calcDMI,kd:calcKD,macd:calcMACD})[k](this.bars); return this.cache[k] }
+  get(k){ if(!this.cache[k]) this.cache[k]=({boll:calcBoll,dmi:calcDMI,kd:calcKD,macd:calcMACD,mgn:bs=>calcMgn(bs,this.s.code)})[k](this.bars); return this.cache[k] }
   btn(a,t,on,extra=""){return `<button class="btn ${on?"on":""}" data-a="${a}" ${extra}>${t}</button>`}
   build(){
     const hasAdj=this.raw.some(b=>Math.abs(b.f-1)>1e-6);
     const row1=[["D","日K"],["W","週K"],["M","月K"]].map(([k,t])=>this.btn("tf-"+k,t,this.tf===k)).join("")+
       this.btn("geo","形態",this.geo,`style="color:${this.geo?"#1E40AF":"#4D7CFF"};font-weight:700"`);      // 開啟（黃底）用深藍、關閉（黑底）用亮一點的藍才看得清楚
-    const row2=this.btn("maopen",(MA_ALL.some(n=>this.maOn[n])?"✓ ":"")+"均線"+(this.maOpen?" ▴":" ▾"),MA_ALL.some(n=>this.maOn[n]))+this.btn("boll","布林",this.ind.boll)+this.btn("dmi","DMI趨勢",this.ind.dmi)+this.btn("kd","KD",this.ind.kd)+this.btn("macd","MACD",this.ind.macd);
+    const row2=this.btn("maopen",(MA_ALL.some(n=>this.maOn[n])?"✓ ":"")+"均線"+(this.maOpen?" ▴":" ▾"),MA_ALL.some(n=>this.maOn[n]))+(this.mg?this.btn("mgb","融資餘額",this.ind.mgb)+this.btn("mgk","融資維持率",this.ind.mgk):"")+this.btn("boll","布林",this.ind.boll)+this.btn("dmi","DMI趨勢",this.ind.dmi)+this.btn("kd","KD",this.ind.kd)+this.btn("macd","MACD",this.ind.macd);
     const row3=this.btn("list","自訂區間"+(this.custom.length?`（${this.custom.length}）`:""),this.listOpen)+this.btn("scissor","✂️ 剪刀",!!this.scMode)+this.btn("boxon","區間框",this.boxOn)+((this.s.geo||[]).some(g=>/趨勢通道/.test(g.kind))?this.btn("chn",(()=>{const g=(this.s.geo||[]).find(g=>/趨勢通道/.test(g.kind)),nm=g&&/上升/.test(g.kind)?"上升通道":"下降通道";return this.chn?nm+"："+this.chnWhich():nm})(),!!this.chn):"")+(this.isAdmin?this.btn("draw","✏️ 畫線",!!this.drMode):"")+this.btn("adj","還原價",this.adjOn,hasAdj?"":'disabled title="這檔沒有除權息調整"')+this.btn("sup","支撐",this.sup)+this.btn("pb","回檔%",this.pb)+this.btn("rb","反彈%",this.rb)+this.btn("bv","大量高低",this.bv);
     const row4=this.btn("older","◀ 早",0,'title="看更早"')+this.btn("newer","近 ▶",0,'title="看更近"')+this.btn("out","−",0,'title="縮小"')+this.btn("in","+",0,'title="放大"')+this.btn("reset","重設");
     const allOn=MA_ALL.every(n=>this.maOn[n]);
@@ -1843,7 +1859,7 @@ class Chart{
     if(a==="maall"){const on=!MA_ALL.every(n=>this.maOn[n]);MA_ALL.forEach(n=>this.maOn[n]=on?1:0);if(on)this.loadHist();return this.build()}
     if(a.startsWith("ma-")){this.maOn[a.slice(3)]^=1;if(+a.slice(3)===MA2Y&&this.maOn[MA2Y])this.loadHist();return this.build()}
     if(a==="maopen"){this.maOpen=!this.maOpen;return this.build()}
-    if(["boll","dmi","kd","macd"].includes(a)){this.ind[a]^=1;return this.build()}
+    if(["boll","dmi","kd","macd","mgb","mgk"].includes(a)){this.ind[a]^=1;return this.build()}
     if(a==="geo"){this.geo=!this.geo;return this.build()}
     if(a==="sup"){this.sup=!this.sup;return this.build()}
     if(a==="bv"){this.bv=!this.bv;return this.build()}
@@ -2067,9 +2083,9 @@ class Chart{
     const W=Math.max(320,cv.clientWidth), H=Math.max(cv.clientWidth<600?140:260,cv.clientHeight);
     this.W=W; this.H=H;
     const {pl,pr,vs,cw}=this.geom(), B=this.bars, ve=this.end, s=this.s;
-    const subs=["dmi","kd","macd"].filter(k=>this.ind[k]);
+    const subs=["mgb","mgk","dmi","kd","macd"].filter(k=>this.ind[k]&&(k.startsWith("mg")?this.mg:1));
     const SHEAD=17, SGAP=5, nsub=subs.length;
-    const SH=nsub?Math.max(48,Math.min(110,Math.floor(H*(nsub>=3?0.115:nsub===2?0.14:0.17)))):0;
+    const SH=nsub?Math.max(48,Math.min(110,Math.floor(H*(nsub>=4?0.095:nsub>=3?0.115:nsub===2?0.14:0.17)))):0;
     const mainH=H-nsub*(SH+SHEAD+SGAP);
     const AX=16, pt=8, hasVol=this.bars.some(b=>b.v>0);
     const VH=hasVol?Math.round(mainH*0.13):0;
@@ -2444,7 +2460,26 @@ class Chart{
       o+=`<rect x="${pl}" y="${top}" width="${W-pl-pr}" height="${SH}" fill="#0000002a" stroke="#2e2a3d"/>`;
       let yy,head,body="",dots=[];
       const path=(arr,col,w=1.3)=>{let d="";for(let i=vs;i<ve;i++){const v=arr[i];if(v!=null)d+=(d?"L":"M")+x(i)+","+yy(v)}return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}"/>`:""};
-      if(k==="kd"){
+      if(k==="mgb"||k==="mgk"){
+        const G=this.get("mgn"), A=k==="mgb"?G.b:G.k, unit=k==="mgb"?"億":"%", dg=k==="mgb"?0:2;
+        let mn=1e18,mx=-1e18; for(let i=vs;i<ve;i++){const v=A[i]; if(v!=null){mn=Math.min(mn,v);mx=Math.max(mx,v)}}
+        if(k==="mgk"){mn=Math.min(mn,MGN_CALL);}                 // 追繳線一定要在圖裡
+        if(mn>mx){mn=0;mx=1}
+        const pd=(mx-mn)*.12||1; mn-=pd; mx+=pd; yy=v=>bot-((v-mn)/(mx-mn))*SH;
+        const col=k==="mgb"?"#f59e0b":"#c084fc", fm=v=>v==null?"—":v.toLocaleString("en-US",{minimumFractionDigits:dg,maximumFractionDigits:dg});
+        const back=n=>{const j=cur-n;return j>=0&&A[j]!=null&&A[cur]!=null?A[cur]-A[j]:null}, sg=v=>v==null?null:(v>0?"+":"")+(k==="mgb"?v.toFixed(0):v.toFixed(2));
+        head=[[k==="mgb"?"融資餘額":"融資維持率"+(this.s.code==="OTC"?"（上市）":""),"#9a93ad"],[`${fm(A[cur])}${A[cur]==null?"":unit}`,col]];
+        if(this.tf==="D"){ for(const n of (W<600?[1,5]:k==="mgb"?[1,5,20]:[1,5,10,20])){const d=back(n),t=sg(d); if(t) head.push([`${n}日 ${t}`,d>0?(k==="mgb"?"#ef4444":"#22c55e"):d<0?(k==="mgb"?"#22c55e":"#ef4444"):"#9a93ad"])}
+          if(k==="mgk"&&W>=600){let lo=null;for(let i=Math.max(0,cur-19);i<=cur;i++)if(A[i]!=null&&(lo==null||A[i]<lo))lo=A[i]; if(lo!=null) head.push([`20日低 ${lo.toFixed(2)}`,"#9a93ad"])} }
+        else {const d=back(1),t=sg(d); if(t) head.push([`單${this.tf==="W"?"週":"月"} ${t}`,"#9a93ad"])}
+        const lastD=G.last[k==="mgb"?"b":"k"], barD=B[B.length-1]&&B[B.length-1].d;
+        if(lastD&&barD&&lastD<barD) head.push([`資料到 ${lastD.slice(5)}`,"#6b6580"]);
+        if(k==="mgk"){const yc=yy(MGN_CALL); body+=`<line x1="${pl}" x2="${W-pr}" y1="${yc}" y2="${yc}" stroke="#ef4444" stroke-dasharray="4 3" stroke-opacity=".8"/><text x="${W-pr+4}" y="${yc+4}" style="fill:#ef4444">${MGN_CALL}</text>`}
+        else body+=`<text x="${W-pr+4}" y="${top+10}">${Math.round(mx)}</text><text x="${W-pr+4}" y="${bot}">${Math.round(mn)}</text>`;
+        if(k==="mgb"){let d="",first=null,lastX=null; for(let i=vs;i<ve;i++){const v=A[i]; if(v!=null){if(first==null)first=x(i);d+=(d?"L":"M")+x(i)+","+yy(v);lastX=x(i)}}
+          if(d) body+=`<path d="${d}L${lastX},${bot}L${first},${bot}Z" fill="${col}" fill-opacity=".16"/>`}
+        body+=path(A,col,1.6); dots=[[A,col]];
+      }else if(k==="kd"){
         const K=this.get("kd");yy=v=>bot-(v/100)*SH;
         const segs=kdRuns(K.K,1), seg=segs.find(g=>cur>=g.a&&cur<=g.b);
         head=[["KD(9,3,3)","#9a93ad"],[`K ${f2(K.K[cur])}`,"#facc15"],[`D ${f2(K.D[cur])}`,"#38bdf8"]];

@@ -13,6 +13,7 @@
 | 網站 AI 小助手（嫦伊／嫣紫） | `docs/topics/bot.md` |
 | 法人買賣超篩選、防呆 Hook（推 main 要標記） | `docs/topics/chips-filter.md` |
 | 新聞判讀指令實驗（v2～v5）、Gemini 金鑰輪替與額度 | `docs/topics/news-label-lab.md` |
+| 大盤融資餘額／融資維持率按鈕（開發中） | `docs/topics/margin-mkt.md` |
 
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。
