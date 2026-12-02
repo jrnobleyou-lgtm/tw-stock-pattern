@@ -2486,10 +2486,10 @@ class Chart{
         if(mn>mx){mn=0;mx=1}
         const pd=(mx-mn)*.12||1; mn-=pd; mx+=pd; yy=v=>bot-((v-mn)/(mx-mn))*SH;
         const col=k==="mgb"?"#f59e0b":"#c084fc", fm=v=>v==null?"—":v.toLocaleString("en-US",{minimumFractionDigits:dg,maximumFractionDigits:dg});
-        const back=n=>{const j=cur-n;return j>=0&&A[j]!=null&&A[cur]!=null?A[cur]-A[j]:null}, sg=v=>v==null?null:(v>0?"+":"")+(k==="mgb"?v.toFixed(0):v.toFixed(2));
+        const back=n=>{const j=cur-n;return j>=0&&A[j]!=null&&A[cur]!=null?A[cur]-A[j]:null}, sg=v=>v==null?null:(v>0?"+":"")+(k==="mgb"?v.toFixed(0):v.toFixed(2))+unit;
         head=[[k==="mgb"?"融資餘額":"融資維持率","#9a93ad"],[`${fm(A[cur])}${A[cur]==null?"":unit}`,col]];
         if(this.tf==="D"){ for(const n of (W<600?[1,5]:k==="mgb"?[1,5,20]:[1,5,10,20])){const d=back(n),t=sg(d); if(t) head.push([`${n}日 ${t}`,d>0?"#ef4444":d<0?"#22c55e":"#9a93ad"])}
-          if(k==="mgk"&&W>=600){let lo=null;for(let i=Math.max(0,cur-19);i<=cur;i++)if(A[i]!=null&&(lo==null||A[i]<lo))lo=A[i]; if(lo!=null) head.push([`20日低 ${lo.toFixed(2)}`,"#9a93ad"])} }
+          if(k==="mgk"&&W>=600){let lo=null;for(let i=Math.max(0,cur-19);i<=cur;i++)if(A[i]!=null&&(lo==null||A[i]<lo))lo=A[i]; if(lo!=null) head.push([`20日低 ${lo.toFixed(2)}%`,"#9a93ad"])} }
         else {const d=back(1),t=sg(d); if(t) head.push([`單${this.tf==="W"?"週":"月"} ${t}`,"#9a93ad"])}
         const lastD=G.last[k==="mgb"?"b":"k"], barD=B[B.length-1]&&B[B.length-1].d;
         if(lastD&&barD&&lastD<barD) head.push([`資料到 ${lastD.slice(5)}`,"#6b6580"]);
