@@ -8,4 +8,5 @@
 - **排程**：Worker `jobsAt` 平日台灣 21:30／22:00／22:30／23:00 叫 `mgn.yml`（官方約 21:30 後才公布，不固定）；有新資料就 commit 並叫 `update.yml`（同集保做法）。手動回補：`gh workflow run mgn.yml -f days=500`。
 - **坑**：證交所有流量限制，12/2 連續每 1.2 秒一次被擋（本雲端容器連不上 twse，櫃買正常）；改成證交所每 3 秒一次，連續失敗 6 次就收工、下次續跑。
 - **前端**：`site/index.html`：`calcMgn`／`loadMgn`／`MGN_CALL`；副圖 key `mgb`／`mgk`；只在 `s.group==="台股大盤"`（`this.mg`）。
-- **狀態**：程式與前端已做（在 worktree `/tmp/mgnwt` 與工作分支），**待辦**：①歷史回補（本機背景 `/tmp/mgn_wait_bf.sh` 等證交所解封；或推 main 後用 GitHub 跑回補）②截圖給使用者看＋確認櫃買維持率寫法③固定檢查＋`ui_check.js`④使用者說「可以推」才推 main⑤推完後台灣 21:30 後確認 `mgn.yml` 有跑、`https://…/mgn.json` 有新日期。
+- **12/2 使用者決定**：①櫃買圖不放維持率按鈕 ②推上線後用 GitHub 回補（`gh workflow run mgn.yml -f days=250`，小心被證交所擋）③排程台灣 21:40 起每 30 分到 23:40 ④盤後專區（首頁「盤後一眼看懂」）加「融資餘額（加權，附櫃買）」「融資維持率（上市整體）」兩張卡，**已做**（`mktCards()` 的 `mgnc`）⑤另加小改動：K 線視窗換股票（選單或上一檔／下一檔）停在原分頁（`curTab()`、`__keepTab`，n／c／s）。
+- **狀態**：以上都做好、測過（0 錯誤），在 worktree `/tmp/mgnwt` 與工作分支；**等使用者說「可以推」才推 main**，推完：叫 `mgn.yml` 回補 250 天、確認 `mgn.json` 有新日期、台灣 21:40 後確認排程有跑。
