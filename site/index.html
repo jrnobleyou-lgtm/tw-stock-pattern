@@ -2477,7 +2477,7 @@ class Chart{
     subs.forEach((k,si)=>{
       const top=mainH+si*(SH+SHEAD+SGAP)+SHEAD,bot=top+SH;
       o+=`<rect x="${pl}" y="${top}" width="${W-pl-pr}" height="${SH}" fill="#0000002a" stroke="#2e2a3d"/>`;
-      let yy,head,body="",dots=[];
+      let yy,head,body="",dots=[],o2="";
       const path=(arr,col,w=1.3)=>{let d="";for(let i=vs;i<ve;i++){const v=arr[i];if(v!=null)d+=(d?"L":"M")+x(i)+","+yy(v)}return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}"/>`:""};
       if(k==="mgb"||k==="mgk"){
         const G=this.get("mgn"), A=k==="mgb"?G.b:G.k, unit=k==="mgb"?"億":"%", dg=k==="mgb"?0:2;
@@ -2498,11 +2498,22 @@ class Chart{
         if(k==="mgb"){let d="",first=null,lastX=null; for(let i=vs;i<ve;i++){const v=A[i]; if(v!=null){if(first==null)first=x(i);d+=(d?"L":"M")+x(i)+","+yy(v);lastX=x(i)}}
           if(d) body+=`<path d="${d}L${lastX},${bot}L${first},${bot}Z" fill="${col}" fill-opacity=".16"/>`}
         body+=path(A,col,1.6); dots=[[A,col]];
-        {/* 12/3 使用者：融資餘額標最高點、維持率標最低點（紅點＋數值）；若同時是資料檔裡的歷史極值再加 ★ */
+        {/* 12/3 使用者：融資餘額標最高點、維持率標最低點（紅點＋數值＋日期）；同時是資料檔裡的歷史極值加 ★。標籤自己找圖面空位（不壓線、不壓紅點），畫在深色底框上 */
           const hiM=k==="mgb"; let ei=-1, gv=null; for(let i=0;i<A.length;i++){const v=A[i]; if(v!=null&&(gv==null||(hiM?v>=gv:v<=gv)))gv=v}
           for(let i=vs;i<ve;i++){const v=A[i]; if(v!=null&&(ei<0||(hiM?v>=A[ei]:v<=A[ei])))ei=i}
-          if(ei>=0){const ev=A[ei], star=ev===gv, ex=x(ei), ey=yy(ev), tx=Math.max(pl+24,Math.min(W-pr-24,ex)), ty=hiM?Math.max(top+15,ey-8):Math.min(bot-3,ey+14);
-            body+=`<circle cx="${ex}" cy="${ey}" r="4" fill="#ef4444" stroke="#fff" stroke-width="1"/><text x="${tx}" y="${ty}" text-anchor="middle" style="fill:#fca5a5;font-weight:700">${star?"★":""}${fm(ev)}${unit}</text>`}}
+          if(ei>=0){const ev=A[ei], star=ev===gv, ex=x(ei), ey=yy(ev), dd=(B[ei]&&B[ei].d||"").replace(/-/g,"/");
+            const l1=`${star?"★":""}${hiM?"最高":"最低"} ${fm(ev)}${unit}`, tw=t=>[...t].reduce((a,c)=>a+(c.charCodeAt(0)>255?11:6.3),0), bw=Math.max(tw(l1),tw(dd))+10, bh=27;
+            const pts=[]; for(let i=vs;i<ve;i++){if(A[i]!=null)pts.push([x(i),yy(A[i])])}
+            if(k==="mgk"){const yc=yy(MGN_CALL); pts.push([pl,yc],[W-pr,yc])}   /* 追繳線也不要壓 */
+            let below=false; const ok=(bx,by)=>{ if(bx<pl+2||bx+bw>W-pr-2||by<top+2||by+bh>bot-2) return false;
+              if(ex>bx-6&&ex<bx+bw+6&&ey>by-6&&ey<by+bh+6) return false;
+              for(const [px,py] of pts){ if(px>=bx-3&&px<=bx+bw+3){ if(hiM?(below?(py>by-4):(py<by+bh+4)):(py>by-4&&py<by+bh+4)) return false } }   /* 融資餘額：先找線上方空位，沒有（手機圖矮）才放到線下方的填色區（仍不壓線）；維持率只要不壓線 */
+              if(k==="mgk"){const yc=yy(MGN_CALL); if(yc>by-4&&yc<by+bh+4) return false}
+              return true};
+            let best=null,bd=1e18; const scan=()=>{for(let bx=pl+2;bx+bw<=W-pr-2;bx+=14)for(let by=top+2;by+bh<=bot-2;by+=4){ if(!ok(bx,by))continue; const dx=bx+bw/2-ex, dy=by+bh/2-ey, d=dx*dx+dy*dy; if(d<bd){bd=d;best=[bx,by]} }}; scan(); if(!best&&hiM){below=true; scan()}
+            o2=`<circle cx="${ex}" cy="${ey}" r="4" fill="#ef4444" stroke="#fff" stroke-width="1"/>`;
+            if(best){const [bx,by]=best; o2+=`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="4" fill="#12101a" fill-opacity=".92" stroke="#ef4444" stroke-opacity=".6"/><text x="${bx+5}" y="${by+11}" style="fill:#fca5a5;font-weight:700">${l1}</text><text x="${bx+5}" y="${by+23}" style="fill:#9a93ad">${dd}</text>`}
+            body+=o2}}
       }else if(k==="kd"){
         const K=this.get("kd");yy=v=>bot-(v/100)*SH;
         const segs=kdRuns(K.K,1), seg=segs.find(g=>cur>=g.a&&cur<=g.b);
