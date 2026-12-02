@@ -22,7 +22,7 @@
 ## 12/2 快測與人工標準集（原文 `docs/archive/archive_news_label_v51_1202.md`；`prompt_v51/52/53.py` 在工作分支 claude/trusting-dirac-y3dzh8，**未推 main**）
 - 61 篇快測：一致率 v5.1 70%、v5.2 64%、v5.3 62%，新舊問題互換；使用者說台揚（將下市）、雙酚 A 不重要。
 - 標準集：`gold.json`（100 篇，含內文不進版控，只在本容器，新容器要重抽 `mk_gold`）；Opus 答案 `scripts/research/news_ft/gold_opus.json`（gid→dir，上18／平75／下7）。v5.1、v5.3 與 Opus 一致 76／78；上修精確率約 50%，主要錯在「明年擴產／新品量產／看好明年」判上修。
-- 待使用者確認：①法說會講毛利率比去年改善→上修？②展望類→持平？③新客戶新訂單明年出貨（冠星）→上修？確認後才是正式標準答案。
+- 使用者 12/2 已確認：①法說會講毛利率比去年改善→上修 ②展望類（明年擴產／新品量產／看好）→持平 ③**新客戶新訂單第一次報導→上修，同一事件第 2、3 次報導→持平**（需要跨篇去重，單批指令做不到，等新聞去重聚合）。正式答案 `scripts/research/news_ft/gold_final.json`（G074 改持平）。
 ## Gemini 金鑰與額度（踩過的坑）
 - 免費版 `gemini-3.5-flash-lite` **每天 500 次請求**（錯誤含 `PerDay`，約台灣 16:00 重置）；每分鐘限速另計（要等）。12/1 我的實驗用光，線上新聞被擋；新聞程式有 `meta.quota_until` 旗標（真 429 擋 1 小時）。
 - **實驗用獨立金鑰**：雲端環境 network secret（host `generativelanguage.googleapis.com`）已換成使用者新專案的金鑰（12/1），實驗不再吃線上額度；用完就請使用者在 Google AI Studio 的**新專案**再申請一把、`request_credential` 存入。
