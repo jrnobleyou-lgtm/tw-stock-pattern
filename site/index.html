@@ -2498,6 +2498,11 @@ class Chart{
         if(k==="mgb"){let d="",first=null,lastX=null; for(let i=vs;i<ve;i++){const v=A[i]; if(v!=null){if(first==null)first=x(i);d+=(d?"L":"M")+x(i)+","+yy(v);lastX=x(i)}}
           if(d) body+=`<path d="${d}L${lastX},${bot}L${first},${bot}Z" fill="${col}" fill-opacity=".16"/>`}
         body+=path(A,col,1.6); dots=[[A,col]];
+        {/* 12/3 使用者：融資餘額標最高點、維持率標最低點（紅點＋數值）；若同時是資料檔裡的歷史極值再加 ★ */
+          const hiM=k==="mgb"; let ei=-1, gv=null; for(let i=0;i<A.length;i++){const v=A[i]; if(v!=null&&(gv==null||(hiM?v>=gv:v<=gv)))gv=v}
+          for(let i=vs;i<ve;i++){const v=A[i]; if(v!=null&&(ei<0||(hiM?v>=A[ei]:v<=A[ei])))ei=i}
+          if(ei>=0){const ev=A[ei], star=ev===gv, ex=x(ei), ey=yy(ev), tx=Math.max(pl+24,Math.min(W-pr-24,ex)), ty=hiM?Math.max(top+15,ey-8):Math.min(bot-3,ey+14);
+            body+=`<circle cx="${ex}" cy="${ey}" r="4" fill="#ef4444" stroke="#fff" stroke-width="1"/><text x="${tx}" y="${ty}" text-anchor="middle" style="fill:#fca5a5;font-weight:700">${star?"★":""}${fm(ev)}${unit}</text>`}}
       }else if(k==="kd"){
         const K=this.get("kd");yy=v=>bot-(v/100)*SH;
         const segs=kdRuns(K.K,1), seg=segs.find(g=>cur>=g.a&&cur<=g.b);
