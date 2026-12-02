@@ -1,0 +1,42 @@
+name: mgn
+# 大盤融資餘額（加權、櫃買）與整體融資維持率（證交所）。資料每天約 21:30 之後才公布，不固定。
+# 觸發：Cloudflare Worker 台灣 21:40 起每 30 分鐘叫一次到 23:40（jobsAt）；抓到最新交易日就存，已經有就略過；也可手動執行。
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: '回補歷史交易日數（空白＝只抓最新，排程用）'
+        required: false
+        default: ''
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: mgn
+  cancel-in-progress: false
+jobs:
+  mgn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 抓融資餘額與維持率（失敗就保留舊資料）
+        run: |
+          if [ -n "${{ inputs.days }}" ]; then python3 scripts/mgn_mkt.py backfill ${{ inputs.days }}; else python3 scripts/mgn_mkt.py update; fi
+      - name: 有新資料就提交，並叫網站重建
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$(git status --porcelain data/margin_mkt.json)" ]; then
+            git config user.name "github-actions"
+            git config user.email "actions@users.noreply.github.com"
+            git add data/margin_mkt.json site/mgn.json
+            git commit -m "mgn $(TZ=Asia/Taipei date +%F)"
+            git push || (git pull --rebase -q origin main && git push)
+            gh workflow run update.yml -f force=true --ref main
+          else
+            echo "還沒有新資料"
+          fi

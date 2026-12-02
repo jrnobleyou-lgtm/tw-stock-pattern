@@ -13,6 +13,7 @@
 | 網站 AI 小助手（嫦伊／嫣紫） | `docs/topics/bot.md` |
 | 法人買賣超篩選、防呆 Hook（推 main 要標記） | `docs/topics/chips-filter.md` |
 | 新聞判讀指令實驗（v2～v5）、Gemini 金鑰輪替與額度 | `docs/topics/news-label-lab.md` |
+| 大盤融資餘額／融資維持率按鈕（開發中） | `docs/topics/margin-mkt.md` |
 
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。
@@ -62,9 +63,9 @@
 - 12/1：`a9fb43d`／`48bb0e4`＝K 棒資訊列恢復紅漲綠跌（`--up` 變數被版面蓋掉，改名 `--lift`）、開高低收也上色、電腦版 19 號置中、手機成交值佔兩格（美股「46.1 億」不被切）、手機版 K線圖／消息／籌碼／AI摘要同一行＋上一檔下一檔只留 ◀ ▶（使用者選 A）；`2f854239`＝新聞 Gemini 金鑰輪替（`docs/topics/news-label-lab.md`）。線上 grep 已確認有新程式碼。11/30 夜 `8b44f8a`（手機不用左右滑、法人排序）線上也已有。
 - 台股關注清單 12/1 加碩禾 3691（179 檔，KV 已寫、異動紀錄已寫）；美股只做簡單檢查（異動紀錄沒新列），沒整張重比。
 ### 要檢查（新對話先做）
-1. **線上新聞有沒有恢復判讀**：12/1 夜我把實驗用光 Gemini 額度，線上被擋（`meta.quota_until` 旗標到台灣 00:31）。看 `gh run list --workflow news.yml` 最近幾輪日誌沒有「AI 額度用完中」、有判到新文章；日報 07:47 若有額度警示是這件事。使用者已把新金鑰放進 GitHub `GEMINI_API_KEY`、舊的放 `GEMINI_API_KEY_2`（我查不到 secrets 名單，是他口頭說好了）。
-2. **提醒會失效**：`send_later` 都綁在舊對話（12/2 16:30 `trig_012dzqGxgNuPTvfYvL1cc1xL`、12/3 20:00 `trig_01Q6Ag7WSRXSLXJmYeL1xtSS`、00:40 檢查 `trig_01Sp1Vj7Wnp5Bp6pSy8hcikR`）。新對話請 `delete_trigger` 舊的，**用 `send_later` 重建 12/3（週四）台灣 20:00「用新提示詞訓練小模型」**（內容照 `news-label-lab.md` 待辦）。
-3. **新聞判讀實驗進行中**：使用者貼回 GPT 的 v5.1 就接著測；見 `docs/topics/news-label-lab.md`（結果表、待辦 1～3、金鑰坑）。使用者每次都要 ✅／❓編號回報、白話。
+1. **融資功能＋換股票停原分頁，等使用者說「可以推」就推 main**：做法、檔案、回補指令全寫在 `docs/topics/margin-mkt.md`（照那份走，不用重做）。
+2. **新聞指令 12/2 16:35 已換 v5.3**（main `58f9495`，細節 `docs/topics/news-label-lab.md`；舊新聞不重標）。**12/4（週五）台灣 08:00 提醒**（`trig_011fhaySUCpheJBV5qL9gWHh`，綁在舊對話，會失效）：比較 12/1（舊指令）與 12/3（新指令）上修／持平／下修比例、額度、小模型一致率；新對話請 `delete_trigger` 後用 `send_later` 重建。12/3 20:00 的「全部重標」提醒已刪、不需要。
+3. 使用者 12/2 說：台揚、雙酚 A 不重要；新客戶新訂單「第一次報導上修、第二三次持平」（需要新聞去重聚合，之後再做）。
 4. 美股手機版（`48bb0e4` 後）請使用者登入看：強勢／DMI／估值／法人頁不用左右滑、資訊列「億」不被切（我登不進 `/admin/`）。
 5. **12/1 起**：設定頁「網站使用統計」有沒有數字；族群表平均漲幅他看過沒。**12/6 週六**：集保 `data/tdcc/` 多 2026-12-04 檔、籌碼分頁箭頭；法人 `data/inst/` 每天自動多檔。**12/1 凌晨後**：設定頁「2026-11 月統計」鈕。
 6. 幾天後：`inst_seen`（法人資料第一次出現時間）累積 3～5 天後把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40）。
