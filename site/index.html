@@ -737,9 +737,10 @@ function mktCards(){
     const lt=(src,key)=>{if(!src)return null;let a=-1,b=-1;for(let i=src.d.length-1;i>=0;i--){if(src[key][i]!=null){if(a<0)a=i;else{b=i;break}}}return a<0?null:{d:src.d[a],v:src[key][a],p:b<0?null:src[key][b]}};
     const B=lt(T.TWII,"b"),O=lt(T.OTC,"b"),K=lt(T.TWII,"k"),dt=x=>x.d.slice(5).replace("-","/"),old=x=>x.d!==D.asof?' style="opacity:.6"':"",ol=x=>x.d!==D.asof?"（前一日）":"";
     const cl=d=>d>0?"c-strong":d<0?"c-weak":"mute", sg=(d,n)=>(d>0?"+":d<0?"−":"")+Math.abs(d).toFixed(n);
-    let h="";
+    let h="", hi=null; T.TWII.b.forEach((v,i)=>{if(v!=null&&(!hi||v>=hi.v))hi={v,d:T.TWII.d[i]}});   /* 歷史最高：資料檔裡最高的一天（同值取最近） */
+    const y0=+(T.TWII.d.find((d,i)=>T.TWII.b[i]!=null)||"0").slice(0,4), hiLab=y0&&y0<=2010?"歷史最高":"近"+Math.max(1,new Date().getFullYear()-y0+1)+"年最高";   /* 資料從哪年開始就寫近幾年；回補到 2010 年以前才叫歷史最高 */
     if(B){const d=B.p==null?null:B.v-B.p, od=O&&O.p!=null?O.v-O.p:null;
-      h+=`<div class="mkc"${old(B)}><div class="mute">融資餘額（加權）<span class="mkd">${dt(B)}${ol(B)}</span></div><div class="mkv">${Math.round(B.v).toLocaleString("en-US")} 億</div>${d==null?"":`<div class="${cl(d)}">較前日 ${sg(d,1)} 億</div>`}${O?`<div class="mute">櫃買 ${Math.round(O.v).toLocaleString("en-US")} 億${od==null?"":`（${sg(od,1)}）`}</div>`:""}</div>`}
+      h+=`<div class="mkc"${old(B)}><div class="mute">融資餘額（加權）<span class="mkd">${dt(B)}${ol(B)}</span></div><div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div class="mkv">${Math.round(B.v).toLocaleString("en-US")} 億</div>${hi?`<div class="mute" style="text-align:right;font-size:12px;line-height:1.35">${hiLab}<br><b style="color:#ece8f5;font-size:14px">${Math.round(hi.v).toLocaleString("en-US")} 億</b><br>${hi.d.replace(/-/g,"/")}</div>`:""}</div>${d==null?"":`<div class="${cl(d)}">較前日 ${sg(d,1)} 億</div>`}${O?`<div class="mute">櫃買 ${Math.round(O.v).toLocaleString("en-US")} 億${od==null?"":`（${sg(od,1)}）`}</div>`:""}</div>`}
     if(K){const d=K.p==null?null:K.v-K.p, ks=[];for(let i=T.TWII.k.length-1;i>=0&&ks.length<20;i--)if(T.TWII.k[i]!=null)ks.push(T.TWII.k[i]);
       h+=`<div class="mkc"${old(K)}><div class="mute">融資維持率（上市整體）<span class="mkd">${dt(K)}${ol(K)}</span></div><div class="mkv">${K.v.toFixed(2)}%</div>${d==null?"":`<div class="${cl(d)}">較前日 ${sg(d,2)} 個百分點</div>`}<div class="mute">近 20 日低 ${Math.min(...ks).toFixed(2)}%・追繳線 ${MGN_CALL}%</div></div>`}
     return h;
