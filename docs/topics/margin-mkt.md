@@ -10,4 +10,14 @@
 - **前端**：`site/index.html`：`calcMgn`／`loadMgn`／`MGN_CALL`；副圖 key `mgb`／`mgk`；只在 `s.group==="台股大盤"`（`this.mg`）。
 - **12/2 使用者決定**：①櫃買圖不放維持率按鈕 ②推上線後用 GitHub 回補（`gh workflow run mgn.yml -f days=250`，小心被證交所擋）③排程台灣 21:40 起每 30 分到 23:40 ④盤後專區（首頁「盤後一眼看懂」）加「融資餘額（加權，附櫃買）」「融資維持率（上市整體）」兩張卡，**已做**（`mktCards()` 的 `mgnc`）⑤另加小改動：K 線視窗換股票（選單或上一檔／下一檔）停在原分頁（`curTab()`、`__keepTab`，n／c／s）。
 - 12/2 使用者加：盤後專區融資餘額卡右側顯示「歷史最高（億）＋日期」（`mgnc` 的 `hi`／`hiLab`；資料從哪年開始就寫「近 N 年最高」，回補到 2010 年前才寫「歷史最高」）。真正的歷史最高要把 `mgn.yml` 回補拉長（證交所每天一次請求、每次隔 3 秒，約 6,000 個交易日要好幾輪，可分次跑 `-f days=1250` 等）。
-- **狀態**：以上都做好、測過（0 錯誤），在 worktree `/tmp/mgnwt` 與工作分支；**等使用者說「可以推」才推 main**，推完：叫 `mgn.yml` 回補 250 天、確認 `mgn.json` 有新日期、台灣 21:40 後確認排程有跑。
+- 12/2 晚使用者再加（**都已做**）：盤後卡片「較前日」改紅綠箭頭（▲紅▼綠，單位「億元」）；最高餘額與日期用黃字；今天餘額超過以前所有天→卡片多一行「⚠️融資餘額創新高，請小心」；
+  **小助手盤後大綱**加 `💳【融資】`（`worker.js` 的 `botMgn`／`botMgnLines`，規則式判讀：較前日、最高、創新高警訊、維持率距追繳線，≤20 個百分點警訊；資料讀 `/mgn.json`）；使用說明 `HELP` 已加一句。
+- **回補範圍（使用者定）：只補到 2025/1，慢慢補不急**：推 main 後 `gh workflow run mgn.yml -f days=260`，跑完看 `data/margin_mkt.json`，再跑 `-f days=520`（可續跑，已有的日期略過）。證交所每 3 秒一次，連續失敗 6 次自動收工；被擋就隔天再跑。因為只補到 2025/1，卡片寫「近 N 年最高」，不是真正歷史最高。
+- **狀態：全部做好測過（固定檢查 132 項、前端 0 錯誤、換股票停分頁 K／消息／籌碼、小助手文字離線測過），等使用者回「可以推」才推 main**。使用者 12/2 晚說「這邊都弄完準備換對話」。
+- **新對話怎麼推 main**：
+  - ① `git worktree add /tmp/mainwt origin/main`（確認成功）
+  - ② 在 worktree：`git checkout claude/trusting-dirac-y3dzh8 -- site/index.html site/worker.js scripts/mgn_mkt.py scripts/tests/test_mgn_mkt.py .github/workflows/mgn.yml data/margin_mkt.json site/mgn.json`
+    - 改動從 main `58f9495` 起算；main 若又改過，先 `git diff 58f9495 origin/main -- site/index.html site/worker.js` 看衝突
+  - ③ `python3 -m unittest discover -s scripts/tests`；④ 單獨 `touch /tmp/claude-push-main-ok` 再 `git push origin HEAD:main`（非盤中）
+  - ⑤ 推完 `gh workflow run mgn.yml -f days=260`；確認台灣 21:40 後 Worker 有叫 `mgn.yml`、`mgn.json` 有新日期、線上 `curl .../mgn.json`、線上 index.html grep `融資維持率`；`jobsAt` 要等部署完才生效
+- 之後可做：真正歷史最高（回補到 2001 年，證交所 6,000 天要分好幾晚）；加權／櫃買兩條指數疊圖（使用者最初提到，維持率只有上市所以先沒做）。
