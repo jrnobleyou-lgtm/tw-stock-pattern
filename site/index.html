@@ -1848,6 +1848,7 @@ class Chart{
     const B0=this.bars,dmin=B0.length?B0[0].d:"",dmax=B0.length?B0[B0.length-1].d:"";
     const list=this.listOpen?`<div class="rangebar" style="flex-wrap:wrap"><span style="flex:none">起</span><input type="date" id="cr-from" min="${dmin}" max="${dmax}" value="${this.crFrom||""}"><span style="flex:none">止</span><input type="date" id="cr-to" min="${dmin}" max="${dmax}" value="${this.crTo||dmax}"><button class="btn on" data-a="crapply">套用</button><button class="btn" data-a="crsave">儲存</button></div>
       <div class="chips">${this.custom.length?this.custom.map((r,i)=>`<span class="chip2"><button class="btn" data-a="use-${i}">${MD(r.from)}～${MD(r.to)}</button><button class="btn" data-a="del-${i}" title="刪除">×</button></span>`).join(""):'<span class="mute" style="font-size:12px">輸入起止日期後按「套用」看這段的統計；按「儲存」留下來，下次可以直接點。</span>'}</div>`:"";
+    const __sc=[...this.el.querySelectorAll(".cr .cgrid,.cr .chips")].map(e=>e.scrollLeft), __cr=this.el.querySelector(".cr"), __st=__cr?__cr.scrollTop:0;   /* 12/3 使用者：手機按鈕列按了不要跳回最左邊——重畫前記住左右／上下捲動位置，畫完還原 */
     this.el.innerHTML=`<div class="cmod">
       <div class="cl"><div class="info" id="info"></div><div class="chart" id="cv"></div></div>
       <div class="cr">
@@ -1859,6 +1860,7 @@ class Chart{
         <div class="note notes">${this.opts.notes||""}<p class="supn">${this.sup?"前低支撐＝畫面內最高點之前、最近一個還沒被跌破的波段低點（前一波最低點，撐住沒再破）；近期支撐＝最高點之後的最低點（最近一次回檔的低點），最新一根還在創低就不算撐住。縮放或拖曳會重算。":""}</p><p class="howto">電腦：滾輪縮放、拖曳平移、點 K 棒看資料，點圖旁邊取消。手機：滑動平移、雙指縮放、長按看每根 K 棒（放開後仍顯示，點一下空白處關閉）。點視窗外或按 ESC 關閉。</p></div>
       </div></div>`;
     this.el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>this.act(b.dataset.a));
+    this.el.querySelectorAll(".cr .cgrid,.cr .chips").forEach((e,i)=>{if(__sc[i])e.scrollLeft=__sc[i]}); {const c2=this.el.querySelector(".cr"); if(c2&&__st)c2.scrollTop=__st}
     const cv=this.cv=this.el.querySelector("#cv");
     cv.addEventListener("pointerdown",e=>this.pd(e));
     cv.addEventListener("pointermove",e=>this.pm(e));
