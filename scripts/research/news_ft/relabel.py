@@ -11,17 +11,18 @@ from prompt_v3 import PROMPT_V3  # noqa: E402
 from prompt_v4 import PROMPT_V4  # noqa: E402
 from prompt_v5 import PROMPT_V5  # noqa: E402
 from prompt_v51 import PROMPT_V51  # noqa: E402
+from prompt_v52 import PROMPT_V52  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--in", dest="inp", default=os.path.join(HERE, "sample.json"))
 ap.add_argument("--out", default=os.path.join(HERE, "relabel.json"))
 ap.add_argument("--n", type=int, default=90)
-ap.add_argument("--prompt", default="v2", choices=["v2", "v3", "v4", "v5", "v51"])
+ap.add_argument("--prompt", default="v2", choices=["v2", "v3", "v4", "v5", "v51", "v52"])
 a = ap.parse_args()
 S = json.load(open(a.inp, encoding="utf-8"))
 random.seed(7); random.shuffle(S)
 S = S[:a.n]
-news.PROMPT = {"v2": PROMPT_V2, "v3": PROMPT_V3, "v4": PROMPT_V4, "v5": PROMPT_V5, "v51": PROMPT_V51}[a.prompt]
+news.PROMPT = {"v2": PROMPT_V2, "v3": PROMPT_V3, "v4": PROMPT_V4, "v5": PROMPT_V5, "v51": PROMPT_V51, "v52": PROMPT_V52}[a.prompt]
 prov = news.providers()
 D = {"上修": 1, "持平": 0, "下修": -1}
 out, mat = [], collections.Counter()
