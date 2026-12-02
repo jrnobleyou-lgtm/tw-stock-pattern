@@ -1,8 +1,7 @@
 # 新聞判讀指令實驗（12/1 起，離線實驗不上線）＋Gemini 金鑰輪替
 目的：改好「上修／持平／下修」判讀指令，用乾淨標籤重訓新聞小模型（`scripts/research/news_ft/train_ft.py`）。使用者定：**只用 3 類**，**不用信心／重要性分數**，線上 `news.py` 的 PROMPT 先不動。
-## 檔案（都在 main，`scripts/research/news_ft/`）
-- `prompt_v2.py`～`prompt_v5.py`：各版指令（v3～v5 是 GPT 依實驗結果改寫，使用者貼回）；`relabel.py --prompt v5 --n 600 --out relabel600_v5.json`（每批存檔、續跑、批次間隔 `news.GAP`、格式壞掉拆半重送）；`mk_sample.py --down 200 --up 200 --flat 200`（抽已標新聞並抓內文，要 `pip install trafilatura`）。
-- `sample.json`／`relabel*.json` 含新聞內文，gitignore、**只在舊雲端容器，新容器要重抽**（約 5 分鐘；抽樣會因新資料變）。給 GPT 的說明檔（gpt_*.md）也只在舊容器，要重做就照下面結果重寫。
+## 檔案
+實驗程式都在 `scripts/research/news_ft/`（`prompt_v2～v53.py`、`relabel.py --prompt vNN`、`mk_sample.py`）；v51～v53 在工作分支。含新聞內文的 sample／focus／gold json 不進版控、只在舊容器（細節見 archive）。
 ## 使用者定的判讀原則（法人思維）
 - **下修**：遞延／缺料／掉單砍單、成本侵蝕毛利率、營收年減、虧損／轉虧／獲利衰退（含自結數）、財測或預估下調、欠款追討／破產聲請／停工。
 - **上修**：上調財測、追加量產單且排定交貨、稼動率或毛利率實際改善、實績優於原估；**年增創高單獨不算**；**月增斜率加速算上修**（至少兩期可比增速）。看好、宣傳、送樣驗證 MOU、個資外洩無營運影響、盤勢護盤＝持平。
@@ -23,6 +22,7 @@
 - 61 篇快測：v5.1 70%、v5.2 64%、v5.3 62%，新舊問題互換；台揚、雙酚 A 不重要。
 - 標準集：`gold.json`（100 篇，含內文不進版控，只在本容器，新容器要重抽 `mk_gold`）；Opus 原答案 `gold_opus.json`。
 - 使用者 12/2 已確認：①法說會講毛利率比去年改善→上修 ②展望類（明年擴產／新品量產／看好）→持平 ③**新客戶新訂單第一次報導→上修，同一事件第 2、3 次報導→持平**（需要跨篇去重，單批指令做不到，等新聞去重聚合）。正式答案 `scripts/research/news_ft/gold_final.json`（G074 改持平）。
+- **12/2 16:35 線上已換 v5.3**（main `58f9495`，`scripts/news.py` PROMPT，批次維持 10 篇；舊新聞不重標；使用者決定）。舊指令在 git 歷史。小模型是舊標籤訓練的，對帳一致率可能暫時下降；之後新標籤累積夠再重訓。12/3 20:00 提醒的「全部重標」已不需要，改成確認新指令穩定＋評估何時重訓。
 ## Gemini 金鑰與額度（踩過的坑）
 - 免費版 `gemini-3.5-flash-lite` **每天 500 次請求**（錯誤含 `PerDay`，約台灣 16:00 重置）；每分鐘限速另計（要等）。12/1 我的實驗用光，線上新聞被擋；新聞程式有 `meta.quota_until` 旗標（真 429 擋 1 小時）。
 - **實驗用獨立金鑰**：雲端環境 network secret（host `generativelanguage.googleapis.com`）已換成使用者新專案的金鑰（12/1），實驗不再吃線上額度；用完就請使用者在 Google AI Studio 的**新專案**再申請一把、`request_credential` 存入。
