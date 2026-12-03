@@ -689,6 +689,39 @@ def tkey(t):
     return re.sub(r"[^一-鿿A-Za-z0-9]", "", t)[:18]   # 前 18 字相同＝同一篇（各家會加「｜產經」之類的尾巴）
 
 
+DUP_SIM, DUP_HOURS = 0.45, 72
+
+
+def _bigrams(t):
+    t = re.sub(r"[^一-鿿A-Za-z0-9]", "", t)
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def _period(t):
+    return set(re.findall(r"\d{1,2}月|[1-4一二三四]季|Q[1-4]|[1-4]Q", t))   # 月份或季別不同＝不同期間的營收／財報，不算同一件事
+
+
+def same_event(a, b):
+    """兩則新聞標題是否講同一件事：2-gram 相似度 ≥0.45，且月份／季別沒有衝突。"""
+    A, B = _bigrams(a), _bigrams(b)
+    if not A or not B or len(A & B) / len(A | B) < DUP_SIM:
+        return False
+    pa, pb = _period(a), _period(b)
+    return not (pa and pb and not (pa & pb))
+
+
+def mark_dup(lst):
+    """12/3 使用者：同一檔股票、72 小時內相似新聞，第一次報導算上修，之後的上修改成持平並標 dup（原判斷存 d0）。只處理上修、不含重訊。"""
+    firsts = []
+    for x in sorted(lst, key=lambda y: y["t"]):
+        if x.get("mo") or x.get("d") != 1:
+            continue
+        if any(x["t"] - f["t"] <= DUP_HOURS * 3600 and same_event(x["title"], f["title"]) for f in firsts):
+            x["d0"], x["d"], x["dup"] = 1, 0, 1
+        else:
+            firsts.append(x)
+
+
 def main(out):
     os.makedirs(os.path.join(out, "s"), exist_ok=True)
     P = lambda f: os.path.join(out, f)
@@ -743,6 +776,9 @@ def main(out):
                 if any(tkey(y["title"]) == tkey(x["title"]) for y in lst):   # 同一篇多家轉載只留一則
                     continue
                 lst.append({"t": x["t"], "day": x.get("day", 0), "src": x["src"], "title": x["title"], "link": x["link"], "d": s["d"], "k": s.get("k", ""), "w": s["w"]})
+        for sh_ in shards:
+            for lst_ in sh_.values():
+                mark_dup(lst_)
         for r in mo_rows:                               # 重訊也放進個股分包（消息分頁每 30 分就看得到）
             lst = shards[shard(r["c"])].setdefault(r["c"], [])
             lst.append({"t": r["t"], "day": 0, "src": r["src"], "title": r["s"], "link": r.get("link", ""), "mo": 1})
