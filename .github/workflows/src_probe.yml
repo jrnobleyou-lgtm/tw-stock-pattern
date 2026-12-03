@@ -1,0 +1,11 @@
+name: src-probe
+on:
+  push:
+    branches: [claude/festive-turing-5kbkvi]
+    paths: [".github/workflows/src_probe.yml", "scripts/research/src_probe.py"]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/research/src_probe.py
