@@ -47,7 +47,7 @@
 - 「長榮」＝長榮航 2618。Worker `GH_TOKEN` 不換細部金鑰。Cloudflare 絕不付費（KV 每天寫 1000 次）。`SIGNAL_LIFE` 維持 20。毛玻璃按鈕色已選琥珀金。GPT 畫圖 zip 檔名與角色常對不上，看畫面對。 **FinMind 對本雲端一律 402，不要再打**。
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
-1. **12/4（週五）台灣 08:00 提醒** `trig_01H2bCoGhB3zcWmGT2GuhVZ7`（`send_later`，12/3 晚重建，綁在 12/3 第三個對話；換對話後它仍會送回原對話，新對話要先 `delete_trigger` 它再用 `send_later` 重建同時間同內容）。
+1. **12/4（週五）台灣 08:00 提醒** `trig_0147yws1wy18hoMZzwyJEsc7`（`send_later`，12/3 深夜重建，綁在 12/3 第四個對話；舊編號 trig_01H2bCo… 已刪；換對話後它仍會送回原對話，新對話要先 `delete_trigger` 它再用 `send_later` 重建同時間同內容）。
    內容：讀 origin/news-data 的 `daily.json`，比較 12/1（舊指令）與 12/3（v5.3）上修／持平／下修比例、送 AI 篇數、503／429；看設定頁「小模型對帳」（門檻 73%、下修召回 60%）。完成＝比例表＋一句結論，不改程式。
 1a. **美股新聞系統（12/3 開發中，細節與待辦看 `docs/topics/us-news.md`）**：鐵則＝美股一切不可印進公開紀錄。**程式（`scripts/us_news.py` 等）只在工作分支 `claude/festive-turing-5kbkvi`、未推 main，新對話要開在那條分支**
    小助手美股盤中修正在 `docs/us_bot_live_fix.patch`，使用者看過圖，12/3 晚說這幾題（推不推、重新整理後有沒有盤中字樣、在手訂單規則）都「等新對話再說」，新對話開頭先問一次；美股頁頂端沒出現「盤中」字樣的原因還沒查出（可能是我 22:24 手動重跑 `us.yml` 蓋掉；使用者待回報重新整理後的狀況）；**公開紀錄**（見主題檔待辦①）使用者說「等這件事完成時再教我刪」，到時用一步一步說明教他（Actions 頁→該次執行→⋯→Delete all logs）。
