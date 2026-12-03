@@ -13,6 +13,7 @@
 | 法人買賣超篩選、防呆 Hook、手機不用左右滑 | `docs/topics/chips-filter.md` |
 | 新聞判讀指令（v2～v5.3）、Gemini 金鑰輪替與額度 | `docs/topics/news-label-lab.md` |
 | 大盤融資餘額／維持率（12/3 上線） | `docs/topics/margin-mkt.md` |
+| 美股新聞系統（12/3 開發中、未部署；**美股一切不可印進公開紀錄**） | `docs/topics/us-news.md` |
 | MACD剛翻紅篩選、小助手5日強勢族群（12/3 上線） | `docs/topics/macd-strong-groups.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。 新對話開在 `claude/*` 工作分支，可能含還沒上線的改動：讀碼、推送一律以 `origin/main` 為準。
@@ -46,8 +47,10 @@
 - 「長榮」＝長榮航 2618。Worker `GH_TOKEN` 不換細部金鑰。Cloudflare 絕不付費（KV 每天寫 1000 次）。`SIGNAL_LIFE` 維持 20。毛玻璃按鈕色已選琥珀金。GPT 畫圖 zip 檔名與角色常對不上，看畫面對。 **FinMind 對本雲端一律 402，不要再打**。
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
-1. **12/4（週五）台灣 08:00 提醒** `trig_01SHze6oMfMZnnKHgEG6NGAf`（`send_later`，綁在 12/3 第二個對話）：新對話先 `delete_trigger` 它，再用 `send_later` 重建同時間同內容。
+1. **12/4（週五）台灣 08:00 提醒** `trig_01H2bCoGhB3zcWmGT2GuhVZ7`（`send_later`，12/3 晚重建，綁在 12/3 第三個對話；換對話後它仍會送回原對話，新對話要先 `delete_trigger` 它再用 `send_later` 重建同時間同內容）。
    內容：讀 origin/news-data 的 `daily.json`，比較 12/1（舊指令）與 12/3（v5.3）上修／持平／下修比例、送 AI 篇數、503／429；看設定頁「小模型對帳」（門檻 73%、下修召回 60%）。完成＝比例表＋一句結論，不改程式。
+1a. **美股新聞系統（12/3 開發中，細節與待辦看 `docs/topics/us-news.md`）**：鐵則＝美股一切不可印進公開紀錄。**程式（`scripts/us_news.py` 等）只在工作分支 `claude/festive-turing-5kbkvi`、未推 main，新對話要開在那條分支**
+   小助手美股盤中修正在 `docs/us_bot_live_fix.patch`，使用者看過圖，12/3 晚說這幾題（推不推、重新整理後有沒有盤中字樣、在手訂單規則）都「等新對話再說」，新對話開頭先問一次；美股頁頂端沒出現「盤中」字樣的原因還沒查出（可能是我 22:24 手動重跑 `us.yml` 蓋掉；使用者待回報重新整理後的狀況）；**公開紀錄**（見主題檔待辦①）使用者說「等這件事完成時再教我刪」，到時用一步一步說明教他（Actions 頁→該次執行→⋯→Delete all logs）。
 1b. 新聞重複標記（首／NG）12/3 21:00 已上線、線上有 67 則（見 news-finance.md）。使用者說回家要構思新聞後續做法，**等他說，不要先動**。
 1c. 12/3 已上線：小助手手機白畫面修正（**使用者說已好**）、MACD剛翻紅點進預設開日MACD、強弱族群各最多 8 個、族群拆分（電源供應／散熱／PCB／載板／電池綠能，見 groups-us-etf.md）。
 2. 新聞指令 12/2 16:35 已換 v5.3（main `58f9495`，`scripts/news.py` 的 `PROMPT`；舊新聞不重標）。使用者 12/2：台揚、雙酚 A 不重要；新客戶新訂單「第一次報導上修、第二三次持平」（要新聞去重聚合，之後再做）。

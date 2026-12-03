@@ -1,0 +1,65 @@
+diff --git a/scripts/bot_preview.mjs b/scripts/bot_preview.mjs
+index a146e03a..b475632a 100644
+--- a/scripts/bot_preview.mjs
++++ b/scripts/bot_preview.mjs
+@@ -7,7 +7,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
+ const tmp = path.join(os.tmpdir(), 'bot_w.mjs');
+ fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nexport {botStrong,botClose,botFocusTxt,botNewsDigest,botStockTxt,botNews,botRevHi,botMops};');
+ const m = await import(tmp), L = 'https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev';
+-const t = await (await fetch(L + '/data.js')).text(); const d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (US) d.__us = true;
++const t = await (await fetch(L + '/data.js')).text(); const d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (US) d.__us = true; if (US && process.env.USLIVE) d.usLive = JSON.parse(process.env.USLIVE);   if (US && process.env.USASOF) d.asof = process.env.USASOF;   // 12/3：模擬美股盤中（usLive）、資料日期
+ const { chromium } = createRequire(import.meta.url)('playwright'), b = await chromium.launch();
+ const ctx = await b.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true }); await ctx.addCookies([{ name: 'adm', value: '1', url: L }]);
+ const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+diff --git a/site/worker.js b/site/worker.js
+index 8bd7465a..537f47c6 100644
+--- a/site/worker.js
++++ b/site/worker.js
+@@ -709,7 +709,14 @@ const bud = (u, d) => `⟦r|漲${NB}${u}⟧${WJ}／${WJ}⟦g|跌${NB}${d}⟧`;
+ const bpc = (v, n, warnAt) => bmk(v, bf(v, n) + "%", warnAt);
+ const blk = (u, t) => /^https:\/\//.test(u || "") ? `⟦l|${String(u).replace(/[|⟦⟧\s]/g, c => encodeURIComponent(c))}|${String(t).replace(/[|⟦⟧]/g, " ")}⟧` : String(t);   // 連結標記：前端轉成可點的 <a>（只收 https）
+ const bem = v => v > 0 ? "📈" : v < 0 ? "📉" : "➖";            // 11/28 使用者：加 emoji 好閱讀
+-function botHead(d) { return `📅 ${d.__us ? "美股 " : ""}資料日期 ${d.asof}（${(d.__us ? d.live : botIntra(d)) ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
++const botUsLive = d => {                                                    // 12/3：美股盤中＝盤中更新程式寫的 usLive（不是 live），且是美東「今天」、還沒到 16:00 收盤、現在還不到 16:10（收盤後不再說盤中）
++  const u = d.__us && d.usLive; if (!u || !u.date || !u.hms) return false;
++  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value]));
++  return u.date === `${p.year}-${p.month}-${p.day}` && String(u.hms) < "16:00" && `${p.hour}:${p.minute}` < "16:10";
++};
++const botLiveFlag = d => d.__us ? botUsLive(d) : !!d.live;                   // 快取時間用：盤中 1 分鐘，其他較久
++const botAsof = d => d.__us && botUsLive(d) ? d.usLive.date : d.asof;      // 美股盤中顯示美東當天日期（資料裡的 asof 還是昨天收盤）
++function botHead(d) { return `📅 ${d.__us ? "美股 " : ""}資料日期 ${botAsof(d)}（${(d.__us ? botUsLive(d) : botIntra(d)) ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
+ const bv = (s, d) => d.__us ? (bval(s) / 1e8).toFixed(1) + " 億美元" : Math.round(bval(s) / 1e8) + " 億";
+ function botGroups(d) {                                                      // 同前端 swGroups：成交值 ≥1000 萬、至少 5 檔、中位漲跌，雙族群重疊 >50% 只留一個
+   const rows = [];
+@@ -913,7 +920,7 @@ function botMgnLines(d, M) {                                                  //
+ }
+ async function botClose(d, env, origin) {
+   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8), IL = await botIdxLines(d, env);
+-  const L = [`📅 ${d.__us ? "美股（美東）" : ""}${d.asof}${(d.__us ? d.live : botIntra(d)) ? "（盤中）" : " 收盤"}｜盤後大綱`];
++  const L = [`📅 ${d.__us ? "美股（美東）" : ""}${botAsof(d)}${(d.__us ? botUsLive(d) : botIntra(d)) ? "（盤中）" : " 收盤"}｜盤後大綱`];
+   if (!d.__us && !botIntra(d)) { const pend = (d.inst && d.inst.date && d.inst.date < d.asof) || (d.fut && d.fut.date && d.fut.date < d.asof); L.push(pend ? "⏱ 收盤價與族群已更新（約 13:50 起）；法人資料還沒出來，請再稍等一下喔😓 網站約 15:10 起每 30 分鐘更新一次（最晚約 17:40 前）" : "⏱ 今天的收盤資料與法人資料都已更新"); }
+   if (IL.sum) L.push(IL.sum);
+   L.push(...IL.lines, `💰【族群資金】成交值前 8 名｜中位漲跌｜漲跌家數`);
+@@ -1183,7 +1190,7 @@ async function botRoute(req, env, u) {
+     left = g && g.left;
+   }
+   try {
+-    const d = await botData(u.origin, env, us), bk = x => `${us ? "U" : "T"}|${x}|${d.asof}|${Math.floor(Date.now() / (d.live ? 60000 : 1800000))}`;
++    const d = await botData(u.origin, env, us), bk = x => `${us ? "U" : "T"}|${x}|${d.asof}|${Math.floor(Date.now() / (botLiveFlag(d) ? 60000 : 1800000))}`;
+     if (a === "groups") return J({ text: await botMemoize(bk(a), async () => botStrong(d)) });
+     if (a === "g5") return J({ text: await botMemoize(bk(a), async () => botStrong5(d)) });
+     if (a === "close") {
+@@ -1203,11 +1210,11 @@ async function botRoute(req, env, u) {
+     if (a === "stock") { const c = String(b.q || "").trim().toUpperCase().replace(/[^0-9A-Z.\-]/g, "").slice(0, 10); const s = d.stocks[c]; if (!s) return J({ text: `查不到代號 ${c.slice(0, 8)}（${us ? "美股" : "只支援台股上市櫃"}）` }); return J({ text: await botMemoize(bk("s" + c), async () => botStockTxt(d, s, us ? [] : await botNews(c, u.origin))) }); }
+     if (a === "news") {
+       if (us) return J({ text: await botNewsDigest(d, env, u.origin) });
+-      const nk = `news:${d.asof}:${Math.floor(Date.now() / (d.live ? 600e3 : 3600e3))}`, c = await botDO(env, { op: "cget", k: nk });   // 新聞重點對每個人一樣：共用快取（盤中 10 分鐘、收盤後 60 分鐘）
++      const nk = `news:${d.asof}:${Math.floor(Date.now() / (botLiveFlag(d) ? 600e3 : 3600e3))}`, c = await botDO(env, { op: "cget", k: nk });   // 新聞重點對每個人一樣：共用快取（盤中 10 分鐘、收盤後 60 分鐘）
+       if (c && c.v) { await botDO(env, { op: "note", day, k: "news:cache" }); return J({ text: c.v }); }
+       const nm = await botDO(env, { op: "newsMiss", day, admin }); if (nm && !nm.ok) return J({ text: nm.msg });
+       const t = await botNewsDigest(d, env, u.origin);
+-      if (!t.includes("AI 整理暫時不能用")) await botDO(env, { op: "cput", k: nk, v: t, ttl: d.live ? 600 : 3600 });
++      if (!t.includes("AI 整理暫時不能用")) await botDO(env, { op: "cput", k: nk, v: t, ttl: botLiveFlag(d) ? 600 : 3600 });
+       return J({ text: t });
+     }
+     if (a === "chat") {
