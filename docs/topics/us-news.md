@@ -9,6 +9,7 @@
   - 12/3 已加強：`us_prompt()` 補一句「在手訂單／backlog／RPO／訂單簿單獨出現＝持平」，測試 `test_backlog_is_flat_rule`。
 - 驗證限制：雲端環境下載不到 Actions 下載檔，只能讀紀錄；紀錄公開，所以之後不再用。下一步驗證走「本機假資料測試」＋使用者登入管理者專區看（我登不進）。
 - **待辦（做完一件寫一行）**：①12/3 跑過的公開紀錄／下載檔（run 47138687909、47142076014、47134934125、47130592254）我被自動模式擋住無法刪，**請使用者在 GitHub → Actions 該次執行 ⋯ → Delete all logs**，下載檔 3 天自動消失；
-  - ②**正式版程式 12/3 已寫好（工作分支，未推 main、未啟用）**：`python3 scripts/us_news.py prod`（`run_prod`：讀 KV 舊資料、只抓／翻譯／判讀新文章、舊的保留 72 小時、單檔 `state/us_news.json`，只印 OK／FAIL）、`.github/workflows/us_news.yml`（手動觸發、輸出全丟）、Worker：OIDC 新增 `usnews` 身分只准讀寫該一個檔、`jobsAt` 有每 30 分一行但被 `false &&` 停用。**還沒做**：管理者專區消息頁讀它（需新 API）、前端顯示、啟用排程（先查 KV 當天寫入量與 Gemini 金鑰；使用者還沒多開金鑰，要我教他）。
+  - ②**正式版程式 12/3 已寫好（工作分支，未推 main、未啟用）**：`python3 scripts/us_news.py prod`（`run_prod`：讀 KV 舊資料、只抓／翻譯／判讀新文章、舊的保留 72 小時、單檔 `state/us_news.json`，只印 OK／FAIL）、
+  - `.github/workflows/us_news.yml`（手動觸發、輸出全丟）、Worker：OIDC 新增 `usnews` 身分只准讀寫該一個檔、`jobsAt` 有每 30 分一行但被 `false &&` 停用。**還沒做**：管理者專區消息頁讀它（需新 API）、前端顯示、啟用排程（先查 KV 當天寫入量與 Gemini 金鑰；使用者還沒多開金鑰，要我教他）。
   - 原規劃：KV 單檔寫入（`us_sync`／`us-ingest`）、排程（Worker cron，同新聞）、管理者專區消息頁讀它、前端顯示（官方公告標記、同事件另見、未判讀、英文原文＋中文翻譯標示）；③Gemini 額度：使用者會多開 2 把金鑰；美股約每輪 30～40 次呼叫，台美共用金鑰輪替；④使用者要的「合法授權」：只存標題、中文理由、短摘要翻譯、連結，不存全文；各媒體條款未逐一核對（非法律意見）；⑤SEC 要真實聯絡信箱才可能通，使用者未決定。
 - 小助手美股「盤中／收盤」修正（`docs/us_bot_live_fix.patch`，對 origin/main 用 `git apply`）：原因＝小助手讀 `d.live`，美股盤中程式寫 `usLive`；新增 `botUsLive`（美東今天、<16:00、現在<16:10）。使用者 12/3 同意做、**看過兩張圖但還沒說「推」**。
