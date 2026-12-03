@@ -10,17 +10,19 @@ from prompt_v2 import PROMPT_V2  # noqa: E402
 from prompt_v3 import PROMPT_V3  # noqa: E402
 from prompt_v4 import PROMPT_V4  # noqa: E402
 from prompt_v5 import PROMPT_V5  # noqa: E402
+from prompt_v54 import PROMPT_V54  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--in", dest="inp", default=os.path.join(HERE, "sample.json"))
 ap.add_argument("--out", default=os.path.join(HERE, "relabel.json"))
 ap.add_argument("--n", type=int, default=90)
-ap.add_argument("--prompt", default="v2", choices=["v2", "v3", "v4", "v5"])
+ap.add_argument("--prompt", default="v2", choices=["v2", "v3", "v4", "v5", "v54", "live"])   # live＝不覆蓋，直接用線上 news.PROMPT（現為 v5.3）
 a = ap.parse_args()
 S = json.load(open(a.inp, encoding="utf-8"))
 random.seed(7); random.shuffle(S)
 S = S[:a.n]
-news.PROMPT = {"v2": PROMPT_V2, "v3": PROMPT_V3, "v4": PROMPT_V4, "v5": PROMPT_V5}[a.prompt]
+if a.prompt != "live":
+    news.PROMPT = {"v2": PROMPT_V2, "v3": PROMPT_V3, "v4": PROMPT_V4, "v5": PROMPT_V5, "v54": PROMPT_V54}[a.prompt]
 prov = news.providers()
 D = {"上修": 1, "持平": 0, "下修": -1}
 out, mat = [], collections.Counter()
