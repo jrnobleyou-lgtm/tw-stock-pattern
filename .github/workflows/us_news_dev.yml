@@ -23,19 +23,4 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           CI: "true"
-        run: python3 -u scripts/us_news.py us-news-out
-      - name: 把結果印進紀錄（雲端環境下載不到 artifact，用 base64 取出）
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import base64, gzip, json
-          d = open('us-news-out/us_news.json', 'rb').read()
-          b = base64.b64encode(gzip.compress(d)).decode()
-          print('@@JSON_BEGIN'); print(b); print('@@JSON_END')
-          PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: us-news-out
-          path: us-news-out
-          retention-days: 3
+        run: python3 -u scripts/us_news.py us-news-out | grep -v "^  " || true   # 只印總數，不印來源明細以外的內容；結果不上傳（公開專案）
