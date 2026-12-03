@@ -373,7 +373,8 @@ async function githubOidcOk(tok) {
     if (!jwks || Date.now() - jwksAt > 3600e3) { jwks = (await (await fetch("https://token.actions.githubusercontent.com/.well-known/jwks")).json()).keys; jwksAt = Date.now(); }
     const jwk = jwks.find(k => k.kid === head.kid); if (!jwk) return false;
     const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-    return (await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), enc.encode(h + "." + p))) ? (full ? "full" : "limited") : false;
+    const usnews = /\/us_news\.yml@/.test(String(c.workflow_ref || ""));          // 12/3 美股新聞：只准讀寫 state/us_news.json（見 usIngest）
+    return (await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), enc.encode(h + "." + p))) ? (full ? "full" : usnews ? "usnews" : "limited") : false;
   } catch (e) { return false; }
 }
 // 11/18 使用者：法人目標價只有登入後看得到。資料在 KV state/targets_tw.json（news.py 整理），這裡驗證現價（0.3～3 倍）、近 60 天、同家只留最新、≥3 家才給最高／中位數／最低
@@ -405,6 +406,9 @@ async function usIngest(req, env, u) {          // 每日更新程式用：上�
   const byKey = env.US_INGEST_KEY && req.headers.get("x-ingest-key") === env.US_INGEST_KEY;
   const oidc = byKey ? "full" : (bearer ? await githubOidcOk(bearer) : false);
   if (!env.US || !oidc) return new Response("forbidden", { status: 403 });
+  if (oidc === "usnews") {                           // 美股新聞排程：只准讀寫一個檔案
+    if ((u.searchParams.get("key") || "") !== "state/us_news.json" || (req.method !== "GET" && req.method !== "PUT")) return new Response("forbidden", { status: 403 });
+  }
   if (oidc === "limited") {                          // 新聞排程：只准讀關注清單、讀寫目標價
     const lk = u.searchParams.get("key") || "";
     const okk = req.method === "GET" ? (lk === "state/watchlist_tw" || lk === "state/targets_tw.json") : (req.method === "PUT" && lk === "state/targets_tw.json");
@@ -569,6 +573,7 @@ function jobsAt(t) {                                       // t 為 UTC 時間�
   if (wk && hm >= 820 && hm <= 940 && hm % 30 === 10) jobs.push("mgn.yml");           // 12/2 使用者：大盤融資餘額／維持率，官方約台灣 21:30 後才公布；台灣 21:40 起每 30 分鐘叫一次到 23:40（21:40、22:10、22:40、23:10、23:40；已抓到就略過）
   if (d === 6 && hm === 1260) jobs.push("weekly-adjust.yml");                       // 台灣 週日 05:00 除權息檢查
   if ((hm >= 1320 || hm <= 930) && hm % ((hm >= 1320 ? d <= 4 : wk) ? 30 : 60) === 0) jobs.push("news.yml");   // 台灣 06:00–23:30 個股新聞：平日每 30 分、週末每小時
+  if (false && hm % 30 === 15) jobs.push("us_news.yml");                                   // 12/3 美股新聞（開發中，先不啟用：確認 KV 額度與金鑰後才拿掉下一行的 false）
   if (wk && hm === 660) jobs.push("summary.yml");                                  // 11/29 台灣 19:00 個股 AI 摘要（只算平日；結果存 news-data sum.json）
   if (hm === 1020 || hm === 1170) jobs.push("news.yml");                           // 11/21 使用者：台灣 01:00、03:30 各補一輪新聞（夜間 RSS 只留最新 20 篇，避免漏）
   return jobs;

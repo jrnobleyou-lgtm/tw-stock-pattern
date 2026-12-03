@@ -5,7 +5,7 @@
       → 摘要／標題翻成繁體中文 → 跨來源、跨語言事件去重 → 只有「全文」的文章用台股 news.py 同一套判讀規則判讀（其餘標「未判讀」）
       → 寫 us_news.json 與預覽頁。
 授權原則：只存「標題、中文判讀理由、短摘要翻譯、原文連結」，不轉載全文；不繞過付費牆、robots.txt、反爬蟲（遇 401／403／429 就記錄並放棄）。"""
-import hashlib, html, json, os, re, subprocess, sys, time, urllib.parse, urllib.robotparser
+import hashlib, html, json, os, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
@@ -39,7 +39,7 @@ def us_prompt():
     for a, b in US_SWAPS:
         assert a in p, "台股判讀指令改版了，美股替換句要跟著改：" + a[:20]
         p = p.replace(a, b)
-    return p + "\n補充：內文可能是英文；why 一律用繁體中文。公司自己發布的新聞稿，其宣傳用語不能當作營運改善的證據。\n"
+    return p + "\n補充：內文可能是英文；why 一律用繁體中文。公司自己發布的新聞稿，其宣傳用語不能當作營運改善的證據。在手訂單、積壓訂單（backlog）、剩餘履約義務（RPO）、訂單簿、合約總額等「累積金額」，單獨出現時一律判持平，和台股「在手合約總額」同規則；必須另有單季營收／獲利加速等證據才可上修。\n"
 
 
 # ───────── 設定與網路 ─────────
@@ -438,7 +438,7 @@ MATCH = None
 
 
 # ───────── 主流程 ─────────
-def collect(cfg, matcher, now, only=None):
+def collect(cfg, matcher, now, only=None, known=()):
     items, stats = [], {}
     max_age = cfg.get("default_age_hours", 48) * 3600
     for src in cfg["sources"]:
@@ -459,6 +459,8 @@ def collect(cfg, matcher, now, only=None):
                 continue
             if it["t"] and now - it["t"] > max_age:
                 st["stale"] += 1; continue
+            if make_id(it["link"]) in known:                                 # 正式版：上一輪已處理過的文章不重抓內文、不重判
+                st["known"] = st.get("known", 0) + 1; continue
             why = skipped(it, src)
             if why:
                 st["skipped"] += 1; continue
@@ -492,15 +494,22 @@ def collect(cfg, matcher, now, only=None):
 
 def save(out, items, stats, extra):
     os.makedirs(out, exist_ok=True)
-    pub = []
-    for x in sorted(items, key=lambda y: -y["t"]):
-        d = {k: v for k, v in x.items() if not k.startswith("_") and k != "desc"}
-        if x["level"] == "summary":
-            d["sum_zh"] = x.get("sum_zh", "")
-            if not x.get("sum_zh"):
-                d["sum_en"] = x["desc"][:300]                           # 翻譯失敗：只放原文開頭當摘要
-        d["dirs"] = {t: next((j["dir"] for j in x.get("judge", []) if j["code"] == t), "未判讀") for t in x["main"]}
-        pub.append(d)
+    pub = [pub_of(x) for x in sorted(items, key=lambda y: -y["t"])]
+    return write_out(out, pub, stats, extra)
+
+
+def pub_of(x):
+    d = {k: v for k, v in x.items() if not k.startswith("_") and k != "desc"}
+    if x["level"] == "summary":
+        d["sum_zh"] = x.get("sum_zh", "")
+        if not x.get("sum_zh"):
+            d["sum_en"] = x["desc"][:300]                           # 翻譯失敗：只放原文開頭當摘要
+    d["dirs"] = {t: next((j["dir"] for j in x.get("judge", []) if j["code"] == t), "未判讀") for t in x["main"]}
+    return d
+
+
+def write_out(out, pub, stats, extra):
+    os.makedirs(out, exist_ok=True)
     by = {}
     for d in pub:
         for t in d["main"]:
@@ -531,5 +540,81 @@ def main(out, only=None):
         print(f"  {sid:14s} 原 {s['raw']:3d} 留 {s['kept']:3d} {s['levels']} 無關 {s['nomatch']} 排除 {s['skipped']} 過舊 {s['stale']} 內文 {s['body']} {('失敗：' + s['error']) if s['error'] else ''}")
 
 
-if __name__ == "__main__":
+# ───────── 正式版：只處理新文章，結果單檔存 Cloudflare KV（美股一切不可印進公開紀錄，這裡完全不印內容）─────────
+KV_KEY = "state/us_news.json"
+KEEP_HOURS = 72
+
+
+def kv_headers():
+    h = {"User-Agent": "Mozilla/5.0"}
+    if os.environ.get("INGEST_KEY"):
+        h["X-Ingest-Key"] = os.environ["INGEST_KEY"]
+    else:
+        r = urllib.request.Request(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=tw-stock-us",
+                                  headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+        h["Authorization"] = "Bearer " + json.loads(urllib.request.urlopen(r, timeout=30).read())["value"]
+    return h
+
+
+def kv_url():
+    return os.environ.get("SITE_URL", "https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev").rstrip("/") + "/api/us-ingest?key=" + KV_KEY
+
+
+def kv_get():
+    try:
+        return json.loads(urllib.request.urlopen(urllib.request.Request(kv_url(), headers=kv_headers()), timeout=60).read())
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def kv_put(data):
+    b = json.dumps(data, ensure_ascii=False).encode()
+    urllib.request.urlopen(urllib.request.Request(kv_url(), data=b, method="PUT", headers={**kv_headers(), "Content-Type": "application/octet-stream"}), timeout=120).read()
+
+
+def run_prod(prev, now=None, cfg=None):
+    """prev＝KV 上一輪的資料（或 None）。回傳新資料（尚未寫入）。上一輪處理過的文章原樣保留，只抓／翻譯／判讀新文章。"""
+    global MATCH
+    now = now or int(time.time())
+    cfg = cfg or load_cfg()
+    MATCH = Matcher()
+    old = [d for d in ((prev or {}).get("items") or []) if now - d.get("t", 0) <= KEEP_HOURS * 3600]
+    known = {d["id"] for d in old} | {a for d in old for a in d.get("seen", [])}
+    items, stats = collect(cfg, MATCH, now, None, known)
+    ai = AI()
+    n_tr, n_tr_all = translate(items, ai)
+    items, d1, d2 = dedup(items, ai)
+    for x in items:                                                    # 和舊文章同一事件的新文章：併進舊文章的「另見」，不另開一則
+        host = next((o for o in old if set(o["main"]) & set(x["main"]) and abs(o["t"] - x["t"]) <= 48 * 3600
+                     and sim({"lang": o.get("lang", "en"), "title": o["title"]}, x)), None)
+        if host:
+            host.setdefault("also", []).append({"src": x["src"], "title": x["title"][:120], "link": x["link"], "level": x["level"], "role": x["role"]})
+            host.setdefault("seen", []).append(x["id"])
+            x["_dup"] = True
+    items = [x for x in items if not x.get("_dup")]
+    judged, jwhy = judge_items(items, ai)
+    pub = sorted(old + [pub_of(x) for x in items], key=lambda d: -d["t"])
+    extra = {"ai": {"ok": ai.ok, "calls": ai.calls, "err": ai.err}, "translate": [n_tr, n_tr_all], "dedup": {"rule": d1, "ai": d2}, "judged": judged, "judge_err": jwhy, "new": len(items)}
+    by = {}
+    for d in pub:
+        for t in d["main"]:
+            by.setdefault(t, []).append(d["id"])
+    return {"generated": datetime.now(TW).strftime("%Y-%m-%d %H:%M"), "items": pub, "by_ticker": by, "stats": stats, **extra}
+
+
+def main_prod():
+    try:
+        data = run_prod(kv_get())
+        kv_put(data)
+        print("OK")                                                    # 只印成功或失敗，不印任何美股內容
+    except Exception as e:
+        print("FAIL", type(e).__name__)
+        sys.exit(1)
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["prod"]:
+    main_prod()
+elif __name__ == "__main__":
     main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "us-news-out"), set(sys.argv[2].split(",")) if len(sys.argv) > 2 else None)

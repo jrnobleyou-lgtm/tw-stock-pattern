@@ -1,15 +1,13 @@
 # 主題：美股新聞系統（12/3 開始做第一階段，尚未部署，只在工作分支 `claude/festive-turing-5kbkvi`）
 - **鐵則（使用者 12/3）：美股的一切（標題、代號、判讀、來源明細、連結）都不能印進公開紀錄或上傳成公開下載檔。** 主專案是公開的，Actions 紀錄與下載檔會被外人看到。美股新聞正式版只存 Cloudflare KV（管理者專區，單一檔案、每輪寫 1 次，約每天 48 次，要先查額度）；**不可放公開的 `news-data` 分支**（我 12/3 一度說錯）。
 - 程式：`scripts/us_news.py`（抓取→公司配對→翻譯→去重→判讀→`us_news.json`）、`scripts/us_news_preview.py`（預覽頁）、設定 `data/us_news_sources.json`（每來源可啟停、優先度、抓取方式、全文／摘要／標題能力、授權註記）、
-  - 對照表 `data/us_alias.json`（113 家，主要／相關公司，`amb`＝易混淆名稱）、測試 `scripts/tests/test_us_news.py`（23 項，全過）、流程 `.github/workflows/us_news_dev.yml`（只在工作分支 push 時跑、**不印任何內容、不上傳**；
-  - 
-  - 只看成功或失敗）。
+  - 對照表 `data/us_alias.json`（113 家，主要／相關公司，`amb`＝易混淆名稱）、測試 `scripts/tests/test_us_news.py`（23 項，全過）、流程 `.github/workflows/us_news_dev.yml`（只在工作分支 push 時跑、**不印任何內容、不上傳**；只看成功或失敗）。
 - 判讀：完整沿用台股 `news.PROMPT`（v5.3），只換 3 句（選公司、代號格式、標題）；**只有「全文」才判讀**，摘要／標題一律「未判讀」（不當持平）；只收主要公司的判讀。公司自己發的新聞稿標「官方公告」。
 - 來源（12/3 在 GitHub Actions 實測，20 個全抓到）：核心全文＝鉅亨網美股（有股票標籤）、CNBC 要聞／科技、MoneyDJ 國際頭條（沿用台股 `src_moneydj`／`fulltext`）；產業全文＝Tom's Hardware、Semiconductor Engineering、ServeTheHome、TechCrunch（排除評測、開箱、促銷）；
   - 雷達＝Bloomberg（文章頁 403，只用 RSS 標題＋摘要）、Reuters（Google 新聞標題）、FT、Benzinga（摘要只取前 300 字）、EE Times、Blocks & Files、The Register、The Next Platform；官方＝PR Newswire、NVIDIA、Fed（總體，不判讀）。**停用**：AP、GlobeNewswire、SEC（皆 403）。Bloomberg 沒有合法替代來源能還原內文，只當雷達。
 - 12/3 實測結果（只記數字，不記個股，因為這份檔案是公開的）：20 個來源全抓到；配對 137 篇（全文 88／摘要 36／僅標題 13）；翻譯 108/108；去重合併 20（規則 7、AI 跨語言 13）；判讀 75 篇，多數持平，上修／下修各只有個位數。已修的問題類型：易混淆名稱誤配公司、標題直接寫公司名卻沒配對、鉅亨標籤只被順便提到也算主要、判讀收到相關公司、促銷／組合包文章。
-  - 待使用者看：有一則「在手訂單金額」被判上修，和規則「在手合約總額＝持平」不一致（模型判斷），要不要加強；細節只能在管理者專區看。
+  - 12/3 已加強：`us_prompt()` 補一句「在手訂單／backlog／RPO／訂單簿單獨出現＝持平」，測試 `test_backlog_is_flat_rule`。
 - 驗證限制：雲端環境下載不到 Actions 下載檔，只能讀紀錄；紀錄公開，所以之後不再用。下一步驗證走「本機假資料測試」＋使用者登入管理者專區看（我登不進）。
 - **待辦（做完一件寫一行）**：①12/3 跑過的公開紀錄／下載檔（run 47138687909、47142076014、47134934125、47130592254）我被自動模式擋住無法刪，**請使用者在 GitHub → Actions 該次執行 ⋯ → Delete all logs**，下載檔 3 天自動消失；
-  - ②正式整合：KV 單檔寫入（`us_sync`／`us-ingest`）、排程（Worker cron，同新聞）、管理者專區消息頁讀它、前端顯示（官方公告標記、同事件另見、未判讀、英文原文＋中文翻譯標示）；③Gemini 額度：使用者會多開 2 把金鑰；美股約每輪 30～40 次呼叫，台美共用金鑰輪替；④使用者要的「合法授權」：只存標題、中文理由、短摘要翻譯、連結，不存全文；各媒體條款未逐一核對（非法律意見）；⑤SEC 要真實聯絡信箱才可能通，使用者未決定。
+  - ②**正式版程式 12/3 已寫好（工作分支，未推 main、未啟用）**：`python3 scripts/us_news.py prod`（`run_prod`：讀 KV 舊資料、只抓／翻譯／判讀新文章、舊的保留 72 小時、單檔 `state/us_news.json`，只印 OK／FAIL）、`.github/workflows/us_news.yml`（手動觸發、輸出全丟）、Worker：OIDC 新增 `usnews` 身分只准讀寫該一個檔、`jobsAt` 有每 30 分一行但被 `false &&` 停用。**還沒做**：管理者專區消息頁讀它（需新 API）、前端顯示、啟用排程（先查 KV 當天寫入量與 Gemini 金鑰；使用者還沒多開金鑰，要我教他）。原規劃：KV 單檔寫入（`us_sync`／`us-ingest`）、排程（Worker cron，同新聞）、管理者專區消息頁讀它、前端顯示（官方公告標記、同事件另見、未判讀、英文原文＋中文翻譯標示）；③Gemini 額度：使用者會多開 2 把金鑰；美股約每輪 30～40 次呼叫，台美共用金鑰輪替；④使用者要的「合法授權」：只存標題、中文理由、短摘要翻譯、連結，不存全文；各媒體條款未逐一核對（非法律意見）；⑤SEC 要真實聯絡信箱才可能通，使用者未決定。
 - 小助手美股「盤中／收盤」修正（`docs/us_bot_live_fix.patch`，對 origin/main 用 `git apply`）：原因＝小助手讀 `d.live`，美股盤中程式寫 `usLive`；新增 `botUsLive`（美東今天、<16:00、現在<16:10）。使用者 12/3 同意做、**看過兩張圖但還沒說「推」**。

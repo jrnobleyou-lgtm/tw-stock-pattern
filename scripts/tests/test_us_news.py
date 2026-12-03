@@ -34,6 +34,10 @@ class Config(unittest.TestCase):
         self.assertIn("下修觸發", p); self.assertIn("法人預估", p); self.assertNotIn("4～6 碼台股代號", p)
         self.assertIn("美國上市公司", p)
 
+    def test_backlog_is_flat_rule(self):                         # 12/3 在手訂單金額被判上修，補規則
+        p = U.us_prompt()
+        self.assertIn("積壓訂單", p); self.assertIn("單獨出現時一律判持平", p)
+
 
 class Matching(unittest.TestCase):
     def test_title_main(self):
@@ -182,3 +186,28 @@ class RealCases(unittest.TestCase):
         x = item("1", "Nvidia news"); x["rel"] = ["GOOGL"]
         U.judge_items([x], FakeAI(), prov_fn=lambda b, p: ([{"id": "A1", "stocks": [{"code": "GOOGL", "dir": "持平", "kind": "事件", "why": "x"}, {"code": "NVDA", "dir": "持平", "kind": "事件", "why": "y"}]}], "f"))
         self.assertEqual([j["code"] for j in x["judge"]], ["NVDA"])
+
+
+class Prod(unittest.TestCase):
+    """正式版：只處理新文章，舊文章原樣保留；過 72 小時的丟掉（全用假資料）"""
+    def setUp(self):
+        self.now = int(time.time())
+        self.cfg = {"default_age_hours": 48, "sources": [{"id": "ok", "name": "好", "enabled": True, "role": "radar", "priority": 4, "method": "fake2",
+                    "urls": [], "caps": "summary", "fetch_body": False, "lang": "en"}]}
+        U.FETCHERS["fake2"] = lambda s: [{"title": "Nvidia shares jump on AI demand", "link": "http://a/1", "t": self.now, "desc": "d" * 120},
+                                         {"title": "Micron expands HBM output", "link": "http://a/2", "t": self.now, "desc": "d" * 120}]
+        self._ai = U.AI; U.AI = lambda: FakeAI(None)
+
+    def tearDown(self):
+        U.AI = self._ai
+
+    def test_first_run_then_second_run_adds_nothing(self):
+        d1 = U.run_prod(None, self.now, self.cfg)
+        self.assertEqual(d1["new"], 2); self.assertEqual(len(d1["items"]), 2)
+        d2 = U.run_prod(d1, self.now, self.cfg)
+        self.assertEqual(d2["new"], 0); self.assertEqual(len(d2["items"]), 2)          # 舊的原樣保留、不重複
+
+    def test_old_items_dropped_after_72h(self):
+        d1 = U.run_prod(None, self.now, self.cfg)
+        d2 = U.run_prod(d1, self.now + 73 * 3600, {**self.cfg, "sources": []})
+        self.assertEqual(d2["items"], [])
