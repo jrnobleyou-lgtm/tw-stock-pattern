@@ -14,7 +14,7 @@
 | 法人買賣超篩選、防呆 Hook（推 main 要標記） | `docs/topics/chips-filter.md` |
 | 新聞判讀指令實驗（v2～v5）、Gemini 金鑰輪替與額度 | `docs/topics/news-label-lab.md` |
 | 大盤融資餘額／融資維持率（12/3 已上線） | `docs/topics/margin-mkt.md` |
-| 待做新功能：小助手五日強勢族群、日MACD剛翻紅篩選 | `docs/topics/macd-strong-groups.md` |
+| MACD剛翻紅篩選、小助手5日強勢族群（12/3 已上線） | `docs/topics/macd-strong-groups.md` |
 
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。
@@ -63,9 +63,9 @@
 ### 最近上線（細節在各主題檔）
 - 12/3 融資功能全部上線（main `c214dfeb`／`9978e011`／`cb9630a5`）：指數圖融資餘額／維持率按鈕＋紅點標籤＋★、盤後專區兩卡＋法人買賣超紅綠箭頭、小助手盤後融資判讀、換股票停原分頁、手機按鈕列不跳回最左邊；回補到 2024-12-05 完成；Worker 21:40 起叫 `mgn.yml` 正常。細節 `docs/topics/margin-mkt.md`。
 ### 要檢查（新對話先做）
-1. **使用者 12/3 要兩個新功能（小助手「五日內強勢族群」、篩選「日 MACD 剛翻紅」），規則還沒確認、尚未動工**：完整說明與建議答案在 `docs/topics/macd-strong-groups.md`；新對話先照該檔把問題再問一次。
+1. 12/3 已上線：MACD剛翻紅篩選＋小助手5日強勢族群（main `830dd2e`，細節見該主題檔）；美股頁請使用者登入確認。
 2. **新聞指令 12/2 16:35 已換 v5.3**（main `58f9495`，細節 `docs/topics/news-label-lab.md`；舊新聞不重標）。
-   - **12/4（週五）台灣 08:00 提醒**（12/3 已重建為 `trig_01VQHzj3R1Hn3wPFJ4LytyRd`，仍綁在舊對話，新對話請 `delete_trigger` 後用 `send_later` 重建一次）：比較 12/1（舊指令）與 12/3（新指令）上修／持平／下修比例、額度、小模型一致率；新對話請 `delete_trigger` 後用 `send_later` 重建。12/3 20:00 的「全部重標」提醒已刪、不需要。
+   - **12/4（週五）台灣 08:00 提醒**（12/3 已重建為 `trig_015ckmtmNj5oMPvaDrGvHLcn`，綁在 12/3 新對話）：比較 12/1（舊指令）與 12/3（新指令）上修／持平／下修比例、額度、小模型一致率；新對話請 `delete_trigger` 後用 `send_later` 重建。12/3 20:00 的「全部重標」提醒已刪、不需要。
 3. 使用者 12/2 說：台揚、雙酚 A 不重要；新客戶新訂單「第一次報導上修、第二三次持平」（需要新聞去重聚合，之後再做）。
 4. 美股手機版（`48bb0e4` 後）請使用者登入看：強勢／DMI／估值／法人頁不用左右滑、資訊列「億」不被切（我登不進 `/admin/`）。
 5. **12/1 起**：設定頁「網站使用統計」有沒有數字；族群表平均漲幅他看過沒。**12/6 週六**：集保 `data/tdcc/` 多 2026-12-04 檔、籌碼分頁箭頭；法人 `data/inst/` 每天自動多檔。**12/1 凌晨後**：設定頁「2026-11 月統計」鈕。
