@@ -928,6 +928,28 @@ function botStrong(d) {
     fs = r => `${botGem(r.name)} ${r.name}　平均漲跌 ${bpc(r.mean, 2, -3)}（中位 ${bpc(r.med, 2, -3)}）　${bud(r.up, r.dn)}${WJ}（共${NB}${r.n}${NB}檔）`;
   return [botHead(d), "🔥【強勢族群】（6 成上漲、平均漲幅 ≥ +2%）", ...(g.strong.length ? g.strong.map(fs) : ["今天沒有符合條件的強勢族群"]), "🧊【弱勢族群】", ...(g.weak.length ? g.weak.map(f) : ["今天沒有符合條件的弱勢族群"])].join("\n");
 }
+// 12/3 使用者：近 5 個交易日（滾動，不是本週）累計漲幅強勢族群。w5＝收盤÷5 個交易日前收盤−1（還原價，analyze.py 算，停牌與新股沒有）；
+// 規則：成交值 ≥1000 萬、至少 5 檔有 w5、上漲家數 ≥5 成、中位累計漲幅 >0，依中位數排前 5（雙族群重疊 >50% 只留一個）；代表個股＝成交值 ≥5000 萬、累計漲幅最大前 3
+function botStrong5(d) {
+  const rows = [], mn = d.__us ? 5e6 : 1e7, rep = d.__us ? 2.5e7 : 5e7;
+  for (const g of d.groups || []) {
+    const L = g.stocks.map(c => d.stocks[c]).filter(s => s && s.w5 != null && bval(s) >= mn);
+    if (L.length < 5) continue;
+    const w = L.map(s => s.w5), up = w.filter(x => x > 0).length;
+    if (up / L.length < 0.5 || !(bmed(w) > 0)) continue;
+    rows.push({ name: g.name, n: L.length, med: bmed(w), up, dn: w.filter(x => x < 0).length, set: new Set(g.stocks), top: L.filter(s => bval(s) >= rep).sort((a, b) => b.w5 - a.w5).slice(0, 3) });
+  }
+  const out = [];
+  for (const r of rows.sort((a, b) => b.med - a.med)) { if (out.some(o => { let k = 0; for (const c of r.set) if (o.set.has(c)) k++; return k > 0.5 * Math.min(r.set.size, o.set.size); })) continue; out.push(r); if (out.length >= 5) break; }
+  const L = [botHead(d), "🏆【近 5 日強勢族群】（滾動 5 個交易日累計漲幅，不是本週；中位數排名前 5）"];
+  if (!out.length) L.push("目前沒有符合條件的族群");
+  for (const r of out) {
+    L.push(`${botGem(r.name)} ${r.name}　5日累計中位 ${bpc(r.med, 1, -3)}　${bud(r.up, r.dn)}${WJ}（共${NB}${r.n}${NB}檔）`);
+    for (const s of r.top) L.push(`🔹 ${s.code} ${s.name}　5日 ${bpc(s.w5, 1, -5)}　成交值 ${bv(s, d)}`);
+  }
+  L.push("📏 統計方式：只算成交值 ≥" + (d.__us ? "500 萬美元" : "1000 萬") + "、至少 5 檔的族群，上漲家數需過半；停牌與新股不計。僅為過去 5 天的漲幅統計，不代表之後會繼續漲。");
+  return L.join("\n");
+}
 function botFocusTxt(d) {
   const { byVal, byChg } = botFocus(d);
   return [botHead(d), "💰【成交值最大】", ...byVal.map(s => bline(s, d)), "🚀【漲幅最大（成交值 ≥1 億）】", ...(byChg.length ? byChg.map(s => bline(s, d)) : ["查不到"])].join("\n");
@@ -1067,7 +1089,7 @@ async function shadowCardHtml() {                                             //
 <div class="xs" style="margin-top:6px"><table class="st"><tr><th rowspan="2">日期</th><th rowspan="2">判斷篇數</th><th colspan="2">兩邊一致</th><th colspan="3">Gemini 判上修</th><th colspan="3">Gemini 判下修</th></tr><tr><th>篇數</th><th>一致率</th><th>篇數</th><th>小模型也判上修</th><th>召回率</th><th>篇數</th><th>小模型也判下修</th><th>召回率</th></tr>${R.map(tr).join("") || '<tr><td colspan="10">還沒有資料</td></tr>'}<tr style="font-weight:700"><td class="n">近 ${R.length} 天</td><td class="n">${T.n}</td><td class="n">${T.ag}</td><td class="n">${col(ac, 73)}</td><td class="n">${T.up}</td><td class="n">${T.uh}</td><td class="n">${pc(T.uh, T.up)}</td><td class="n">${T.dn}</td><td class="n">${T.dh}</td><td class="n">${col(rc, 60)}</td></tr></table></div>${T.dn < 20 ? `<div class="m" style="color:#fbbf24">下修的樣本才 ${T.dn} 篇，召回率還不可信（建議累積到 20 篇以上再看）。</div>` : ""}`;
 }
 // ───────── 11/30 網站使用統計（使用者要求：分「我自己」「訪客」，美股不記，只有登入的管理者在設定頁看得到）。資料放 Durable Object，不寫 KV。
-const TRK_FN = {"rb3": "強勢止跌反彈", "str": "近日反彈強勁", "rb": "止跌反彈", "b1": "突破第1根", "up": "轉強", "wup": "弱轉強", "rdy": "盤整蓄勢待發／準備突破", "cup": "杯柄", "rnd": "圓弧底", "bot": "底部反轉", "chup": "上升趨勢通道", "chdn": "下降趨勢通道", "chin": "趨勢通道", "chbk": "趨勢通道剛突破", "wdg": "下降楔形／三角形", "top": "頂部反轉", "pb": "多頭回檔", "bk": "破底走弱", "cdlu": "K線反轉（轉好）", "cdld": "K線反轉（轉壞）", "kdlo": "KD低檔鈍化", "kdhi": "KD高檔鈍化", "dmisoon": "DMI即將翻多", "dmipre": "DMI翻多前已轉強", "dmiup": "DMI剛翻多", "dmib": "DMI多頭趨勢", "wk": "本週強勢股", "td": "今日強勢股", "tr20": "趨勢排名前20%", "wt": "權值股", "nwup": "近7天消息偏多", "mops": "今天有重訊", "revhi": "月營收創新高", "yoyhi": "年增新高", "pelo": "本益比 15 倍以下", "pemid": "本益比 15～25 倍", "pehi": "本益比 25 倍以上", "dyhi": "殖利率 5% 以上", "pblo": "股價淨值比 1 以下", "pels": "近四季虧損", "bvu": "站上日大量高中值", "bvd": "跌破日大量低中值", "bwu": "站上週大量高中值", "bwd": "跌破週大量低中值", "m3up": "三率三升", "bot.w": "底部反轉・W雙重底", "bot.hs": "底部反轉・頭肩底", "bot.v": "底部反轉・V形底", "bot.isl": "底部反轉・島型反轉底", "top.m": "頂部反轉・M雙重頂", "top.hs": "頂部反轉・頭肩頂", "top.v": "頂部反轉・V形頂", "top.r": "頂部反轉・圓弧頂", "top.isl": "頂部反轉・島型反轉頂", "top.dt": "頂部反轉・下降三角形", "top.rw": "頂部反轉・上升楔形"};
+const TRK_FN = {"rb3": "強勢止跌反彈", "str": "近日反彈強勁", "rb": "止跌反彈", "b1": "突破第1根", "up": "轉強", "wup": "弱轉強", "rdy": "盤整蓄勢待發／準備突破", "cup": "杯柄", "rnd": "圓弧底", "bot": "底部反轉", "chup": "上升趨勢通道", "chdn": "下降趨勢通道", "chin": "趨勢通道", "chbk": "趨勢通道剛突破", "wdg": "下降楔形／三角形", "top": "頂部反轉", "pb": "多頭回檔", "bk": "破底走弱", "cdlu": "K線反轉（轉好）", "cdld": "K線反轉（轉壞）", "kdlo": "KD低檔鈍化", "kdhi": "KD高檔鈍化", "dmisoon": "DMI即將翻多", "dmipre": "DMI翻多前已轉強", "dmiup": "DMI剛翻多", "dmib": "DMI多頭趨勢", "mcr": "MACD剛翻紅", "wk": "本週強勢股", "td": "今日強勢股", "tr20": "趨勢排名前20%", "wt": "權值股", "nwup": "近7天消息偏多", "mops": "今天有重訊", "revhi": "月營收創新高", "yoyhi": "年增新高", "pelo": "本益比 15 倍以下", "pemid": "本益比 15～25 倍", "pehi": "本益比 25 倍以上", "dyhi": "殖利率 5% 以上", "pblo": "股價淨值比 1 以下", "pels": "近四季虧損", "bvu": "站上日大量高中值", "bvd": "跌破日大量低中值", "bwu": "站上週大量高中值", "bwd": "跌破週大量低中值", "m3up": "三率三升", "bot.w": "底部反轉・W雙重底", "bot.hs": "底部反轉・頭肩底", "bot.v": "底部反轉・V形底", "bot.isl": "底部反轉・島型反轉底", "top.m": "頂部反轉・M雙重頂", "top.hs": "頂部反轉・頭肩頂", "top.v": "頂部反轉・V形頂", "top.r": "頂部反轉・圓弧頂", "top.isl": "頂部反轉・島型反轉頂", "top.dt": "頂部反轉・下降三角形", "top.rw": "頂部反轉・上升楔形"};
 const TRK_PG = { home: "族群統計（首頁）", scr: "型態篩選", mix: "綜合篩選", st: "五種型態清單", group: "族群頁", find: "自訂搜尋", etf: "ETF 專區", funds: "多空比／情緒", myfav: "我的自選", mydraw: "我的畫線", learn: "什麼是股票型態", about: "關於" };
 async function trackRoute(req, env) {
   const ok = (st = 204) => new Response(null, { status: st });
@@ -1114,21 +1136,21 @@ ${det("熱門個股前 10 名（打開 K 線次數）", tbl("個股", list("sk",
 }
 async function botStatsHtml(env) {                                            // 設定頁「小助手使用統計」（最近 14 天；11/29 使用者：訪客和我自己分成兩列對比，我自己再分台股／美股）
   const o = await botStatsRows(env, 14); if (!o) return `<h1 style="font-size:16px;margin:14px 0 6px">小助手使用統計</h1><div class="m">統計服務還沒啟用（Durable Object 沒綁定）。</div>`;
-  const days = Object.keys(o).sort().reverse(), g = (r, k) => r[k] || 0, A = ["groups", "close", "focus", "stock", "news", "rev", "mops", "chat"];
+  const days = Object.keys(o).sort().reverse(), g = (r, k) => r[k] || 0, A = ["groups", "g5", "close", "focus", "stock", "news", "rev", "mops", "chat"];
   const cells = (r, pre, vis) => { const a = (k) => g(r, pre + "act:" + k), use = A.reduce((t, k) => t + a(k), 0), old = pre === "me:" && !use && g(r, "admin") > 0;   // 11/29 以前只記總數、沒分功能
-    if (old) return [vis, `<b>${g(r, "admin")}</b>`, ...Array(7).fill("—"), "（未分功能）"].map(x => `<td class="n">${x}</td>`).join("");
-    return [vis, `<b>${use}</b>`, a("groups"), a("close"), a("focus"), a("stock"), a("rev"), a("mops"), a("news"), a("chat")].map(x => `<td class="n">${x}</td>`).join(""); };
+    if (old) return [vis, `<b>${g(r, "admin")}</b>`, ...Array(8).fill("—"), "（未分功能）"].map(x => `<td class="n">${x}</td>`).join("");
+    return [vis, `<b>${use}</b>`, a("groups"), a("g5"), a("close"), a("focus"), a("stock"), a("rev"), a("mops"), a("news"), a("chat")].map(x => `<td class="n">${x}</td>`).join(""); };
   const tr = days.map(d => { const r = o[d], blk = g(r, "blk:rate") + g(r, "blk:chatday") + g(r, "blk:chatall") + g(r, "blk:newsai");
     const vcell = cells(r, "", g(r, "visitors"));
-    const usR = g(r, "usme:act:groups") + g(r, "usme:act:close") + g(r, "usme:act:focus") + g(r, "usme:act:stock") + g(r, "usme:act:chat") + g(r, "usme:act:news");
+    const usR = g(r, "usme:act:groups") + g(r, "usme:act:g5") + g(r, "usme:act:close") + g(r, "usme:act:focus") + g(r, "usme:act:stock") + g(r, "usme:act:chat") + g(r, "usme:act:news");
     return `<tr><td class="n" rowspan="${usR ? 3 : 2}">${d.slice(5)}</td><td class="n">訪客</td>${vcell}<td class="n" style="${blk ? "color:#fbbf24" : ""}">${blk}</td><td class="n" style="${g(r, "ai:quota429") ? "color:#f87171" : ""}">${g(r, "ai:quota429")}</td></tr>
 <tr style="background:rgba(120,160,255,.10)"><td class="n"><b>我自己</b>（台股）</td>${cells(r, "me:", "—")}<td class="n">—</td><td class="n">—</td></tr>${usR ? `<tr style="background:rgba(167,139,250,.12)"><td class="n"><b>我自己</b>（美股）</td>${cells(r, "usme:", "—")}<td class="n">—</td><td class="n">—</td></tr>` : ""}`; }).join("");
   return `<h1 style="font-size:16px;margin:14px 0 6px">小助手使用統計（最近 14 天）</h1><div class="m">每天兩列對比：<b>訪客</b>＝當天不同的沒登入的人（只存加鹽雜湊，不存 IP）；<b>我自己</b>＝管理者登入，或已標記為我自己的裝置（美股小助手只有管理者能用，所以美股只有「我自己」）。使用＝按鈕＋聊天次數；被擋＝連點過快、每人每日聊天 ${BOT_LIM.chatDay} 次、全站聊天 ${BOT_LIM.chatAll} 次、新聞整理 ${BOT_LIM.newsAi} 次的上限；額度用完＝Gemini 回 429 的次數（只算訪客）。</div>
-<div class="xs" style="margin-top:6px"><table class="st"><tr><th>日期</th><th>身分</th><th>人數</th><th>使用</th><th>強弱</th><th>盤後</th><th>焦點</th><th>個股</th><th>營收</th><th>重訊</th><th>新聞</th><th>聊天</th><th>被擋</th><th>額度用完</th></tr>${tr || '<tr><td colspan="14">還沒有資料</td></tr>'}</table></div>
+<div class="xs" style="margin-top:6px"><table class="st"><tr><th>日期</th><th>身分</th><th>人數</th><th>使用</th><th>強弱</th><th>5日</th><th>盤後</th><th>焦點</th><th>個股</th><th>營收</th><th>重訊</th><th>新聞</th><th>聊天</th><th>被擋</th><th>額度用完</th></tr>${tr || '<tr><td colspan="15">還沒有資料</td></tr>'}</table></div>
 <div class="m" style="margin-top:8px">這台裝置：<b id="bme">…</b>　<button type="button" class="ghost" onclick="const m=/(?:^|;\\s*)bot_me=1/.test(document.cookie);document.cookie='bot_me='+(m?'0':'1')+';Path=/;Max-Age=31536000;Secure;SameSite=Lax';location.reload()"><span id="bmb">標記為我自己</span></button>　<span class="mute">標記後，這台裝置（沒登入也一樣）的小助手使用會算在「我自己」，不算訪客；不給任何權限，聊天次數限制照樣套用。每台裝置各按一次，一年有效。</span></div><script>(function(){var m=/(?:^|;\\s*)bot_me=1/.test(document.cookie);document.getElementById("bme").textContent=m?"已標記為我自己":"還沒標記";document.getElementById("bmb").textContent=m?"取消標記":"標記為我自己"})()</script>`;
 }
 // ───────── 11/28 小機器人公開版（Opus 顧問設計）：台股公開、美股仍要登入；限流／每日上限／統計／共用快取都放在 Durable Object「Quota」（SQLite，不用 KV 寫入額度）
-const BOT_ACTS = new Set(["groups", "close", "focus", "stock", "news", "rev", "mops", "chat"]);
+const BOT_ACTS = new Set(["groups", "g5", "close", "focus", "stock", "news", "rev", "mops", "chat"]);
 const BOT_LIM = { perMin: 20, chatMin: 2, chatDay: 10, chatAll: 300, newsAi: 100 };   // 每人每分鐘 20 次；聊天每人每分鐘 2 次、每天 10 次（使用者 11/28）、全站每天 300 次；新聞 AI 整理（快取沒命中）全站每天 100 次
 const twDay = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 async function botSha(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
@@ -1163,6 +1185,7 @@ async function botRoute(req, env, u) {
   try {
     const d = await botData(u.origin, env, us), bk = x => `${us ? "U" : "T"}|${x}|${d.asof}|${Math.floor(Date.now() / (d.live ? 60000 : 1800000))}`;
     if (a === "groups") return J({ text: await botMemoize(bk(a), async () => botStrong(d)) });
+    if (a === "g5") return J({ text: await botMemoize(bk(a), async () => botStrong5(d)) });
     if (a === "close") {
       if (!us && botIntra(d)) {                       // 11/30 使用者：盤中按「盤後大綱」顯示前一交易日的盤後（存在 Durable Object 的 close:last，收盤後每 30 分更新一次）
         const c = await botDO(env, { op: "cget", k: "close:last" }), o = c && c.v ? (() => { try { return JSON.parse(c.v) } catch (e) { return null } })() : null, md = x => String(x).slice(5).replace("-", "/");
@@ -1279,7 +1302,7 @@ export default {
     if (u.pathname === "/api/bot-daily") {                    // 11/28 小助手某一天的使用統計（只有加總的數字、不含任何個人資料）；每天 07:47 日報讀這支
       const d = /^\d{4}-\d{2}-\d{2}$/.test(u.searchParams.get("d") || "") ? u.searchParams.get("d") : new Date(Date.now() + 8 * 3600e3 - 86400e3).toISOString().slice(0, 10);
       const o = await botStatsRows(env, 7), r = o && o[d]; if (!o) return new Response(JSON.stringify({ error: "no quota" }), { status: 503, headers: { "content-type": "application/json" } });
-      const g = k => (r || {})[k] || 0, use = ["groups", "close", "focus", "stock", "news", "rev", "mops", "chat"].reduce((t, k) => t + g("act:" + k), 0);
+      const g = k => (r || {})[k] || 0, use = ["groups", "g5", "close", "focus", "stock", "news", "rev", "mops", "chat"].reduce((t, k) => t + g("act:" + k), 0);
       return new Response(JSON.stringify({ day: d, visitors: g("visitors"), uses: use, chat: g("chat"), chat_fail: g("ai:fail"), news_ai: g("news:ai"), news_cache: g("news:cache"), blocked: { rate: g("blk:rate"), chat_day: g("blk:chatday"), chat_all: g("blk:chatall"), news_ai: g("blk:newsai") }, gemini_429: g("ai:quota429"), by_action: Object.fromEntries(["groups", "close", "focus", "stock", "news", "rev", "mops", "chat"].map(k => [k, g("act:" + k)])), admin_uses: g("admin"), inst_seen: ((await botDO(env, { op: "cget", k: "instat:" + d })) || {}).v || null }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (u.pathname === "/api/draw") return drawRoute(req, env, u);
