@@ -1,0 +1,32 @@
+name: us-news-dev
+# 美股新聞第一階段：只在工作分支做驗收（抓真實新聞→配對→翻譯→去重→判讀），輸出存成 artifact，不部署、不寫 KV、不推 news-data
+on:
+  push:
+    branches: [claude/festive-turing-5kbkvi]
+    paths: [".github/workflows/us_news_dev.yml", "scripts/us_news.py", "data/us_news_sources.json", "data/us_alias.json"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q trafilatura==2.3.1
+      - run: python3 -m unittest scripts.tests.test_us_news
+      - name: 抓取、配對、翻譯、去重、判讀
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          CI: "true"
+        run: python3 -u scripts/us_news.py us-news-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: us-news-out
+          path: us-news-out
+          retention-days: 3

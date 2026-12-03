@@ -1,0 +1,1248 @@
+{
+"_說明": "英文公司名稱／別名／產品對照表。t=代號、n=名稱、en=英文別名、zh=中文別名、p=產品關鍵詞（單獨出現只算相關公司，出現在標題才算主要）、amb=名稱容易和一般字混淆（需股票類線索才算）。這是公開資訊，可進版控；實際比對範圍由程式再限制在大型股＋自選＋關注清單。",
+"companies": [
+{
+"t": "NVDA",
+"n": "Nvidia",
+"en": [
+"Nvidia Corp",
+"NVIDIA"
+],
+"zh": [
+"輝達",
+"英偉達"
+],
+"p": [
+"H200",
+"H100",
+"H20",
+"Blackwell",
+"Rubin",
+"GB200",
+"GB300",
+"CUDA",
+"BlueField",
+"Nemotron",
+"Vera Rubin",
+"GTC"
+]
+},
+{
+"t": "AMD",
+"n": "Advanced Micro Devices",
+"en": [
+"AMD"
+],
+"zh": [
+"超微",
+"超威"
+],
+"p": [
+"MI300",
+"MI350",
+"MI450",
+"Instinct",
+"EPYC",
+"Ryzen",
+"Radeon"
+]
+},
+{
+"t": "INTC",
+"n": "Intel",
+"en": [
+"Intel Corp"
+],
+"zh": [
+"英特爾"
+],
+"p": [
+"Gaudi",
+"Panther Lake",
+"Foundry 18A",
+"Lunar Lake"
+]
+},
+{
+"t": "AVGO",
+"n": "Broadcom",
+"en": [
+"Broadcom Inc"
+],
+"zh": [
+"博通"
+],
+"p": [
+"VMware",
+"Tomahawk",
+"Jericho"
+]
+},
+{
+"t": "QCOM",
+"n": "Qualcomm",
+"en": [],
+"zh": [
+"高通"
+],
+"p": [
+"Snapdragon"
+]
+},
+{
+"t": "MU",
+"n": "Micron",
+"en": [
+"Micron Technology"
+],
+"zh": [
+"美光"
+],
+"p": [
+"HBM3E",
+"HBM4"
+]
+},
+{
+"t": "TSM",
+"n": "TSMC",
+"en": [
+"Taiwan Semiconductor",
+"Taiwan Semiconductor Manufacturing"
+],
+"zh": [
+"台積電",
+"台積"
+],
+"p": [
+"CoWoS"
+]
+},
+{
+"t": "ASML",
+"n": "ASML",
+"en": [
+"ASML Holding"
+],
+"zh": [
+"艾司摩爾",
+"阿斯麥"
+],
+"p": [
+"EUV",
+"High-NA"
+]
+},
+{
+"t": "AMAT",
+"n": "Applied Materials",
+"en": [],
+"zh": [
+"應用材料"
+],
+"p": []
+},
+{
+"t": "LRCX",
+"n": "Lam Research",
+"en": [],
+"zh": [
+"科林研發",
+"蘭姆研究"
+],
+"p": []
+},
+{
+"t": "KLAC",
+"n": "KLA",
+"en": [
+"KLA Corp"
+],
+"zh": [
+"科磊"
+],
+"p": []
+},
+{
+"t": "TXN",
+"n": "Texas Instruments",
+"en": [],
+"zh": [
+"德州儀器"
+],
+"p": []
+},
+{
+"t": "ARM",
+"n": "Arm Holdings",
+"en": [
+"Arm Holdings plc"
+],
+"zh": [
+"安謀"
+],
+"p": [],
+"amb": 1
+},
+{
+"t": "MRVL",
+"n": "Marvell",
+"en": [
+"Marvell Technology"
+],
+"zh": [
+"邁威爾"
+],
+"p": []
+},
+{
+"t": "SMCI",
+"n": "Super Micro",
+"en": [
+"Super Micro Computer",
+"Supermicro"
+],
+"zh": [
+"美超微",
+"超微電腦"
+],
+"p": []
+},
+{
+"t": "DELL",
+"n": "Dell Technologies",
+"en": [
+"Dell"
+],
+"zh": [
+"戴爾"
+],
+"p": []
+},
+{
+"t": "HPE",
+"n": "Hewlett Packard Enterprise",
+"en": [
+"HPE"
+],
+"zh": [
+"慧與"
+],
+"p": [
+"X10000"
+]
+},
+{
+"t": "ANET",
+"n": "Arista Networks",
+"en": [
+"Arista"
+],
+"zh": [
+"Arista"
+],
+"p": []
+},
+{
+"t": "CSCO",
+"n": "Cisco",
+"en": [
+"Cisco Systems"
+],
+"zh": [
+"思科"
+],
+"p": []
+},
+{
+"t": "ORCL",
+"n": "Oracle",
+"en": [
+"Oracle Corp"
+],
+"zh": [
+"甲骨文"
+],
+"p": [
+"OCI"
+]
+},
+{
+"t": "MSFT",
+"n": "Microsoft",
+"en": [
+"Microsoft Corp"
+],
+"zh": [
+"微軟"
+],
+"p": [
+"Azure",
+"Copilot",
+"Windows 11"
+]
+},
+{
+"t": "GOOGL",
+"n": "Alphabet",
+"en": [
+"Google",
+"Alphabet Inc"
+],
+"zh": [
+"谷歌",
+"Google",
+"字母"
+],
+"p": [
+"Gemini",
+"TPU",
+"YouTube",
+"Waymo",
+"DeepMind"
+]
+},
+{
+"t": "AMZN",
+"n": "Amazon",
+"en": [
+"Amazon.com",
+"AWS",
+"Amazon Web Services"
+],
+"zh": [
+"亞馬遜"
+],
+"p": [
+"Trainium",
+"Graviton",
+"Alexa"
+]
+},
+{
+"t": "META",
+"n": "Meta Platforms",
+"en": [
+"Meta",
+"Facebook",
+"Instagram"
+],
+"zh": [
+"臉書"
+],
+"p": [
+"Llama",
+"Threads",
+"Reality Labs"
+],
+"amb": 1
+},
+{
+"t": "AAPL",
+"n": "Apple",
+"en": [
+"Apple Inc"
+],
+"zh": [
+"蘋果"
+],
+"p": [
+"iPhone",
+"iPad",
+"MacBook",
+"Vision Pro",
+"Apple Intelligence"
+],
+"amb": 1
+},
+{
+"t": "TSLA",
+"n": "Tesla",
+"en": [
+"Tesla Inc"
+],
+"zh": [
+"特斯拉"
+],
+"p": [
+"Cybertruck",
+"Robotaxi",
+"Optimus",
+"Autopilot"
+]
+},
+{
+"t": "NFLX",
+"n": "Netflix",
+"en": [],
+"zh": [
+"網飛",
+"奈飛"
+],
+"p": []
+},
+{
+"t": "ADBE",
+"n": "Adobe",
+"en": [],
+"zh": [
+"奧多比",
+"Adobe"
+],
+"p": []
+},
+{
+"t": "CRM",
+"n": "Salesforce",
+"en": [],
+"zh": [
+"賽富時",
+"Salesforce"
+],
+"p": [
+"Agentforce"
+]
+},
+{
+"t": "NOW",
+"n": "ServiceNow",
+"en": [],
+"zh": [
+"ServiceNow"
+],
+"p": []
+},
+{
+"t": "PLTR",
+"n": "Palantir",
+"en": [
+"Palantir Technologies"
+],
+"zh": [
+"帕蘭泰爾",
+"Palantir"
+],
+"p": []
+},
+{
+"t": "SNOW",
+"n": "Snowflake",
+"en": [],
+"zh": [
+"Snowflake"
+],
+"p": []
+},
+{
+"t": "CRWD",
+"n": "CrowdStrike",
+"en": [],
+"zh": [
+"CrowdStrike"
+],
+"p": []
+},
+{
+"t": "PANW",
+"n": "Palo Alto Networks",
+"en": [],
+"zh": [
+"派拓"
+],
+"p": []
+},
+{
+"t": "NET",
+"n": "Cloudflare",
+"en": [],
+"zh": [
+"Cloudflare"
+],
+"p": []
+},
+{
+"t": "DDOG",
+"n": "Datadog",
+"en": [],
+"zh": [
+"Datadog"
+],
+"p": []
+},
+{
+"t": "SHOP",
+"n": "Shopify",
+"en": [],
+"zh": [
+"Shopify"
+],
+"p": []
+},
+{
+"t": "UBER",
+"n": "Uber",
+"en": [
+"Uber Technologies"
+],
+"zh": [
+"優步"
+],
+"p": []
+},
+{
+"t": "ABNB",
+"n": "Airbnb",
+"en": [],
+"zh": [
+"愛彼迎"
+],
+"p": []
+},
+{
+"t": "COIN",
+"n": "Coinbase",
+"en": [
+"Coinbase Global"
+],
+"zh": [
+"Coinbase"
+],
+"p": []
+},
+{
+"t": "MSTR",
+"n": "Strategy",
+"en": [
+"MicroStrategy"
+],
+"zh": [
+"微策略"
+],
+"p": [],
+"amb": 1
+},
+{
+"t": "HOOD",
+"n": "Robinhood",
+"en": [],
+"zh": [
+"Robinhood"
+],
+"p": []
+},
+{
+"t": "PYPL",
+"n": "PayPal",
+"en": [],
+"zh": [
+"PayPal"
+],
+"p": []
+},
+{
+"t": "V",
+"n": "Visa",
+"en": [
+"Visa Inc"
+],
+"zh": [
+"Visa"
+],
+"p": [],
+"amb": 1
+},
+{
+"t": "MA",
+"n": "Mastercard",
+"en": [],
+"zh": [
+"萬事達"
+],
+"p": []
+},
+{
+"t": "JPM",
+"n": "JPMorgan",
+"en": [
+"JPMorgan Chase",
+"JP Morgan"
+],
+"zh": [
+"摩根大通",
+"小摩"
+],
+"p": []
+},
+{
+"t": "BAC",
+"n": "Bank of America",
+"en": [
+"BofA"
+],
+"zh": [
+"美國銀行"
+],
+"p": []
+},
+{
+"t": "GS",
+"n": "Goldman Sachs",
+"en": [],
+"zh": [
+"高盛"
+],
+"p": []
+},
+{
+"t": "MS",
+"n": "Morgan Stanley",
+"en": [],
+"zh": [
+"摩根士丹利",
+"大摩"
+],
+"p": []
+},
+{
+"t": "WFC",
+"n": "Wells Fargo",
+"en": [],
+"zh": [
+"富國銀行"
+],
+"p": []
+},
+{
+"t": "C",
+"n": "Citigroup",
+"en": [
+"Citi"
+],
+"zh": [
+"花旗"
+],
+"p": [],
+"amb": 1
+},
+{
+"t": "BRK.B",
+"n": "Berkshire Hathaway",
+"en": [
+"Berkshire"
+],
+"zh": [
+"波克夏"
+],
+"p": []
+},
+{
+"t": "LLY",
+"n": "Eli Lilly",
+"en": [
+"Lilly"
+],
+"zh": [
+"禮來"
+],
+"p": [
+"Zepbound",
+"Mounjaro",
+"orforglipron"
+]
+},
+{
+"t": "NVO",
+"n": "Novo Nordisk",
+"en": [],
+"zh": [
+"諾和諾德"
+],
+"p": [
+"Wegovy",
+"Ozempic"
+]
+},
+{
+"t": "JNJ",
+"n": "Johnson & Johnson",
+"en": [],
+"zh": [
+"嬌生"
+],
+"p": []
+},
+{
+"t": "PFE",
+"n": "Pfizer",
+"en": [],
+"zh": [
+"輝瑞"
+],
+"p": []
+},
+{
+"t": "MRK",
+"n": "Merck",
+"en": [],
+"zh": [
+"默沙東",
+"默克"
+],
+"p": [
+"Keytruda"
+]
+},
+{
+"t": "ABBV",
+"n": "AbbVie",
+"en": [],
+"zh": [
+"艾伯維"
+],
+"p": []
+},
+{
+"t": "UNH",
+"n": "UnitedHealth",
+"en": [
+"UnitedHealth Group"
+],
+"zh": [
+"聯合健康"
+],
+"p": []
+},
+{
+"t": "XOM",
+"n": "Exxon Mobil",
+"en": [
+"ExxonMobil",
+"Exxon"
+],
+"zh": [
+"艾克森美孚",
+"埃克森美孚"
+],
+"p": []
+},
+{
+"t": "CVX",
+"n": "Chevron",
+"en": [],
+"zh": [
+"雪佛龍"
+],
+"p": []
+},
+{
+"t": "WMT",
+"n": "Walmart",
+"en": [],
+"zh": [
+"沃爾瑪",
+"華爾瑪"
+],
+"p": []
+},
+{
+"t": "COST",
+"n": "Costco",
+"en": [],
+"zh": [
+"好市多",
+"開市客"
+],
+"p": []
+},
+{
+"t": "HD",
+"n": "Home Depot",
+"en": [],
+"zh": [
+"家得寶"
+],
+"p": []
+},
+{
+"t": "NKE",
+"n": "Nike",
+"en": [],
+"zh": [
+"耐吉",
+"耐克"
+],
+"p": []
+},
+{
+"t": "SBUX",
+"n": "Starbucks",
+"en": [],
+"zh": [
+"星巴克"
+],
+"p": []
+},
+{
+"t": "MCD",
+"n": "McDonald's",
+"en": [],
+"zh": [
+"麥當勞"
+],
+"p": []
+},
+{
+"t": "KO",
+"n": "Coca-Cola",
+"en": [
+"Coca Cola"
+],
+"zh": [
+"可口可樂"
+],
+"p": []
+},
+{
+"t": "PEP",
+"n": "PepsiCo",
+"en": [],
+"zh": [
+"百事"
+],
+"p": []
+},
+{
+"t": "DIS",
+"n": "Disney",
+"en": [
+"Walt Disney"
+],
+"zh": [
+"迪士尼"
+],
+"p": []
+},
+{
+"t": "BA",
+"n": "Boeing",
+"en": [],
+"zh": [
+"波音"
+],
+"p": [
+"737 MAX",
+"787"
+]
+},
+{
+"t": "LMT",
+"n": "Lockheed Martin",
+"en": [],
+"zh": [
+"洛克希德"
+],
+"p": [
+"F-35"
+]
+},
+{
+"t": "RTX",
+"n": "RTX",
+"en": [
+"Raytheon"
+],
+"zh": [
+"雷神"
+],
+"p": []
+},
+{
+"t": "GE",
+"n": "GE Aerospace",
+"en": [
+"General Electric"
+],
+"zh": [
+"奇異"
+],
+"p": []
+},
+{
+"t": "GEV",
+"n": "GE Vernova",
+"en": [],
+"zh": [
+"GE Vernova"
+],
+"p": []
+},
+{
+"t": "CAT",
+"n": "Caterpillar",
+"en": [],
+"zh": [
+"開拓重工",
+"卡特彼勒"
+],
+"p": []
+},
+{
+"t": "F",
+"n": "Ford",
+"en": [
+"Ford Motor"
+],
+"zh": [
+"福特"
+],
+"p": [],
+"amb": 1
+},
+{
+"t": "GM",
+"n": "General Motors",
+"en": [],
+"zh": [
+"通用汽車"
+],
+"p": []
+},
+{
+"t": "RIVN",
+"n": "Rivian",
+"en": [],
+"zh": [
+"Rivian"
+],
+"p": []
+},
+{
+"t": "COHR",
+"n": "Coherent",
+"en": [],
+"zh": [
+"Coherent"
+],
+"p": []
+},
+{
+"t": "LITE",
+"n": "Lumentum",
+"en": [],
+"zh": [
+"Lumentum"
+],
+"p": []
+},
+{
+"t": "CRDO",
+"n": "Credo",
+"en": [
+"Credo Technology"
+],
+"zh": [
+"Credo"
+],
+"p": []
+},
+{
+"t": "ALAB",
+"n": "Astera Labs",
+"en": [],
+"zh": [
+"Astera"
+],
+"p": []
+},
+{
+"t": "VRT",
+"n": "Vertiv",
+"en": [],
+"zh": [
+"維諦"
+],
+"p": []
+},
+{
+"t": "ETN",
+"n": "Eaton",
+"en": [],
+"zh": [
+"伊頓"
+],
+"p": []
+},
+{
+"t": "CEG",
+"n": "Constellation Energy",
+"en": [],
+"zh": [
+"Constellation"
+],
+"p": []
+},
+{
+"t": "VST",
+"n": "Vistra",
+"en": [],
+"zh": [
+"Vistra"
+],
+"p": []
+},
+{
+"t": "OKLO",
+"n": "Oklo",
+"en": [],
+"zh": [
+"Oklo"
+],
+"p": []
+},
+{
+"t": "CRWV",
+"n": "CoreWeave",
+"en": [],
+"zh": [
+"CoreWeave"
+],
+"p": []
+},
+{
+"t": "NBIS",
+"n": "Nebius",
+"en": [],
+"zh": [
+"Nebius"
+],
+"p": []
+},
+{
+"t": "WDC",
+"n": "Western Digital",
+"en": [],
+"zh": [
+"威騰"
+],
+"p": []
+},
+{
+"t": "STX",
+"n": "Seagate",
+"en": [],
+"zh": [
+"希捷"
+],
+"p": []
+},
+{
+"t": "PSTG",
+"n": "Pure Storage",
+"en": [],
+"zh": [
+"Pure Storage"
+],
+"p": []
+},
+{
+"t": "NTAP",
+"n": "NetApp",
+"en": [],
+"zh": [
+"NetApp"
+],
+"p": []
+},
+{
+"t": "SNDK",
+"n": "SanDisk",
+"en": [
+"Sandisk"
+],
+"zh": [
+"閃迪"
+],
+"p": []
+},
+{
+"t": "GLW",
+"n": "Corning",
+"en": [],
+"zh": [
+"康寧"
+],
+"p": []
+},
+{
+"t": "CIEN",
+"n": "Ciena",
+"en": [],
+"zh": [
+"Ciena"
+],
+"p": []
+},
+{
+"t": "TER",
+"n": "Teradyne",
+"en": [],
+"zh": [
+"泰瑞達"
+],
+"p": []
+},
+{
+"t": "ON",
+"n": "ON Semiconductor",
+"en": [
+"onsemi"
+],
+"zh": [
+"安森美"
+],
+"p": [],
+"amb": 1
+},
+{
+"t": "NXPI",
+"n": "NXP",
+"en": [
+"NXP Semiconductors"
+],
+"zh": [
+"恩智浦"
+],
+"p": []
+},
+{
+"t": "ADI",
+"n": "Analog Devices",
+"en": [],
+"zh": [
+"亞德諾"
+],
+"p": []
+},
+{
+"t": "MPWR",
+"n": "Monolithic Power",
+"en": [
+"Monolithic Power Systems"
+],
+"zh": [
+"芯源"
+],
+"p": []
+},
+{
+"t": "GFS",
+"n": "GlobalFoundries",
+"en": [],
+"zh": [
+"格羅方德",
+"格芯"
+],
+"p": []
+},
+{
+"t": "UMC",
+"n": "United Microelectronics",
+"en": [
+"UMC"
+],
+"zh": [
+"聯電"
+],
+"p": []
+},
+{
+"t": "ASX",
+"n": "ASE Technology",
+"en": [
+"ASE"
+],
+"zh": [
+"日月光"
+],
+"p": []
+},
+{
+"t": "PLUG",
+"n": "Plug Power",
+"en": [],
+"zh": [
+"普拉格"
+],
+"p": []
+},
+{
+"t": "SOFI",
+"n": "SoFi",
+"en": [
+"SoFi Technologies"
+],
+"zh": [
+"SoFi"
+],
+"p": []
+},
+{
+"t": "RDDT",
+"n": "Reddit",
+"en": [],
+"zh": [
+"Reddit"
+],
+"p": []
+},
+{
+"t": "SPOT",
+"n": "Spotify",
+"en": [],
+"zh": [
+"Spotify"
+],
+"p": []
+},
+{
+"t": "BABA",
+"n": "Alibaba",
+"en": [],
+"zh": [
+"阿里巴巴",
+"阿里"
+],
+"p": []
+},
+{
+"t": "PDD",
+"n": "PDD Holdings",
+"en": [
+"Pinduoduo",
+"Temu"
+],
+"zh": [
+"拼多多"
+],
+"p": []
+},
+{
+"t": "BIDU",
+"n": "Baidu",
+"en": [],
+"zh": [
+"百度"
+],
+"p": []
+},
+{
+"t": "JD",
+"n": "JD.com",
+"en": [],
+"zh": [
+"京東"
+],
+"p": []
+}
+]
+}
