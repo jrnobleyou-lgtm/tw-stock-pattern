@@ -4,6 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine as E
 import patterns as PT
 from bigvol import bigvol, bigvol_w
+from macdflip import macd_flip
 US_BV_D = dict(liq=5_000_000)          # 11/24 美股大量K棒：跟台股同一套規則（1.5 倍、前 5 名），但量改用「成交值（美元）」才跟圖上柱子一致；門檻＝近 20 日均成交值 ≥ 500 萬美元
 US_BV_W = dict(liq=5_000_000)
 
@@ -788,6 +789,14 @@ def main():
                 tv5 = sum(raw[i]["v"] * raw[i]["c"] for i in range(T - 4, T + 1)) / 5
                 st["_s"] = {"w5": (bars[T]["c"] / bars[T - 5]["c"] - 1) * 100, "v5": sum(vs[T - 4:T + 1]) / 5, "v20": sum(vs[T - 24:T - 4]) / 20,
                             "vp5": sum(vs[T - 5:T]) / 5, "vt": vs[T], "tv5": tv5, "a20": 1 if bars[T]["c"] >= ma[20][T] else 0, "tv": raw[T]["v"] * raw[T]["c"]}
+            except Exception:
+                pass
+        if full and "stale" not in st and T >= 59 and raw[T]["v"] * raw[T]["c"] >= (5e6 if us else 1e7):   # 12/3 使用者：日 MACD 剛翻紅（scripts/macdflip.py；成交值 ≥1 千萬、排除停牌與新股）。mc＝[翻紅第幾天, DIF在零軸上1/下0, 今日量÷前20日均量, 站上20日線]
+            try:
+                mf_ = macd_flip([b["c"] for b in bars], [b["v"] for b in raw], 1 if bars[T]["c"] >= ma[20][T] else 0)
+                if mf_:
+                    st["mc"] = mf_
+                    st["tags"].append("MACD剛翻紅第%d天（DIF在零軸%s）" % (mf_[0], "上" if mf_[1] else "下"))
             except Exception:
                 pass
         dn_ = dmi_now(bars)
