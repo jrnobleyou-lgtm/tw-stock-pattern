@@ -1,0 +1,30 @@
+name: us-news
+# 美股新聞正式版：只處理新文章，結果單檔存 Cloudflare KV（state/us_news.json）。
+# 鐵則（使用者 12/3）：美股一切不可印進公開紀錄、不可上傳 artifact、不可推公開分支——所有輸出都丟掉，只看成功或失敗。
+# 觸發：Worker 排程（jobsAt，目前停用）；也可手動執行
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: us-news
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q trafilatura==2.3.1
+      - name: 抓取、翻譯、判讀、寫入 KV（輸出全部丟掉）
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}   # 備用，前三把額度不夠才用到
+        run: |
+          if python3 -u scripts/us_news.py prod > /dev/null 2>&1; then echo "成功"; else echo "失敗"; exit 1; fi

@@ -519,7 +519,7 @@ def providers():
     """（名稱, 網址, 金鑰, 模型）依序嘗試：自動挑最新的 Gemini flash-lite → flash（11/17 使用者：Google 換型號要自動跟上）。"""
     out = []
     keys = []                                                       # 12/1 金鑰輪替：GEMINI_API_KEY、_2、_3 依序用，前一把每日額度用完就換下一把（使用者要求）
-    for n in ("GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"):
+    for n in ("GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4"):
         k = os.environ.get(n, "").strip()
         if k and k not in keys:
             keys.append(k)

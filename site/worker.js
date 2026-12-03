@@ -373,10 +373,26 @@ async function githubOidcOk(tok) {
     if (!jwks || Date.now() - jwksAt > 3600e3) { jwks = (await (await fetch("https://token.actions.githubusercontent.com/.well-known/jwks")).json()).keys; jwksAt = Date.now(); }
     const jwk = jwks.find(k => k.kid === head.kid); if (!jwk) return false;
     const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-    return (await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), enc.encode(h + "." + p))) ? (full ? "full" : "limited") : false;
+    const usnews = /\/us_news\.yml@/.test(String(c.workflow_ref || ""));          // 12/3 美股新聞：只准讀寫 state/us_news.json（見 usIngest）
+    return (await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), enc.encode(h + "." + p))) ? (full ? "full" : usnews ? "usnews" : "limited") : false;
   } catch (e) { return false; }
 }
 // 11/18 使用者：法人目標價只有登入後看得到。資料在 KV state/targets_tw.json（news.py 整理），這裡驗證現價（0.3～3 倍）、近 60 天、同家只留最新、≥3 家才給最高／中位數／最低
+// 12/3 美股個股新聞（管理者專區）：資料在 KV state/us_news.json（scripts/us_news.py 寫入），輸出和台股 /api/news 同格式，前端共用同一套畫法
+async function usNewsRoute(req, env, u) {
+  const H = { "content-type": "application/json", "cache-control": "no-store" };
+  if (!env.US || !(await usAuthed(req, env))) return new Response("{}", { status: 401, headers: H });
+  const c = (u.searchParams.get("c") || "").toUpperCase();
+  const raw = await env.US.get("state/us_news.json", "text");
+  const items = [];
+  if (raw && /^[A-Z.\-]{1,8}$/.test(c)) for (const x of JSON.parse(raw).items || []) {
+    const m = (x.mk || {})[c]; if (!m) continue;
+    const link = /^https:\/\//.test(x.link || "") ? x.link : ""; if (!link) continue;
+    const j = (x.judge || []).find(k => k.code === c);
+    items.push({ t: x.t, title: x.title_zh || x.title, link, src: x.src + (x.official ? "・官方公告" : ""), d: m.d, dup: m.dup, g: m.g, dr: m.dr, w: j ? j.why : "" });
+  }
+  return new Response(JSON.stringify({ items }), { headers: H });
+}
 async function targetsRoute(req, env, u) {
   if (!env.US || !(await usAuthed(req, env))) return new Response("{}", { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   const c = u.searchParams.get("c") || "", close = Number(u.searchParams.get("close")) || 0;
@@ -405,6 +421,9 @@ async function usIngest(req, env, u) {          // 每日更新程式用：上�
   const byKey = env.US_INGEST_KEY && req.headers.get("x-ingest-key") === env.US_INGEST_KEY;
   const oidc = byKey ? "full" : (bearer ? await githubOidcOk(bearer) : false);
   if (!env.US || !oidc) return new Response("forbidden", { status: 403 });
+  if (oidc === "usnews") {                           // 美股新聞排程：只准讀寫一個檔案
+    if ((u.searchParams.get("key") || "") !== "state/us_news.json" || (req.method !== "GET" && req.method !== "PUT")) return new Response("forbidden", { status: 403 });
+  }
   if (oidc === "limited") {                          // 新聞排程：只准讀關注清單、讀寫目標價
     const lk = u.searchParams.get("key") || "";
     const okk = req.method === "GET" ? (lk === "state/watchlist_tw" || lk === "state/targets_tw.json") : (req.method === "PUT" && lk === "state/targets_tw.json");
@@ -569,6 +588,7 @@ function jobsAt(t) {                                       // t 為 UTC 時間�
   if (wk && hm >= 820 && hm <= 940 && hm % 30 === 10) jobs.push("mgn.yml");           // 12/2 使用者：大盤融資餘額／維持率，官方約台灣 21:30 後才公布；台灣 21:40 起每 30 分鐘叫一次到 23:40（21:40、22:10、22:40、23:10、23:40；已抓到就略過）
   if (d === 6 && hm === 1260) jobs.push("weekly-adjust.yml");                       // 台灣 週日 05:00 除權息檢查
   if ((hm >= 1320 || hm <= 930) && hm % ((hm >= 1320 ? d <= 4 : wk) ? 30 : 60) === 0) jobs.push("news.yml");   // 台灣 06:00–23:30 個股新聞：平日每 30 分、週末每小時
+  if (false && hm % 30 === 15) jobs.push("us_news.yml");                                   // 12/3 美股新聞（開發中，先不啟用：確認 KV 額度與金鑰後才拿掉下一行的 false）
   if (wk && hm === 660) jobs.push("summary.yml");                                  // 11/29 台灣 19:00 個股 AI 摘要（只算平日；結果存 news-data sum.json）
   if (hm === 1020 || hm === 1170) jobs.push("news.yml");                           // 11/21 使用者：台灣 01:00、03:30 各補一輪新聞（夜間 RSS 只留最新 20 篇，避免漏）
   return jobs;
@@ -709,7 +729,14 @@ const bud = (u, d) => `⟦r|漲${NB}${u}⟧${WJ}／${WJ}⟦g|跌${NB}${d}⟧`;  
 const bpc = (v, n, warnAt) => bmk(v, bf(v, n) + "%", warnAt);
 const blk = (u, t) => /^https:\/\//.test(u || "") ? `⟦l|${String(u).replace(/[|⟦⟧\s]/g, c => encodeURIComponent(c))}|${String(t).replace(/[|⟦⟧]/g, " ")}⟧` : String(t);   // 連結標記：前端轉成可點的 <a>（只收 https）
 const bem = v => v > 0 ? "📈" : v < 0 ? "📉" : "➖";            // 11/28 使用者：加 emoji 好閱讀
-function botHead(d) { return `📅 ${d.__us ? "美股 " : ""}資料日期 ${d.asof}（${(d.__us ? d.live : botIntra(d)) ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
+const botUsLive = d => {                                                    // 12/3：美股盤中＝盤中更新程式寫的 usLive（不是 live），且是美東「今天」、還沒到 16:00 收盤、現在還不到 16:10（收盤後不再說盤中）
+  const u = d.__us && d.usLive; if (!u || !u.date || !u.hms) return false;
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return u.date === `${p.year}-${p.month}-${p.day}` && String(u.hms) < "16:00" && `${p.hour}:${p.minute}` < "16:10";
+};
+const botLiveFlag = d => d.__us ? botUsLive(d) : !!d.live;                   // 快取時間用：盤中 1 分鐘，其他較久
+const botAsof = d => d.__us && botUsLive(d) ? d.usLive.date : d.asof;      // 美股盤中顯示美東當天日期（資料裡的 asof 還是昨天收盤）
+function botHead(d) { return `📅 ${d.__us ? "美股 " : ""}資料日期 ${botAsof(d)}（${(d.__us ? botUsLive(d) : botIntra(d)) ? "盤中，約每幾分鐘更新" : "收盤"}）`; }
 const bv = (s, d) => d.__us ? (bval(s) / 1e8).toFixed(1) + " 億美元" : Math.round(bval(s) / 1e8) + " 億";
 function botGroups(d) {                                                      // 同前端 swGroups：成交值 ≥1000 萬、至少 5 檔、中位漲跌，雙族群重疊 >50% 只留一個
   const rows = [];
@@ -913,7 +940,7 @@ function botMgnLines(d, M) {                                                  //
 }
 async function botClose(d, env, origin) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8), IL = await botIdxLines(d, env);
-  const L = [`📅 ${d.__us ? "美股（美東）" : ""}${d.asof}${(d.__us ? d.live : botIntra(d)) ? "（盤中）" : " 收盤"}｜盤後大綱`];
+  const L = [`📅 ${d.__us ? "美股（美東）" : ""}${botAsof(d)}${(d.__us ? botUsLive(d) : botIntra(d)) ? "（盤中）" : " 收盤"}｜盤後大綱`];
   if (!d.__us && !botIntra(d)) { const pend = (d.inst && d.inst.date && d.inst.date < d.asof) || (d.fut && d.fut.date && d.fut.date < d.asof); L.push(pend ? "⏱ 收盤價與族群已更新（約 13:50 起）；法人資料還沒出來，請再稍等一下喔😓 網站約 15:10 起每 30 分鐘更新一次（最晚約 17:40 前）" : "⏱ 今天的收盤資料與法人資料都已更新"); }
   if (IL.sum) L.push(IL.sum);
   L.push(...IL.lines, `💰【族群資金】成交值前 8 名｜中位漲跌｜漲跌家數`);
@@ -1183,7 +1210,7 @@ async function botRoute(req, env, u) {
     left = g && g.left;
   }
   try {
-    const d = await botData(u.origin, env, us), bk = x => `${us ? "U" : "T"}|${x}|${d.asof}|${Math.floor(Date.now() / (d.live ? 60000 : 1800000))}`;
+    const d = await botData(u.origin, env, us), bk = x => `${us ? "U" : "T"}|${x}|${d.asof}|${Math.floor(Date.now() / (botLiveFlag(d) ? 60000 : 1800000))}`;
     if (a === "groups") return J({ text: await botMemoize(bk(a), async () => botStrong(d)) });
     if (a === "g5") return J({ text: await botMemoize(bk(a), async () => botStrong5(d)) });
     if (a === "close") {
@@ -1203,11 +1230,11 @@ async function botRoute(req, env, u) {
     if (a === "stock") { const c = String(b.q || "").trim().toUpperCase().replace(/[^0-9A-Z.\-]/g, "").slice(0, 10); const s = d.stocks[c]; if (!s) return J({ text: `查不到代號 ${c.slice(0, 8)}（${us ? "美股" : "只支援台股上市櫃"}）` }); return J({ text: await botMemoize(bk("s" + c), async () => botStockTxt(d, s, us ? [] : await botNews(c, u.origin))) }); }
     if (a === "news") {
       if (us) return J({ text: await botNewsDigest(d, env, u.origin) });
-      const nk = `news:${d.asof}:${Math.floor(Date.now() / (d.live ? 600e3 : 3600e3))}`, c = await botDO(env, { op: "cget", k: nk });   // 新聞重點對每個人一樣：共用快取（盤中 10 分鐘、收盤後 60 分鐘）
+      const nk = `news:${d.asof}:${Math.floor(Date.now() / (botLiveFlag(d) ? 600e3 : 3600e3))}`, c = await botDO(env, { op: "cget", k: nk });   // 新聞重點對每個人一樣：共用快取（盤中 10 分鐘、收盤後 60 分鐘）
       if (c && c.v) { await botDO(env, { op: "note", day, k: "news:cache" }); return J({ text: c.v }); }
       const nm = await botDO(env, { op: "newsMiss", day, admin }); if (nm && !nm.ok) return J({ text: nm.msg });
       const t = await botNewsDigest(d, env, u.origin);
-      if (!t.includes("AI 整理暫時不能用")) await botDO(env, { op: "cput", k: nk, v: t, ttl: d.live ? 600 : 3600 });
+      if (!t.includes("AI 整理暫時不能用")) await botDO(env, { op: "cput", k: nk, v: t, ttl: botLiveFlag(d) ? 600 : 3600 });
       return J({ text: t });
     }
     if (a === "chat") {
@@ -1310,6 +1337,7 @@ export default {
     if (u.pathname === "/api/fav") return favRoute(req, env, u);
     if (u.pathname === "/api/recompare") return recompareRoute(req, env, u);
     if (u.pathname === "/api/targets") return targetsRoute(req, env, u);
+    if (u.pathname === "/api/us-news") return usNewsRoute(req, env, u);
     if (u.pathname === "/api/alerts") {                      // 11/19：只給登入的管理者（網頁底部紅色提醒）；不快取
       if (!env.US || !(await usAuthed(req, env))) return new Response("[]", { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       const out = [], tm = (iso) => new Date(iso).toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, hour: "2-digit", minute: "2-digit" });

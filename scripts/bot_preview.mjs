@@ -7,7 +7,7 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const tmp = path.join(os.tmpdir(), 'bot_w.mjs');
 fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nexport {botStrong,botClose,botFocusTxt,botNewsDigest,botStockTxt,botNews,botRevHi,botMops};');
 const m = await import(tmp), L = 'https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev';
-const t = await (await fetch(L + '/data.js')).text(); const d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (US) d.__us = true;
+const t = await (await fetch(L + '/data.js')).text(); const d = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); if (US) d.__us = true; if (US && process.env.USLIVE) d.usLive = JSON.parse(process.env.USLIVE);   if (US && process.env.USASOF) d.asof = process.env.USASOF;   // 12/3：模擬美股盤中（usLive）、資料日期
 const { chromium } = createRequire(import.meta.url)('playwright'), b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, hasTouch: true }); await ctx.addCookies([{ name: 'adm', value: '1', url: L }]);
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
