@@ -5,9 +5,7 @@
 - 判讀：完整沿用台股 `news.PROMPT`（v5.3），只換 3 句（選公司、代號格式、標題）；**只有「全文」才判讀**，摘要／標題一律「未判讀」（不當持平）；只收主要公司的判讀。公司自己發的新聞稿標「官方公告」。
 - 來源（12/3 在 GitHub Actions 實測，20 個全抓到）：核心全文＝鉅亨網美股（有股票標籤）、CNBC 要聞／科技、MoneyDJ 國際頭條（沿用台股 `src_moneydj`／`fulltext`）；產業全文＝Tom's Hardware、Semiconductor Engineering、ServeTheHome、TechCrunch（排除評測、開箱、促銷）；
   - 雷達＝Bloomberg（文章頁 403，只用 RSS 標題＋摘要）、Reuters（Google 新聞標題）、FT、Benzinga（摘要只取前 300 字）、EE Times、Blocks & Files、The Register、The Next Platform；官方＝PR Newswire、NVIDIA、Fed（總體，不判讀）。**停用**：AP、GlobeNewswire、SEC（皆 403）。Bloomberg 沒有合法替代來源能還原內文，只當雷達。
-- 12/3 實測結果（只記數字，不記個股，因為這份檔案是公開的）：20 個來源全抓到；配對 137 篇（全文 88／摘要 36／僅標題 13）；翻譯 108/108；去重合併 20（規則 7、AI 跨語言 13）；判讀 75 篇，多數持平，上修／下修各只有個位數。已修的問題類型：易混淆名稱誤配公司、標題直接寫公司名卻沒配對、鉅亨標籤只被順便提到也算主要、判讀收到相關公司、促銷／組合包文章。
   - 12/3 已加強：`us_prompt()` 補一句「在手訂單／backlog／RPO／訂單簿單獨出現＝持平」，測試 `test_backlog_is_flat_rule`。
-- 驗證限制：雲端環境下載不到 Actions 下載檔，只能讀紀錄；紀錄公開，所以之後不再用。下一步驗證走「本機假資料測試」＋使用者登入管理者專區看（我登不進）。
 - **待辦（做完一件寫一行）**：①12/3 跑過的公開紀錄／下載檔（run 47138687909、47142076014、47134934125、47130592254）我被自動模式擋住無法刪，**請使用者在 GitHub → Actions 該次執行 ⋯ → Delete all logs**，下載檔 3 天自動消失；
   - ②**正式版程式 12/3 已寫好（工作分支，未推 main、未啟用）**：`python3 scripts/us_news.py prod`（`run_prod`：讀 KV 舊資料、只抓／翻譯／判讀新文章、舊的保留 72 小時、單檔 `state/us_news.json`，只印 OK／FAIL）、
   - `.github/workflows/us_news.yml`（手動觸發、輸出全丟）、Worker：OIDC 新增 `usnews` 身分只准讀寫該一個檔、`jobsAt` 有每 30 分一行但被 `false &&` 停用。**還沒做**：管理者專區消息頁讀它（需新 API）、前端顯示、啟用排程（先查 KV 當天寫入量與 Gemini 金鑰；使用者還沒多開金鑰，要我教他）。
@@ -17,3 +15,4 @@
   - Worker 新增 `/api/us-news?c=代號`（登入後才給，輸出和台股 `/api/news` 同格式），`site/index.html` 的 `loadNews` 美股也走它、符號／首／NG／理由共用台股畫法；來源說明依市場切換。未判讀＝不標符號。
   - 金鑰：GitHub 已有 `GEMINI_API_KEY_3`、`_4`（_4 備用，使用者 12/3 說額度不夠可直接啟用）；`news.py providers()` 與 `us_news.yml` 已認 _4。台股 `news.yml` 仍只傳 1、2。
   - 尚未做：用真實 KV 資料驗證畫面（要使用者登入看）、啟用排程（`jobsAt` 的 `false &&`）、推 main（等台股改動一起、先查 KV 當天寫入量）。
+- 舊的實測數字與驗證限制：`docs/archive/archive_us_news_1203.md`（驗證不用公開紀錄，改本機假資料＋使用者登入看）。
