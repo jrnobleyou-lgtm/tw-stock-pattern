@@ -3273,6 +3273,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 #botp .bh button{margin-left:auto;background:none;border:0;color:var(--fg);font-size:18px;cursor:pointer}
 #botm{position:relative;overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
 @media(min-width:641px){#botb{bottom:0}#botp{bottom:138px;width:min(560px,calc(100vw - 24px));height:min(820px,calc(100vh - 140px));max-height:none}}   /* 11/28 使用者：電腦版視窗太小、人物要貼到最底；視窗加寬加高 */
+@media(max-width:640px){#botp{-webkit-backdrop-filter:none;backdrop-filter:none}#botm{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;transform:translateZ(0)}}   /* 12/3 手機捲動出現白畫面（iOS 毛玻璃＋內部捲動的繪製問題）：手機拿掉模糊、對話區獨立圖層 */
 @media(max-width:640px){#botb{bottom:0}#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 148px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
 #botm .bm{margin:6px 8px;padding:9px 12px;border-radius:12px;background:var(--tint);white-space:pre-wrap;word-break:break-word;line-height:1.6;max-width:92%}
 #botm .bm.me{margin-left:auto;background:var(--me)}
