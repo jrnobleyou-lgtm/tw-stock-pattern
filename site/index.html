@@ -707,7 +707,7 @@ function swGroups(){
   }
   const pick=(list,ok)=>{const out=[];for(const r of list){if(!ok(r))continue;
     if(out.some(o=>{let k=0;for(const c of r.set) if(o.set.has(c)) k++;return k>0.5*Math.min(r.set.size,o.set.size)})) continue;
-    out.push(r);if(out.length>=5)break}return out};
+    out.push(r);if(out.length>=8)break}return out};   /* 12/3 使用者：族群變多，強弱各最多 8 個 */
   return {rows,strong:pick([...rows].sort((a,b)=>b.mean-a.mean),r=>r.up/r.n>=0.6&&r.med>0&&r.mean>=2),
           weak:pick([...rows].sort((a,b)=>a.med-b.med),r=>r.dn/r.n>=0.6&&r.med<0)};
 }

@@ -34,3 +34,8 @@
 - `nlp_small.py`：小模型（roberta ONNX）也判，只記 `shadow`（`daily.json`／`meta.json`）。`news.yml` 用 `NLP_TOKEN` 下載私人專案 `tw-stock-model` Release `nlp-v1`。
 - 門檻：7 天一致率 ≥73%、下修召回 ≥60% 才談分流。摘要試做 `scripts/research/summary_trial.py` 不上線。
 - AI 摘要：`summary.py`→news-data `sum.json`→`/api/sum?c=`。月統計 `news_month.py`→`month/*.json`；設定頁 `newsMonthHtml()`。
+## 新聞重複標記（12/3 上線，main `e224aba`）
+- `scripts/news.py` `mark_dup`／`same_event`：同一檔、72 小時內、標題 2-gram 相似度 ≥0.45（月份／季別不同不算）；只處理上修；第一則維持上修，之後的 d 改 0、`dup:1`、`d0:1`（原判斷）、`g`＝組別、`dr`＝對照第一則。每次存檔從原始 AI 判斷重算，第一則 30 天後消失時，剩下最早的自動變「首」。
+- 前端 `loadNews`：第一則標綠「首」、重複標橘「NG」，同檔有 2 組以上加圈號（①②）；圖例一行（使用者 12/3 選 B）。檢查 `scripts/tests/test_news_dup.py`。試跑線上 3806 則上修有 67 則被改（1.8%）。
+- 使用者說回家要構思「新聞」後續做法，等他說；之前的舊新聞不回頭補標，新規則從 12/3 21:00 起的新聞更新才生效。
+
