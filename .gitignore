@@ -56,3 +56,4 @@ sample*.json
 scripts/research/news_ft/runs/
 results.json
 relabel*.json
+scripts/research/news_ft/gold_*.json
