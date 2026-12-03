@@ -39,6 +39,17 @@ class DupTest(unittest.TestCase):
         self.assertEqual((a["d"], b["d"], m["d"]), (-1, -1, 1))
         self.assertNotIn("dup", b)
 
+    def test_group_numbers_and_reference(self):
+        a1 = row(0, "威剛300億元永續聯貸簽約 9家金融機構超額認購", src="MoneyDJ")
+        b1 = row(2 * H, "威剛300億元永續聯貸案簽約 9家金融機構超額認購", src="經濟")
+        a2 = row(3 * H, "鴻海取得輝達AI工廠首家製造夥伴資格 法人上調獲利", src="工商")
+        b2 = row(4 * H, "鴻海取得輝達AI工廠首家製造夥伴資格 法人看好獲利", src="鉅亨")
+        c = row(5 * H, "某完全不同的新聞標題講別的事情")
+        news.mark_dup([c, b2, a2, b1, a1])
+        self.assertEqual((a1["g"], b1["g"], a2["g"], b2["g"]), (1, 1, 2, 2))
+        self.assertEqual(b1["dr"][1], "MoneyDJ")
+        self.assertNotIn("g", c)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -712,12 +712,17 @@ def same_event(a, b):
 
 def mark_dup(lst):
     """12/3 使用者：同一檔股票、72 小時內相似新聞，第一次報導算上修，之後的上修改成持平並標 dup（原判斷存 d0）。只處理上修、不含重訊。"""
-    firsts = []
+    firsts, ng = [], 0
     for x in sorted(lst, key=lambda y: y["t"]):
         if x.get("mo") or x.get("d") != 1:
             continue
-        if any(x["t"] - f["t"] <= DUP_HOURS * 3600 and same_event(x["title"], f["title"]) for f in firsts):
-            x["d0"], x["d"], x["dup"] = 1, 0, 1
+        f = next((f for f in firsts if x["t"] - f["t"] <= DUP_HOURS * 3600 and same_event(x["title"], f["title"])), None)
+        if f:
+            if "g" not in f:                                  # 同一檔有好幾組重複時用組別編號分開（第一則和它的重複共用同一個號）
+                ng += 1
+                f["g"] = ng
+            x["d0"], x["d"], x["dup"], x["g"] = 1, 0, 1, f["g"]
+            x["dr"] = [f["t"], f.get("src", ""), f["title"][:26]]   # 對照的第一則：時間、來源、標題前 26 字
         else:
             firsts.append(x)
 
