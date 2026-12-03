@@ -516,6 +516,8 @@ html.mc3 .stt tr.tgr .xmob{display:none}
 /* 11/28 使用者選 C＋紫色毛玻璃：置頂欄左下角「收合／展開」鈕（所有頁面；狀態記在瀏覽器）。收合後只剩一條細條（標題＋展開鈕）；--hh 由 ResizeObserver 自動跟著變 */
 #hcb{position:absolute;left:0;bottom:0;padding:0 12px;height:22px;border-radius:0 12px 0 0;border:1px solid rgba(167,139,250,.9);border-left:0;border-bottom:0;background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.04)),rgba(167,139,250,.22);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);color:#fff;font:800 12px/1 inherit;cursor:pointer;z-index:31;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 10px rgba(167,139,250,.55),0 2px 6px rgba(0,0,0,.35)}
 html.hc header{padding:0 10px;height:34px;overflow:hidden;align-items:center}html.hc header>*:not(#hcb):not(#ttl){display:none!important}html.hc #ttl>*:not(h1){display:none!important}html.hc #ttl h1{font-size:14px;margin:0 0 0 86px;line-height:34px}
+.ngb{display:inline-block;background:#cf8a2e;color:#fff;font-weight:800;font-size:.72em;line-height:1;padding:3px 5px;border-radius:5px;vertical-align:middle;letter-spacing:.02em}
+.ngf{display:inline-block;background:#3f8f6b;color:#fff;font-weight:800;font-size:.72em;line-height:1;padding:3px 5px;border-radius:5px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -1408,12 +1410,13 @@ async function loadNews(s,np){
   const tw=(t,day)=>{if(!(t>0))return{d:"",t:""};const d=new Date((t+28800)*1000).toISOString();return{d:d.slice(0,10),t:day?"":d.slice(11,16)}};
   const cut=mopsCut();   /* 11/16：重訊跟新聞同一包；上一交易日收盤後的標「今天」 */
   const mops=(n&&n.items||[]).filter(x=>x.mo).map(x=>({...tw(x.t),title:x.title,link:/^https:\/\//.test(x.link||"")?x.link:"",src:x.src==="公開資訊觀測站"?"":x.src,mo:1,nw:x.t>=cut}));
-  const news=(n&&n.items||[]).filter(x=>!x.mo&&/^https:\/\//.test(x.link||"")).map(x=>({...tw(x.t,x.day),title:x.title,link:x.link,src:x.src,dir:x.d,why:x.w}));
+  const news=(n&&n.items||[]).filter(x=>!x.mo&&/^https:\/\//.test(x.link||"")).map(x=>({...tw(x.t,x.day),title:x.title,link:x.link,src:x.src,dir:x.d,dup:x.dup,g:x.g,dr:x.dr,why:x.w}));
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
-  const dm=x=>!DIR||x.dir==null?"":x.dir>0?'<b class="up">▲</b> ':x.dir<0?'<b class="dn">▼</b> ':'<b class="mute">↔️</b> ';   /* 持平符號：使用者 11/17 指定 ↔️ */
+  const MG=Math.max(0,...news.map(x=>x.g||0)), cn=g=>MG>1&&g?String.fromCodePoint(9311+g):"";   /* 重複新聞：第一則標「首」、重複標 NG，同檔有多組時用 ①②③ 分開（使用者 12/3 選 B） */
+  const dm=x=>!DIR||x.dir==null?"":x.dup?`<b class="ngb" title="重複出現：之前已報導過同一件事，原判斷上修">NG${cn(x.g)}</b> `:(x.g?`<b class="ngf">首${cn(x.g)}</b> `:"")+(x.dir>0?'<b class="up">▲</b> ':x.dir<0?'<b class="dn">▼</b> ':'<b class="mute">↔️</b> ');   /* 持平符號：使用者 11/17 指定 ↔️ */
   const row=x=>`<div class="it"><div class="dt">${x.d.slice(5).replace("-","/")} ${x.t||""}</div><div>${dm(x)}${x.mo?`<span class="mk mo">重訊</span>`:""}${x.mo&&x.nw?`<span class="mk td">今天</span>`:""}${x.link?`<a class="nl" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${nlTitle(x.title)}</a>`:esc(x.title)}${x.src?`<span class="nsrc">${esc(x.src)}</span>`:""}${DIR&&x.why?`<div class="aisum">✨ AI新聞摘要：${esc(x.why)}</div>`:""}</div></div>`;
   const empty=t=>`<div class="mute" style="padding:6px 2px">${t}</div>`;
-  const src=`<div class="src">新聞來源：經濟日報、工商時報、鉅亨網、MoneyDJ、中央社、優分析、科技新報、Yahoo股市（只收免費文章，點標題開原文）${mops.length?"<br>重訊：取自公開資訊觀測站公告（約每 30 分更新，隔天校正）；「今天」＝上一交易日收盤後":""}${DIR?"<br><b class='up'>▲</b>利多 <b class='dn'>▼</b>利空 ↔️中性：AI 讀全文自動整理，僅供參考，非投資建議":""}</div>`;
+  const src=`<div class="src">新聞來源：經濟日報、工商時報、鉅亨網、MoneyDJ、中央社、優分析、科技新報、Yahoo股市（只收免費文章，點標題開原文）${mops.length?"<br>重訊：取自公開資訊觀測站公告（約每 30 分更新，隔天校正）；「今天」＝上一交易日收盤後":""}${DIR?"<br><b class='up'>▲</b>利多 <b class='dn'>▼</b>利空 ↔️中性 <b class='ngf'>首</b>第一次報導 <b class='ngb'>NG</b>重複報導（圈號相同＝同一件事，不再算利多）：AI 讀全文自動整理，僅供參考，非投資建議":""}</div>`;
   const hi=f?`${f.revHi?'<span class="hib">月營收創新高</span>':""}${f.yoyHi?'<span class="hib">年增新高</span>':""}`:"";
   const rev=f&&f.rev||[], eps=f&&f.eps||[], qq=f&&f.q||[];
   const mx=Math.max(1,...rev.map(r=>r[1]));
@@ -1794,6 +1797,7 @@ class Chart{
     if(/^scr-kd(lo|hi)$/.test(baseRaw||"")) this.ind.kd=1;
     if(/^scr-dmi(b|up|soon|pre)$/.test(baseRaw||"")) this.ind.dmi=1;
     if(/^scr-dmi(b|up|soon|pre)$/.test(baseRaw||"")) this.ind.kd=1;   /* 11/15 使用者：從任何 DMI 篩選點進來都同時開 DMI 和 KD */      /* 從「KD低檔／高檔鈍化」篩選點進來的個股，預設開 KD */
+    if(baseRaw==="scr-mcr") this.ind.macd=1;   /* 12/3 使用者：從「MACD剛翻紅」篩選點進來的個股，預設開日 MACD */
     this.sel=null; this.scissor=false; this.scMode=null; this.boxOn=true; this.chn=0; this.range=null; this.active=null; this.listOpen=false;
     this.cboxes=loadBoxes(s.code);
     this.isAdmin=/(?:^|;\s*)adm=1/.test(document.cookie); this.drMode=null; this.drPts=[]; this.drForm=false; this.drawings=[]; this.drUndo=[]; this.drRedo=[]; this.drPtRedo=[];
@@ -3273,6 +3277,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 #botp .bh button{margin-left:auto;background:none;border:0;color:var(--fg);font-size:18px;cursor:pointer}
 #botm{position:relative;overflow-y:auto;padding:0 4px;flex:1;min-height:120px}
 @media(min-width:641px){#botb{bottom:0}#botp{bottom:138px;width:min(560px,calc(100vw - 24px));height:min(820px,calc(100vh - 140px));max-height:none}}   /* 11/28 使用者：電腦版視窗太小、人物要貼到最底；視窗加寬加高 */
+@media(max-width:640px){#botp{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(180deg,#fff,#ffdef0)}#botp.us{background:linear-gradient(180deg,#fff,#e9e1ff)}#botm{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;transform:translateZ(0)}}   /* 12/3 手機捲動出現白畫面（iOS 毛玻璃＋內部捲動的繪製問題）：手機拿掉模糊、對話區獨立圖層 */
 @media(max-width:640px){#botb{bottom:0}#botp{left:6px;right:6px;width:auto;max-height:none;bottom:auto;top:6px;height:calc(100vh - 148px)}}   /* 手機：框加寬、從上方開始填滿；高度與鍵盤跟著 visualViewport 調（JS fitP） */
 #botm .bm{margin:6px 8px;padding:9px 12px;border-radius:12px;background:var(--tint);white-space:pre-wrap;word-break:break-word;line-height:1.6;max-width:92%}
 #botm .bm.me{margin-left:auto;background:var(--me)}
