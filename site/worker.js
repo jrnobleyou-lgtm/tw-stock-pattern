@@ -378,6 +378,21 @@ async function githubOidcOk(tok) {
   } catch (e) { return false; }
 }
 // 11/18 使用者：法人目標價只有登入後看得到。資料在 KV state/targets_tw.json（news.py 整理），這裡驗證現價（0.3～3 倍）、近 60 天、同家只留最新、≥3 家才給最高／中位數／最低
+// 12/3 美股個股新聞（管理者專區）：資料在 KV state/us_news.json（scripts/us_news.py 寫入），輸出和台股 /api/news 同格式，前端共用同一套畫法
+async function usNewsRoute(req, env, u) {
+  const H = { "content-type": "application/json", "cache-control": "no-store" };
+  if (!env.US || !(await usAuthed(req, env))) return new Response("{}", { status: 401, headers: H });
+  const c = (u.searchParams.get("c") || "").toUpperCase();
+  const raw = await env.US.get("state/us_news.json", "text");
+  const items = [];
+  if (raw && /^[A-Z.\-]{1,8}$/.test(c)) for (const x of JSON.parse(raw).items || []) {
+    const m = (x.mk || {})[c]; if (!m) continue;
+    const link = /^https:\/\//.test(x.link || "") ? x.link : ""; if (!link) continue;
+    const j = (x.judge || []).find(k => k.code === c);
+    items.push({ t: x.t, title: x.title_zh || x.title, link, src: x.src + (x.official ? "・官方公告" : ""), d: m.d, dup: m.dup, g: m.g, dr: m.dr, w: j ? j.why : "" });
+  }
+  return new Response(JSON.stringify({ items }), { headers: H });
+}
 async function targetsRoute(req, env, u) {
   if (!env.US || !(await usAuthed(req, env))) return new Response("{}", { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   const c = u.searchParams.get("c") || "", close = Number(u.searchParams.get("close")) || 0;
@@ -1315,6 +1330,7 @@ export default {
     if (u.pathname === "/api/fav") return favRoute(req, env, u);
     if (u.pathname === "/api/recompare") return recompareRoute(req, env, u);
     if (u.pathname === "/api/targets") return targetsRoute(req, env, u);
+    if (u.pathname === "/api/us-news") return usNewsRoute(req, env, u);
     if (u.pathname === "/api/alerts") {                      // 11/19：只給登入的管理者（網頁底部紅色提醒）；不快取
       if (!env.US || !(await usAuthed(req, env))) return new Response("[]", { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       const out = [], tm = (iso) => new Date(iso).toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, hour: "2-digit", minute: "2-digit" });

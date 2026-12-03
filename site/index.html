@@ -1405,7 +1405,7 @@ const XI='<svg class="xi" viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 function nlTitle(t){t=String(t);const m=/([A-Za-z0-9._%\-]{1,14}|[^\sA-Za-z0-9]{1,2})$/.exec(t),k=m?m[1].length:Math.min(2,t.length),e=x=>x.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);return e(t.slice(0,t.length-k))+'<span class="tl">'+e(t.slice(t.length-k))+XI+'</span>'}
 async function loadNews(s,np){
   np.innerHTML='<div class="mute" style="padding:30px;text-align:center">載入中…</div>';
-  const [f,n]=await Promise.all([fetch("f/"+s.code+".json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null),D.market==="US"?Promise.resolve(null):fetch("/api/news?c="+s.code).then(r=>r.ok?r.json():null).catch(()=>null)]);
+  const [f,n]=await Promise.all([fetch("f/"+s.code+".json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null),fetch((D.market==="US"?"/api/us-news?c=":"/api/news?c=")+encodeURIComponent(s.code)).then(r=>r.ok?r.json():null).catch(()=>null)]);
   const today=D.dates[D.dates.length-1], DIR=window.NWDIR!==false;   /* ▲▼＋理由：11/16 使用者確認後打開 */
   const tw=(t,day)=>{if(!(t>0))return{d:"",t:""};const d=new Date((t+28800)*1000).toISOString();return{d:d.slice(0,10),t:day?"":d.slice(11,16)}};
   const cut=mopsCut();   /* 11/16：重訊跟新聞同一包；上一交易日收盤後的標「今天」 */
@@ -1416,7 +1416,7 @@ async function loadNews(s,np){
   const dm=x=>!DIR||x.dir==null?"":x.dup?`<b class="ngb" title="重複出現：之前已報導過同一件事，原判斷上修">NG${cn(x.g)}</b> `:(x.g?`<b class="ngf">首${cn(x.g)}</b> `:"")+(x.dir>0?'<b class="up">▲</b> ':x.dir<0?'<b class="dn">▼</b> ':'<b class="mute">↔️</b> ');   /* 持平符號：使用者 11/17 指定 ↔️ */
   const row=x=>`<div class="it"><div class="dt">${x.d.slice(5).replace("-","/")} ${x.t||""}</div><div>${dm(x)}${x.mo?`<span class="mk mo">重訊</span>`:""}${x.mo&&x.nw?`<span class="mk td">今天</span>`:""}${x.link?`<a class="nl" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${nlTitle(x.title)}</a>`:esc(x.title)}${x.src?`<span class="nsrc">${esc(x.src)}</span>`:""}${DIR&&x.why?`<div class="aisum">✨ AI新聞摘要：${esc(x.why)}</div>`:""}</div></div>`;
   const empty=t=>`<div class="mute" style="padding:6px 2px">${t}</div>`;
-  const src=`<div class="src">新聞來源：經濟日報、工商時報、鉅亨網、MoneyDJ、中央社、優分析、科技新報、Yahoo股市（只收免費文章，點標題開原文）${mops.length?"<br>重訊：取自公開資訊觀測站公告（約每 30 分更新，隔天校正）；「今天」＝上一交易日收盤後":""}${DIR?"<br><b class='up'>▲</b>利多 <b class='dn'>▼</b>利空 ↔️中性 <b class='ngf'>首</b>第一次報導 <b class='ngb'>NG</b>重複報導（圈號相同＝同一件事，不再算利多）：AI 讀全文自動整理，僅供參考，非投資建議":""}</div>`;
+  const src=`<div class="src">新聞來源：${D.market==="US"?"CNBC、鉅亨網、MoneyDJ、Tom's Hardware、TechCrunch、公司新聞稿等（英文標題已翻成中文；只有讀得到全文的才判讀，其他不標符號。點標題開原文）":"經濟日報、工商時報、鉅亨網、MoneyDJ、中央社、優分析、科技新報、Yahoo股市（只收免費文章，點標題開原文）"}${mops.length?"<br>重訊：取自公開資訊觀測站公告（約每 30 分更新，隔天校正）；「今天」＝上一交易日收盤後":""}${DIR?"<br><b class='up'>▲</b>利多 <b class='dn'>▼</b>利空 ↔️中性 <b class='ngf'>首</b>第一次報導 <b class='ngb'>NG</b>重複報導（圈號相同＝同一件事，不再算利多）：AI 讀全文自動整理，僅供參考，非投資建議":""}</div>`;
   const hi=f?`${f.revHi?'<span class="hib">月營收創新高</span>':""}${f.yoyHi?'<span class="hib">年增新高</span>':""}`:"";
   const rev=f&&f.rev||[], eps=f&&f.eps||[], qq=f&&f.q||[];
   const mx=Math.max(1,...rev.map(r=>r[1]));

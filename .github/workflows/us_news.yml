@@ -25,5 +25,6 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}   # 備用，前三把額度不夠才用到
         run: |
           if python3 -u scripts/us_news.py prod > /dev/null 2>&1; then echo "成功"; else echo "失敗"; exit 1; fi

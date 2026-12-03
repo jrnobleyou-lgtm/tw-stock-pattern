@@ -211,3 +211,17 @@ class Prod(unittest.TestCase):
         d1 = U.run_prod(None, self.now, self.cfg)
         d2 = U.run_prod(d1, self.now + 73 * 3600, {**self.cfg, "sources": []})
         self.assertEqual(d2["items"], [])
+
+
+class Mark(unittest.TestCase):
+    """使用者 12/3：重複新聞標記要和台股一樣（第一則標首、之後的上修改持平標 NG）"""
+    def test_first_and_dup(self):
+        now = int(time.time())
+        mk = lambda i, t, ti, dr: {"id": i, "t": t, "src": "A", "title": ti, "title_zh": ti, "main": ["NVDA"], "dirs": {"NVDA": dr}}
+        pub = U.mark_us([mk("1", now - 7200, "輝達獲得微軟數十億美元新訂單 資料中心需求強勁", "上修"),
+                         mk("2", now - 3600, "輝達獲得微軟數十億美元新訂單，資料中心需求強勁", "上修"),
+                         mk("3", now, "輝達股價今日小幅整理", "持平"), mk("4", now, "輝達財測 財報說明", "未判讀")])
+        m = {d["id"]: d["mk"]["NVDA"] for d in pub}
+        self.assertEqual(m["1"]["d"], 1); self.assertEqual(m["1"]["g"], 1); self.assertNotIn("dup", m["1"])
+        self.assertEqual(m["2"]["d"], 0); self.assertEqual(m["2"]["dup"], 1); self.assertEqual(m["2"]["g"], 1)
+        self.assertEqual(m["3"]["d"], 0); self.assertIsNone(m["4"]["d"])

@@ -508,6 +508,30 @@ def pub_of(x):
     return d
 
 
+DIRN = {"上修": 1, "持平": 0, "下修": -1}
+
+
+def mark_us(pub):
+    """12/3 使用者：美股消息介面要和台股一模一樣。同一檔、72 小時內相似新聞，第一次報導算上修，之後的上修改持平並標 NG（同台股 news.mark_dup）。
+    每次整批重算（不存舊標記），結果放 d['mk'][代號]＝{d,dup,g,dr}；d＝1 上修／0 持平／-1 下修／None 未判讀。"""
+    for d in pub:
+        d["mk"] = {}
+    by = {}
+    for d in pub:
+        for t in d["main"]:
+            r = {"t": d["t"], "src": d["src"], "title": d.get("title_zh") or d["title"], "d": DIRN.get(d["dirs"].get(t)), "_it": d, "_tk": t}
+            by.setdefault(t, []).append(r)
+    for t, rows in by.items():
+        N.mark_dup(rows)
+        for r in rows:
+            m = {"d": r["d"]}
+            for k in ("dup", "g", "dr"):
+                if k in r:
+                    m[k] = r[k]
+            r["_it"]["mk"][t] = m
+    return pub
+
+
 def write_out(out, pub, stats, extra):
     os.makedirs(out, exist_ok=True)
     by = {}
@@ -585,17 +609,9 @@ def run_prod(prev, now=None, cfg=None):
     items, stats = collect(cfg, MATCH, now, None, known)
     ai = AI()
     n_tr, n_tr_all = translate(items, ai)
-    items, d1, d2 = dedup(items, ai)
-    for x in items:                                                    # 和舊文章同一事件的新文章：併進舊文章的「另見」，不另開一則
-        host = next((o for o in old if set(o["main"]) & set(x["main"]) and abs(o["t"] - x["t"]) <= 48 * 3600
-                     and sim({"lang": o.get("lang", "en"), "title": o["title"]}, x)), None)
-        if host:
-            host.setdefault("also", []).append({"src": x["src"], "title": x["title"][:120], "link": x["link"], "level": x["level"], "role": x["role"]})
-            host.setdefault("seen", []).append(x["id"])
-            x["_dup"] = True
-    items = [x for x in items if not x.get("_dup")]
+    d1 = d2 = 0                                                        # 使用者 12/3：不合併，每個來源各留一則，用台股的「首／NG」標記重複
     judged, jwhy = judge_items(items, ai)
-    pub = sorted(old + [pub_of(x) for x in items], key=lambda d: -d["t"])
+    pub = mark_us(sorted(old + [pub_of(x) for x in items], key=lambda d: -d["t"]))
     extra = {"ai": {"ok": ai.ok, "calls": ai.calls, "err": ai.err}, "translate": [n_tr, n_tr_all], "dedup": {"rule": d1, "ai": d2}, "judged": judged, "judge_err": jwhy, "new": len(items)}
     by = {}
     for d in pub:
