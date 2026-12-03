@@ -518,7 +518,6 @@ html.mc3 .stt tr.tgr .xmob{display:none}
 html.hc header{padding:0 10px;height:34px;overflow:hidden;align-items:center}html.hc header>*:not(#hcb):not(#ttl){display:none!important}html.hc #ttl>*:not(h1){display:none!important}html.hc #ttl h1{font-size:14px;margin:0 0 0 86px;line-height:34px}
 .ngb{display:inline-block;background:#cf8a2e;color:#fff;font-weight:800;font-size:.72em;line-height:1;padding:3px 5px;border-radius:5px;vertical-align:middle;letter-spacing:.02em}
 .ngf{display:inline-block;background:#3f8f6b;color:#fff;font-weight:800;font-size:.72em;line-height:1;padding:3px 5px;border-radius:5px;vertical-align:middle}
-.ngref{font-size:.78em;color:#cf8a2e;margin:2px 0 0}
 </style>
 </head>
 <body>
@@ -1413,12 +1412,11 @@ async function loadNews(s,np){
   const mops=(n&&n.items||[]).filter(x=>x.mo).map(x=>({...tw(x.t),title:x.title,link:/^https:\/\//.test(x.link||"")?x.link:"",src:x.src==="公開資訊觀測站"?"":x.src,mo:1,nw:x.t>=cut}));
   const news=(n&&n.items||[]).filter(x=>!x.mo&&/^https:\/\//.test(x.link||"")).map(x=>({...tw(x.t,x.day),title:x.title,link:x.link,src:x.src,dir:x.d,dup:x.dup,g:x.g,dr:x.dr,why:x.w}));
   const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
-  const NGV=window.NGV||"A", MG=Math.max(0,...news.map(x=>x.g||0)), cn=g=>MG>1&&g?String.fromCodePoint(9311+g):"";   /* 重複新聞：A＝下面一行寫對照哪一則；B＝第一則標「首」、重複標 NG，同檔多組用 ①②③ 分開 */
-  const dm=x=>!DIR||x.dir==null?"":x.dup?`<b class="ngb" title="重複出現：之前已報導過同一件事，原判斷上修">NG${NGV==="B"?cn(x.g):""}</b> `:(NGV==="B"&&x.g?`<b class="ngf">首${cn(x.g)}</b> `:"")+(x.dir>0?'<b class="up">▲</b> ':x.dir<0?'<b class="dn">▼</b> ':'<b class="mute">↔️</b> ');   /* 持平符號：使用者 11/17 指定 ↔️ */
-  const dref=x=>{if(NGV!=="A"||!x.dup||!x.dr)return"";const t=tw(x.dr[0]);return `<div class="ngref">與 ${t.d.slice(5).replace("-","/")} ${t.t} ${esc(x.dr[1])}〈${esc(x.dr[2])}…〉同一件事</div>`};
-  const row=x=>`<div class="it"><div class="dt">${x.d.slice(5).replace("-","/")} ${x.t||""}</div><div>${dm(x)}${x.mo?`<span class="mk mo">重訊</span>`:""}${x.mo&&x.nw?`<span class="mk td">今天</span>`:""}${x.link?`<a class="nl" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${nlTitle(x.title)}</a>`:esc(x.title)}${x.src?`<span class="nsrc">${esc(x.src)}</span>`:""}${dref(x)}${DIR&&x.why?`<div class="aisum">✨ AI新聞摘要：${esc(x.why)}</div>`:""}</div></div>`;
+  const MG=Math.max(0,...news.map(x=>x.g||0)), cn=g=>MG>1&&g?String.fromCodePoint(9311+g):"";   /* 重複新聞：第一則標「首」、重複標 NG，同檔有多組時用 ①②③ 分開（使用者 12/3 選 B） */
+  const dm=x=>!DIR||x.dir==null?"":x.dup?`<b class="ngb" title="重複出現：之前已報導過同一件事，原判斷上修">NG${cn(x.g)}</b> `:(x.g?`<b class="ngf">首${cn(x.g)}</b> `:"")+(x.dir>0?'<b class="up">▲</b> ':x.dir<0?'<b class="dn">▼</b> ':'<b class="mute">↔️</b> ');   /* 持平符號：使用者 11/17 指定 ↔️ */
+  const row=x=>`<div class="it"><div class="dt">${x.d.slice(5).replace("-","/")} ${x.t||""}</div><div>${dm(x)}${x.mo?`<span class="mk mo">重訊</span>`:""}${x.mo&&x.nw?`<span class="mk td">今天</span>`:""}${x.link?`<a class="nl" href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${nlTitle(x.title)}</a>`:esc(x.title)}${x.src?`<span class="nsrc">${esc(x.src)}</span>`:""}${DIR&&x.why?`<div class="aisum">✨ AI新聞摘要：${esc(x.why)}</div>`:""}</div></div>`;
   const empty=t=>`<div class="mute" style="padding:6px 2px">${t}</div>`;
-  const src=`<div class="src">新聞來源：經濟日報、工商時報、鉅亨網、MoneyDJ、中央社、優分析、科技新報、Yahoo股市（只收免費文章，點標題開原文）${mops.length?"<br>重訊：取自公開資訊觀測站公告（約每 30 分更新，隔天校正）；「今天」＝上一交易日收盤後":""}${DIR?"<br><b class='up'>▲</b>利多 <b class='dn'>▼</b>利空 ↔️中性 <b class='ngb'>NG</b>重複出現（同一件事之前已報導過，後續報導不再算利多）：AI 讀全文自動整理，僅供參考，非投資建議":""}</div>`;
+  const src=`<div class="src">新聞來源：經濟日報、工商時報、鉅亨網、MoneyDJ、中央社、優分析、科技新報、Yahoo股市（只收免費文章，點標題開原文）${mops.length?"<br>重訊：取自公開資訊觀測站公告（約每 30 分更新，隔天校正）；「今天」＝上一交易日收盤後":""}${DIR?"<br><b class='up'>▲</b>利多 <b class='dn'>▼</b>利空 ↔️中性 <b class='ngf'>首</b>第一次報導 <b class='ngb'>NG</b>重複報導（圈號相同＝同一件事，不再算利多）：AI 讀全文自動整理，僅供參考，非投資建議":""}</div>`;
   const hi=f?`${f.revHi?'<span class="hib">月營收創新高</span>':""}${f.yoyHi?'<span class="hib">年增新高</span>':""}`:"";
   const rev=f&&f.rev||[], eps=f&&f.eps||[], qq=f&&f.q||[];
   const mx=Math.max(1,...rev.map(r=>r[1]));
