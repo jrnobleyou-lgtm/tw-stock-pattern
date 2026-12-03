@@ -15,12 +15,13 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--in", dest="inp", default=os.path.join(HERE, "sample.json"))
 ap.add_argument("--out", default=os.path.join(HERE, "relabel.json"))
 ap.add_argument("--n", type=int, default=90)
-ap.add_argument("--prompt", default="v2", choices=["v2", "v3", "v4", "v5"])
+ap.add_argument("--prompt", default="v2", choices=["v2", "v3", "v4", "v5", "live"])   # live＝不覆蓋，直接用線上 news.PROMPT（現為 v5.3）
 a = ap.parse_args()
 S = json.load(open(a.inp, encoding="utf-8"))
 random.seed(7); random.shuffle(S)
 S = S[:a.n]
-news.PROMPT = {"v2": PROMPT_V2, "v3": PROMPT_V3, "v4": PROMPT_V4, "v5": PROMPT_V5}[a.prompt]
+if a.prompt != "live":
+    news.PROMPT = {"v2": PROMPT_V2, "v3": PROMPT_V3, "v4": PROMPT_V4, "v5": PROMPT_V5}[a.prompt]
 prov = news.providers()
 D = {"上修": 1, "持平": 0, "下修": -1}
 out, mat = [], collections.Counter()
