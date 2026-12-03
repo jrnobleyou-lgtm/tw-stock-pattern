@@ -155,3 +155,30 @@ class Degrade(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RealCases(unittest.TestCase):
+    """12/3 實測發現的錯誤，固定成回歸檢查（用的是實際標題的改寫，不含任何美股新聞內容）"""
+    def test_constellation_word_not_company(self):
+        m, r = M.match("Meta weighs a phone-like device in a hardware constellation", "The constellation of devices built around Muse.")
+        self.assertNotIn("CEG", m + r)
+
+    def test_ambiguous_name_in_title_counts(self):
+        m, _ = M.match("Meta weighs new device for its hardware lineup", "plans are early")
+        self.assertIn("META", m)
+
+    def test_cnyes_tag_needs_real_mentions(self):
+        m, r = M.match("ChatGPT paid users top 100 million", "OpenAI said. Apple and Microsoft also have large subscriber bases.", ["AAPL", "MSFT", "GOOGL"])
+        self.assertEqual(m, [])
+
+    def test_deal_article_skipped(self):
+        src = U.load_cfg()
+        t = next(s for s in src["sources"] if s["id"] == "tomshw")
+        self.assertTrue(U.skipped({"title": "Buy a Ryzen bundle with 32GB RAM at Newegg", "link": "http://a/b"}, t))
+        self.assertFalse(U.skipped({"title": "AMD says memory shortage will cut client volumes", "link": "http://a/b"}, t))
+
+    def test_judge_only_main_codes(self):
+        U.MATCH = M
+        x = item("1", "Nvidia news"); x["rel"] = ["GOOGL"]
+        U.judge_items([x], FakeAI(), prov_fn=lambda b, p: ([{"id": "A1", "stocks": [{"code": "GOOGL", "dir": "持平", "kind": "事件", "why": "x"}, {"code": "NVDA", "dir": "持平", "kind": "事件", "why": "y"}]}], "f"))
+        self.assertEqual([j["code"] for j in x["judge"]], ["NVDA"])

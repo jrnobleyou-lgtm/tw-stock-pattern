@@ -23,4 +23,4 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           CI: "true"
-        run: python3 -u scripts/us_news.py us-news-out | grep -v "^  " || true   # 只印總數，不印來源明細以外的內容；結果不上傳（公開專案）
+        run: python3 -u scripts/us_news.py us-news-out > /dev/null 2>&1   # 使用者 12/3 規定：美股的一切都不能印進公開紀錄（只看這一步成功或失敗）

@@ -31,8 +31,11 @@ US_SWAPS = [
 ]
 
 
+ORIG_PROMPT = N.PROMPT                              # 台股原版判讀指令（N.PROMPT 之後會被換成美股版，所以先存起來）
+
+
 def us_prompt():
-    p = N.PROMPT
+    p = ORIG_PROMPT
     for a, b in US_SWAPS:
         assert a in p, "台股判讀指令改版了，美股替換句要跟著改：" + a[:20]
         p = p.replace(a, b)
@@ -209,10 +212,12 @@ class Matcher:
             return True
         return len(t) >= 3 and re.search(r"\$" + re.escape(t) + r"\b", text) is not None
 
-    def count(self, c, text):
+    def count(self, c, text, title_ok=False):
         n = sum(len(p.findall(text)) for p in c["en"]) + sum(text.count(z) for z in c["zhs"])
-        if n and c["amb"] and not CUE.search(text):
-            n = 0
+        if n and c["amb"] and title_ok and re.search(r"\b(pie|juice|cider|orchard|harvest|recipe|tree|fruit|farm)\b", text, re.I):
+            n = 0                                        # 標題有「Apple」但明顯在講水果、食譜
+        elif n and c["amb"] and not CUE.search(text) and not title_ok:
+            n = 0                                        # 容易混淆的名稱（Apple、Meta…）：標題直接寫了就算，內文要有股票類線索才算
         return n
 
     def match(self, title, text, syms=()):
@@ -220,13 +225,13 @@ class Matcher:
         main, rel, score = [], [], {}
         body = (title or "") + "\n" + (text or "")
         for t, c in self.co.items():
-            nt, nb = self.count(c, title or ""), self.count(c, text or "")
+            nt, nb = self.count(c, title or "", True), self.count(c, text or "")
             prod_t = any(p.search(title or "") for p in c["p"])
             prod_b = any(p.search(text or "") for p in c["p"])
             tk_text = self._tk(t, body)                              # 文中明寫「(NASDAQ: XXX)」「$XXX」：代號本身就是明確指名
             tk = tk_text or t in syms                                # 鉅亨網的標籤只能當輔助（常常只是被提到）
             tot = nt + nb
-            if nt or tk_text or (tk and tot >= 1) or prod_t:
+            if nt or tk_text or (tk and tot >= 2) or prod_t:    # 鉅亨標籤要內文至少提到 2 次才算主要（否則只是被順便提到）
                 main.append(t); score[t] = 10 * nt + tot + (5 if tk else 0)
             elif tot >= 3 or (tot >= 2 and self.count(c, (text or "")[:400]) >= 1):
                 main.append(t); score[t] = tot
@@ -419,7 +424,7 @@ def judge_items(items, ai, prov_fn=None):
         by = {r.get("id"): r for r in res if isinstance(r, dict)}
         for a in batch:
             x, r = a["_x"], by.get(a["id"])
-            ok_codes = set(x["main"]) | set(x["rel"])
+            ok_codes = set(x["main"])                              # 只收主要公司的判讀；順便提到的相關公司不判讀（避免「公告正文不足」這類雜訊）
             for s in (r or {}).get("stocks") or []:
                 code = str(s.get("code", "")).upper().strip()
                 if code in ok_codes and s.get("dir") in DIRS:
