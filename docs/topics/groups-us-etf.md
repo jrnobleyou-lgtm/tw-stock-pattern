@@ -12,6 +12,7 @@
 
 ## 美股
 - `us_fetch.py`（6 執行緒 Yahoo）、`us_fin.py`（SEC，User-Agent 用網站公開信箱；`site/us/fn/<0-31>.json`；失敗 >10% 不更新）、`us_sync.py`（含 `draw-list/US`→`data/us/draw.json`）。
+- 美股缺日：`us_fetch.py` 用小時線拼；`us.yml` 手動欄位 `repair`＝代號補舊洞；清單 `scripts/us_gapcheck.py`。
 - 美股有：五種型態、DMI、畫線比對、強弱族群、面板（指數＋VIX）、季財報／EPS／三率、本週／今日強勢（含大型）。
 - **使用者決定不做**：美股新聞、月營收、重訊、本益比、目標價、權值股、漲跌停判斷。美股關注清單 129 檔只在試算表。
 
