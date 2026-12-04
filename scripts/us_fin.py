@@ -107,6 +107,10 @@ def view(c):
                     + cur + [None if a is None or b is None else round(a - b, 1) for a, b in zip(cur, prv)])
     eps = [[qlabel(c["d"][i]), c["eps"][i]] for i in range(n - 1, max(n - 4, -1), -1) if c["eps"][i] is not None]
     last = rows[0] if rows else None
+    # 12/4 使用者：當季營收創歷史新高打 🌟（同台股：只看最新一季，要有 12 個完整季度以上）
+    if rows:
+        top = c["rev"][n - 1]
+        rows[0].append(bool(n >= 12 and top and all(x is None or top > x for x in c["rev"][:n - 1])))
     m3 = bool(last and all(x is not None and x > 0 for x in last[7:10]))
     # 11/18 使用者：美股也要「今年累計／去年同期／去年全年」（和台股同格式 [年, 最新季, 今年累計, 去年同期, 去年全年]；年用西元、季別為日曆季、累計＝各單季 EPS 加總）
     sv = {qlabel(c["d"][i]): c["eps"][i] for i in range(n) if c["eps"][i] is not None}
