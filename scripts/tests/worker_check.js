@@ -34,9 +34,11 @@ let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; },
   await t("排程時間（UTC → 台灣）", () => {
     const J = s => F.jobsAt(new Date(s)).sort().join(",");
     assert.strictEqual(J("2026-11-16T00:50:00Z"), "intraday.yml");                    // 週一台灣 08:50
-    assert.strictEqual(J("2026-11-16T07:10:00Z"), "update.yml");                      // 週一台灣 15:10 上櫃收盤
+    assert.strictEqual(J("2026-11-16T07:10:00Z"), "update.yml,us_news.yml");                      // 週一台灣 15:10 上櫃收盤
     assert.strictEqual(J("2026-11-16T22:00:00Z"), "news.yml,update.yml");             // 週二台灣 06:00 上市收盤＋新聞
-    assert.strictEqual(J("2026-11-17T00:10:00Z"), "us.yml");                          // 週二台灣 08:10 美股
+    assert.strictEqual(J("2026-11-17T00:10:00Z"), "us.yml,us_news.yml");                          // 週二台灣 08:10 美股
+    assert.ok(F.jobsAt(new Date("2026-11-16T03:40:00Z")).includes("us_news.yml"));     // 12/4 美股新聞：每小時 :10、:40（Worker 每 10 分才醒一次，:15 永遠對不上）
+    assert.ok(!F.jobsAt(new Date("2026-11-16T03:20:00Z")).includes("us_news.yml"));
     assert.ok(!F.jobsAt(new Date("2026-11-15T00:10:00Z")).includes("us.yml"));        // 週日（UTC）不跑美股
     assert.ok(F.jobsAt(new Date("2026-11-14T21:00:00Z")).includes("weekly-adjust.yml")); // 台灣週日 05:00
     assert.ok(!F.jobsAt(new Date("2026-11-16T00:20:00Z")).includes("intraday.yml"));
