@@ -389,6 +389,7 @@ async function usNewsRoute(req, env, u) {
     const m = (x.mk || {})[c]; if (!m) continue;
     const link = /^https:\/\//.test(x.link || "") ? x.link : ""; if (!link) continue;
     const j = (x.judge || []).find(k => k.code === c);
+    if (!j || !j.why) continue;   // 12/4 使用者：沒有 AI 判讀摘要的新聞（順帶提到、只有標題或短摘要）不顯示
     items.push({ t: x.t, title: x.title_zh || x.title, link, src: x.src + (x.official ? "・官方公告" : ""), d: m.d, dup: m.dup, g: m.g, dr: m.dr, w: j ? j.why : "" });
   }
   return new Response(JSON.stringify({ items }), { headers: H });
