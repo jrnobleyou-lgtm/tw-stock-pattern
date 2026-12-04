@@ -1245,6 +1245,21 @@
 "京東"
 ],
 "p": []
+},
+{
+"t": "ANT",
+"n": "Anthropic",
+"en": [],
+"zh": [
+"Anthropic"
+],
+"p": [
+"Claude Code",
+"Claude Opus",
+"Claude Sonnet",
+"Claude Haiku",
+"Claude AI"
+]
 }
 ]
 }
