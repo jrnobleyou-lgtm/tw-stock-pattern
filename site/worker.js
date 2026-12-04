@@ -394,6 +394,14 @@ async function usNewsRoute(req, env, u) {
   }
   return new Response(JSON.stringify({ items }), { headers: H });
 }
+async function usSumRoute(req, env, u) {          // 12/4 美股個股 AI 摘要：scripts/us_summary.py 存 KV state/us_sum.json，登入後才給（輸出同台股 /api/sum）
+  const H = { "content-type": "application/json", "cache-control": "no-store" };
+  if (!env.US || !(await usAuthed(req, env))) return new Response("{}", { status: 401, headers: H });
+  const c = (u.searchParams.get("c") || "").toUpperCase();
+  const raw = /^[A-Z.\-]{1,8}$/.test(c) ? await env.US.get("state/us_sum.json", "text") : null;
+  const x = raw ? (JSON.parse(raw).s || {})[c] : null;
+  return new Response(JSON.stringify({ s: x || null }), { headers: H });
+}
 async function targetsRoute(req, env, u) {
   if (!env.US || !(await usAuthed(req, env))) return new Response("{}", { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   const c = u.searchParams.get("c") || "", close = Number(u.searchParams.get("close")) || 0;
@@ -1339,6 +1347,7 @@ export default {
     if (u.pathname === "/api/recompare") return recompareRoute(req, env, u);
     if (u.pathname === "/api/targets") return targetsRoute(req, env, u);
     if (u.pathname === "/api/us-news") return usNewsRoute(req, env, u);
+    if (u.pathname === "/api/us-sum") return usSumRoute(req, env, u);
     if (u.pathname === "/api/alerts") {                      // 11/19：只給登入的管理者（網頁底部紅色提醒）；不快取
       if (!env.US || !(await usAuthed(req, env))) return new Response("[]", { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       const out = [], tm = (iso) => new Date(iso).toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, hour: "2-digit", minute: "2-digit" });
