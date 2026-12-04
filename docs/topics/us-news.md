@@ -10,3 +10,8 @@
   - ②觀察：使用者還沒回報消息頁內容品質（判讀對不對、同事件是否合理標首／NG、未判讀比例）；有問題再微調判讀指令或配對。③Gemini 額度：台美共用金鑰，若 429 變多要看 `cron/newsfail` 或加金鑰；
   - ④SEC 要真實聯絡信箱才可能通，使用者未決定；⑤「合法授權」：只存標題、中文理由、短摘要翻譯、連結，不存全文，各媒體條款未逐一核對（非法律意見）。
 - 舊內容（12/3 實測數字、驗證限制、小助手補丁細節、原規劃）：`docs/archive/archive_us_news_1203.md`。
+- **12/4 晚新增（已上線 main `f6648f0`）**：①個股消息頁只顯示「有 AI 判讀摘要」的新聞（Worker `usNewsRoute` 過濾；順帶提到、只有標題／短摘要的不顯示；使用者決定不判讀「順帶提到」的文章）。
+  - ②**美股 AI 摘要**：`scripts/us_summary.py`（沿用台股 `summary.py` 的 parse／ask；專用金鑰 GitHub secret `GEMINI_API_KEY_5`；資料＝KV `state/us_news.json` 近 72 小時有判讀的新聞＋SEC 季財報；結果存 KV `state/us_sum.json`）。
+  - 接在 `us.yml` 最後一步（輸出全丟、失敗不擋）；Worker `/api/us-sum?c=`（登入才給）；前端 `sumGet` 美股改打該 API、美股也有「✨AI 摘要」鈕（無月營收行）；測試 `test_us_summary.py`。
+- 12/4 21:11 重跑 us.yml 全步驟成功；**內容我看不到，待使用者登入確認**：摘要鈕與內容、消息頁新聞量是否太少、EPS 由舊到新（台美都已改，`eps.slice().reverse()`）、NVDA 季營收 🌟（`us_fin.view` 的 rows[0][10]）。
+- 12/4 另修：小助手開線圖時分頁鈕版面（`.mrt` 補包）。
