@@ -1521,6 +1521,7 @@ function mountModal(s, headHTML, opts){
     {const t=el.querySelector(".mtabs"),nb=el.querySelector(".nvb");if(t&&nb){const w=document.createElement("div");w.className="mrt";t.before(w);w.append(t,nb)}}   /* 11/23 使用者：上一檔／下一檔放在 K 線圖／消息下方 */
     el.querySelectorAll("[data-nv]").forEach(b=>b.onclick=()=>navGo(+b.dataset.nv));
     const pl=el.querySelector(".nvb small");if(pl){pl.classList.add("nvp");pl.title="點一下，從清單直接選股票";pl.onclick=e=>{e.stopPropagation();navList(pl,cx)}}}}
+  {const t=el.querySelector(".mtabs");if(t&&!el.querySelector(".mrt")){const w=document.createElement("div");w.className="mrt";t.before(w);w.append(t)}}   /* 12/4 小助手打開（沒有上一檔／下一檔）時，分頁鈕也包進同一列，版面和一般打開一致 */
   document.body.appendChild(el); modalEl=el;
   if(nt&&D.market!=="US"){const sb=el.querySelector('[data-mt="s"]');if(sb)sumGet(s.code).then(x=>{if(x&&el.isConnected)sb.style.display=""})}   /* 11/29 使用者：沒新聞（沒有摘要）就不顯示「AI 摘要」分頁 */
   if(nt&&/^[ncs]$/.test(window.__keepTab||"")){const kt=window.__keepTab;window.__keepTab=null;const bt=el.querySelector(`[data-mt="${kt}"]`);
