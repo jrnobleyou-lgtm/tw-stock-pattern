@@ -1439,7 +1439,10 @@ async function loadNews(s,np){
   const tp=D.market!=="US"&&/(?:^|;\s*)adm=1/.test(document.cookie)?await fetch("/api/targets?c="+s.code+"&close="+s.close,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null):null;   /* 11/18 使用者：目標價只有登入後看得到（Worker 驗證登入）；原註解： 使用者：近 60 天法人目標價參考清單（整理自公開新聞，非投資建議；≥3 家才算最高／最低／中位數，不算平均） */
   const tpD=t=>{const d=new Date((t+28800)*1000).toISOString();return d.slice(5,10).replace("-","/")};
   const tpHTML=tp?`<h4>${tp.old?"最新法人目標價（已超過 60 天，僅供參考）":"近 60 天法人目標價"}<small>${tp.n}家券商${tp.fs?"＋FactSet":""}</small></h4>${tp.hi?`<div class="src" style="margin:0 0 4px">最高 <b>${tp.hi}</b>　中位數 <b>${tp.med}</b>　最低 <b>${tp.lo}</b>（${tp.n} 家，不是平均）</div>`:""}<div style="overflow-x:auto"><table class="qt"><tr><th>日期</th><th>來源</th><th>目標價</th><th>變動</th></tr>${tp.list.map(r=>`<tr><td>${tpD(r.t)}</td><td>${/^https:\/\//.test(r.link||"")?`<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.who)}</a>`:esc(r.who)}</td><td><b>${r.p}</b></td><td>${r.d>0?'<b class="up">↑上調</b>':r.d<0?'<b class="dn">↓下調</b>':'<span class="mute">—</span>'}</td></tr>`).join("")}</table></div><div class="src">整理自公開新聞，非投資建議；沒列出的券商表示近 60 天新聞沒提到。FactSet 為多位分析師預估的中位數。</div>`:"";
-  if(D.market==="US"){np.innerHTML=eps.length||qq.length?`<div class="nw"><div>${eps.length?`<h4>EPS<small>近 3 季</small></h4>${epsHTML}`:""}${qq.length?`<h4>季營收與三率<small>近 3 季</small></h4>${qHTML}`:""}<div class="src">資料：美國證券交易委員會（SEC）公開財報；季別以季末月份所在的日曆季表示（和公司自己的財年季別可能不同）；營收單位為美元（億＝1 億美元）；EPS 為稀釋後每股盈餘（累計＝各單季加總）。公司公布財報後約 1 天內更新。</div></div></div>`:`<div class="nw"><div class="mute" style="padding:20px">這檔沒有季財報資料（例如只交年報的外國公司）。</div></div>`;return}
+  if(D.market==="US"){   /* 12/4 使用者：美股消息頁要和台股一樣（左：財報，右：新聞）；新聞資料來自 /api/us-news */
+    const usNote=`<div class="src">資料：美國證券交易委員會（SEC）公開財報；季別以季末月份所在的日曆季表示（和公司自己的財年季別可能不同）；營收單位為美元（億＝1 億美元）；EPS 為稀釋後每股盈餘（累計＝各單季加總）。公司公布財報後約 1 天內更新。</div>`;
+    np.innerHTML=eps.length||qq.length?`<div class="nw nw2"><div>${eps.length?`<h4>EPS<small>近 3 季</small></h4>${epsHTML}`:""}${qq.length?`<h4>季營收與三率<small>近 3 季</small></h4>${qHTML}`:""}${usNote}</div><div>${right}</div></div>`:`<div class="nw">${right}</div>`;
+    npPager(np,all,row);return}
   np.innerHTML=rev.length||eps.length||qq.length||tp
     ?`<div class="nw nw2"><div>${hi?`<div style="margin:8px 0 0">${hi}</div>`:""}${rev.length?`<h4>月營收<small>近 6 個月</small></h4>${revBars}`:""}${eps.length?`<h4>EPS<small>近 3 季</small></h4>${epsHTML}`:""}${qq.length?`<h4>季營收與三率<small>近 3 季</small></h4>${qHTML}`:""}${tpHTML}</div><div>${right}</div></div>`
     :`<div class="nw">${right}</div>`;
@@ -1588,7 +1591,7 @@ function openStock(code){
   }
   const head=`<div class="mtitle" title="${`${s.code} ${s.name}・${(s.groups||[s.group]).join("、")}${s.industry?"・"+s.industry:""}`.replace(/"/g,"")}">${fvBtn(s.code)}<b>${s.code} ${s.name}</b> ${badge(s.state,s.sub)}${trChip(s)}<span class="mute"> ${glk(s)}・${s.industry}</span><div class="mg">${glk(s)}${s.industry?"・"+s.industry:""}</div></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span>${tags(s.tags)}</div>${valBar(s)?`<div class="pevr">${valBar(s)}</div>`:""}`;
   trk('sk',s.code,s.name);
-  mountModal(s, head, {notes:notesHTML(s),news:D.market!=="US"?/^\d/.test(s.code):!!s.fn});
+  mountModal(s, head, {notes:notesHTML(s),news:D.market!=="US"?/^\d/.test(s.code):true});
   startLive(chart, D.market==="US"?code:code+(s.market==="TPEX"?".TWO":".TW"), false);
 }
 /* ───────── ETF 專區（11/18 使用者：只做台股；主動／被動區分；不做型態判斷；成分股連結、折溢價、規模之後再說） ───────── */
