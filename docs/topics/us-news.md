@@ -1,19 +1,12 @@
-# 主題：美股新聞系統（12/3 開始做第一階段，尚未部署，只在工作分支 `claude/festive-turing-5kbkvi`）
-- **鐵則（使用者 12/3）：美股的一切（標題、代號、判讀、來源明細、連結）都不能印進公開紀錄或上傳成公開下載檔。** 主專案是公開的，Actions 紀錄與下載檔會被外人看到。美股新聞正式版只存 Cloudflare KV（管理者專區，單一檔案、每輪寫 1 次，約每天 48 次，要先查額度）；**不可放公開的 `news-data` 分支**（我 12/3 一度說錯）。
-- 程式：`scripts/us_news.py`（抓取→公司配對→翻譯→去重→判讀→`us_news.json`）、`scripts/us_news_preview.py`（預覽頁）、設定 `data/us_news_sources.json`（每來源可啟停、優先度、抓取方式、全文／摘要／標題能力、授權註記）、
-  - 對照表 `data/us_alias.json`（113 家，主要／相關公司，`amb`＝易混淆名稱）、測試 `scripts/tests/test_us_news.py`（23 項，全過）、流程 `.github/workflows/us_news_dev.yml`（只在工作分支 push 時跑、**不印任何內容、不上傳**；只看成功或失敗）。
-- 判讀：完整沿用台股 `news.PROMPT`（v5.3），只換 3 句（選公司、代號格式、標題）；**只有「全文」才判讀**，摘要／標題一律「未判讀」（不當持平）；只收主要公司的判讀。公司自己發的新聞稿標「官方公告」。
-- 來源（12/3 在 GitHub Actions 實測，20 個全抓到）：核心全文＝鉅亨網美股（有股票標籤）、CNBC 要聞／科技、MoneyDJ 國際頭條（沿用台股 `src_moneydj`／`fulltext`）；產業全文＝Tom's Hardware、Semiconductor Engineering、ServeTheHome、TechCrunch（排除評測、開箱、促銷）；
-  - 雷達＝Bloomberg（文章頁 403，只用 RSS 標題＋摘要）、Reuters（Google 新聞標題）、FT、Benzinga（摘要只取前 300 字）、EE Times、Blocks & Files、The Register、The Next Platform；官方＝PR Newswire、NVIDIA、Fed（總體，不判讀）。**停用**：AP、GlobeNewswire、SEC（皆 403）。Bloomberg 沒有合法替代來源能還原內文，只當雷達。
-  - 12/3 已加強：`us_prompt()` 補一句「在手訂單／backlog／RPO／訂單簿單獨出現＝持平」，測試 `test_backlog_is_flat_rule`。
-- **待辦（做完一件寫一行）**：①12/3 跑過的公開紀錄／下載檔（run 47138687909、47142076014、47134934125、47130592254）我被自動模式擋住無法刪，**請使用者在 GitHub → Actions 該次執行 ⋯ → Delete all logs**，下載檔 3 天自動消失；
-  - ②**正式版程式 12/3 已寫好（工作分支，未推 main、未啟用）**：`python3 scripts/us_news.py prod`（`run_prod`：讀 KV 舊資料、只抓／翻譯／判讀新文章、舊的保留 72 小時、單檔 `state/us_news.json`，只印 OK／FAIL）、
-  - `.github/workflows/us_news.yml`（手動觸發、輸出全丟）、Worker：OIDC 新增 `usnews` 身分只准讀寫該一個檔、`jobsAt` 有每 30 分一行但被 `false &&` 停用。**還沒做**：管理者專區消息頁讀它（需新 API）、前端顯示、啟用排程（先查 KV 當天寫入量與 Gemini 金鑰；使用者還沒多開金鑰，要我教他）。
-  - 原規劃的剩餘事項（Gemini 額度、合法授權只存標題與短摘要、SEC 聯絡信箱未決定）見 archive_us_news_1203.md。
-- **12/3 晚（使用者定：美股消息介面要和台股一模一樣）**：正式版不再合併事件，改用台股 `news.mark_dup` 規則（`us_news.mark_us`：同檔 72 小時相似新聞，首次上修、之後改持平標 NG，每輪整批重算，結果在每則的 `mk[代號]`）。
-  - Worker 新增 `/api/us-news?c=代號`（登入後才給，輸出和台股 `/api/news` 同格式），`site/index.html` 的 `loadNews` 美股也走它、符號／首／NG／理由共用台股畫法；來源說明依市場切換。未判讀＝不標符號。
-  - 金鑰：GitHub 已有 `GEMINI_API_KEY_3`、`_4`（_4 備用，使用者 12/3 說額度不夠可直接啟用）；`news.py providers()` 與 `us_news.yml` 已認 _4。台股 `news.yml` 仍只傳 1、2。
-  - 尚未做：用真實 KV 資料驗證畫面（要使用者登入看）、啟用排程（`jobsAt` 的 `false &&`）、推 main（等台股改動一起、先查 KV 當天寫入量）。
-- 舊的實測數字與驗證限制：`docs/archive/archive_us_news_1203.md`（驗證不用公開紀錄，改本機假資料＋使用者登入看）。
-
-- 12/4 使用者選 A（每天每 30 分一次）：`jobsAt` 已啟用並推 main（使用者 12/4 說「直接推」）。美股頁要等 `us.yml` 用新程式重建才有消息區塊（12/4 08:10 自動跑）。不行再微調。
+# 主題：美股新聞系統（12/4 已上線、排程每 30 分自動跑）
+- **鐵則（使用者 12/3）：美股的一切（標題、代號、判讀、來源、連結）不能印進公開紀錄、不能上傳成 artifact、不能寫進公開分支。** 所有美股新聞流程輸出一律 `> /dev/null 2>&1`，只看成功／失敗；內容只存 Cloudflare KV `state/us_news.json`，使用者登入管理者專區看（我登不進，驗證靠使用者截圖）。
+- 程式：`scripts/us_news.py`（`prod` 模式＝正式版：讀 KV 舊資料→只抓／翻譯／判讀新文章→舊的保留 72 小時→單檔寫回；`us_news.mark_us`＝首／NG 標記）、`scripts/us_news_preview.py`（本機預覽）、`data/us_news_sources.json`（20 個來源可啟停）、`data/us_alias.json`（113 家公司對照）、測試 `scripts/tests/test_us_news.py`（27 項）。
+- 流程：`.github/workflows/us_news.yml`（只有 workflow_dispatch，輸出全丟）；Worker `jobsAt` 每小時 **:10、:40** 觸發（Worker 每 10 分才醒，寫 :15 會永遠對不上，12/4 踩過；測試在 `worker_check.js`）。約每天 48 次 KV 寫入。Worker 的 GitHub OIDC 新增 `usnews` 身分，只准讀寫 `state/us_news.json`。
+- 判讀：沿用台股 `news.PROMPT` v5.3 只換 3 句＋補「在手訂單／backlog／RPO／訂單簿單獨出現＝持平」；**只有「全文」才判讀**，摘要／標題＝未判讀（不標符號）；公司自己發的稿標「官方公告」。
+- 畫面（使用者 12/3 定：**和台股一模一樣**）：不合併事件，同一檔 72 小時相似新聞用台股 `news.mark_dup` 規則標「首／NG／①②③」。Worker `/api/us-news?c=代號`（登入後才給，輸出同台股 `/api/news`），`site/index.html` `loadNews` 美股左財報右新聞。**美股頁是存在 KV 的複製品，改 index.html 後要等 `us.yml` 重跑才生效**（12/4 為此手動重跑一次）。
+- 金鑰：GitHub 已有 `GEMINI_API_KEY`、`_2`、`_3`、`_4`（_4 備用）；`news.py providers()` 依序輪替；`us_news.yml` 傳 1～4，台股 `news.yml` 仍只傳 1、2。
+- 12/4 已上線：新聞排程、消息頁新聞區塊、小助手美股盤中修正（`botUsLive`，使用者說美股盤中字樣已出現）。第一輪 12/4 00:45 成功、排程 09:40 自動跑成功。
+- **待辦**：①**公開紀錄刪除（使用者 12/4 說「等我回家」才教，不要主動提前做）**：12/3 跑過的 run 47138687909、47142076014、47134934125、47130592254 可能含美股內容，要使用者在 GitHub → Actions → 該次執行 → 右上 ⋯ → Delete all logs（我的刪除會被自動模式擋）；下載檔 3 天自動消失。教的時候一步一步、請他截圖確認。
+  - ②觀察：使用者還沒回報消息頁內容品質（判讀對不對、同事件是否合理標首／NG、未判讀比例）；有問題再微調判讀指令或配對。③Gemini 額度：台美共用金鑰，若 429 變多要看 `cron/newsfail` 或加金鑰；
+  - ④SEC 要真實聯絡信箱才可能通，使用者未決定；⑤「合法授權」：只存標題、中文理由、短摘要翻譯、連結，不存全文，各媒體條款未逐一核對（非法律意見）。
+- 舊內容（12/3 實測數字、驗證限制、小助手補丁細節、原規劃）：`docs/archive/archive_us_news_1203.md`。
