@@ -279,7 +279,6 @@ async function usRoute(req, env, u) {
     // 11/20 使用者：新聞判斷日報做成設定頁小區塊（算前一天；數字都是 daily.json／meta.json 直接算，不靠 AI）；手機通知仍由每天 07:47 的排程送
     let botBlk = ""; try { botBlk = await botStatsHtml(env); } catch (e) {}
     let siteBlk = ""; try { siteBlk = await siteStatsHtml(env); } catch (e) {}
-    let shCard = ""; try { shCard = await shadowCardHtml(); } catch (e) {}
     let mBlk = ""; try { mBlk = await newsMonthHtml(); } catch (e) {}
     let rptBlk = "";
     try {
@@ -287,12 +286,6 @@ async function usRoute(req, env, u) {
       const nm = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/meta.json", { cf: { cacheTtl: 300 } })).json();
       const ys = new Date(Date.now() + 8 * 3600e3 - 86400e3).toISOString().slice(0, 10), pd = new Date(Date.now() + 8 * 3600e3 - 2 * 86400e3).toISOString().slice(0, 10);
       const d = dj[ys], q = dj[pd] || {};
-      const shBlk = (dj, d, nm, ys) => {          // 11/28 小模型（影子模式）對帳：只和 Gemini 比，不影響新聞；門檻＝7 天一致率 ≥73%、下修召回率 ≥60% 才談正式分流
-        const W = Object.keys(dj).filter(k => k <= ys && dj[k].shadow).sort().slice(-7).map(k => dj[k].shadow), sum = (f) => W.reduce((t, x) => t + f(x), 0);
-        const n7 = sum(x => x.n), ag7 = sum(x => x.agree), dn = sum(x => Object.values(x.tab["-1"] || {}).reduce((a, b) => a + b, 0)), dh = sum(x => (x.tab["-1"] || {})["-1"] || 0);
-        const o = nm.shadow || {}, sd = d.shadow, P = (a, b) => b ? Math.round(a / b * 100) : null;
-        const ac = P(ag7, n7), rc = P(dh, dn), ok = (v, t) => v == null ? "—" : `<span style="color:${v >= t ? "#4ade80" : "#fbbf24"}">${v}%</span>`;
-        return `<div class="m" style="margin-top:8px">${o.on === false ? `<span style="color:#fbbf24">⚠️ 小模型沒啟用：${E(o.why || "")}</span>　` : ""}<b>小模型對帳</b>（影子模式，只比對、不影響新聞）：昨天 ${sd ? sd.n : 0} 篇，一致 ${sd ? (P(sd.agree, sd.n) ?? "—") + "%" : "—"}；近 7 天 ${n7} 篇，一致率 ${ok(ac, 73)}（門檻 73%），下修抓到 ${dh}／${dn} 篇，召回率 ${ok(rc, 60)}（門檻 60%）</div>`; };
       if (d) {
         const al = Object.keys(dj).sort().slice(-3).map(k => dj[k].alert).filter(Boolean).pop(), stale = nm.ai_ok_t && (Date.now() / 1000 - nm.ai_ok_t) > 3 * 3600;
         const hr = +new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 13);
@@ -323,7 +316,7 @@ async function usRoute(req, env, u) {
       .map(([a, b]) => `<tr><td class="k">${a}</td><td>${b ?? "—"}</td></tr>`).join("");
     return page("管理者專區｜資料庫狀態與管理", `<style>.bk{position:sticky;top:10px;z-index:20;align-self:flex-start;display:inline-block;margin:0 0 12px;padding:12px 22px;border-radius:999px;color:#fff;font-weight:800;font-size:19px;text-decoration:none;border:1px solid rgba(99,102,241,.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(99,102,241,.26) 100%),rgba(15,18,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(99,102,241,.22),0 0 12px rgba(99,102,241,.45),0 4px 14px rgba(0,0,0,.5)}
 @media(min-width:1300px){.bk{position:fixed;left:max(16px,calc(50vw - 480px - 175px));top:16px;margin:0}}</style><a href="/admin/" id="bk" class="bk">← 回上一頁</a><h1>資料庫狀態與管理</h1><table class="st">${rows}</table>
-${shCard}${rptBlk}${siteBlk}${botBlk}${cmpBlk}${arcBlk}<button type="button" class="ghost" onclick="const d=document.getElementById('daytbl');d.hidden=!d.hidden;this.firstChild.textContent=d.hidden?'▸ ':'▾ '"><span>▸ </span>每日新聞判斷統計（按一下展開／收合）</button><div id="daytbl" hidden>${dayTbl}</div>${mBlk}
+${rptBlk}${siteBlk}${botBlk}${cmpBlk}${arcBlk}<button type="button" class="ghost" onclick="const d=document.getElementById('daytbl');d.hidden=!d.hidden;this.firstChild.textContent=d.hidden?'▸ ':'▾ '"><span>▸ </span>每日新聞判斷統計（按一下展開／收合）</button><div id="daytbl" hidden>${dayTbl}</div>${mBlk}
 <h1 style="font-size:16px;margin-top:6px">更改密碼</h1><form method="post" style="display:flex;flex-direction:column;gap:8px">
 <input type="password" name="cur" placeholder="目前密碼" autocomplete="current-password" required><input type="password" name="n1" placeholder="新密碼（至少 6 個字）" autocomplete="new-password" required><input type="password" name="n2" placeholder="再輸入一次新密碼" autocomplete="new-password" required><button>更改密碼</button></form>${msg}
 <div class="m"><a href="/admin/logout">登出</a></div><script>try{var r=document.referrer?new URL(document.referrer):null,k="setBack";if(r&&r.origin===location.origin&&r.pathname!=="/admin/settings"&&r.pathname!=="/admin/login")sessionStorage.setItem(k,r.pathname+r.search+r.hash);var b=sessionStorage.getItem(k);if(b){var a=document.getElementById("bk");a.href=b;a.textContent=b.indexOf("/admin/")===0?"← 回美股":"← 回台股"}}catch(_){}</script>`, true);
@@ -1110,19 +1103,6 @@ async function botStatsRows(env, days) {                                      //
   const r = await botDO(env, { op: "stats", days }); const o = {};
   for (const x of (r && r.rows) || []) (o[x.day] = o[x.day] || {})[x.k] = x.n;
   return r ? o : null;
-}
-async function shadowCardHtml() {                                             // 11/29 使用者：設定頁最上面的「小模型對帳」表格（影子模式：小模型和 Gemini 各判一次，只比對、不影響新聞）
-  const E = (x) => String(x ?? "").replace(/[<>&]/g, ""), P = (a, b) => b ? Math.round(a / b * 100) : null;
-  const dj = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/daily.json", { cf: { cacheTtl: 300 } })).json();
-  const nm = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/meta.json", { cf: { cacheTtl: 300 } })).json();
-  const ds = Object.keys(dj).filter(k => dj[k].shadow).sort().slice(-7);
-  const row = (d) => { const s = dj[d].shadow, tab = s.tab || {}, dn = Object.values(tab["-1"] || {}).reduce((a, b) => a + b, 0), dh = (tab["-1"] || {})["-1"] || 0, up = Object.values(tab["1"] || {}).reduce((a, b) => a + b, 0), uh = (tab["1"] || {})["1"] || 0; return { d, n: s.n || 0, ag: s.agree || 0, dn, dh, up, uh }; };
-  const R = ds.map(row), T = R.reduce((a, r) => ({ n: a.n + r.n, ag: a.ag + r.ag, dn: a.dn + r.dn, dh: a.dh + r.dh, up: a.up + r.up, uh: a.uh + r.uh }), { n: 0, ag: 0, dn: 0, dh: 0, up: 0, uh: 0 });
-  const col = (v, th) => v == null ? "—" : `<span style="color:${v >= th ? "#4ade80" : "#fbbf24"}">${v}%</span>`, pc = (a, b) => { const v = P(a, b); return v == null ? "—" : v + "%"; };
-  const tr = (r) => `<tr><td class="n">${r.d.slice(5)}</td><td class="n">${r.n}</td><td class="n">${r.ag}</td><td class="n">${pc(r.ag, r.n)}</td><td class="n">${r.up}</td><td class="n">${r.uh}</td><td class="n">${pc(r.uh, r.up)}</td><td class="n">${r.dn}</td><td class="n">${r.dh}</td><td class="n">${pc(r.dh, r.dn)}</td></tr>`;
-  const o = nm.shadow || {}, ac = P(T.ag, T.n), rc = P(T.dh, T.dn);
-  return `<h1 style="font-size:16px;margin:14px 0 6px">小模型對帳（影子模式）</h1><div class="m">${o.on === false ? `<span style="color:#fbbf24">⚠️ 小模型沒啟用：${E(o.why || "")}</span>　` : "✅ 小模型運作中　"}Gemini 判斷「一篇一檔」的文章時，小模型也各判一次，只比對、不影響網站上的新聞。門檻：近 7 天一致率 ≥ 73%，而且「下修」文章小模型抓到的比例 ≥ 60% 才談正式分流。</div>
-<div class="xs" style="margin-top:6px"><table class="st"><tr><th rowspan="2">日期</th><th rowspan="2">判斷篇數</th><th colspan="2">兩邊一致</th><th colspan="3">Gemini 判上修</th><th colspan="3">Gemini 判下修</th></tr><tr><th>篇數</th><th>一致率</th><th>篇數</th><th>小模型也判上修</th><th>召回率</th><th>篇數</th><th>小模型也判下修</th><th>召回率</th></tr>${R.map(tr).join("") || '<tr><td colspan="10">還沒有資料</td></tr>'}<tr style="font-weight:700"><td class="n">近 ${R.length} 天</td><td class="n">${T.n}</td><td class="n">${T.ag}</td><td class="n">${col(ac, 73)}</td><td class="n">${T.up}</td><td class="n">${T.uh}</td><td class="n">${pc(T.uh, T.up)}</td><td class="n">${T.dn}</td><td class="n">${T.dh}</td><td class="n">${col(rc, 60)}</td></tr></table></div>${T.dn < 20 ? `<div class="m" style="color:#fbbf24">下修的樣本才 ${T.dn} 篇，召回率還不可信（建議累積到 20 篇以上再看）。</div>` : ""}`;
 }
 // ───────── 11/30 網站使用統計（使用者要求：分「我自己」「訪客」，美股不記，只有登入的管理者在設定頁看得到）。資料放 Durable Object，不寫 KV。
 const TRK_FN = {"rb3": "強勢止跌反彈", "str": "近日反彈強勁", "rb": "止跌反彈", "b1": "突破第1根", "up": "轉強", "wup": "弱轉強", "rdy": "盤整蓄勢待發／準備突破", "cup": "杯柄", "rnd": "圓弧底", "bot": "底部反轉", "chup": "上升趨勢通道", "chdn": "下降趨勢通道", "chin": "趨勢通道", "chbk": "趨勢通道剛突破", "wdg": "下降楔形／三角形", "top": "頂部反轉", "pb": "多頭回檔", "bk": "破底走弱", "cdlu": "K線反轉（轉好）", "cdld": "K線反轉（轉壞）", "kdlo": "KD低檔鈍化", "kdhi": "KD高檔鈍化", "dmisoon": "DMI即將翻多", "dmipre": "DMI翻多前已轉強", "dmiup": "DMI剛翻多", "dmib": "DMI多頭趨勢", "mcr": "MACD剛翻紅", "wk": "本週強勢股", "td": "今日強勢股", "tr20": "趨勢排名前20%", "wt": "權值股", "nwup": "近7天消息偏多", "mops": "今天有重訊", "revhi": "月營收創新高", "yoyhi": "年增新高", "pelo": "本益比 15 倍以下", "pemid": "本益比 15～25 倍", "pehi": "本益比 25 倍以上", "dyhi": "殖利率 5% 以上", "pblo": "股價淨值比 1 以下", "pels": "近四季虧損", "bvu": "站上日大量高中值", "bvd": "跌破日大量低中值", "bwu": "站上週大量高中值", "bwd": "跌破週大量低中值", "m3up": "三率三升", "bot.w": "底部反轉・W雙重底", "bot.hs": "底部反轉・頭肩底", "bot.v": "底部反轉・V形底", "bot.isl": "底部反轉・島型反轉底", "top.m": "頂部反轉・M雙重頂", "top.hs": "頂部反轉・頭肩頂", "top.v": "頂部反轉・V形頂", "top.r": "頂部反轉・圓弧頂", "top.isl": "頂部反轉・島型反轉頂", "top.dt": "頂部反轉・下降三角形", "top.rw": "頂部反轉・上升楔形"};

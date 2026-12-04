@@ -30,10 +30,7 @@
 - **FinMind**：使用者平日白天自己在用，回補要台灣 18:00 後；Actions Secrets `FINMIND_TOKEN_1／_2`。本雲端打 FinMind 一律 402，不要打。
 - PE／PB／殖利率 `scripts/valuation.py`：上市 `BWIBBU_d`、上櫃 `tpex_mainboard_peratio_analysis`（日期要同天）。
 
-## 新聞小模型（影子模式，11/28 上線）與摘要
-- `nlp_small.py`：小模型（roberta ONNX）也判，只記 `shadow`（`daily.json`／`meta.json`）。`news.yml` 用 `NLP_TOKEN` 下載私人專案 `tw-stock-model` Release `nlp-v1`。
-- 門檻：7 天一致率 ≥73%、下修召回 ≥60% 才談分流。摘要試做 `scripts/research/summary_trial.py` 不上線。
-- AI 摘要：`summary.py`→news-data `sum.json`→`/api/sum?c=`。月統計 `news_month.py`→`month/*.json`；設定頁 `newsMonthHtml()`。
+## 新聞小模型：12/4 已整個拿掉（使用者定），舊說明見 `docs/archive/archive_small_model_1204.md`；AI 摘要仍在（`summary.py`→news-data `sum.json`→`/api/sum?c=`；月統計 `news_month.py`）。
 ## 新聞重複標記（12/3 上線，main `e224aba`）
 - `scripts/news.py` `mark_dup`／`same_event`：同一檔、72 小時內、標題 2-gram 相似度 ≥0.45（月份／季別不同不算）；只處理上修；第一則維持上修，之後的 d 改 0、`dup:1`、`d0:1`（原判斷）、`g`＝組別、`dr`＝對照第一則。每次存檔從原始 AI 判斷重算，第一則 30 天後消失時，剩下最早的自動變「首」。
 - 前端 `loadNews`：第一則標綠「首」、重複標橘「NG」，同檔有 2 組以上加圈號（①②）；圖例一行（使用者 12/3 選 B）。檢查 `scripts/tests/test_news_dup.py`。試跑線上 3806 則上修有 67 則被改（1.8%）。

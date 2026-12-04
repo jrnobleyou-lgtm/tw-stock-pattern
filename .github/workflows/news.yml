@@ -27,29 +27,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -q trafilatura==2.3.1
-      - name: 小模型（影子模式）的套件（失敗只是不啟用，不影響新聞）
-        continue-on-error: true
-        run: pip install -q onnxruntime==1.29.0 tokenizers==0.23.3 numpy==2.5.3
-      - name: 小模型快取（換版就改 key，例如 nlp-v2）
-        id: nlpcache
-        uses: actions/cache@v4
-        with:
-          path: nlp
-          key: nlp-model-nlp-v1
-      - name: 小模型：從私人專案下載模型（沒金鑰、下載失敗只是不啟用，不影響新聞）
-        if: steps.nlpcache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.NLP_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then echo "沒有 NLP_TOKEN，不啟用小模型"; exit 0; fi
-          rm -rf /tmp/nlpdl nlp
-          trap 'rc=$?; if [ $rc -ne 0 ]; then rm -rf nlp; fi' EXIT   # 下載或解壓一半失敗：清掉殘缺的資料夾，否則會被快取住、之後永遠載不到
-          gh release download nlp-v1 --repo jrnobleyou-lgtm/tw-stock-model -p 'model.tar.gz*' -D /tmp/nlpdl
-          if ls /tmp/nlpdl/model.tar.gz.part* >/dev/null 2>&1; then cat /tmp/nlpdl/model.tar.gz.part* > /tmp/nlpdl/model.tar.gz; fi   # 檔案切成幾塊上傳時（.part01、.part02…）自動接回
-          mkdir -p nlp && tar xzf /tmp/nlpdl/model.tar.gz -C nlp
-          ls -la nlp
-          for f in model.fp32.onnx tokenizer.json labels.json; do test -s nlp/$f; done
       - name: 取出 news-data 分支的最新資料（11/19：取不到不可當成空的，否則整份會被蓋掉）
         run: |
           URL="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
