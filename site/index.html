@@ -1313,7 +1313,7 @@ function revTxt(v){return v>=1e5?(v/1e5).toFixed(2)+"億":Math.round(v/10).toLoc
 function pctTxt(x){return x==null?"—":`<span class="${x>0?"up":x<0?"dn":""}">${x>0?"+":""}${x}%</span>`}
 const __sumC={};
 function sumGet(code){   /* 個股 AI 摘要（scripts/summary.py 每天 19:00 產生）；沒有或超過 7 天就當沒有 */
-  if(!__sumC[code])__sumC[code]=fetch("/api/sum?c="+code).then(r=>r.ok?r.json():null).then(j=>{const x=j&&j.s;return x&&x.d&&Date.now()-Date.parse(x.d+"T12:00:00+08:00")<7*864e5?x:null}).catch(()=>null);
+  if(!__sumC[code])__sumC[code]=fetch((D.market==="US"?"/api/us-sum?c=":"/api/sum?c=")+code).then(r=>r.ok?r.json():null).then(j=>{const x=j&&j.s;return x&&x.d&&Date.now()-Date.parse(x.d+"T12:00:00+08:00")<7*864e5?x:null}).catch(()=>null);
   return __sumC[code];
 }
 async function loadSum(s,np){
@@ -1506,7 +1506,7 @@ function mountModal(s, headHTML, opts){
   closeModal();
   document.body.style.overflow="hidden";
   const el=document.createElement("div"); el.className="modal";
-  const nt=opts&&opts.news?`<span class="mtabs"><button class="btn on" data-mt="k">K線圖</button><button class="btn" data-mt="n">消息</button>${D.market==="US"?"":'<button class="btn" data-mt="c">籌碼</button><button class="btn" data-mt="s" style="display:none">✨AI 摘要</button>'}</span><span class="nfzb" style="display:none"><button class="btn" data-nz="-1" title="消息字體縮小">A－</button><button class="btn" data-nz="1" title="消息字體放大（最多三次）">A＋</button></span>`:"";
+  const nt=opts&&opts.news?`<span class="mtabs"><button class="btn on" data-mt="k">K線圖</button><button class="btn" data-mt="n">消息</button>${D.market==="US"?'<button class="btn" data-mt="s" style="display:none">✨AI 摘要</button>':'<button class="btn" data-mt="c">籌碼</button><button class="btn" data-mt="s" style="display:none">✨AI 摘要</button>'}</span><span class="nfzb" style="display:none"><button class="btn" data-nz="-1" title="消息字體縮小">A－</button><button class="btn" data-nz="1" title="消息字體放大（最多三次）">A＋</button></span>`:"";
   el.innerHTML=`<div class="mpanel"><div class="mhead">${headHTML}${nt}<button class="btn" id="mclose" title="關閉（ESC）">✕ 關閉（ESC）</button></div><div id="chart"></div><div id="newsp"></div></div>`;
   {const ZS=innerWidth<=900?[1,1.08,1.16,1.25]:[1,1.15,1.3,1.45];const gz=()=>{try{return Math.min(3,Math.max(0,+localStorage.getItem("nz")||0))}catch(e){return 0}};   /* 11/18 使用者：K 線視窗「消息」頁字體可放大，最多三次 */
     const az=()=>{const z=gz(),np=el.querySelector("#newsp");if(np)np.style.zoom=ZS[z];el.querySelectorAll("[data-nz]").forEach(b=>b.disabled=(+b.dataset.nz>0&&z>=3)||(+b.dataset.nz<0&&z<=0))};
@@ -1523,7 +1523,7 @@ function mountModal(s, headHTML, opts){
     const pl=el.querySelector(".nvb small");if(pl){pl.classList.add("nvp");pl.title="點一下，從清單直接選股票";pl.onclick=e=>{e.stopPropagation();navList(pl,cx)}}}}
   {const t=el.querySelector(".mtabs");if(t&&!el.querySelector(".mrt")){const w=document.createElement("div");w.className="mrt";t.before(w);w.append(t)}}   /* 12/4 小助手打開（沒有上一檔／下一檔）時，分頁鈕也包進同一列，版面和一般打開一致 */
   document.body.appendChild(el); modalEl=el;
-  if(nt&&D.market!=="US"){const sb=el.querySelector('[data-mt="s"]');if(sb)sumGet(s.code).then(x=>{if(x&&el.isConnected)sb.style.display=""})}   /* 11/29 使用者：沒新聞（沒有摘要）就不顯示「AI 摘要」分頁 */
+  if(nt){const sb=el.querySelector('[data-mt="s"]');if(sb)sumGet(s.code).then(x=>{if(x&&el.isConnected)sb.style.display=""})}   /* 11/29 使用者：沒新聞（沒有摘要）就不顯示「AI 摘要」分頁 */
   if(nt&&/^[ncs]$/.test(window.__keepTab||"")){const kt=window.__keepTab;window.__keepTab=null;const bt=el.querySelector(`[data-mt="${kt}"]`);
     if(kt==="s"){const nb=el.querySelector('[data-mt="n"]');sumGet(s.code).then(x=>{if(!el.isConnected)return;const sb=el.querySelector('[data-mt="s"]');if(x&&sb){sb.style.display="";sb.click()}else if(nb)nb.click()})}   /* 這檔沒有 AI 摘要就改停在消息 */
     else if(bt)bt.click()}

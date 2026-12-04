@@ -73,6 +73,13 @@ jobs:
       - name: 上傳到 Cloudflare（需要密碼才看得到）
         if: ${{ inputs.trial == '' }}
         run: python3 scripts/us_sync.py push
+      - name: 美股個股 AI 摘要（12/4；存 KV，輸出全部丟掉；失敗不影響其他）
+        if: ${{ inputs.trial == '' }}
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+        run: |
+          if python3 -u scripts/us_summary.py > /dev/null 2>&1; then echo "成功"; else echo "失敗"; exit 1; fi
       - name: 個股 10 年週K／月K（每週六台灣時間跑一次，或手動填 wm；失敗不影響其他）
         if: ${{ inputs.trial == '' || inputs.trial == 'wm' }}
         continue-on-error: true
