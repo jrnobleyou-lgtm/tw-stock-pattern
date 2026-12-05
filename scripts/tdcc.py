@@ -60,6 +60,28 @@ def save(date, data):
     os.replace(p + ".tmp", p)
 
 
+SITE_BIG = os.path.join(ROOT, "site", "tdcc_big.json")
+
+
+def write_big():
+    """12/5 使用者：小助手「自選集保大戶」用。最近兩週「持股 1,000 張以上（第 15 級）」占集保庫存比例%。
+    輸出 site/tdcc_big.json：{"d":[上週,本週],"s":{代號:[上週%,本週%]}}（只放兩週都有資料的股票；前端直接讀，不用逐檔讀 f/）。"""
+    fs = sorted(glob.glob(os.path.join(DIR, "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].json")))[-2:]
+    if len(fs) < 2:
+        return 0
+    ws = [json.load(open(p)) for p in fs]
+
+    def big(a):
+        return round(a[29] * 100.0 / (sum(a[1::2]) or 1), 2)
+    out = {c: [big(ws[0][c]), big(ws[1][c])] for c in ws[1] if c in ws[0]}
+    res = {"d": [os.path.basename(p)[:10] for p in fs], "s": out}
+    with open(SITE_BIG + ".tmp", "w") as f:
+        json.dump(res, f, separators=(",", ":"))
+    os.replace(SITE_BIG + ".tmp", SITE_BIG)
+    print("集保大戶比例：", res["d"], len(out), "檔")
+    return 0
+
+
 def run():
     txt = fetch_text()
     if not txt:
@@ -74,6 +96,7 @@ def run():
         return 0
     save(date, data)
     print("集保：已存", date, len(data), "檔")
+    write_big()
     return 0
 
 
@@ -102,4 +125,4 @@ def build_all(n=52):
 
 
 if __name__ == "__main__":
-    sys.exit(run())
+    sys.exit(write_big() if "big" in sys.argv[1:] else run())
