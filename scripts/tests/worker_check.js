@@ -4,7 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, "..", "..", "site", "worker.js"
 const ctx = { crypto: globalThis.crypto, TextEncoder, URL, Response, Request, fetch: () => { throw new Error("不可連網"); }, console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-vm.runInContext(src + "\nglobalThis.__F={misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute};", ctx);
+vm.runInContext(src + "\nglobalThis.__F={misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute,usNewsRptHtml};", ctx);
 const F = ctx.__F;
 let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; }, e => { console.error("失敗：" + name + "\n", e.message); process.exitCode = 1; });
 
@@ -30,6 +30,13 @@ let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; },
     assert.strictEqual(F.joinBars("[[1]]", "[[2]]"), "[[1],[2]]");
     assert.strictEqual(F.joinBars("[]", "[[2]]"), "[[2]]");
     assert.strictEqual(F.joinBars("[[1]]", null), "[[1]]");
+  });
+  await t("美股新聞判斷日報（只有數字）", () => {
+    const d = { ai: { ok: true }, judge_err: "", daily: { "2026-12-04": { runs: 40, articles: 120, withStock: 90, up: 10, flat: 60, down: 20, busy: 3, quota: 0, api: { "gemini-3.5-flash-lite": { calls: 30, ok: 27, busy: 3, quota: 0, bad: 0, gone: 0, secs: 54 } }, dirby: { "Gemini gemini-3.5-flash-lite": { up: 10, flat: 60, down: 20 } } }, "2026-12-03": { articles: 100, withStock: 80 } } };
+    const h = F.usNewsRptHtml(d, Date.parse("2026-12-05T06:00:00Z"));
+    assert.ok(h.includes("美股新聞判斷日報（12-04）") && h.includes("<b>120</b> 篇（+20）") && h.includes("10／60／20") && h.includes("90%") && h.includes("✅"));
+    assert.ok(F.usNewsRptHtml({}, Date.parse("2026-12-05T06:00:00Z")).includes("還沒有 12-04 的紀錄"));
+    assert.ok(F.usNewsRptHtml({ ai: { ok: false, err: "額度" }, daily: d.daily }, Date.parse("2026-12-05T06:00:00Z")).includes("⚠️ 額度"));
   });
   await t("排程時間（UTC → 台灣）", () => {
     const J = s => F.jobsAt(new Date(s)).sort().join(",");

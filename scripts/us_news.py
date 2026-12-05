@@ -404,6 +404,9 @@ def dedup(items, ai):
 
 
 # ───────── 判讀 ─────────
+DIRBY = {}                                                          # 本輪各型號判出的上修／持平／下修篇數（只有數字，給設定頁日報）
+
+
 def judge_items(items, ai, prov_fn=None):
     """只判讀「全文」的文章；資訊不足一律「未判讀」，不當作持平。回傳 (判了幾篇, 失敗原因)"""
     cand = [x for x in items if x["level"] == "full" and x["main"] and not x.get("market_wide")]
@@ -423,6 +426,7 @@ def judge_items(items, ai, prov_fn=None):
             why = str(e)[:80]
             break
         by = {r.get("id"): r for r in res if isinstance(r, dict)}
+        DIRBY.setdefault(str(used), {"up": 0, "flat": 0, "down": 0})
         for a in batch:
             x, r = a["_x"], by.get(a["id"])
             ok_codes = set(x["main"])                              # 只收主要公司的判讀；順便提到的相關公司不判讀（避免「公告正文不足」這類雜訊）
@@ -430,9 +434,28 @@ def judge_items(items, ai, prov_fn=None):
                 code = str(s.get("code", "")).upper().strip()
                 if code in ok_codes and s.get("dir") in DIRS:
                     x.setdefault("judge", []).append({"code": code, "dir": s["dir"], "kind": s.get("kind", ""), "why": str(s.get("why", ""))[:40]})
+                    DIRBY[str(used)][{"上修": "up", "持平": "flat", "下修": "down"}[s["dir"]]] += 1
             done += 1
         time.sleep(N.GAP)
     return done, why
+
+
+def merge_daily(prev, day, run, keep=14):
+    """設定頁「美股新聞判斷日報」用：把這一輪的數字累加進當天（只有數字，沒有任何標題或代號）。prev＝KV 上的 daily。"""
+    daily = {k: v for k, v in (prev or {}).items() if k >= (datetime.strptime(day, "%Y-%m-%d") - timedelta(days=keep)).strftime("%Y-%m-%d")}
+    d = daily.setdefault(day, {"runs": 0, "articles": 0, "withStock": 0, "up": 0, "flat": 0, "down": 0, "busy": 0, "quota": 0, "api": {}, "dirby": {}})
+    d["runs"] += 1
+    for k in ("articles", "withStock", "up", "flat", "down", "busy", "quota"):
+        d[k] += int(run.get(k, 0))
+    for m, v in (run.get("api") or {}).items():
+        a = d["api"].setdefault(m, {"calls": 0, "ok": 0, "busy": 0, "quota": 0, "bad": 0, "gone": 0, "secs": 0.0})
+        for k in a:
+            a[k] += v.get(k, 0)
+    for m, v in (run.get("dirby") or {}).items():
+        a = d["dirby"].setdefault(m, {"up": 0, "flat": 0, "down": 0})
+        for k in a:
+            a[k] += v.get(k, 0)
+    return daily
 
 
 MATCH = None
@@ -614,6 +637,10 @@ def run_prod(prev, now=None, cfg=None):
     judged, jwhy = judge_items(items, ai)
     pub = mark_us(sorted(old + [pub_of(x) for x in items], key=lambda d: -d["t"]))
     extra = {"ai": {"ok": ai.ok, "calls": ai.calls, "err": ai.err}, "translate": [n_tr, n_tr_all], "dedup": {"rule": d1, "ai": d2}, "judged": judged, "judge_err": jwhy, "new": len(items)}
+    dirs = [j["dir"] for x in items for j in x.get("judge", [])]
+    run = {"articles": judged, "withStock": sum(1 for x in items if x.get("judge")), "up": dirs.count("上修"), "flat": dirs.count("持平"), "down": dirs.count("下修"),
+           "busy": N.EV.get("busy", 0), "quota": N.EV.get("quota", 0), "api": N.API, "dirby": DIRBY}
+    extra["daily"] = merge_daily((prev or {}).get("daily"), datetime.now(TW).strftime("%Y-%m-%d"), run)
     by = {}
     for d in pub:
         for t in d["main"]:
