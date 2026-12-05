@@ -1374,7 +1374,7 @@ async function loadChip(s,np){
   /* ── 集保大戶持股比例 ── */
   const viewTdcc=box=>{
     if(!TD.length){box.innerHTML='<div class="mute" style="padding:30px;text-align:center">目前沒有集保資料（ETF 不提供）</div>';return}
-    let mode=TD.length>=4?"trend":"pyr", TH=15, SM=6;   /* 12/5 使用者：點進去預設「持股比例走勢」；累積不滿 4 週還畫不出走勢，先停在級距分布 */
+    let mode="trend", TH=15, SM=6;   /* 12/5 使用者：點進去一律預設「持股比例走勢」，不管累積滿不滿 4 週（不滿時該頁會顯示「已累積 N 週，滿 4 週才畫走勢圖」） */
     const L=TD.length, last=T.p[L-1], hs=T.h;
     const BIG=[[15,"1000 張以上"],[12,"400 張以上"],[11,"200 張以上"],[10,"100 張以上"]];
     const big=k=>{let a=0;for(let l=TH;l<=15;l++)a+=T.p[k][l-1];return a}, small=k=>{let a=0;for(let l=1;l<=SM;l++)a+=T.p[k][l-1];return a};
@@ -1429,7 +1429,7 @@ async function loadNews(s,np){
   const hi=f?`${f.revHi?'<span class="hib">月營收創新高</span>':""}${f.yoyHi?'<span class="hib">年增新高</span>':""}`:"";
   const rev=f&&f.rev||[], eps=f&&f.eps||[], qq=f&&f.q||[];
   const mx=Math.max(1,...rev.map(r=>r[1]));
-  const revBars=`<div class="bars">${rev.slice().reverse().map(r=>`<div style="height:${Math.max(6,r[1]/mx*100)}%"><i>${r===rev[0]&&f.mAth?"🌟":""}${revTxt(r[1]).replace("億","")}</i></div>`).join("")}</div><div class="bl">${rev.slice().reverse().map(r=>`<span>${+r[0].slice(5)}月<br>${pctTxt(r[2])}</span>`).join("")}</div><div class="src">單位：億元；下排為年增率${f&&f.mAth?"；🌟＝最新月營收創歷史新高":""}</div>`;
+  const revBars=`<div class="bars">${rev.slice().reverse().map(r=>`<div style="height:${Math.max(6,r[1]/mx*100)}%"><i>${r[3]||(r[3]===undefined&&r===rev[0]&&f.mAth)?"🌟":""}${revTxt(r[1]).replace("億","")}</i></div>`).join("")}</div><div class="bl">${rev.slice().reverse().map(r=>`<span>${+r[0].slice(5)}月<br>${pctTxt(r[2])}</span>`).join("")}</div><div class="src">單位：億元；下排為年增率${rev.some(r=>r[3]||(r[3]===undefined&&r===rev[0]&&f&&f.mAth))?"；🌟＝該月營收創歷史新高":""}</div>`;
   const ey=f&&f.ey, f2=v=>v==null?"—":(+v).toFixed(2);   /* 11/18 使用者：EPS 右邊放「今年累計／去年同期」，下方右邊放「去年全年」＋超越標記 */
   const eyOk=ey&&ey[2]!=null, beatY=eyOk&&ey[4]!=null&&ey[2]>ey[4], beatP=eyOk&&ey[3]!=null&&ey[2]>ey[3];
   const epsHTML=`<div class="epsw"><div class="eps">${eps.slice().reverse().map(e=>`<div><b class="${e[1]<0?"dn":""}">${e[1]}</b><span>${e[0].replace("Q"," 第")}季</span></div>`).join("")}</div>${eyOk?`<div class="epsx"><div><p><span>${ey[0]}累計 Q1～${ey[1]}</span><b>${f2(ey[2])}</b></p><p><span>${ey[0]-1}同期</span><b>${f2(ey[3])}</b></p>${beatP?`<em>超越${ey[0]-1}同期👍</em>`:""}</div></div>`:""}</div><div class="src epsn"><span>單季 EPS（${D.market==="US"?"美元":"元"}）</span>${eyOk&&ey[4]!=null?`<span class="epsy">${ey[0]-1}年全年 EPS <b>${f2(ey[4])}</b>${beatY?`<em>已超越${ey[0]-1}年💯</em>`:""}</span>`:""}</div>`;
