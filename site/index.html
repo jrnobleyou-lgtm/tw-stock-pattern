@@ -1374,7 +1374,7 @@ async function loadChip(s,np){
   /* ── 集保大戶持股比例 ── */
   const viewTdcc=box=>{
     if(!TD.length){box.innerHTML='<div class="mute" style="padding:30px;text-align:center">目前沒有集保資料（ETF 不提供）</div>';return}
-    let mode=TD.length>=4?"trend":"pyr", TH=15, SM=6;   /* 12/5 使用者：點進去預設「持股比例走勢」；累積不滿 4 週還畫不出走勢，先停在級距分布 */
+    let mode="trend", TH=15, SM=6;   /* 12/5 使用者：點進去一律預設「持股比例走勢」，不管累積滿不滿 4 週（不滿時該頁會顯示「已累積 N 週，滿 4 週才畫走勢圖」） */
     const L=TD.length, last=T.p[L-1], hs=T.h;
     const BIG=[[15,"1000 張以上"],[12,"400 張以上"],[11,"200 張以上"],[10,"100 張以上"]];
     const big=k=>{let a=0;for(let l=TH;l<=15;l++)a+=T.p[k][l-1];return a}, small=k=>{let a=0;for(let l=1;l<=SM;l++)a+=T.p[k][l-1];return a};
