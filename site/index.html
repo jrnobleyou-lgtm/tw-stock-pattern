@@ -3373,9 +3373,9 @@ for(const [t,a] of CH){if(US&&(a==="tdccfav"||a==="news"||a==="rev"||a==="mops"|
         for(const c of fav){ const s=D.stocks[c]; if(!s) continue; const v=B.s[c]; if(!v){none++;continue} const df=Math.round((v[1]-v[0])*100)/100; (df>0?up:df<0?dn:eq).push({s,a:v[0],b:v[1],df}) }
         const sec=(ic,nm,arr,cl)=>{ const W=t=>cl?"⟦"+cl+"|"+t+"⟧":t; const o=[ic+" "+nm+"（"+arr.length+" 檔）"]; if(!arr.length){o.push("　（沒有）");return o}
           const gm=new Map(); for(const x of arr){const g=gkey(x.s)||"其他"; (gm.get(g)||gm.set(g,[]).get(g)).push(x)}
-          for(const [g,a] of [...gm.entries()].sort((x,y)=>y[1].length-x[1].length||(x[0]<y[0]?-1:1))){ o.push(g); a.sort((x,y)=>Math.abs(y.df)-Math.abs(x.df)); for(const x of a) o.push(x.s.code+" "+x.s.name+"　"+x.a.toFixed(2)+"→"+W(x.b.toFixed(2)+"（"+(x.df>0?"▲":"▼")+Math.abs(x.df).toFixed(2)+"）")) }
+          for(const [g,a] of [...gm.entries()].sort((x,y)=>y[1].length-x[1].length||(x[0]<y[0]?-1:1))){ o.push(g); a.sort((x,y)=>Math.abs(y.df)-Math.abs(x.df)); for(const x of a) o.push(x.s.code+" "+x.s.name+"　"+x.a.toFixed(2)+"%→"+W(x.b.toFixed(2)+"%（"+(x.df>0?"▲":"▼")+Math.abs(x.df).toFixed(2)+"%）")) }
           return o };
-        const L=["👥【自選集保大戶】持股 1,000 張以上占集保庫存比例（單位 %）","資料日期："+f2(B.d[1])+" 對 "+f2(B.d[0])+"（集保每週五結算，週六公布；只列你的自選💖 "+(up.length+dn.length+eq.length)+" 檔）",""];
+        const L=["👥【自選集保大戶】持股 1,000 張以上占集保庫存比例","資料日期："+f2(B.d[1])+" 對 "+f2(B.d[0])+"（集保每週五結算，週六公布；只列你的自選💖 "+(up.length+dn.length+eq.length)+" 檔）",""];
         L.push(...sec("📈","大戶增加",up,"r"),"",...sec("📉","大戶減少",dn,"g"),"",...sec("➖","持平",eq,""));
         if(none) L.push("","另有 "+none+" 檔沒有集保資料（ETF、新上市櫃等），未列入。");
         tx=L.join("\n"); plain=tx.replace(/⟦[rg]\|(.*?)⟧/g,"$1");
