@@ -35,7 +35,7 @@ def yahoo(sym):
     return out
 
 
-LONG_START = "2020-01-01"            # 12/5 使用者：「歷史上的 CNN」時間線從 2020 年起累積
+LONG_START = "2020-07-15"            # 12/5 使用者：「歷史上的 CNN」時間線從 2020 年起累積；實測 CNN 介面最早只給到 2020-07-15（更早回空內容）
 
 
 def cnn(old=None):
