@@ -41,12 +41,19 @@ LONG_START = "2020-01-01"            # 12/5 使用者：「歷史上的 CNN」�
 def cnn(old=None):
     hdr = ("-H", "Referer: https://edition.cnn.com/", "-H", "Origin: https://edition.cnn.com")
     base = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata/"
-    try:                                                    # 先試 2020 年起；失敗（介面不給這麼舊的）就退回近 380 天，頁面照常
-        j = curl(base + LONG_START, hdr)
-        if len((j.get("fear_and_greed_historical") or {}).get("data", [])) < 300:
-            raise ValueError("長歷史太短")
-    except Exception as e:
-        print("市場情緒：CNN 長歷史抓不到，改抓近 380 天", repr(e)[:80])
+    j = None
+    for st in (LONG_START, "2020-07-15", "2021-01-01", "2022-01-01", "2023-01-01"):        # 由舊到新，用第一個抓得到的（介面對太舊的起始日會回空內容）
+        try:
+            j = curl(base + st, hdr)
+            n = len((j.get("fear_and_greed_historical") or {}).get("data", []))
+            if n < 300:
+                raise ValueError("只有 %d 筆" % n)
+            print("市場情緒：CNN 歷史從", st, "起抓到", n, "筆")
+            break
+        except Exception as e:
+            print("市場情緒：CNN 起始日", st, "不行", repr(e)[:60])
+            j = None
+    if j is None:                                           # 全都不行：退回近 380 天，頁面照常
         j = curl(base + (datetime.date.today() - datetime.timedelta(days=380)).isoformat(), hdr)
     fg = j["fear_and_greed"]
     hist = []
