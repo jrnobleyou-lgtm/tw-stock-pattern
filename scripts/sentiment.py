@@ -91,7 +91,7 @@ def main():
     try:
         old = json.load(open(OUTS[0], encoding="utf-8"))
         oc = old.get("cnn") or {}
-        if time.time() - old.get("t", 0) < (2 * 3600 if oc and oc.get("long") else 15 * 60):          # CNN 還沒抓到過就每 15 分鐘再試
+        if time.time() - old.get("t", 0) < (2 * 3600 if oc and len(oc.get("long") or []) >= 300 else 15 * 60):          # CNN 還沒抓到過就每 15 分鐘再試
             write(old)
             print("市場情緒：2 小時內抓過，沿用")
             return
