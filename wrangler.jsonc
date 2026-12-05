@@ -1,0 +1,10 @@
+{
+  "name": "news-findstockpattern-swing-breakout",
+  "main": "worker.js",
+  "compatibility_date": "2025-01-01",
+  "assets": { "directory": "./", "binding": "ASSETS" },
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "durable_objects": { "bindings": [{ "name": "QUOTA", "class_name": "Quota" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Quota"] }],
+  "kv_namespaces": [{ "binding": "US", "id": "a9956db1f402402cb08454fc7ae6ef03" }]
+}
