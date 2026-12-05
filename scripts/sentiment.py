@@ -4,7 +4,7 @@
   - CNN 恐懼貪婪指數：production.dataviz.cnn.io 的非官方介面（總分＋ 7 項子指標）。這個介面隨時可能改版或擋人，
     抓不到或格式不對就沿用上次的、完全沒有就設 null，頁面只顯示 VIX，不能讓整頁壞掉。
 輸出 data/sentiment.json、site/sentiment.json、site/us/sentiment.json（內容相同）：
-  {"asof","fetched","t","vix":[[日期,收盤]…],"vix3m":[…],"skew":[…],"cnn":{"score","rating","prev":{…},"hist":[[日期,分數]…],"sub":{key:{"score","rating"}}}|null}
+  {"asof","fetched","t","vix":[[日期,收盤]…],"vix3m":[…],"skew":[…],"cnn":{"score","rating","prev":{…},"hist":[[日期,分數]…近 380 天],"long":[[日期,分數]…2020 起],"subh":{日期:{key:分數}}（每天累積）,"sub":{key:{"score","rating"}}}|null}
 2 小時內抓過就只複製檔案（update.yml 一天跑很多輪）。失敗不覆蓋舊檔、結束代碼 0。"""
 import datetime, json, os, subprocess, sys, time
 
@@ -19,6 +19,13 @@ def curl(url, extra=()):
     return json.loads(r.stdout)
 
 
+def merge_long(old, new):
+    """舊的 long（[[日期,分數]…]）跟這次抓到的合併、同日以新的為準、依日期排序。"""
+    m = {d: v for d, v in (old or [])}
+    m.update({d: v for d, v in new})
+    return [[d, m[d]] for d in sorted(m)]
+
+
 def yahoo(sym):
     j = curl(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=3y&interval=1d")["chart"]["result"][0]
     out = []
@@ -28,9 +35,19 @@ def yahoo(sym):
     return out
 
 
-def cnn():
-    start = (datetime.date.today() - datetime.timedelta(days=380)).isoformat()
-    j = curl("https://production.dataviz.cnn.io/index/fearandgreed/graphdata/" + start, ("-H", "Referer: https://edition.cnn.com/", "-H", "Origin: https://edition.cnn.com"))
+LONG_START = "2020-01-01"            # 12/5 使用者：「歷史上的 CNN」時間線從 2020 年起累積
+
+
+def cnn(old=None):
+    hdr = ("-H", "Referer: https://edition.cnn.com/", "-H", "Origin: https://edition.cnn.com")
+    base = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata/"
+    try:                                                    # 先試 2020 年起；失敗（介面不給這麼舊的）就退回近 380 天，頁面照常
+        j = curl(base + LONG_START, hdr)
+        if len((j.get("fear_and_greed_historical") or {}).get("data", [])) < 300:
+            raise ValueError("長歷史太短")
+    except Exception as e:
+        print("市場情緒：CNN 長歷史抓不到，改抓近 380 天", repr(e)[:80])
+        j = curl(base + (datetime.date.today() - datetime.timedelta(days=380)).isoformat(), hdr)
     fg = j["fear_and_greed"]
     hist = []
     for x in (j.get("fear_and_greed_historical") or {}).get("data", []):
@@ -45,9 +62,14 @@ def cnn():
         s = j.get(k)
         if isinstance(s, dict) and s.get("score") is not None:
             sub[k] = {"score": round(float(s["score"]), 1), "rating": s.get("rating")}
+    full = merge_long((old or {}).get("long"), hist)      # 2020 起的每日分數（跟舊檔合併，介面哪天少給也不會丟）
+    subh = dict((old or {}).get("subh") or {})              # 7 項分數每天各存一筆（CNN 只給今天的），之後顯示「對一週前」
+    if sub and hist:
+        subh[hist[-1][0]] = {k: v["score"] for k, v in sub.items()}
+    cut = hist[-380:]
     return {"score": round(float(fg["score"]), 1), "rating": fg.get("rating"),
             "prev": {k: (round(float(fg[k]), 1) if fg.get(k) is not None else None) for k in ("previous_close", "previous_1_week", "previous_1_month", "previous_1_year")},
-            "hist": [[d, v] for d, v in hist], "sub": sub}
+            "hist": [[d, v] for d, v in cut], "long": full, "subh": dict(sorted(subh.items())), "sub": sub}
 
 
 def write(obj):
@@ -61,7 +83,8 @@ def main():
     old = None
     try:
         old = json.load(open(OUTS[0], encoding="utf-8"))
-        if time.time() - old.get("t", 0) < (2 * 3600 if old.get("cnn") else 15 * 60):          # CNN 還沒抓到過就每 15 分鐘再試
+        oc = old.get("cnn") or {}
+        if time.time() - old.get("t", 0) < (2 * 3600 if oc and oc.get("long") else 15 * 60):          # CNN 還沒抓到過就每 15 分鐘再試
             write(old)
             print("市場情緒：2 小時內抓過，沿用")
             return
@@ -80,7 +103,7 @@ def main():
             write(old)
         return
     try:
-        out["cnn"] = cnn()
+        out["cnn"] = cnn((old or {}).get("cnn"))
         print("市場情緒：CNN 恐懼貪婪", out["cnn"]["score"], out["cnn"]["rating"])
     except Exception as e:
         print("市場情緒：CNN 抓不到（沿用上次的）", repr(e)[:100])
