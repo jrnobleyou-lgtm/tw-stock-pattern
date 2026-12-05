@@ -49,7 +49,8 @@
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
 0. **新對話先做（使用者 12/5 指示）**：
-   - **先設鬧鐘叫醒自己：台灣 12/6 08:01 推美股**。用 `send_later`（`at: 2026-12-06T08:01:00[Asia/Taipei]`）或 `create_trigger`（一次性 `run_once_at`、fires into this session）；若被擋，立刻告訴使用者請他手動叫醒（不要默默放棄）。叫醒後做：①查 KV 當天寫入量（GraphQL `kvOperationsAdaptiveGroups` write，12/6 08:00 重置，需 <800）→ ②`gh api -X POST repos/jrnobleyou-lgtm/tw-stock-pattern/actions/workflows/us.yml/dispatches -f ref=main`（美股輸出一律不印、不貼）→ ③跑完回報；請使用者登入管理者專區看：圓弧鈕、季營收🌟、族群名玫瑰粉、CNN 改版、新的小助手。使用者 12/5 已說「美股直接推、不用再問」。
+   - **先設鬧鐘叫醒自己：台灣 12/6 08:01 推美股**。用 `send_later`（`at: 2026-12-06T08:01:00[Asia/Taipei]`）或 `create_trigger`（一次性 `run_once_at`，fires into this session）；被擋就立刻告訴使用者請他手動叫醒，不要默默放棄。
+   - 叫醒後做：①查 KV 當天寫入量（GraphQL `kvOperationsAdaptiveGroups` write，12/6 台灣 08:00 重置，需 <800）→ ②`gh api -X POST repos/jrnobleyou-lgtm/tw-stock-pattern/actions/workflows/us.yml/dispatches -f ref=main`（美股輸出不印、不貼）→ ③跑完回報，請使用者登入管理者專區看：圓弧鈕、季營收🌟、族群名玫瑰粉、CNN 改版、新的小助手。使用者 12/5 已說「美股直接推、不用再問」。
    - 12/5 已上線台股：圓弧左右端、季營收🌟、小助手「👥 自選集保大戶」（持股 1,000 張以上本週對上週；一鍵複製在最前面、只從「大戶增加」起複製；點個股直接開籌碼→集保大戶持股比例，靠 `__keepTab="c"`＋一次性 `__chipOnce`）、族群名膠囊底色（台股亮藍、美股玫瑰粉）、市場情緒 CNN 改版（`cnn-fng.md`）、手機字級 `clamp(11.5px,3.2vw,14px)`。**使用者要自己確認線上畫面，不要在那邊等上線**。
    - **12/5 踩的坑**：新加 CSS 類別名撞到舊的（`.chn/.chd` 是「下降趨勢通道」標籤，我的時間線也用，標籤被壓成直排，線上壞了約 3 小時）。**新增類別一律加專屬前綴（本次改用 `cq-`），上線前用 `git show <舊版>:site/index.html` grep 新名稱有沒有舊檔已用**；並且在「有各種標籤的個股 K 線視窗」截圖確認。修正已推 main（commit「修正：歷史上的 CNN 樣式名稱…」），使用者尚未確認線上。
    - 使用者要補的：CNN 時間線 2026 年事件（日期＋一句話）；「自選集保大戶」手機實測。原則：使用者要求一個功能時，台股／美股、月／季同類顯示一併連動。
