@@ -31,3 +31,16 @@ class RevAthTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QuarterAth(unittest.TestCase):
+    def test_each_quarter_flagged(self):
+        import margins as M
+        mm, y, m = {}, 2022, 1
+        for i in range(42):
+            mm[f"{y}-{m:02d}"] = 100 if i < 36 else (i - 35) * 50 + 100
+            m += 1
+            if m > 12:
+                y, m = y + 1, 1
+        r = M.summary(cum={}, fm={}, months={"9999": mm})["9999"]["q"]
+        self.assertEqual([x[-1] for x in r], [True, True, False])

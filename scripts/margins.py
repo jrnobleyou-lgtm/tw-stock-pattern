@@ -138,7 +138,7 @@ def _rate(x, rev):
 
 
 def summary(cum=None, fm=None, months=None):
-    """{代號: {"q": [[季別(民國), 營收千元, 季增%, 年增%, 毛利率, 營益率, 淨利率, Δ毛利率, Δ營益率, Δ淨利率] 最新在前 3 季], "m3": bool(三率三升)}}；最新一季那列最後多一個 bool＝當季營收創歷史新高
+    """{代號: {"q": [[季別(民國), 營收千元, 季增%, 年增%, 毛利率, 營益率, 淨利率, Δ毛利率, Δ營益率, Δ淨利率] 最新在前 3 季], "m3": bool(三率三升)}}；每季那列最後多一個 bool＝該季營收創歷史新高
     營收（含季增、年增）用月營收加總；三率用財報單季（兩邊最新季不一定同步，所以各自找最新 3 季）。"""
     cum = cum if cum is not None else _load(CUM)
     fm = fm if fm is not None else _load(FM)
@@ -170,10 +170,13 @@ def summary(cum=None, fm=None, months=None):
         if not rows:
             continue
         d = rows[0][7:10]
-        # 11/17 使用者：當季營收創歷史新高打 🌟（只看最新一季；要有 12 個完整季度以上）
-        allq = [qrev(mm, q) for q in rm]
-        top = rows[0][1]
-        rows[0].append(bool(len(allq) >= 12 and rm and f"{int(rows[0][0][:3]) + 1911}Q{rows[0][0][-1]}" == rm[0] and top and all(x is None or top > x for x in allq[1:])))
+        # 12/5 使用者：近 3 季每一季只要創歷史新高都打 🌟（比該季以前每個季度都高；該季之前要有 12 個完整季度以上，含該季）
+        allq = {q: qrev(mm, q) for q in rm}
+        for row in rows:
+            qk = f"{int(row[0][:-2]) + 1911}Q{row[0][-1]}"
+            old = [v for q, v in allq.items() if q < qk]
+            top = row[1]
+            row.append(bool(qk in allq and len(old) >= 11 and top and all(x is None or top > x for x in old)))
         out[c] = {"q": rows, "m3": all(x is not None and x > 0 for x in d)}
     return out
 

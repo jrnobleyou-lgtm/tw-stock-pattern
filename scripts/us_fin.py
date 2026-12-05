@@ -83,8 +83,11 @@ def company(cik):
     op, ni = quarters(pick(g, ["OperatingIncomeLoss"])), quarters(pick(g, NI))
     eps = quarters(pick(g, ["EarningsPerShareDiluted", "EarningsPerShareBasic"], "USD/shares"))
     allk = sorted(rev)
-    hi = len(allk) >= 12 and rev[allk[-1]] is not None and all(rev[k] is None or rev[allk[-1]] > rev[k] for k in allk[:-1])   # 12/4 最新一季營收創歷史新高（要用完整歷史算，下面只留 9 季）
+    def _hi(j):   # 12/5 每一季都判：比之前每季都高，且含該季至少 12 季（要用完整歷史算，下面只留 9 季）
+        v = rev[allk[j]]
+        return j >= 11 and v is not None and all(rev[k] is None or v > rev[k] for k in allk[:j])
     ks = allk[-9:]
+    hi = [_hi(len(allk) - len(ks) + i) for i in range(len(ks))]
     if days(ks[-1], dt.date.today().isoformat()) > 400:
         return {}                                 # 資料太舊（已下市或不再申報）
     return {"d": ks, "rev": [rev[k] for k in ks], "gp": [gp.get(k) for k in ks], "op": [op.get(k) for k in ks], "ni": [ni.get(k) for k in ks], "eps": [None if eps.get(k) is None else round(eps[k], 2) for k in ks], "hi": hi}
@@ -109,9 +112,11 @@ def view(c):
                     + cur + [None if a is None or b is None else round(a - b, 1) for a, b in zip(cur, prv)])
     eps = [[qlabel(c["d"][i]), c["eps"][i]] for i in range(n - 1, max(n - 4, -1), -1) if c["eps"][i] is not None]
     last = rows[0] if rows else None
-    # 12/4 使用者：當季營收創歷史新高打 🌟（同台股：只看最新一季，要有 12 個完整季度以上）
-    if rows:
-        rows[0].append(bool(c.get("hi")))
+    # 12/5 使用者：近 3 季每一季創歷史新高都打 🌟（同台股）；舊 fin.json 的 hi 是單一布林＝只有最新季
+    hh = c.get("hi")
+    for j, r_ in enumerate(rows):
+        i = n - 1 - j
+        r_.append(bool(hh[i]) if isinstance(hh, list) and i < len(hh) else bool(hh) and j == 0)
     m3 = bool(last and all(x is not None and x > 0 for x in last[7:10]))
     # 11/18 使用者：美股也要「今年累計／去年同期／去年全年」（和台股同格式 [年, 最新季, 今年累計, 去年同期, 去年全年]；年用西元、季別為日曆季、累計＝各單季 EPS 加總）
     sv = {qlabel(c["d"][i]): c["eps"][i] for i in range(n) if c["eps"][i] is not None}
