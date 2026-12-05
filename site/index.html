@@ -1356,7 +1356,8 @@ async function loadChip(s,np){
   const f=await fetch("f/"+s.code+".json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
   const I=(f&&f.inst)||{}, DS=I.d||[], R=I.r||[], T=(f&&f.tdcc)||{}, TD=T.d||[];
   const fm=v=>v==null?"—":Math.round(v).toLocaleString("en-US"), sg=v=>(v>0?"+":"")+fm(v), arw=(v,txt)=>v?`<em class="ar ${v>0?"up":"dn"}">${txt}</em>`:"", cl=v=>v>0?"up":v<0?"dn":"mute", pc=v=>v==null?"—":v.toFixed(2)+"%";
-  let view=(window.__chipV&&(window.__chipV==="inst"?DS.length:TD.length))?window.__chipV:(DS.length?"inst":"tdcc");
+  const once=window.__chipOnce; window.__chipOnce=null;
+  let view=(once==="tdcc"&&TD.length)?"tdcc":(window.__chipV&&(window.__chipV==="inst"?DS.length:TD.length))?window.__chipV:(DS.length?"inst":"tdcc");
   const top=()=>`<div class="chipv"><button class="btn ${view==="inst"?"on":""}" data-cv="inst">法人進出</button><button class="btn ${view==="tdcc"?"on":""}" data-cv="tdcc">集保大戶持股比例</button></div>`;
   const bars=(()=>{try{const B=stockBars(s),m=new Map(B.map(b=>[b.d,b.c]));return d=>{let v=m.get(d);if(v!=null)return v;for(let k=B.length-1;k>=0;k--)if(B[k].d<=d)return B[k].c;return null}}catch(e){return()=>null}})();
   /* ── 法人進出 ── */
@@ -3397,6 +3398,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
       if(gi>=0){ const g=GN[gi]; if(m2[1]) el.appendChild(document.createTextNode(m2[1])); const a=document.createElement("a"); a.className="sk gp"; a.href="#g-"+g.i; a.title="開族群頁"; a.textContent=g.name; a.addEventListener("click",()=>setTimeout(()=>open(false),0)); el.appendChild(a); ln=ln.slice(m2[1].length+g.name.length) } }
     richLine(el,ln) }) };
   const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");rich(e,t);M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
+  M.addEventListener("click",e=>{ if(e.target.closest&&e.target.closest(".tdcc a.sk[href^=\"#s-\"]")){ window.__keepTab="c"; window.__chipOnce="tdcc" } },true);   /* 12/5 使用者：從自選集保大戶點個股，K 線視窗直接開「籌碼→集保大戶持股比例」 */
   const toTop=e=>{M.scrollTop=Math.max(0,e.offsetTop-6)};   /* 使用者 11/28：回答出來後捲到回答第一行，不要捲到最底 */
   const CH=[["🔥 強弱族群","groups"],["🏆 5日強勢族群","g5"],["👥 自選集保大戶","tdccfav"],["💰 盤後大綱","close"],["🚀 焦點個股","focus"],["📰 新聞重點","news"],["📈 月營收創高","rev"],["📢 最新重訊","mops"],["🔎 查個股","ask"],["📖 使用說明","help"]];
     /* 11/28 使用者：選項加「網站使用說明」（固定文字，不呼叫後端、不用 AI） */
@@ -3422,11 +3424,11 @@ for(const [t,a] of CH){if(US&&(a==="tdccfav"||a==="news"||a==="rev"||a==="mops"|
         const L=["👥【自選集保大戶】持股 1,000 張以上占集保庫存比例","資料日期："+f2(B.d[1])+" 對 "+f2(B.d[0])+"（集保每週五結算，週六公布；只列你的自選💖 "+(up.length+dn.length+eq.length)+" 檔）",""];
         L.push(...sec("📈","大戶增加",up,"r"),"",...sec("📉","大戶減少",dn,"g"),"",...sec("➖","持平",eq,""));
         if(none) L.push("","另有 "+none+" 檔沒有集保資料（ETF、新上市櫃等），未列入。");
-        tx=L.join("\n"); plain=tx.replace(/⟦[rg]\|(.*?)⟧/g,"$1");
+        tx=L.join("\n"); plain=tx.replace(/⟦[rg]\|(.*?)⟧/g,"$1"); plain=plain.slice(Math.max(0,plain.indexOf("📈 大戶增加")));   /* 12/5 使用者：只從「大戶增加」開始複製 */
       }
     }catch(e){ tx="查不到資料，請稍後再試。" }
     w.classList.add("tdcc"); rich(w,tx);
-    if(plain){ const cb=document.createElement("button"); cb.type="button"; cb.className="bcp"; cb.textContent="📋 一鍵複製"; cb.onclick=async()=>{ let ok=true; try{await navigator.clipboard.writeText(plain)}catch(_){ const t=document.createElement("textarea"); t.value=plain; t.style.cssText="position:fixed;opacity:0"; document.body.appendChild(t); t.select(); try{ok=document.execCommand("copy")}catch(_){ok=false} t.remove() } cb.textContent=ok?"✅ 已複製":"複製失敗，請手動選取"; setTimeout(()=>{cb.textContent="📋 一鍵複製"},2000) }; w.appendChild(document.createElement("br")); w.appendChild(cb) }
+    if(plain){ const cb=document.createElement("button"); cb.type="button"; cb.className="bcp"; cb.style.marginTop="0"; cb.textContent="📋 一鍵複製"; cb.onclick=async()=>{ let ok=true; try{await navigator.clipboard.writeText(plain)}catch(_){ const t=document.createElement("textarea"); t.value=plain; t.style.cssText="position:fixed;opacity:0"; document.body.appendChild(t); t.select(); try{ok=document.execCommand("copy")}catch(_){ok=false} t.remove() } cb.textContent=ok?"✅ 已複製":"複製失敗，請手動選取"; setTimeout(()=>{cb.textContent="📋 一鍵複製"},2000) }; w.insertBefore(document.createElement("br"),w.firstChild); w.insertBefore(cb,w.firstChild) }   /* 12/5 使用者：複製鈕放在對話最前面 */
     busy=false; window.__botDone&&window.__botDone(); toTop(w) };
   async function go(a,q,label){
     if(busy) return; busy=true; let sorryF=false; b.classList.add("busy"); window.__botTalk(1,{groups:"group",g5:"group",close:"outline",focus:"focus",news:"news"}[a]||"think");window.__botSay&&window.__botSay({groups:"幫你看強弱族群～",close:"翻翻盤後大綱…",focus:"找焦點個股中🔍",news:"讀新聞中📰",rev:"翻月營收中📈",mops:"看最新重訊📢"}[a]||"我想想…🤔",0);
