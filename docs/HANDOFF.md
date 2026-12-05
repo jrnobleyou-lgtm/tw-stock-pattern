@@ -15,6 +15,7 @@
 | 大盤融資餘額／維持率（12/3 上線） | `docs/topics/margin-mkt.md` |
 | 美股新聞系統（12/4 已上線；**美股一切不可印進公開紀錄**） | `docs/topics/us-news.md` |
 | MACD剛翻紅篩選、小助手5日強勢族群（12/3 上線） | `docs/topics/macd-strong-groups.md` |
+| 市場情緒頁 CNN 恐懼貪婪（12/5 改版：橫條、歷史上的 CNN 時間線、事件表） | `docs/topics/cnn-fng.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。 新對話開在 `claude/*` 工作分支，可能含還沒上線的改動：讀碼、推送一律以 `origin/main` 為準。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
@@ -48,9 +49,9 @@
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
 0. **12/5 待辦（新對話先做）**：
-   - 圓弧左右端微調已推 main（7b503a6），update.yml 跑完後 curl 線上 grep `ar-Lu` 確認；美股頁要重跑 `us.yml` 才有圓弧鈕（先查 KV 當天寫入量；等使用者在管理者專區試畫、存檔、自動比對後再決定）。
-   - 「季營收每季都打 🌟」（近 3 季各自判斷，台股 `margins.py`、美股 `us_fin.py`、前端 index.html 圖例）已在工作分支 `claude/wizardly-lamport-8vbgc4`，**等使用者說「可以推」**；推完要重跑 update.yml（台股）與 us.yml（美股）才生效。原則：使用者要求一個功能時，台股／美股、月／季同類顯示一併連動，不要等他一個一個說。
-   - 新需求（使用者 12/5 提出，還沒做、要先 grilling 問清楚）：台股小助手加「我的自選集保大戶檢視」按鈕，整理本週大戶持股比例增加與減少的自選股（看 `docs/topics/bot.md`、`chips-filter.md`、集保資料 `data/tdcc/`）。
+   - 12/5 已上線台股（update.yml 成功）：圓弧左右端微調、季營收每季打🌟（main 0de12f9）、小助手「👥 自選集保大戶」（本週對上週，持股 1,000 張以上，增加紅▲／減少綠▼／持平、同族群放一起、一鍵複製；資料 `site/tdcc_big.json` 由 `scripts/tdcc.py` 每週產生、tdcc.yml 一併提交）、族群名膠囊底色（台股亮藍、美股玫瑰粉）、市場情緒 CNN 改版（見 `cnn-fng.md`）。
+   - **美股頁尚未套用以上改動**（圓弧鈕、季營收🌟、族群名玫瑰粉、CNN 改版）：12/5 KV 已 832/1000，**12/6 台灣 08:00 後**查 KV 用量再手動跑一次 `us.yml`（指令在 cnn-fng.md 待辦）；跑完請使用者在管理者專區看。
+   - 使用者要補的：CNN 時間線 2026 年事件（日期＋一句話）；小助手「自選集保大戶」上線後請他實測（自選存在他的瀏覽器）。原則：使用者要求一個功能時，台股／美股、月／季同類顯示一併連動。
 1. **新聞指令 v5.7（12/5 試過，沒進步、未上線，線上仍是 v5.6）**：我用完整內文（每篇 6000 字）重看使用者抽查的 3 篇，確認他對：揚智＝持平（遠期展望）、第一金納入 00878＝持平（行情籌碼）、川普站台／台積電動土＝上修（客戶喊缺貨、擴廠落實）。照這三點寫了規則 7～9（`scripts/research/news_ft/prompt_v57.py`）。新樣本 90 篇（Opus 盲判，完整內文）＋上述 5 篇：**v5.6 71%、v5.7 68%，差距在浮動範圍內，且 3 個目標案例沒被改過來**（Gemini 仍判川普兩篇持平、第一金上修）。結論：不換版。
    - 用到的工具修正（已在工作分支，未推 main）：`relabel.py` 結果檔改存完整內文（以前只存 300 字，使用者看到的「節錄」就是這個）、`mk_sample.py` 內文上限 1500→6000、`--prompt v57`。
    - 想再試的方向（要先問使用者）：把規則 7～9 改成範例式（直接放這 3 篇的判法當範例）、或只靠 5b 規則 3「行情文章」強化；同一版指令浮動約 8 個百分點，小於這幅度不算進步。
