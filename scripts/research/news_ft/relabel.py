@@ -13,19 +13,21 @@ from prompt_v5 import PROMPT_V5  # noqa: E402
 from prompt_v54 import PROMPT_V54  # noqa: E402
 from prompt_v55 import PROMPT_V55  # noqa: E402
 from prompt_v56 import PROMPT_V56  # noqa: E402
+from prompt_v57 import PROMPT_V57  # noqa: E402
+from prompt_v58 import PROMPT_V58  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--in", dest="inp", default=os.path.join(HERE, "sample.json"))
 ap.add_argument("--out", default=os.path.join(HERE, "relabel.json"))
 ap.add_argument("--n", type=int, default=90)
 ap.add_argument("--strict-code", dest="strict_code", action="store_true")   # 只認指定代號；AI 沒回該代號＝「無個股」（new=None），用來驗 v5.5 的「移除標的」
-ap.add_argument("--prompt", default="v2", choices=["v2", "v3", "v4", "v5", "v54", "v55", "v56", "live"])   # live＝不覆蓋，直接用線上 news.PROMPT（現為 v5.3）
+ap.add_argument("--prompt", default="v2", choices=["v2", "v3", "v4", "v5", "v54", "v55", "v56", "v57", "v58", "live"])   # live＝不覆蓋，直接用線上 news.PROMPT（現為 v5.3）
 a = ap.parse_args()
 S = json.load(open(a.inp, encoding="utf-8"))
 random.seed(7); random.shuffle(S)
 S = S[:a.n]
 if a.prompt != "live":
-    news.PROMPT = {"v2": PROMPT_V2, "v3": PROMPT_V3, "v4": PROMPT_V4, "v5": PROMPT_V5, "v54": PROMPT_V54, "v55": PROMPT_V55, "v56": PROMPT_V56}[a.prompt]
+    news.PROMPT = {"v2": PROMPT_V2, "v3": PROMPT_V3, "v4": PROMPT_V4, "v5": PROMPT_V5, "v54": PROMPT_V54, "v55": PROMPT_V55, "v56": PROMPT_V56, "v57": PROMPT_V57, "v58": PROMPT_V58}[a.prompt]
 prov = news.providers()
 D = {"上修": 1, "持平": 0, "下修": -1}
 out, mat = [], collections.Counter()
@@ -59,7 +61,7 @@ for i in range(0, len(S), 8):
         pick = next((s for s in ss if str(s.get("code", "")) == str(x["code"])), (None if a.strict_code else (ss[0] if ss else None)))
         nd = D.get(pick.get("dir")) if pick else None
         mat[(x["gemini"], nd)] += 1
-        out.append({"title": x["title"], "link": x["link"], "code": x["code"], "old": x["gemini"], "new": nd, "kind": pick.get("kind") if pick else None, "why_old": x["why"], "why_new": pick.get("why") if pick else None, "text": x["text"][:300]})
+        out.append({"title": x["title"], "link": x["link"], "code": x["code"], "old": x["gemini"], "new": nd, "kind": pick.get("kind") if pick else None, "why_old": x["why"], "why_new": pick.get("why") if pick else None, "text": x["text"]})
     print(i + len(b), "/", len(S), who, flush=True)
     time.sleep(news.GAP)                        # 和線上一樣每批之間等幾秒，避免被每分鐘上限擋下
     json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
