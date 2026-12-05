@@ -24,10 +24,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -n "$(git status --porcelain data/tdcc)" ]; then
+          if [ -n "$(git status --porcelain data/tdcc site/tdcc_big.json)" ]; then
             git config user.name "github-actions"
             git config user.email "actions@users.noreply.github.com"
-            git add data/tdcc
+            git add data/tdcc site/tdcc_big.json
             git commit -m "tdcc $(date -u +%F)"
             git push || (git pull --rebase -q origin main && git push)
             gh workflow run update.yml -f force=true --ref main

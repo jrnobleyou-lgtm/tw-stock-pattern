@@ -3315,6 +3315,7 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
 #botm a.sk{color:#fff;font-weight:800;text-decoration:none;background:var(--skbg);border-radius:999px;padding:1px 9px;cursor:pointer;text-shadow:none}   /* 使用者 11/28 選 D：膠囊白字；台股粉、美股紫 */
 #botm a.lk{color:#facc15;background:var(--lkbg);border-radius:6px;padding:1px 7px;font-weight:800;text-decoration:none;white-space:nowrap}   /* 使用者 11/28：連結黃字（選 C：黃字＋深色膠囊底，台股深紫褐、美股深紫） */#botm .rd{color:#a4001e}#botm .gn{color:#0a6b38}#botm .rd,#botm .gn{font-weight:800}#botm .wr{color:#a4001e;font-weight:800;background:rgba(255,226,102,.75);border-radius:4px;padding:0 3px}
 #botc{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}@media(max-width:640px){#botc{gap:5px;padding:6px 8px}#botc button{padding:3px 8px;font-size:13px}}
+.bcp{margin-top:8px;padding:6px 14px;border-radius:999px;border:1px solid var(--cb);background:var(--cbg);color:var(--cfg);font-family:inherit;font-weight:800;font-size:14px;cursor:pointer}
 #botc button{padding:4px 12px;border-radius:999px;border:1px solid var(--cb);background:var(--cbg);color:var(--cfg);font-family:inherit;font-weight:800;font-size:14px;line-height:1.6;cursor:pointer}
 #botf{display:flex;gap:6px;padding:4px 12px 4px}#botd{padding:0 14px 8px;font-size:11px;line-height:1.4;opacity:.7;text-align:center}
 #botf input{flex:1;min-width:0;padding:7px 10px;border-radius:10px;border:1px solid var(--ib);background:rgba(255,255,255,.92);color:var(--fg);font:inherit;font-size:16px;font-weight:700}
@@ -3352,14 +3353,36 @@ ${p.f?`<a class="lgo" href="#scr-${p.f}">→ 看現在符合「${(FILTERS.find(x
     richLine(el,ln) }) };
   const add=(t,me,keep)=>{const e=document.createElement("div");e.className="bm"+(me?" me":"");rich(e,t);M.appendChild(e);if(!keep)M.scrollTop=M.scrollHeight;return e};
   const toTop=e=>{M.scrollTop=Math.max(0,e.offsetTop-6)};   /* 使用者 11/28：回答出來後捲到回答第一行，不要捲到最底 */
-  const CH=[["🔥 強弱族群","groups"],["🏆 5日強勢族群","g5"],["💰 盤後大綱","close"],["🚀 焦點個股","focus"],["📰 新聞重點","news"],["📈 月營收創高","rev"],["📢 最新重訊","mops"],["🔎 查個股","ask"],["📖 使用說明","help"]];
+  const CH=[["🔥 強弱族群","groups"],["🏆 5日強勢族群","g5"],["👥 自選集保大戶","tdccfav"],["💰 盤後大綱","close"],["🚀 焦點個股","focus"],["📰 新聞重點","news"],["📈 月營收創高","rev"],["📢 最新重訊","mops"],["🔎 查個股","ask"],["📖 使用說明","help"]];
     /* 11/28 使用者：選項加「網站使用說明」（固定文字，不呼叫後端、不用 AI） */
   const HELP=US?["📖【網站使用說明（美股）】（粉紫膠囊都能點，點了直接過去）","🏠 ⟦p|home|族群統計⟧：首頁。上面五張卡看全市場有幾檔轉強、弱轉強、型態好、盤整、走弱；下面是強弱族群，點族群名稱進族群頁。","🎯【五種型態】每天收盤後自動判斷；點名稱看那幾檔，⟦p|learn|📖 什麼是股票型態？⟧","🔴 ⟦p|st-"+encodeURIComponent("轉強")+"|轉強⟧：帶量突破盤整區間上緣、站回 5／10 日線、從低點 3 天內反彈 20% 以上，或底部形態剛突破頸線。","🩷 ⟦p|st-"+encodeURIComponent("弱轉強")+"|弱轉強⟧：符合轉強，但均線還沒排成多頭（從弱勢剛翻上來）。","🟠 ⟦p|st-"+encodeURIComponent("型態好")+"|型態好⟧：多頭排列（5 日＞10 日＞20 日線、20 日線向上），或多頭回檔守住 10 日線。","⚪ ⟦p|st-"+encodeURIComponent("盤整")+"|盤整⟧：股價在盤整區間裡，或均線糾結、方向不明。","🟢 ⟦p|st-"+encodeURIComponent("走弱")+"|走弱⟧：多頭後連 3 天收在 5、10 日線下、跌破盤整區間下緣、空頭走勢，或頂部形態跌破頸線。","🔎 搜尋：最上面的搜尋框，輸入代號或名稱（例如 NVDA）。","📈 ⟦p|scr|型態篩選⟧、🧮 ⟦p|mix|綜合篩選⟧：用狀態、型態、強勢、三率三升、大量 K 棒等條件挑股票；每個按鈕按下去，上面會寫它的條件。","🕯️ 點任何一檔股票開 K 線視窗：可看日／週／月 K、財報、上一檔／下一檔；按「✕ 關閉」或 ESC 回到原本的頁面。","💖 ⟦p|myfav|我的自選⟧：點代號左邊的愛心加入；✏️ ⟦p|mydraw|我的畫線⟧：可在 K 線上畫線。","📊 ⟦p|funds|專業機構多空比及市場情緒⟧：期貨部位與市場情緒。","🌎 ⟦p|/|台股⟧：切回台股頁。","🧰 小工具、上班模式（低調背景）、A－／A＋（字體大小）在頁首。","🤖 "+NM+"（右下角人物）：點開用按鈕問——強弱族群、5日強勢族群、盤後大綱（大盤走勢、族群資金）、焦點個股、查個股（輸入代號）；也可以直接打字問。點個股、指數、族群名稱可直接打開；按 ESC 關閉小視窗。","⚠️ 本站由程式自動計算，僅供研究與資訊參考，不構成投資建議。"]
     :["📖【網站使用說明】（粉紅膠囊都能點，點了直接過去）","🏠 ⟦p|home|族群統計⟧：首頁。上面五張卡看全市場有幾檔轉強、弱轉強、型態好、盤整、走弱；下面是強弱族群，點族群名稱進族群頁。","🎯【五種型態】每天收盤後自動判斷；點名稱看那幾檔，⟦p|learn|📖 什麼是股票型態？⟧","🔴 ⟦p|st-"+encodeURIComponent("轉強")+"|轉強⟧：帶量突破盤整區間上緣、站回 5／10 日線、從低點 3 天內反彈 20% 以上，或底部形態剛突破頸線。","🩷 ⟦p|st-"+encodeURIComponent("弱轉強")+"|弱轉強⟧：符合轉強，但均線還沒排成多頭（從弱勢剛翻上來）。","🟠 ⟦p|st-"+encodeURIComponent("型態好")+"|型態好⟧：多頭排列（5 日＞10 日＞20 日線、20 日線向上），或多頭回檔守住 10 日線。","⚪ ⟦p|st-"+encodeURIComponent("盤整")+"|盤整⟧：股價在盤整區間裡，或均線糾結、方向不明。","🟢 ⟦p|st-"+encodeURIComponent("走弱")+"|走弱⟧：多頭後連 3 天收在 5、10 日線下、跌破盤整區間下緣、空頭走勢，或頂部形態跌破頸線。","🔎 搜尋：最上面的搜尋框，輸入代號或名稱（例如 2330、台積電）。","📈 ⟦p|scr|型態篩選⟧：依五種狀態和各種型態挑股票；每個按鈕按下去，上面會寫它的條件。","🧮 ⟦p|mix|綜合篩選⟧：本週強勢、今日強勢、月營收創新高、今天有重訊、本益比、站上大量線等組合條件。","🕯️ 點任何一檔股票開 K 線視窗：可切「K線圖／消息」（新聞、重訊、月營收、EPS、目標價），看日／週／月 K、上一檔／下一檔；按「✕ 關閉」或 ESC 回到原本的頁面。","🏦 ⟦p|etf|ETF專區⟧：ETF 清單與成分；⟦p|funds|專業機構多空比及市場情緒⟧：期貨部位與市場情緒。","💖 ⟦p|myfav|我的自選⟧：點代號左邊的愛心加入；✏️ ⟦p|mydraw|我的畫線⟧：登入後可在 K 線上畫線。","🌎 ⟦p|/admin/|管理者專區⟧：切換到美股頁（需登入）。","🧰 小工具、上班模式（低調背景）、A－／A＋（字體大小）在頁首。","🤖 "+NM+"（右下角人物）：點開用按鈕問——強弱族群、5日強勢族群、盤後大綱（大盤走勢、族群資金、籌碼、融資餘額與維持率）、焦點個股、新聞重點、月營收創高、最新重訊、查個股（輸入代號）；也可以直接打字問。點個股、指數、族群名稱可直接打開；按 ESC 關閉小視窗。","⚠️ 本站由程式自動計算，僅供研究與資訊參考，不構成投資建議。"];
-for(const [t,a] of CH){if(US&&(a==="news"||a==="rev"||a==="mops"||a==="help")) continue;   /* 11/29 使用者：美股小助手不要「使用說明」按鈕 */
-  const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>{if(a==="help"||a==="ask")window.__botPlay&&window.__botPlay(a==="help"?"help":"focus",a==="help"?"來看看使用說明～📖":"找哪一檔呢？🔍");return a==="help"?showHelp(t):a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t)};C.appendChild(x)}
+for(const [t,a] of CH){if(US&&(a==="tdccfav"||a==="news"||a==="rev"||a==="mops"||a==="help")) continue;   /* 11/29 使用者：美股小助手不要「使用說明」按鈕 */
+  const x=document.createElement("button");x.type="button";x.textContent=t;x.onclick=()=>{if(a==="help"||a==="ask")window.__botPlay&&window.__botPlay(a==="help"?"help":"focus",a==="help"?"來看看使用說明～📖":"找哪一檔呢？🔍");return a==="tdccfav"?showTdcc(t):a==="help"?showHelp(t):a==="ask"?(add("請在下面輸入股票代號（例如 "+(US?"NVDA":"2330")+"），或直接問我問題。"),I.focus()):go(a,"",t)};C.appendChild(x)}
   const showHelp=label=>{ C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label)); p.querySelector("#bott").textContent=""; add(label,true,true); const w=add(HELP.join("\n"),false,true); toTop(w) };
   let busy=false;
+  /* 12/5 使用者：「自選集保大戶」＝我的自選💖裡，持股 1,000 張以上大戶的比例，本週對上週；增加／減少／持平分區、同族群放一起、全部列出，附一鍵複製（資料 /tdcc_big.json 由 scripts/tdcc.py 每週產生；台股才有） */
+  const showTdcc=async label=>{ if(busy) return; busy=true; C.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.textContent===label)); p.querySelector("#bott").textContent="👆 點粉色族群名 → 開族群頁；個股 → 開 K 線"; add(label,true,true); const w=add("查詢中…",false,true); toTop(w);
+    let tx="", plain="";
+    try{
+      const fav=favGet(); if(!fav.length) tx="你的自選💖還沒有股票。\n在股票列表或 K 線視窗，按代號左邊的 🤍 加入，再按我一次。";
+      else{
+        const r=await fetch("/tdcc_big.json",{cache:"no-store"}); if(!r.ok) throw 0; const B=await r.json(); const f2=d=>d.slice(5).replace("-","/");
+        const up=[],dn=[],eq=[]; let none=0;
+        for(const c of fav){ const s=D.stocks[c]; if(!s) continue; const v=B.s[c]; if(!v){none++;continue} const df=Math.round((v[1]-v[0])*100)/100; (df>0?up:df<0?dn:eq).push({s,a:v[0],b:v[1],df}) }
+        const sec=(ic,nm,arr)=>{ const o=[ic+" "+nm+"（"+arr.length+" 檔）"]; if(!arr.length){o.push("　（沒有）");return o}
+          const gm=new Map(); for(const x of arr){const g=gkey(x.s)||"其他"; (gm.get(g)||gm.set(g,[]).get(g)).push(x)}
+          for(const [g,a] of [...gm.entries()].sort((x,y)=>y[1].length-x[1].length||(x[0]<y[0]?-1:1))){ o.push(g); a.sort((x,y)=>Math.abs(y.df)-Math.abs(x.df)); for(const x of a) o.push(x.s.code+" "+x.s.name+"　"+x.a.toFixed(2)+"→"+x.b.toFixed(2)+"（"+(x.df>0?"+":"")+x.df.toFixed(2)+"）") }
+          return o };
+        const L=["👥【自選集保大戶】持股 1,000 張以上占集保庫存比例（單位 %）","資料日期："+f2(B.d[1])+" 對 "+f2(B.d[0])+"（集保每週五結算，週六公布；只列你的自選💖 "+(up.length+dn.length+eq.length)+" 檔）",""];
+        L.push(...sec("📈","大戶增加",up),"",...sec("📉","大戶減少",dn),"",...sec("➖","持平",eq));
+        if(none) L.push("","另有 "+none+" 檔沒有集保資料（ETF、新上市櫃等），未列入。");
+        tx=L.join("\n"); plain=tx;
+      }
+    }catch(e){ tx="查不到資料，請稍後再試。" }
+    rich(w,tx);
+    if(plain){ const cb=document.createElement("button"); cb.type="button"; cb.className="bcp"; cb.textContent="📋 一鍵複製"; cb.onclick=async()=>{ let ok=true; try{await navigator.clipboard.writeText(plain)}catch(_){ const t=document.createElement("textarea"); t.value=plain; t.style.cssText="position:fixed;opacity:0"; document.body.appendChild(t); t.select(); try{ok=document.execCommand("copy")}catch(_){ok=false} t.remove() } cb.textContent=ok?"✅ 已複製":"複製失敗，請手動選取"; setTimeout(()=>{cb.textContent="📋 一鍵複製"},2000) }; w.appendChild(document.createElement("br")); w.appendChild(cb) }
+    busy=false; window.__botDone&&window.__botDone(); toTop(w) };
   async function go(a,q,label){
     if(busy) return; busy=true; let sorryF=false; b.classList.add("busy"); window.__botTalk(1,{groups:"group",g5:"group",close:"outline",focus:"focus",news:"news"}[a]||"think");window.__botSay&&window.__botSay({groups:"幫你看強弱族群～",close:"翻翻盤後大綱…",focus:"找焦點個股中🔍",news:"讀新聞中📰",rev:"翻月營收中📈",mops:"看最新重訊📢"}[a]||"我想想…🤔",0);
     const BT=p.querySelector("#bott"), pk=US?"紫色":"粉色";   /* 使用者 11/28：標題右邊依點的按鈕提示「什麼可以點」（族群、個股、新聞連結）；點的按鈕也反白 */
