@@ -376,6 +376,8 @@ def resolve(s, a, names, codes):
     c = raw_c if raw_c in codes else byname
     if not c:
         return None
+    if c in DELISTED:                                  # 要下市或已下市的公司不列入
+        return None
     body = a["title"] + "\n" + a["text"]
     nm = codes[c]
     if c not in body and nm not in body:
@@ -383,6 +385,50 @@ def resolve(s, a, names, codes):
     if nm in AMBIG and c not in body and raw_c != c:   # 撞名（三星、世界、統一…）要有代號佐證
         return None
     return c
+
+
+# ───────── 要下市的公司不抓新聞（使用者 12/5 定）─────────
+DELISTED = set()
+DL_KEY = re.compile(r"終止上市|終止櫃檯買賣|終止櫃買|下市")
+DL_NOT = re.compile(r"風險提示|現增|股款繳納憑證|轉換公司債|贖回|重新上市|新股")
+
+
+def delisted_from_titles(items, codes):
+    """從新聞標題找「該公司自己要下市」：公司名稱後 10 字內出現終止上市／下市。排除風險提示、現增繳款憑證、可轉債贖回。"""
+    out = set()
+    for x in items:
+        t = x.get("title") or ""
+        if DL_NOT.search(t) or not DL_KEY.search(t):
+            continue
+        head = re.sub(r"^[\s「『（(【\[]+", "", norm(t))
+        for a in x.get("ai") or []:
+            c = str(a.get("c") or "")
+            nm = codes.get(c) or ""
+            if len(nm) < 2:
+                continue
+            gap = 30 if head.startswith(nm) else 10        # 標題一開頭就是該公司，關鍵字可離較遠；否則要緊跟在名稱後
+            if re.search(re.escape(nm) + r"[^、，,；;]{0,%d}?(" % gap + DL_KEY.pattern + ")", norm(t)):
+                out.add(c)
+    return out
+
+
+def delisted_from_twse(now=None):
+    """證交所公開的終止上市名單（只取近 400 天內與未來日期，避免舊代號）；失敗回空集合。"""
+    try:
+        rows = json.loads(get("https://openapi.twse.com.tw/v1/company/suspendListingCsvAndHtml", 20))
+    except Exception as e:
+        print("終止上市名單抓取失敗（略過）：", repr(e)[:100], file=sys.stderr)
+        return set()
+    lim = (now or datetime.now(timezone(timedelta(hours=8)))) - timedelta(days=400)
+    out = set()
+    for r in rows:
+        try:
+            y, m, d = r["DelistingDate"].split("/")
+            if datetime(int(y) + 1911, int(m), int(d), tzinfo=timezone(timedelta(hours=8))) >= lim:
+                out.add(str(r["Code"]))
+        except Exception:
+            continue
+    return out
 
 
 # ───────── AI 判斷 ─────────
@@ -743,6 +789,9 @@ def main(out):
     seen, tries, items, meta = load("seen.json", {}), load("tries.json", {}), load("items.json", []), load("meta.json", {})
     seen = {k: v for k, v in seen.items() if v > now - (KEEP_DAYS + 5) * 86400}
     names, codes = stocks_map()
+    DELISTED.clear()
+    DELISTED.update(delisted_from_twse() | delisted_from_titles(items, codes))
+    print("要下市／已下市不列入：", len(DELISTED), "檔", file=sys.stderr)
     try:                                                # 11/16 重訊（scripts/mops.py）：不用 AI，先做，AI 沒額度也照常更新
         import mops as MO
         mo_rows = MO.run(out, codes, meta)
