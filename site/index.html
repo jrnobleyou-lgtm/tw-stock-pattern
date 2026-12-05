@@ -1374,7 +1374,7 @@ async function loadChip(s,np){
   /* ── 集保大戶持股比例 ── */
   const viewTdcc=box=>{
     if(!TD.length){box.innerHTML='<div class="mute" style="padding:30px;text-align:center">目前沒有集保資料（ETF 不提供）</div>';return}
-    let mode="pyr", TH=15, SM=6;
+    let mode=TD.length>=4?"trend":"pyr", TH=15, SM=6;   /* 12/5 使用者：點進去預設「持股比例走勢」；累積不滿 4 週還畫不出走勢，先停在級距分布 */
     const L=TD.length, last=T.p[L-1], hs=T.h;
     const BIG=[[15,"1000 張以上"],[12,"400 張以上"],[11,"200 張以上"],[10,"100 張以上"]];
     const big=k=>{let a=0;for(let l=TH;l<=15;l++)a+=T.p[k][l-1];return a}, small=k=>{let a=0;for(let l=1;l<=SM;l++)a+=T.p[k][l-1];return a};
@@ -1918,10 +1918,12 @@ class Chart{
     if(a==="boxon"){this.boxOn=!this.boxOn;return this.build()}
     if(a==="chn"){const n=(this.s.geo||[]).filter(g=>/趨勢通道/.test(g.kind)).length;this.chn=this.chn>=n?0:this.chn+1;return this.build()}   /* 關 → 第 1 條（長）→ 第 2 條（短）→ 關 */
     if(a==="draw"){this.drMode=this.drMode?null:"menu";this.drPts=[];this.drForm=false;this.scMode=null;return this.build()}
-    if(a==="dr-poly"||a==="dr-line"||a==="dr-hline"||a==="dr-chan"||a==="dr-cup"){this.drMode=a.slice(3);this.drPts=[];this.drOff=null;return this.build()}
+    if(a==="dr-poly"||a==="dr-line"||a==="dr-hline"||a==="dr-chan"||a==="dr-cup"||a==="dr-arc"){this.drMode=a.slice(3);this.drPts=[];this.drOff=null;return this.build()}
     if(a==="ch-wide"||a==="ch-narrow"||a==="ch-flip"){const o=this.drOff||-1;this.drOff=a==="ch-flip"?-o:+(o*(a==="ch-wide"?1.15:1/1.15)).toFixed(2);return this.draw()}
     if(a==="cu-ok"){this.drForm=true;return this.build()}
     if(/^cu-/.test(a)){this.cupAdj(a);return this.draw()}
+    if(a==="ar-ok"){this.drForm=true;return this.build()}
+    if(/^ar-/.test(a)){this.arcAdj(a);return this.build()}   /* 12/5 使用者：圓弧（點 3 下：左端、頂或底、右端），畫完可選「圓弧頂／圓弧底」，也能調弧度、大小、位置 */
     if(a==="ch-ok"){this.drPts=this.chanPts();this.drForm=true;return this.build()}
     if(a==="dr-undo"){
       if(this.drMode&&this.drMode!=="menu"&&!this.drForm&&this.drPts.length){this.drPtRedo.push(this.drPts.pop());return this.build()}   /* 畫到一半：先退一個點 */
@@ -1986,11 +1988,12 @@ class Chart{
       if(this.drMode==="chan"&&this.drPts.length===2){            // 平行線第 2 階段：點圖上的位置＝第 2 條線通過的價位（也可按「加寬／縮小」）
         const [a,b]=this.drPts.map(q=>[this.idxOfDate(q[0]),q[1]]);
         const v=(b[0]===a[0])?a[1]:a[1]+(b[1]-a[1])*(i-a[0])/(b[0]-a[0]); this.drOff=+(p-v).toFixed(2); this.draw(); return}
+      if(this.drMode==="arc"&&this.drPts.length>=3){this.drPts[1][1]=+p.toFixed(2);this.build();return}   /* 圓弧第 2 階段：點圖上的位置＝弧頂（底）價位 */
       if(this.drMode==="cup"&&this.drPts.length>=4){this.drPts[1][1]=+p.toFixed(2);this.draw();return}   /* 杯柄第 2 階段（11/28）：點圖上的位置＝杯底價位，也可按鈕調弧度、大小、位置 */
       this.drPtRedo=[];this.drPts.push([i<this.bars.length?this.bars[i].d:this.futDate(i-this.bars.length+1),+p.toFixed(2)]);
-      const need=this.drMode==="hline"?1:this.drMode==="line"?2:this.drMode==="cup"?4:0;
+      const need=this.drMode==="hline"?1:this.drMode==="line"?2:this.drMode==="cup"?4:this.drMode==="arc"?3:0;
       if(this.drMode==="chan"&&this.drPts.length===2){this.drOff=-Math.round(this.drPts[1][1]*0.08*100)/100||-1;this.build();return}   /* 平行線：畫完第 1 條，自動帶出第 2 條（預設在下方約 8%） */
-      if(need&&this.drPts.length>=need){if(this.drMode==="cup")this.build();else{this.drForm=true;this.build()}} else this.draw();
+      if(need&&this.drPts.length>=need){if(this.drMode==="cup"||this.drMode==="arc")this.build();else{this.drForm=true;this.build()}} else this.draw();
       return;
     }
     if(e.pointerType==="mouse"){
@@ -2085,6 +2088,17 @@ class Chart{
   chanPts(){const [p0,p1]=this.drPts,o=this.drOff||-1;return [p0,p1,[p0[0],+(p0[1]+o).toFixed(2)],[p1[0],+(p1[1]+o).toFixed(2)]]}
   chnWhich(){const L=(this.s.geo||[]).filter(g=>/趨勢通道/.test(g.kind));const g=L[this.chn-1];return g&&g.which?g.which:"長"}
   cancelScissor(){ return this.cancelTools() }
+  arcTop(){const P=this.drPts;return P.length>=3&&P[1][1]>(P[0][1]+P[2][1])/2}
+  arcAdj(a){   /* 12/5 圓弧：頂／底切換（以兩端連線為軸上下翻）、弧度深淺、放大縮小、上下左右移動 */
+    const N=this.bars.length,P=this.drPts.map(q=>[this.idxOfDate(q[0]),q[1]]);if(P.length<3)return;
+    const mi=(P[0][0]+P[2][0])/2,my=(P[0][1]+P[2][1])/2,r2=v=>+v.toFixed(2);let dev=P[1][1]-my;if(!dev)dev=-my*0.03;
+    if(a==="ar-top"||a==="ar-bot"){const top=dev>0;if((a==="ar-top")!==top)P[1][1]=r2(my-dev)}
+    else if(a==="ar-deep"||a==="ar-shallow")P[1][1]=r2(my+dev*(a==="ar-deep"?1.15:1/1.15));
+    else if(a==="ar-big"||a==="ar-small"){const f=a==="ar-big"?1.15:1/1.15;P.forEach(q=>{q[0]=Math.round(mi+(q[0]-mi)*f);q[1]=r2(my+(q[1]-my)*f)});if(P[2][0]-P[0][0]<2)return}
+    else if(a==="ar-l"||a==="ar-r"){const k=a==="ar-l"?-3:3;P.forEach(q=>q[0]+=k)}
+    else if(a==="ar-u"||a==="ar-d"){const f=a==="ar-u"?1.01:0.99;P.forEach(q=>q[1]=r2(q[1]*f))}
+    const mx=this.tf==="D"?Infinity:N-1,lo=Math.min(...P.map(q=>q[0])),hi=Math.max(...P.map(q=>q[0]));if(lo<0||hi>mx)return;
+    this.drPts=P.map(q=>[this.dateOfIdx(q[0]),q[1]])}
   cancelTools(){ if(!this.scMode&&!this.drMode) return false; this.scMode=null; this.drMode=null; this.drPts=[]; this.drForm=false; this.range=null; this.drawing=false; this.build(); return true }
   /* 11/21 使用者：畫線加長／縮短。每條線（直線、平行線、水平線）可各自動「左端」「右端」：沿著原本的斜率延伸／縮回，日 K 才能用。
      n＝帶方向的根數（負＝往左、正＝往右）；按住連續動（只有第一下記上一步），放開 0.5 秒後才存檔。 */
@@ -2432,7 +2446,7 @@ class Chart{
       if(d.kind==="hline"){const [i,pp]=P[0];o+=`<line x1="${x(Math.max(vs,i))}" x2="${W-pr}" y1="${y(pp)}" y2="${y(pp)}" stroke="#000" stroke-width="4.6" stroke-opacity=".75" ${preview?'stroke-dasharray="4 3"':""}/><line x1="${x(Math.max(vs,i))}" x2="${W-pr}" y1="${y(pp)}" y2="${y(pp)}" stroke="${DC}" stroke-width="1.8" ${preview?'stroke-dasharray="4 3"':""}/>`;
         if(!preview&&d.name) labels.push([d.name+" "+fmt(pp),x(Math.max(vs,i))+30,y(pp),{color:DC,weight:700,prefer:["up","down","right"]}]);return}
       if(d.kind==="chan"){[P.slice(0,2),P.slice(2,4)].forEach(sg=>{if(sg.length<2) return;const pc=sg.map(([i,pp],k)=>(k?"L":"M")+x(i)+","+y(pp)).join("");o+=`<path d="${pc}" fill="none" stroke="#000" stroke-width="5" stroke-opacity=".75" ${preview?'stroke-dasharray="4 3"':""}/><path d="${pc}" fill="none" stroke="${DC}" stroke-width="2.2" ${preview?'stroke-dasharray="4 3"':""}/>`})}
-      else if(d.kind==="cup"){
+      else if(d.kind==="cup"||d.kind==="arc"){
         let pc="";
         if(P.length>=3&&P[0][0]!==P[1][0]&&P[1][0]!==P[2][0]&&P[0][0]!==P[2][0]){const [a,b,c]=P,xl=Math.min(a[0],c[0]),xr=Math.max(a[0],c[0]);   /* 11/28 使用者：弧要貼著他點的杯底。以杯底為最低點，左右各一段拋物線（左緣、右緣各自通過），不會再往下凹過頭 */
           const L=t=>{const e=t<=b[0]?a:c,dx=e[0]-b[0];return dx?b[1]+(e[1]-b[1])*Math.pow((t-b[0])/dx,2):b[1]};
@@ -2617,13 +2631,14 @@ class Chart{
         for(const ev of ["pointerup","pointercancel"]) window.addEventListener(ev,st)})});
     const PEX=()=>(this.isAdmin&&this.tf==="D"&&/^(line|chan|hline)$/.test(this.drMode)&&this.drPts.length)?EXR("pend","這條線",this.drMode):"";
     if(this.drMode){
-      if(this.drForm){ if(rb.dataset.form!=="1"){rb.dataset.form="1";rb.innerHTML=`<div class="rangebar" style="flex-wrap:wrap"><input id="dr-name" placeholder="型態名稱，例如 雙重底" maxlength="30" style="flex:1;min-width:140px"><input id="dr-note" placeholder="備註（選填）" maxlength="200" style="flex:2;min-width:160px"><button class="btn on" data-a="dr-save">儲存</button><button class="btn" data-a="dr-cancel">取消</button></div>${PEX()}`;
+      if(this.drForm){ if(rb.dataset.form!=="1"){rb.dataset.form="1";rb.innerHTML=`<div class="rangebar" style="flex-wrap:wrap"><input id="dr-name" placeholder="型態名稱，例如 雙重底" maxlength="30" value="${this.drMode==="arc"?(this.arcTop()?"圓弧頂":"圓弧底"):""}" style="flex:1;min-width:140px"><input id="dr-note" placeholder="備註（選填）" maxlength="200" style="flex:2;min-width:160px"><button class="btn on" data-a="dr-save">儲存</button><button class="btn" data-a="dr-cancel">取消</button></div>${PEX()}`;
           rb.querySelectorAll("[data-a]").forEach(el=>el.onclick=()=>this.act(el.dataset.a)); BINDX(); const n=rb.querySelector("#dr-name"); n&&n.focus()} }
       else { rb.dataset.form=""; rb.innerHTML=this.drMode==="menu"
-        ?`<div class="rangebar"><span>畫什麼？</span><button class="btn on" data-a="dr-poly">折線（W、M、頭肩）</button><button class="btn on" data-a="dr-line">直線</button><button class="btn on" data-a="dr-hline">水平線</button><button class="btn on" data-a="dr-chan">平行線（畫一條，自動帶第二條）</button><button class="btn on" data-a="dr-cup">杯柄（點 4 下）</button>${UD()}</div><div class="note" style="margin:2px 0 6px">點空白處或按 ESC 取消。</div>`
+        ?`<div class="rangebar"><span>畫什麼？</span><button class="btn on" data-a="dr-poly">折線（W、M、頭肩）</button><button class="btn on" data-a="dr-line">直線</button><button class="btn on" data-a="dr-hline">水平線</button><button class="btn on" data-a="dr-chan">平行線（畫一條，自動帶第二條）</button><button class="btn on" data-a="dr-cup">杯柄（點 4 下）</button><button class="btn on" data-a="dr-arc">圓弧（點 3 下，畫完選頂或底）</button>${UD()}</div><div class="note" style="margin:2px 0 6px">點空白處或按 ESC 取消。</div>`
         :(this.drMode==="chan"&&this.drPts.length===2)?`<div class="rangebar"><span>✏️ 第 2 條平行線已自動帶出：點圖上想要的位置，或按「加寬／縮小」；上下顛倒按「翻面」</span><button class="btn on" data-a="ch-wide">加寬 ＋</button><button class="btn on" data-a="ch-narrow">縮小 －</button><button class="btn on" data-a="ch-flip">翻面 ⇅</button><button class="btn on" data-a="ch-ok">確定</button><button class="btn" data-a="dr-cancel">取消</button>${UD()}</div>${PEX()}`
+        :(this.drMode==="arc"&&this.drPts.length>=3)?`<div class="rangebar" style="flex-wrap:wrap"><span>✏️ 圓弧畫好了：選頂或底，點圖上想要的位置，或用按鈕調整</span><button class="btn ${this.arcTop()?"on":""}" data-a="ar-top">圓弧頂 ⌒</button><button class="btn ${this.arcTop()?"":"on"}" data-a="ar-bot">圓弧底 ⌣</button><button class="btn on" data-a="ar-deep">弧度加深</button><button class="btn on" data-a="ar-shallow">弧度變淺</button><button class="btn on" data-a="ar-big">放大 ＋</button><button class="btn on" data-a="ar-small">縮小 －</button><button class="btn on" data-a="ar-l">◀ 左移</button><button class="btn on" data-a="ar-r">右移 ▶</button><button class="btn on" data-a="ar-u">▲ 上移</button><button class="btn on" data-a="ar-d">▼ 下移</button><button class="btn on" data-a="ar-ok">確定</button><button class="btn" data-a="dr-cancel">取消</button>${UD()}</div>`
         :(this.drMode==="cup"&&this.drPts.length>=4)?`<div class="rangebar" style="flex-wrap:wrap"><span>✏️ 杯子畫好了：點圖上想要的杯底位置，或用按鈕調整</span><button class="btn on" data-a="cu-deep">弧度加深</button><button class="btn on" data-a="cu-shallow">弧度變淺</button><button class="btn on" data-a="cu-big">放大 ＋</button><button class="btn on" data-a="cu-small">縮小 －</button><button class="btn on" data-a="cu-l">◀ 左移</button><button class="btn on" data-a="cu-r">右移 ▶</button><button class="btn on" data-a="cu-u">▲ 上移</button><button class="btn on" data-a="cu-d">▼ 下移</button><button class="btn on" data-a="cu-ok">確定</button><button class="btn" data-a="dr-cancel">取消</button>${UD()}</div>`
-        :`<div class="rangebar"><span>✏️ ${this.drMode==="poly"?`在圖上依序點下每個轉折點（已點 ${this.drPts.length} 個），畫完按「完成」`:this.drMode==="line"?"點兩下：起點、終點":this.drMode==="cup"?`杯柄：依序點 ①杯口左緣 ②杯底 ③杯口右緣 ④柄的最低點（已點 ${this.drPts.length}/4 個）`:this.drMode==="chan"?`平行線：點兩下畫第 1 條（起點、終點），第 2 條會自動帶出（已點 ${this.drPts.length}/2 個）`:"點一下要畫線的價位"}</span>${this.drMode==="poly"?`<button class="btn on" data-a="dr-done" ${this.drPts.length<2?"disabled":""}>完成</button>`:""}<button class="btn" data-a="dr-cancel">取消</button>${UD()}</div><div class="note" style="margin:2px 0 6px">${this.drMode==="poly"?"點錯了可按 ESC 取消重來。":"最後一根 K 棒右邊的空白處也可以點（日 K）。按 ESC 取消。"}</div>`;
+        :`<div class="rangebar"><span>✏️ ${this.drMode==="poly"?`在圖上依序點下每個轉折點（已點 ${this.drPts.length} 個），畫完按「完成」`:this.drMode==="line"?"點兩下：起點、終點":this.drMode==="arc"?`圓弧：依序點 ①左端 ②最高（頂）或最低（底）點 ③右端（已點 ${this.drPts.length}/3 個）`:this.drMode==="cup"?`杯柄：依序點 ①杯口左緣 ②杯底 ③杯口右緣 ④柄的最低點（已點 ${this.drPts.length}/4 個）`:this.drMode==="chan"?`平行線：點兩下畫第 1 條（起點、終點），第 2 條會自動帶出（已點 ${this.drPts.length}/2 個）`:"點一下要畫線的價位"}</span>${this.drMode==="poly"?`<button class="btn on" data-a="dr-done" ${this.drPts.length<2?"disabled":""}>完成</button>`:""}<button class="btn" data-a="dr-cancel">取消</button>${UD()}</div><div class="note" style="margin:2px 0 6px">${this.drMode==="poly"?"點錯了可按 ESC 取消重來。":"最後一根 K 棒右邊的空白處也可以點（日 K）。按 ESC 取消。"}</div>`;
         rb.querySelectorAll("[data-a]").forEach(el=>el.onclick=()=>this.act(el.dataset.a)); BINDX(); }
     }
     else if(this.scMode==="menu") rb.innerHTML=`<div class="rangebar"><span>剪刀要做什麼？</span><button class="btn on" data-a="sc-box">自訂盤整區間</button><button class="btn on" data-a="sc-zoom">放大 K 線圖</button></div><div class="note" style="margin:2px 0 6px">點空白處或按 ESC 取消。</div>`;

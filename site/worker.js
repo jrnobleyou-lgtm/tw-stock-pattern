@@ -300,6 +300,7 @@ async function usRoute(req, env, u) {
 <div class="m" style="margin-top:4px">上修／持平／下修依型號分開記錄是 11/20 才開始，之前的日子顯示「—」。</div>`;
       }
     } catch (e) {}
+    let usRptBlk = ""; try { usRptBlk = usNewsRptHtml(await env.US.get("state/us_news.json", "json")); } catch (e) {}
     const arcBlk = `<button type="button" class="ghost" onclick="location.href='/api/draw-archive'">⬇ 匯出畫線備份（含已刪掉的，台股＋美股）</button><div class="m" style="margin:2px 0 8px">11/28 起你畫的每一條線都會留一份備份，就算在網頁上刪掉，備份也還在；按這個鈕存成檔案。</div>`;
     let cmpBlk = "";                                  // 11/21 使用者：全市場比對紀錄（可收合）：按下時間、台／美、最近一次的結果
     try {
@@ -316,7 +317,7 @@ async function usRoute(req, env, u) {
       .map(([a, b]) => `<tr><td class="k">${a}</td><td>${b ?? "—"}</td></tr>`).join("");
     return page("管理者專區｜資料庫狀態與管理", `<style>.bk{position:sticky;top:10px;z-index:20;align-self:flex-start;display:inline-block;margin:0 0 12px;padding:12px 22px;border-radius:999px;color:#fff;font-weight:800;font-size:19px;text-decoration:none;border:1px solid rgba(99,102,241,.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(99,102,241,.26) 100%),rgba(15,18,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(99,102,241,.22),0 0 12px rgba(99,102,241,.45),0 4px 14px rgba(0,0,0,.5)}
 @media(min-width:1300px){.bk{position:fixed;left:max(16px,calc(50vw - 480px - 175px));top:16px;margin:0}}</style><a href="/admin/" id="bk" class="bk">← 回上一頁</a><h1>資料庫狀態與管理</h1><table class="st">${rows}</table>
-${rptBlk}${siteBlk}${botBlk}${cmpBlk}${arcBlk}<button type="button" class="ghost" onclick="const d=document.getElementById('daytbl');d.hidden=!d.hidden;this.firstChild.textContent=d.hidden?'▸ ':'▾ '"><span>▸ </span>每日新聞判斷統計（按一下展開／收合）</button><div id="daytbl" hidden>${dayTbl}</div>${mBlk}
+${rptBlk}${usRptBlk}${siteBlk}${botBlk}${cmpBlk}${arcBlk}<button type="button" class="ghost" onclick="const d=document.getElementById('daytbl');d.hidden=!d.hidden;this.firstChild.textContent=d.hidden?'▸ ':'▾ '"><span>▸ </span>每日新聞判斷統計（按一下展開／收合）</button><div id="daytbl" hidden>${dayTbl}</div>${mBlk}
 <h1 style="font-size:16px;margin-top:6px">更改密碼</h1><form method="post" style="display:flex;flex-direction:column;gap:8px">
 <input type="password" name="cur" placeholder="目前密碼" autocomplete="current-password" required><input type="password" name="n1" placeholder="新密碼（至少 6 個字）" autocomplete="new-password" required><input type="password" name="n2" placeholder="再輸入一次新密碼" autocomplete="new-password" required><button>更改密碼</button></form>${msg}
 <div class="m"><a href="/admin/logout">登出</a></div><script>try{var r=document.referrer?new URL(document.referrer):null,k="setBack";if(r&&r.origin===location.origin&&r.pathname!=="/admin/settings"&&r.pathname!=="/admin/login")sessionStorage.setItem(k,r.pathname+r.search+r.hash);var b=sessionStorage.getItem(k);if(b){var a=document.getElementById("bk");a.href=b;a.textContent=b.indexOf("/admin/")===0?"← 回美股":"← 回台股"}}catch(_){}</script>`, true);
@@ -546,7 +547,7 @@ async function drawRoute(req, env, u) {
   if (!(await usAuthed(req, env))) return new Response("請先登入管理者專區", { status: 403 });
   const list = await req.json();
   if (!Array.isArray(list) || list.length > 200) return new Response("bad", { status: 400 });
-  const clean = list.map(d => ({ id: String(d.id || "").slice(0, 20), kind: ["poly", "line", "hline", "chan", "cup"].includes(d.kind) ? d.kind : "poly",
+  const clean = list.map(d => ({ id: String(d.id || "").slice(0, 20), kind: ["poly", "line", "hline", "chan", "cup", "arc"].includes(d.kind) ? d.kind : "poly",
     name: String(d.name || "").slice(0, 30), note: String(d.note || "").slice(0, 200),
     pts: (d.pts || []).slice(0, 30).map(p => [String(p[0]).slice(0, 10), Number(p[1])]).filter(p => /^\d{4}-\d\d-\d\d$/.test(p[0]) && isFinite(p[1])) }));
   await env.US.put(key, JSON.stringify(clean));
@@ -1124,6 +1125,22 @@ async function trackRoute(req, env) {
   botDO(env, { op: "trk", day, h, w: mine ? "m" : "v", e, k, n }).catch(() => {});
   return ok();
 }
+// 12/5 使用者：設定頁多一塊「美股新聞判斷日報」（和台股那塊一樣，算前一天）。資料＝KV state/us_news.json 的 daily（只有數字，美股標題代號一律不放進來）
+function usNewsRptHtml(d, nowMs) {
+  const E = (x) => String(x ?? "").replace(/[<>&]/g, "");
+  const dl = (d && d.daily) || {}, now = nowMs || Date.now();
+  const ys = new Date(now + 8 * 3600e3 - 86400e3).toISOString().slice(0, 10), pd = new Date(now + 8 * 3600e3 - 2 * 86400e3).toISOString().slice(0, 10);
+  const x = dl[ys], q = dl[pd] || {};
+  if (!x) return `<h1 style="font-size:16px;margin:14px 0 6px">美股新聞判斷日報</h1><div class="m">還沒有 ${ys.slice(5)} 的紀錄（美股新聞 12/5 起才開始記每日統計）。</div>`;
+  const ai = d.ai || {}, st = (ai.ok === false || d.judge_err) ? `<span style="color:#fbbf24">⚠️ ${E(ai.err || d.judge_err)}</span>` : "✅ 美股新聞 AI 正常";
+  const df = (a, b) => b === undefined ? "" : `（${a - b >= 0 ? "+" : ""}${a - b}）`, pct = (a, b) => b ? Math.round(a / b * 100) + "%" : "—";
+  const ar = Object.entries(x.api || {}).map(([m, v]) => { const dr = (x.dirby || {})[m] || (x.dirby || {})["Gemini " + m], ok = v.ok || 0;
+    return `<tr><td>${E(m)}</td><td class="n">${v.calls}</td><td class="n">${pct(ok, v.calls)}</td><td class="n">${v.busy}</td><td class="n">${v.quota}</td><td class="n">${v.bad}</td><td class="n">${ok ? (v.secs / ok).toFixed(1) : "—"}</td><td class="n">${dr ? `${dr.up}／${dr.flat}／${dr.down}` : "—"}</td></tr>`; }).join("");
+  return `<h1 style="font-size:16px;margin:14px 0 6px">美股新聞判斷日報（${ys.slice(5)}）</h1><div class="m">${st}</div>
+<div class="m">判斷 <b>${x.articles}</b> 篇${df(x.articles, q.articles)}　提到個股 <b>${x.withStock}</b> 篇${df(x.withStock, q.withStock)}　<span style="color:#f87171">上修 ${x.up}</span>　持平 ${x.flat}　<span style="color:#4ade80">下修 ${x.down}</span>　跑了 ${x.runs} 輪　忙碌 503：${x.busy || 0} 次　額度 429：${x.quota || 0} 次</div>
+<div class="xs" style="margin-top:6px"><table class="st"><tr><th>型號</th><th>呼叫</th><th>成功率</th><th>503</th><th>429</th><th>格式錯</th><th>平均秒數</th><th>上修／持平／下修</th></tr>${ar}</table></div>`;
+}
+
 async function siteStatsHtml(env) {                                           // 設定頁「網站使用統計」：今天／近 7 天／近 30 天 × 訪客／我自己；各表可收合
   const r = await botDO(env, { op: "tstats", days: 30 });
   const H = '<h1 style="font-size:16px;margin:14px 0 6px">網站使用統計</h1>';

@@ -26,7 +26,9 @@
 - 消息分頁讀 `site/f/<代號>.json`；新聞列標題 `a.nl`（`nlTitle()` 尾字＋圖示不換行），AI 摘要框 `.aisum`。
 
 ## 管理者畫線（粉紅 #ff5fd2；新 kind 要加進 worker 白名單）
-- 平行線 chan、杯柄 cup（點 4 下→`cupAdj()` 調整列，`cu-ok` 才存）；上一步／下一步；`extDraw` ◀◀◀▶▶▶。自動重算已送出再按顯示「不用再按」。
+- 圓弧 arc（12/5：點 3 下＝左端、頂或底、右端；畫完按「圓弧頂／圓弧底」切換、調弧度／大小／位置；worker 白名單已加）；平行線 chan、杯柄 cup（點 4 下→`cupAdj()` 調整列，`cu-ok` 才存）；上一步／下一步；`extDraw` ◀◀◀▶▶▶。自動重算已送出再按顯示「不用再按」。
+
+- 籌碼分頁「集保大戶持股比例」預設進「持股比例走勢」（12/5；累積滿 4 週才畫得出，不滿 4 週先停在級距分布）。
 
 ## 我的自選💖
 - `.fv`（`fvBtn`）、導覽 `#myfav`；localStorage `fav_TW／US`；管理者另存 KV `fav/TW|US`（`/api/fav?m=`）；台股 KV 空時用 `state/watchlist_tw`。
