@@ -217,7 +217,7 @@ def backfill(start="2015-01-01"):
 
 
 def summary(data=None):
-    """{代號: {"rev": [[YYYY-MM, 千元, 年增%|None] 最新在前 6 筆], "revHi": bool, "yoyHi": bool}}"""
+    """{代號: {"rev": [[YYYY-MM, 千元, 年增%|None, 該月是否創歷史新高 0|1] 最新在前 6 筆], "revHi": bool, "yoyHi": bool}}"""
     data = data if data is not None else load_all()
     if not data:
         return {}
@@ -237,7 +237,8 @@ def summary(data=None):
                 continue
             ly = v.get(ym_add(ym, -12))
             yoy = round((v[ym] / ly - 1) * 100, 1) if ly else None
-            rows.append([ym, v[ym], yoy])
+            ath = len(v) >= 36 and v[ym] > 0 and sum(1 for m in v if m < ym) >= 12 and v[ym] > max(x for m, x in v.items() if m < ym)
+            rows.append([ym, v[ym], yoy, 1 if ath else 0])      # 12/5 使用者：近 6 個月裡每個「當月營收創歷史新高」的月份都打 🌟（第 4 欄；以前只看最新月）
         r = {"rev": rows, "revHi": False, "yoyHi": False, "mAth": False}
         if last >= ok_from:
             cur = v[last]
