@@ -34,7 +34,7 @@ jobs:
           if [ "$ok" != 1 ]; then echo "news-data 取不到，這輪不做"; exit 1; fi
       - name: 產生摘要
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY_5 }}   # 12/5 使用者定：台股摘要改用第 5 把（與美股摘要共用），讓第 1 把留給新聞
           SUM_FORCE: ${{ github.event.inputs.force == 'yes' && '1' || '' }}
         run: python3 scripts/summary.py nd
       - name: 存回 news-data 分支（只在 sum.json 有變時）
