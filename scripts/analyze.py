@@ -979,6 +979,10 @@ def main():
         json.dump({"at": _dt.datetime.now(_dt.timezone(_dt.timedelta(hours=8))).strftime("%Y-%m-%d %H:%M"), "market": "US" if us else "TW",
                    "checked": len(stocks), "drawn": len(adm), "changed": rc_changed[:200]},
                   open(os.path.join(OUT, "recmp.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    if insts:                                    # 12/6 小助手排名：法人近 5 個交易日的起訖日（stocks[].iv 就是這 5 天的合計）
+        _d5 = next(iter(insts.values()))["d"][-5:]
+        if len(_d5) == 5:
+            out["ivd"] = [_d5[0], _d5[-1]]
     with open(os.path.join(OUT, "data.js"), "w", encoding="utf-8") as f:
         f.write("window.DATA=" + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";")
     print("asof", asof, "stocks", len(stocks), "missing", len(missing), ([] if us else missing[:20]))
