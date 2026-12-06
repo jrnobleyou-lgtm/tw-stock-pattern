@@ -15,6 +15,8 @@
 | 大盤融資餘額／維持率（12/3 上線） | `docs/topics/margin-mkt.md` |
 | 美股新聞系統（12/4 已上線；**美股一切不可印進公開紀錄**） | `docs/topics/us-news.md` |
 | MACD剛翻紅篩選、小助手5日強勢族群（12/3 上線） | `docs/topics/macd-strong-groups.md` |
+| 小助手族群／全市場排名、問推薦只給硬數據（12/6；含 Gemini 外洩思考過程的坑） | `docs/topics/bot-rank.md` |
+| 營收／EPS 歷史新高：最新 🌟、過去紅星（12/6） | `docs/topics/stars-eps.md` |
 | 市場情緒頁 CNN 恐懼貪婪（12/5 改版：橫條、歷史上的 CNN 時間線、事件表） | `docs/topics/cnn-fng.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。 新對話開在 `claude/*` 工作分支，可能含還沒上線的改動：讀碼、推送一律以 `origin/main` 為準。
@@ -25,7 +27,8 @@
 - 推完比對線上與 deploy，**5～10 分鐘後再 curl 線上 grep 新程式碼一次**（曾被盤中循環舊版蓋掉）。使用者說「沒變」先查線上檔案。
 - 只改資料檔推 main 不一定觸發 update.yml（路徑已含 `data/rev/**`、`data/eps_*.json`、`data/fin_meta.json`、margin、族群檔），其他要手動觸發。 美股頁（存 KV）等 `us.yml` 跑完才更新；`us.yml` 同時只跑一個，新觸發會取消排隊中的舊的。不能用：`gh run cancel`、`git push -f`（被擋）。
 ## 2. 排程
-- 觸發主力＝Worker cron `*/10`（`jobsAt()`，secret `GH_TOKEN` 呼叫 workflow_dispatch）；KV `cron/last` 最後觸發、`cron/newsfail` 新聞失敗。`intraday.yml`、`us.yml` 的 GitHub 排程已移除（會晚 7～9 小時），`update.yml` 的仍在。 觸發失敗（非新聞）10 分後補（`cron/retry`，最多 3 次）；盤中 deploy 15 分沒更新→看門狗重啟循環（`intraday/stale`，最多 3 次；今天已有成功結束的循環＝休市不重啟）。
+- 觸發主力＝Worker cron `*/10`（`jobsAt()`，secret `GH_TOKEN` 呼叫 workflow_dispatch）；KV `cron/last` 最後觸發、`cron/newsfail` 新聞失敗。`intraday.yml`、`us.yml` 的 GitHub 排程已移除（會晚 7～9 小時），`update.yml` 的仍在。
+ 觸發失敗（非新聞）10 分後補（`cron/retry`，最多 3 次）；盤中 deploy 15 分沒更新→看門狗重啟循環（`intraday/stale`，最多 3 次；今天已有成功結束的循環＝休市不重啟）。
 | workflow／任務 | 台灣時間 | 內容 |
 |---|---|---|
 | `update.yml` | 上櫃 15:10–17:40、上市隔天 06:00–07:30 每 30 分；push main 也跑 | `daily_update.py`→`build_prices.py`→`inst.py`→`analyze.py all`→ETF→市場情緒→固定檢查（失敗不發布）→推 deploy |
@@ -48,10 +51,10 @@
 - 「長榮」＝長榮航 2618。Worker `GH_TOKEN` 不換細部金鑰。Cloudflare 絕不付費（KV 每天寫 1000 次）。`SIGNAL_LIFE` 維持 20。毛玻璃按鈕色已選琥珀金。GPT 畫圖 zip 檔名與角色常對不上，看畫面對。 **FinMind 對本雲端一律 402，不要再打**。
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
-0. **新對話先做（使用者 12/5 指示）**：
-   - **先設鬧鐘叫醒自己：台灣 12/6 08:01 推美股**。用 `send_later`（`at: 2026-12-06T08:01:00[Asia/Taipei]`）或 `create_trigger`（一次性 `run_once_at`，fires into this session）；被擋就立刻告訴使用者請他手動叫醒，不要默默放棄。
-   - 叫醒後做：①查 KV 當天寫入量（GraphQL `kvOperationsAdaptiveGroups` write，12/6 台灣 08:00 重置，需 <800）→ ②`gh api -X POST repos/jrnobleyou-lgtm/tw-stock-pattern/actions/workflows/us.yml/dispatches -f ref=main`（美股輸出不印、不貼）→ ③跑完回報，請使用者登入管理者專區看：圓弧鈕、季營收🌟、族群名玫瑰粉、CNN 改版、新的小助手。使用者 12/5 已說「美股直接推、不用再問」。
-   - 使用者要補的：「自選集保大戶」手機實測。CNN 時間線 2026 年事件、歷史圖互動與捲動見 `cnn-fng.md` 待辦。原則：使用者要求一個功能時，台股／美股、月／季同類顯示一併連動。
+0. **12/6 已完成並上線（台股＋美股 us.yml 已重跑）**：CNN 歷史圖（2021 起、可點、固定、5 個事件）、EPS 歷史新高（最新 🌟、過去紅星 SVG，月營收／季營收／EPS）、小助手族群／全市場排名與「推薦只給硬數據」、資安 6 檔新增＋資通改資安。細節各在 `cnn-fng.md`／`news-finance.md`／`bot.md`。
+   - **使用者要自己看的**：管理者專區美股頁（星星說明、排名、推薦回答、CNN）；小助手「問推薦」AI 開場白實際長相（12/6 Gemini 額度用完沒看到，已有固定開場備援）；「自選集保大戶」手機實測。
+   - **12/6 教訓**：①一天內連推 main 會讓 update.yml 兩次資料提交撞車失敗；要等上一次建置跑完再推，補救用 `gh api -X POST …/workflows/update.yml/dispatches -f ref=main -f "inputs[force]=true"`（只有 force 才會發布）。
+②Cloudflare 沒自動部署時用 API 手動觸發建置（script tag 用 `GET /accounts/{acc}/workers/scripts` 查，trigger 用 `GET /accounts/{acc}/builds/workers/{tag}/triggers`）。③Gemini 輸出一定要驗證（它會吐英文思考過程）。④不要靠 `send_later`／睡眠等待，用 `until` 迴圈輪詢。
 1. 新聞指令 v5.7 試過沒進步，線上維持 v5.6（細節 `archive_handoff_1205.md`）。
 3. `inst_seen`（法人資料第一次出現時間）累積 3～5 天後，把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40）。改前先問使用者。
 4. **12/6 週六後**：`data/inst/` 每天自動多一檔；下週六 12/11 確認集保 `2026-12-11.json` 進來。
