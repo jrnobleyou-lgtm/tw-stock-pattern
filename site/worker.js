@@ -1169,7 +1169,7 @@ ${det("熱門個股前 10 名（打開 K 線次數）", tbl("個股", list("sk",
 }
 async function botStatsHtml(env) {                                            // 設定頁「小助手使用統計」（最近 14 天；11/29 使用者：訪客和我自己分成兩列對比，我自己再分台股／美股）
   const o = await botStatsRows(env, 14); if (!o) return `<h1 style="font-size:16px;margin:14px 0 6px">小助手使用統計</h1><div class="m">統計服務還沒啟用（Durable Object 沒綁定）。</div>`;
-  const days = Object.keys(o).sort().reverse(), g = (r, k) => r[k] || 0, A = ["groups", "g5", "close", "focus", "stock", "news", "rev", "mops", "chat"];
+  const days = Object.keys(o).sort().reverse(), g = (r, k) => r[k] || 0, A = ["groups", "g5", "close", "focus", "stock", "news", "rev", "mops", "chat", "rank"];
   const cells = (r, pre, vis) => { const a = (k) => g(r, pre + "act:" + k), use = A.reduce((t, k) => t + a(k), 0), old = pre === "me:" && !use && g(r, "admin") > 0;   // 11/29 以前只記總數、沒分功能
     if (old) return [vis, `<b>${g(r, "admin")}</b>`, ...Array(8).fill("—"), "（未分功能）"].map(x => `<td class="n">${x}</td>`).join("");
     return [vis, `<b>${use}</b>`, a("groups"), a("g5"), a("close"), a("focus"), a("stock"), a("rev"), a("mops"), a("news"), a("chat")].map(x => `<td class="n">${x}</td>`).join(""); };
@@ -1196,14 +1196,62 @@ async function botMemoize(key, fn) {                                          //
   const m = botMemo.get(key); if (m) return m;
   const v = await fn(); botMemo.set(key, v); if (botMemo.size > 120) botMemo.delete(botMemo.keys().next().value); return v;
 }
+
+/* 12/6 使用者：問小助手「某族群最強的幾檔／全市場前幾名／法人買最多」，由程式用 data.js 的 w5（近 5 日漲幅）與 iv（法人近 5 日合計，張）直接排名回答，不靠 AI（不耗 Gemini 額度、不會編造）。
+   「這週」一律改說「近 5 個交易日（日期區間）」。美股沒有法人資料。 */
+const BR_N = { "一": 1, "二": 2, "兩": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10 };
+function botRankParse(q, d) {
+  q = String(q || "").replace(/\s+/g, ""); if (!q) return null;
+  if (!/最強|強勢|前[0-9一二兩三四五六七八九十]+|前幾|漲最多|漲幅|最弱|最差|跌最多|法人|外資|投信|主力|買超|賣超|排名|排行|第一名/.test(q)) return null;
+  const mkt = /全市場|全部股票|所有股票|全台股|整個市場|全市|大盤股/.test(q), ql = q.toLowerCase();
+  const names = (d.groups || []).map(g => g.name), hit = [];
+  for (const g of d.groups || []) { const n = String(g.name); if (n.length >= 2 && (ql.includes(n.toLowerCase()) || n.split(/[\/、+]/).some(x => x.length >= 2 && ql.includes(x.toLowerCase())))) hit.push(g); }
+  let cand = hit.filter(g => !hit.some(o => o !== g && String(o.name).includes(String(g.name)) && o.name !== g.name));
+  if (!mkt && !cand.length && !/族群|概念|類股/.test(q)) return null;                // 沒提到範圍＝一般聊天，交給 AI
+  const m = /前\s*([0-9]{1,2}|[一二兩三四五六七八九十])\s*(?:名|檔|支|強|大|個)?/.exec(q) || /([0-9]{1,2}|[一二兩三四五六七八九十])\s*(?:名|檔|支|個)/.exec(q);
+  let n = m ? (/^[0-9]/.test(m[1]) ? parseInt(m[1], 10) : BR_N[m[1]]) : 5; n = Math.max(1, Math.min(10, n || 5));
+  const inst = /外資/.test(q) ? 3 : /投信/.test(q) ? 4 : /法人|主力|買超|賣超/.test(q) ? 5 : -1;
+  return { q, mkt, cand, names, n, inst, day: /今天|今日|單日|當日/.test(q) && inst < 0, asc: /最弱|最差|跌最多|賣超最多|賣最多|最少/.test(q), week: /這週|本週|這禮拜|這星期|這周|本周/.test(q) };
+}
+const bamt = v => { const a = Math.abs(v); return (v > 0 ? "+" : v < 0 ? "-" : "") + (a >= 1e8 ? (a / 1e8).toFixed(2) + " 億" : Math.round(a / 1e4).toLocaleString("en-US") + " 萬"); };
+const blots = v => (v > 0 ? "+" : "") + Math.round(v).toLocaleString("en-US") + "張";
+function botRankText(d, P) {
+  const L = [botHead(d)], md = x => String(x).slice(5).replace("-", "/"), ds = d.dates || [], r5 = ds.slice(-5);
+  if (P.cand.length > 1 && !P.mkt) return L.concat([`你是指哪一個族群？${P.cand.slice(0, 6).map(g => g.name).join("、")}。請說出完整的族群名稱再問一次。`]).join("\n");
+  if (!P.mkt && !P.cand.length) {
+    const sc = n => [...P.q].filter(ch => n.includes(ch)).length, near = [...P.names].sort((a, b) => sc(b) - sc(a)).slice(0, 3);
+    return L.concat(["查不到這個族群。", `最接近的族群名稱：${near.join("、")}`]).join("\n");
+  }
+  if (P.inst >= 0 && d.__us) return L.concat(["美股沒有法人資料，查不到。要看美股可以問「某某族群近 5 日最強的前 5 名」。"]).join("\n");
+  const grp = P.mkt ? null : P.cand[0], pool = grp ? grp.stocks : Object.keys(d.stocks), mn = P.mkt ? (d.__us ? 2.5e7 : 5e7) : (d.__us ? 5e6 : 1e7);
+  let list = pool.map(c => d.stocks[c]).filter(s => s && !s.stale && s.w5 != null && bval(s) >= mn && (P.inst < 0 || (s.iv && s.iv.length >= 6)));
+  const key = s => P.inst >= 0 ? s.iv[P.inst] * s.close : P.day ? s.chg : s.w5;
+  list.sort((a, b) => P.asc ? key(a) - key(b) : key(b) - key(a)); const total = list.length; list = list.slice(0, P.n);
+  const label = P.inst === 3 ? "外資近 5 日買賣超金額" : P.inst === 4 ? "投信近 5 日買賣超金額" : P.inst === 5 ? "三大法人近 5 日買賣超金額" : P.day ? "今日漲幅" : "近 5 日累計漲幅";
+  L.push(`🏅【${grp ? grp.name + "族群" : "全市場"}】${label}${P.asc ? "由低到高" : "由高到低"}前 ${P.n} 名`);
+  if (!P.day) L.push(`📆 近 5 個交易日${r5.length >= 5 ? "：" + md(r5[0]) + "～" + md(r5[4]) : ""}`);
+  if (P.week) L.push("（你問的「這週」，以近 5 個交易日計算，不是從週一起算）");
+  if (!d.__us) L.push(`🏦 法人資料日期：${d.ivd ? md(d.ivd[0]) + "～" + md(d.ivd[1]) : "近 5 個交易日（日期查不到）"}`);
+  if (!list.length) return L.concat(["符合條件的股票查不到。"]).join("\n");
+  if (total < P.n) L.push(`符合條件只有 ${total} 檔`);
+  list.forEach((s, i) => {
+    const f5 = s.w5, iv = s.iv && s.iv.length >= 6 ? s.iv : null, px = (v) => v * s.close * 1000;
+    const inst = iv ? `外資 ${bmk(iv[3], blots(iv[3]))}　投信 ${bmk(iv[4], blots(iv[4]))}　法人合計 ${bmk(iv[5], bamt(px(iv[5])))}${s.ir != null ? "　占量 " + s.ir + "%" : ""}` : "法人 查不到";
+    L.push(`🔹 ${s.code} ${s.name}　${P.day ? "今日" : "近5日"} ${bpc(P.day ? s.chg : f5, 1, -50)}　${d.__us ? "" : inst + "　"}成交值 ${bv(s, d)}`);
+  });
+  L.push(`📏 統計方式：只算成交值 ≥${d.__us ? (P.mkt ? "2500 萬美元" : "500 萬美元") : (P.mkt ? "5000 萬" : "1000 萬")}的股票；停牌與新股不計；法人金額＝張數×收盤價；占量＝（外資＋投信）近 5 日淨買÷近 5 日成交張數。僅為過去資料統計，不是買賣建議。`);
+  return L.join("\n");
+}
 async function botRoute(req, env, u) {
   const J = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   if (req.method !== "POST") return J({ error: "POST only" }, 405);
   let b; try { b = await req.json(); } catch (e) { return J({ error: "bad json" }, 400); }
-  const us = b.m === "US", a = String(b.a || "");
+  const us = b.m === "US"; let a = String(b.a || "");
   if (!BOT_ACTS.has(a)) return J({ error: "bad action" }, 400);
   const admin = !!env.US && /(?:^|;\s*)us_auth=/.test(req.headers.get("cookie") || "") && await usAuthed(req, env).catch(() => false);
   if (us && !admin) return J({ error: "請先登入管理者專區" }, 401);   // 美股只給管理者：一定要保留，否則訪客改參數就能讀到 KV 裡的美股資料
+  let rankP = null;                                                           // 12/6：聊天問「族群最強的幾檔／法人買最多」→ 改走規則式排名（不算聊天額度、不呼叫 AI）
+  if (a === "chat") { try { const d0 = await botData(u.origin, env, us); rankP = botRankParse(b.q, d0); if (rankP) a = "rank"; } catch (e) { rankP = null; } }
   const day = twDay(); let left = null;
   const mine = !admin && /(?:^|;\s*)bot_me=1(?:;|$)/.test(req.headers.get("cookie") || "");   // 11/29 使用者：設定頁把這台裝置標記為「我自己」——只影響統計（算在「我自己」那欄），不給任何權限、限流照樣套用
   if (us) botDO(env, { op: "hit", day, h: "", act: a, admin: true, us: true }).catch(() => {});   // 11/29 使用者：美股小助手只有管理者能用，記在「我自己（美股）」
@@ -1219,6 +1267,7 @@ async function botRoute(req, env, u) {
     const d = await botData(u.origin, env, us), bk = x => `${us ? "U" : "T"}|${x}|${d.asof}|${Math.floor(Date.now() / (botLiveFlag(d) ? 60000 : 1800000))}`;
     if (a === "groups") return J({ text: await botMemoize(bk(a), async () => botStrong(d)) });
     if (a === "g5") return J({ text: await botMemoize(bk(a), async () => botStrong5(d)) });
+    if (a === "rank") return J({ text: botRankText(d, rankP) });
     if (a === "close") {
       if (!us && botIntra(d)) {                       // 11/30 使用者：盤中按「盤後大綱」顯示前一交易日的盤後（存在 Durable Object 的 close:last，收盤後每 30 分更新一次）
         const c = await botDO(env, { op: "cget", k: "close:last" }), o = c && c.v ? (() => { try { return JSON.parse(c.v) } catch (e) { return null } })() : null, md = x => String(x).slice(5).replace("-", "/");
@@ -1335,7 +1384,7 @@ export default {
     if (u.pathname === "/api/bot-daily") {                    // 11/28 小助手某一天的使用統計（只有加總的數字、不含任何個人資料）；每天 07:47 日報讀這支
       const d = /^\d{4}-\d{2}-\d{2}$/.test(u.searchParams.get("d") || "") ? u.searchParams.get("d") : new Date(Date.now() + 8 * 3600e3 - 86400e3).toISOString().slice(0, 10);
       const o = await botStatsRows(env, 7), r = o && o[d]; if (!o) return new Response(JSON.stringify({ error: "no quota" }), { status: 503, headers: { "content-type": "application/json" } });
-      const g = k => (r || {})[k] || 0, use = ["groups", "g5", "close", "focus", "stock", "news", "rev", "mops", "chat"].reduce((t, k) => t + g("act:" + k), 0);
+      const g = k => (r || {})[k] || 0, use = ["groups", "g5", "close", "focus", "stock", "news", "rev", "mops", "chat", "rank"].reduce((t, k) => t + g("act:" + k), 0);
       return new Response(JSON.stringify({ day: d, visitors: g("visitors"), uses: use, chat: g("chat"), chat_fail: g("ai:fail"), news_ai: g("news:ai"), news_cache: g("news:cache"), blocked: { rate: g("blk:rate"), chat_day: g("blk:chatday"), chat_all: g("blk:chatall"), news_ai: g("blk:newsai") }, gemini_429: g("ai:quota429"), by_action: Object.fromEntries(["groups", "close", "focus", "stock", "news", "rev", "mops", "chat"].map(k => [k, g("act:" + k)])), admin_uses: g("admin"), inst_seen: ((await botDO(env, { op: "cget", k: "instat:" + d })) || {}).v || null }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (u.pathname === "/api/draw") return drawRoute(req, env, u);
