@@ -573,12 +573,13 @@ def main():
             tdccs = TDCC.build_all(52)
         except Exception as e:
             print("三大法人資料讀不到（略過）", repr(e)[:80])
-    revs, epss, mgs, epsy = {}, {}, {}, {}                           # 11/16 使用者：月營收創新高／年增新高、消息分頁的月營收（scripts/revenue.py）
+    revs, epss, mgs, epsy, epshi = {}, {}, {}, {}, {}                           # 11/16 使用者：月營收創新高／年增新高、消息分頁的月營收（scripts/revenue.py）
     if full and not us:
         try:
             import revenue, eps as EPS
             revs = revenue.summary()
             epss = EPS.summary()
+            epshi = EPS.hi_flags()                    # 12/6 使用者：EPS 歷史新高（最新季🌟、過去季紅星）
             epsy = EPS.ytd()                          # 11/18 使用者：今年累計 EPS vs 去年同期、去年全年
             import margins
             mgs = margins.summary()                   # 11/17 使用者：季營收（近三季）、三率、「三率三升」標籤
@@ -849,6 +850,8 @@ def main():
             fin = dict(rv or {})                         # 消息分頁左欄：月營收近 6 個月＋單季 EPS 近 3 季
             if code in epss:
                 fin["eps"] = epss[code]
+                if code in epshi:
+                    fin["ehi"] = epshi[code]
                 if code in epsy:
                     fin["ey"] = epsy[code]
             if code in mgs:

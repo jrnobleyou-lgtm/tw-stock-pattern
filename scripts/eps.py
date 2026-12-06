@@ -136,6 +136,25 @@ def summary(cum=None, fm=None, n=3):
     return out
 
 
+def hi_flags(cum=None, fm=None, n=3):
+    """{代號: [0/1, ...]} 與 summary 同順序（最新在前 n 季）；單季 EPS 比資料裡之前每一季都高、且之前至少 8 季才算歷史新高（資料自 2023 年起）。"""
+    cum = cum if cum is not None else _load(CUM)
+    fm = fm if fm is not None else _load(FM)
+    out = {}
+    for c in set(cum) | set(fm):
+        cc, ff = cum.get(c, {}), fm.get(c, {})
+        ser = [(q, single(q, cc, ff)) for q in sorted(set(cc) | set(ff))]
+        ser = [(q, v) for q, v in ser if v is not None]
+        fl = []
+        for i in range(len(ser) - 1, max(len(ser) - 1 - n, -1), -1):
+            old = [v for _, v in ser[:i]]
+            v = ser[i][1]
+            fl.append(int(v > 0 and len(old) >= 8 and v > max(old)))
+        if any(fl):
+            out[c] = fl
+    return out
+
+
 def ytd(cum=None, fm=None):
     """11/18 使用者：今年累計 EPS vs 去年同期、去年全年。{代號: [今年(民國), 最新到第幾季, 今年累計, 去年同期累計, 去年全年]}（缺任何一季就是 None）"""
     cum = cum if cum is not None else _load(CUM)
