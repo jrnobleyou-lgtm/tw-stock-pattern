@@ -88,9 +88,14 @@ def company(cik):
         return j >= 11 and v is not None and all(rev[k] is None or v > rev[k] for k in allk[:j])
     ks = allk[-9:]
     hi = [_hi(len(allk) - len(ks) + i) for i in range(len(ks))]
+    def _ehi(k):   # 12/6 使用者：單季 EPS 也標歷史新高（比之前每季都高、且之前至少 11 季有 EPS）
+        v = eps.get(k)
+        old = [eps[x] for x in allk if x < k and eps.get(x) is not None]
+        return int(v is not None and v > 0 and len(old) >= 11 and v > max(old))
+    ehi = [_ehi(k) for k in ks]
     if days(ks[-1], dt.date.today().isoformat()) > 400:
         return {}                                 # 資料太舊（已下市或不再申報）
-    return {"d": ks, "rev": [rev[k] for k in ks], "gp": [gp.get(k) for k in ks], "op": [op.get(k) for k in ks], "ni": [ni.get(k) for k in ks], "eps": [None if eps.get(k) is None else round(eps[k], 2) for k in ks], "hi": hi}
+    return {"d": ks, "rev": [rev[k] for k in ks], "gp": [gp.get(k) for k in ks], "op": [op.get(k) for k in ks], "ni": [ni.get(k) for k in ks], "eps": [None if eps.get(k) is None else round(eps[k], 2) for k in ks], "hi": hi, "ehi": ehi}
 
 def qlabel(end):
     y, m = int(end[:4]), int(end[5:7])
@@ -111,6 +116,8 @@ def view(c):
         rows.append([qlabel(c["d"][i]), round(r / 1000), pct(r, c["rev"][i - 1]) if i >= 1 else None, pct(r, c["rev"][i - 4]) if i >= 4 else None]
                     + cur + [None if a is None or b is None else round(a - b, 1) for a, b in zip(cur, prv)])
     eps = [[qlabel(c["d"][i]), c["eps"][i]] for i in range(n - 1, max(n - 4, -1), -1) if c["eps"][i] is not None]
+    eh = c.get("ehi") or []
+    ehi = [int(eh[i]) if i < len(eh) else 0 for i in range(n - 1, max(n - 4, -1), -1) if c["eps"][i] is not None]
     last = rows[0] if rows else None
     # 12/5 使用者：近 3 季每一季創歷史新高都打 🌟（同台股）；舊 fin.json 的 hi 是單一布林＝只有最新季
     hh = c.get("hi")
@@ -127,7 +134,7 @@ def view(c):
             vs = [sv.get(f"{yr}Q{j}") for j in range(1, m + 1)]
             return None if any(v is None for v in vs) else round(sum(vs), 2)
         ey = [y, k, acc(y, k), acc(y - 1, k), acc(y - 1, 4)]
-    return {"eps": eps, "q": rows, **({"ey": ey} if ey and ey[2] is not None else {}), **({"m3": 1} if m3 else {})}
+    return {"eps": eps, **({"ehi": ehi} if any(ehi) else {}), "q": rows, **({"ey": ey} if ey and ey[2] is not None else {}), **({"m3": 1} if m3 else {})}
 
 def main():
     codes = [r["代號"] for r in csv.DictReader(open(os.path.join(ROOT, "data", "groups_us_all.csv"), encoding="utf-8"))]
