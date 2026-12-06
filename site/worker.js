@@ -1223,7 +1223,7 @@ function botRankText(d, P) {
     return L.concat(["查不到這個族群。", `最接近的族群名稱：${near.join("、")}`]).join("\n");
   }
   if (P.inst >= 0 && d.__us) return L.concat(["美股沒有法人資料，查不到。要看美股可以問「某某族群近 5 日最強的前 5 名」。"]).join("\n");
-  const grp = P.mkt ? null : P.cand[0], pool = grp ? grp.stocks : Object.keys(d.stocks), mn = P.mkt ? (d.__us ? 2.5e7 : 5e7) : (d.__us ? 5e6 : 1e7);
+  const grp = P.mkt ? null : P.cand[0], pool = grp ? grp.stocks : Object.keys(d.stocks), mn = P.mkt ? (d.__us ? 5e8 : 5e7) : (d.__us ? 5e6 : 1e7);
   let list = pool.map(c => d.stocks[c]).filter(s => s && !s.stale && s.w5 != null && bval(s) >= mn && (P.inst < 0 || (s.iv && s.iv.length >= 6)));
   const key = s => P.inst >= 0 ? s.iv[P.inst] * s.close : P.day ? s.chg : s.w5;
   list.sort((a, b) => P.asc ? key(a) - key(b) : key(b) - key(a)); const total = list.length; list = list.slice(0, P.n);
@@ -1239,7 +1239,7 @@ function botRankText(d, P) {
     const inst = iv ? `外資 ${bmk(iv[3], blots(iv[3]))}　投信 ${bmk(iv[4], blots(iv[4]))}　法人合計 ${bmk(iv[5], bamt(px(iv[5])))}${s.ir != null ? "　占量 " + s.ir + "%" : ""}` : "法人 查不到";
     L.push(`🔹 ${s.code} ${s.name}　${P.day ? "今日" : "近5日"} ${bpc(P.day ? s.chg : f5, 1, -50)}　${d.__us ? "" : inst + "　"}成交值 ${bv(s, d)}`);
   });
-  L.push(`📏 統計方式：只算成交值 ≥${d.__us ? (P.mkt ? "2500 萬美元" : "500 萬美元") : (P.mkt ? "5000 萬" : "1000 萬")}的股票；停牌與新股不計；法人金額＝張數×收盤價；占量＝（外資＋投信）近 5 日淨買÷近 5 日成交張數。僅為過去資料統計，不是買賣建議。`);
+  L.push(`📏 統計方式：只算成交值 ≥${d.__us ? (P.mkt ? "5 億美元" : "500 萬美元") : (P.mkt ? "5000 萬" : "1000 萬")}的股票；停牌與新股不計；法人金額＝張數×收盤價；占量＝（外資＋投信）近 5 日淨買÷近 5 日成交張數。僅為過去資料統計，不是買賣建議。`);
   return L.join("\n");
 }
 
