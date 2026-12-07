@@ -1,4 +1,4 @@
-"""個股新聞：抓 8 家財經媒體（含 Yahoo股市，11/16 使用者要求加回）的免費文章 → 讀全文 → AI 判斷對個股是上修（利多）／持平／下修（利空）。
+"""個股新聞：抓 8 家財經媒體（含股市新聞，11/16 使用者要求加回）的免費文章 → 讀全文 → AI 判斷對個股是上修（利多）／持平／下修（利空）。
 
 用法：news.py <資料夾>
   資料夾＝news-data 分支的工作目錄，裡面放：
@@ -240,7 +240,7 @@ def src_stk():
             for a in rss(f"{_src('SRC_RSS')}?category={c}"):
                 if a["link"] not in seen:
                     seen.add(a["link"])
-                    out.append(dict(a, src="Yahoo股市"))
+                    out.append(dict(a, src="股市新聞"))
         except Exception as e:
             print("行情來源 分類失敗", c, repr(e)[:80], file=sys.stderr)
     return out

@@ -253,7 +253,7 @@ async function usRoute(req, env, u) {
     let nwRow = "讀不到";
     try {
       const nm = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/meta.json", { cf: { cacheTtl: 300 } })).json();
-      const NM = { udn: "經濟日報", ctee: "工商時報", cnyes: "鉅亨網", moneydj: "MoneyDJ", cna: "中央社", uanalyze: "優分析", technews: "科技新報", stk: "Yahoo股市", search: "鉅亨逐檔搜尋" };
+      const NM = { udn: "經濟日報", ctee: "工商時報", cnyes: "鉅亨網", moneydj: "MoneyDJ", cna: "中央社", uanalyze: "優分析", technews: "科技新報", stk: "股市新聞", search: "鉅亨逐檔搜尋" };
       const z = nm.zero || {};
       let todayN = null;      // 11/29 使用者：最後一輪旁邊要顯示「當天」篇數（和下面每日統計表的「判斷篇數」同一個數字），不是庫存累積總數（meta.n 是近 30 天全部）
       try { const dj1 = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/daily.json", { cf: { cacheTtl: 300 } })).json(), td = (dj1[new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)] || {}).articles; if (typeof td === "number") todayN = td; } catch (e) { /* 讀不到就不顯示篇數 */ }
