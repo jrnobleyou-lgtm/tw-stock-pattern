@@ -54,11 +54,11 @@
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
 0. **12/7 持股警示（台股＋美股）已上線，只剩使用者測試與綁定**（細節 `docs/topics/hold-alert.md`）。**給使用者的測試網址一律寫完整網址**（12/7 他說「打不開」，因為我只寫了 `/api/…` 沒有網域）；要登入同一瀏覽器開，沒登入回 401 是正常。
-   - 美股機器人已綁定、測試通知與日報都收到（12/7）；美股日報已加台幣損益、Telegram 日報／提醒已加表情符號（12/7 推上 main，請使用者看新版長相）。（舊）綁定：`https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/tg-us-setup`（畫面給 `/start 碼`，傳給美股機器人）
-     → 測試 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test-us?ping=1`、日報 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test-us?send=1`。台股已綁定完成（使用者收過通知）。
+   - 美股機器人已綁定、測試通知與日報都收到（12/7）；美股日報已加台幣損益、Telegram 日報／提醒已加表情符號（12/7 推上 main，請使用者看新版長相）。綁定改按小助手「🔗 綁定通知」。台股已綁定完成（使用者收過通知）。
    - 台股盤後見解試跑 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test?kind=ins`：12/7 晚使用者開出現 Cloudflare 1101；已改成錯誤直接顯示 JSON（已上線）。
      12/7 查到原因：證交所報價站回 520（非 JSON）；已修（`holdQuotes` 出錯回空報價，已推 main）。**請使用者再開一次**確認盤後見解與 AI 句子被丟掉的比例。
    - 12/7 深夜已上線、待使用者確認：美股小助手持股按鈕、日報股名可點、盤中 30 秒一次（見 hold-alert.md 最後兩條）。
+   - **12/8 凌晨已推 main：Opus 顧問建議全部做完**（防重複、假警報、補發、省額度、一次性綁定碼、`/日報`、小助手「🔗 綁定通知」「🏦 盤後見解」；細節 hold-alert.md 最後一段）。**請使用者驗收**：①重新按「🔗 綁定通知」兩個機器人都重綁（舊固定綁定碼已作廢，但已綁定的聊天室不受影響）②12/8 盤中提醒不重複、不誤報 ③Telegram 傳「/日報」④美股頁要等 `us.yml` 重跑才有新按鈕（12/8 已手動重跑）。
    - 12/8（週二）起觀察：台股 09:00–13:30 盤中提醒、12:10 彙整、13:40 日報、15:30 後法人出來送盤後見解；美股 21:00–01:00 提醒、早上 08:00 日報。有沒有收到、有沒有重複，請使用者回報。
 1. **來源名稱外露（12/7 已結案）**：GitHub 客服自動回覆「非金鑰類敏感資料不清舊 commit」，信不用送；自己改寫歷史＋強制覆蓋效益有限（舊編號仍點得到、fork 不會刪），使用者同意**不處理舊 commit**。程式裡來源網址已全進機密、文件換中性說法、新聞頁來源名「Yahoo股市」已改「股市新聞」（12/7 已推 main）。小助手頭像由使用者自己在 BotFather 改。
 1. `inst_seen`（法人資料第一次出現時間）累積 3～5 天後，把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40）。改前先問使用者。
