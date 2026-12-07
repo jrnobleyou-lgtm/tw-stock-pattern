@@ -54,13 +54,12 @@
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
 0. **12/7 持股警示（台股＋美股）已上線，只剩使用者測試與綁定**（細節 `docs/topics/hold-alert.md`）。**給使用者的測試網址一律寫完整網址**（12/7 他說「打不開」，因為我只寫了 `/api/…` 沒有網域）；要登入同一瀏覽器開，沒登入回 401 是正常。
-   - 美股機器人綁定：`https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/tg-us-setup`（畫面給 `/start 碼`，傳給美股機器人）
+   - 美股機器人已綁定、測試通知與日報都收到（12/7）；美股日報已加台幣損益、Telegram 日報／提醒已加表情符號（12/7 推上 main，請使用者看新版長相）。（舊）綁定：`https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/tg-us-setup`（畫面給 `/start 碼`，傳給美股機器人）
      → 測試 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test-us?ping=1`、日報 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test-us?send=1`。台股已綁定完成（使用者收過通知）。
    - 台股盤後見解試跑 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test?kind=ins`：12/7 晚使用者開出現 Cloudflare 1101；已改成錯誤直接顯示 JSON（已上線）。
-     **請使用者再開一次、把畫面給你，依錯誤修**（本機用真實資料跑沒問題，疑似單次請求量大）；修好再請他確認 AI 句子被丟掉的比例。
+     12/7 查到原因：證交所報價站回 520（非 JSON）；已修（`holdQuotes` 出錯回空報價，已推 main）。**請使用者再開一次**確認盤後見解與 AI 句子被丟掉的比例。
    - 12/8（週二）起觀察：台股 09:00–13:30 盤中提醒、12:10 彙整、13:40 日報、15:30 後法人出來送盤後見解；美股 21:00–01:00 提醒、早上 08:00 日報。有沒有收到、有沒有重複，請使用者回報。
-1. **使用者交代的後續（12/7）**：①GitHub 客服信（請清舊 commit `fd191572`、`e43b6de6`、`60ed20c4`，只有客服清得掉）：使用者說**放最後**，我寫好內容、他自己送；②改寫 main 歷史藏來源名稱（真實 1108 個 commit，要完整 clone、全部換字、強制覆蓋、39 條分支）：使用者原要做，我建議**等客服信有回音再看**，強制覆蓋會被擋要請他到 GitHub 設定放行；
-   ③程式裡 Yahoo 網址已全搬機密（GitHub `SRC_CHART`／`SRC_SPARK`／`SRC_RSS`、Worker `SRC_CHART`／`SRC_FUT`），文件已換中性說法；只剩新聞頁來源顯示名稱「Yahoo股市」沒改（使用者沒回要不要藏）；④小助手頭像由使用者自己在 BotFather 改。
+1. **來源名稱外露（12/7 已結案）**：GitHub 客服自動回覆「非金鑰類敏感資料不清舊 commit」，信不用送；自己改寫歷史＋強制覆蓋效益有限（舊編號仍點得到、fork 不會刪），使用者同意**不處理舊 commit**。程式裡來源網址已全進機密、文件換中性說法、新聞頁來源名「Yahoo股市」已改「股市新聞」（12/7 已推 main）。小助手頭像由使用者自己在 BotFather 改。
 1. `inst_seen`（法人資料第一次出現時間）累積 3～5 天後，把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40）。改前先問使用者。
 2. **12/6 週六後**：`data/inst/` 每天自動多一檔；下週六 12/11 確認集保 `2026-12-11.json` 進來。
 - **工作教訓（12/7）**：本專案是公開的，**工作分支也公開**；新增任何資料來源（網站名稱、網址、代號）時，網址一律放 Worker 機密設定、程式碼／註解／文件／提示文字都不寫來源名稱，**推任何分支前先搜一次來源網站名稱與網址**。強制覆蓋、刪遠端分支會被擋，錯了很難收回。
