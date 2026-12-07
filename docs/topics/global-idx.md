@@ -5,10 +5,6 @@
 - **K 線（12/7 使用者要）**：點三格開 10 年日 K（週／月由前端整合）。worker `/api/gidx?k=SOXX|KS11|N225` 即時向上游抓（網址在機密設定 `GLB_CFG` 的 `h`），快取 1 小時、不進 KV；SOXX 要登入（美股不公開），所以沒登入時 SOXX 格不能點。`openIndex` 的 `SOXX/KS11/N225` 分支；`startLive(…,gl)` 的 `gl.open`（`asiaOpen`／`usMarketOpen`）、`gl.url`。
 - **使用者定案**：三個指數與夜盤的來源網址都放機密設定（`GLB_CFG` 為 JSON：`{"KS11":{"name":"…","q":"當日 1 分線網址","h":"10 年日線網址"},"N225":{…},"SOXX":{"name":"…","h":"…"}}`；`OVN_URL` 單獨一個）、歷史版本不刪；夜盤授權未確認，所以只給登入者；備案：另一家券商的免費行情 API（需註冊）。
 - **待上線**：見 `docs/HANDOFF.md` 待辦第 0 項（推 main 步驟、驗證、機密 `OVN_URL`／`GLB_CFG` 12/7 已存；沒存時韓日兩格不顯示、夜盤顯示「夜盤 —」）。
-## 待辦步驟（12/7 寫；機密 `OVN_URL`、`GLB_CFG` 已存進 Worker，程式碼與文件不寫來源網站名稱）
-① 交易日 08:50–13:50 不推；使用者說「可以推」後才推（**推公開分支前先搜來源網站名稱**）：
-  a. `git fetch origin` → `git worktree add /tmp/mainwt origin/main`（先確認成功）。
-  b. 在 `/tmp/mainwt` 裡 `git checkout origin/claude/great-sagan-iexkij -- site/index.html site/worker.js docs/topics/global-idx.md docs/HANDOFF.md`（先 `git diff origin/main -- docs/HANDOFF.md` 看 main 的交接檔有沒有別人改過）。
-  c. commit → **單獨** `touch /tmp/claude-push-main-ok` → `git push origin HEAD:main`。
-③ 請使用者**登入後**打開 `線上網址/api/ovn?s=SOXX`：看到 `c`、`s:"夜盤"` 才算通（Worker 呼叫夜盤上游還沒實測；不通就回報錯誤碼，不要印出網址）。夜盤只在美東 20:00–04:00（台灣約 09:00–17:00 冬令）有資料。
-④ 告訴使用者：美股頁 SOXX 新框要等下次 `us.yml`（週二 08:10）；不為此重跑（KV 額度）。
+## 狀態（12/7）
+- 已上線：頁首第二排、夜盤（登入才有）、點開 10 年 K；機密 `OVN_URL`、`GLB_CFG` 在 Worker。美股頁 SOXX 新框要等下次 `us.yml`（週二 08:10）才出現，不為此重跑（KV 額度）。
+- 12/7 修過兩次「SOXX 消失」：①盤前盤後請求失敗要退回一般行情；②只回盤前時要補抓正式盤再合併（前端 `pollIdx2`）。
