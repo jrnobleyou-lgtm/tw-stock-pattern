@@ -54,8 +54,7 @@
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
 0. **12/7 持股警示（台股＋美股）已上線，只剩使用者測試與綁定**（細節 `docs/topics/hold-alert.md`）。**給使用者的測試網址一律寫完整網址**（12/7 他說「打不開」，因為我只寫了 `/api/…` 沒有網域）；要登入同一瀏覽器開，沒登入回 401 是正常。
-   - 美股機器人已綁定、測試通知與日報都收到（12/7）；美股日報已加台幣損益、Telegram 日報／提醒已加表情符號（12/7 推上 main，請使用者看新版長相）。（舊）綁定：`https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/tg-us-setup`（畫面給 `/start 碼`，傳給美股機器人）
-     → 測試 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test-us?ping=1`、日報 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test-us?send=1`。台股已綁定完成（使用者收過通知）。
+   - 美股機器人已綁定、測試通知與日報都收到（12/7）；美股日報已加台幣損益、Telegram 日報／提醒已加表情符號（12/7 推上 main，請使用者看新版長相）。綁定改按小助手「🔗 綁定通知」。台股已綁定完成（使用者收過通知）。
    - 台股盤後見解試跑 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test?kind=ins`：12/7 晚使用者開出現 Cloudflare 1101；已改成錯誤直接顯示 JSON（已上線）。
      12/7 查到原因：證交所報價站回 520（非 JSON）；已修（`holdQuotes` 出錯回空報價，已推 main）。**請使用者再開一次**確認盤後見解與 AI 句子被丟掉的比例。
    - 12/7 深夜已上線、待使用者確認：美股小助手持股按鈕、日報股名可點、盤中 30 秒一次（見 hold-alert.md 最後兩條）。
