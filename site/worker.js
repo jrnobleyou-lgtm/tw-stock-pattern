@@ -1659,7 +1659,7 @@ async function hUnclaim(env, k) { holdMem.delete(k); await botDO(env, { op: "unc
 async function hPeek(env, k) { const m = holdMem.get(k); if (m && m > Date.now()) return true; const r = await botDO(env, { op: "peek", k }); return !!(r && r.on); }
 const etMin = t => { const p = new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit", minute: "2-digit" }).split(":"); return (+p[0] % 24) * 60 + +p[1]; };
 const holdTail = (h, e, k) => { const t = []; if (e.plp != null) t.push(`損益 ${pctS(e.plp)}`); if (k !== "stop" && k !== "near" && e.gap != null && e.stop) t.push(`距停損 ${e.gap.toFixed(1)}%`); return t.length ? "｜" + t.join("｜") : ""; };
-let holdInsDone = "", holdCloseDone = "", holdClosed = "", holdEmpty = 0, holdAiMem = null;
+let holdUsN = 0, holdInsDone = "", holdCloseDone = "", holdClosed = "", holdEmpty = 0, holdAiMem = null;
 async function holdTwTwice(env, when) {                           // Cloudflare 排程最短 1 分鐘：盤中（台灣 09:00–13:45）每分鐘整點看一次、過 30 秒再看一次＝30 秒一次；其他時段只看一次
   const run = t => holdTick(env, t).catch(e => { console.log("hold", String(e).slice(0, 80)); return null; });
   const r = await run(when); if (r === "off") return;
@@ -1670,7 +1670,7 @@ async function holdUsTwice(env, when) {                           // 美股盤�
   const run = t => holdTickUS(env, t).catch(e => { console.log("holdus", String(e).slice(0, 80)); return null; });
   const r = await run(when); if (r === "off") return;
   const tw = new Date(when + 8 * 3600000), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes();
-  if (mn >= 1260 || mn < 60) { await new Promise(r => setTimeout(r, 30000)); await run(when + 30000); }
+  if ((mn >= 1260 || mn < 60) && holdUsN * 2 + 8 <= 45) { await new Promise(r => setTimeout(r, 30000)); await run(when + 30000); }      // 免費方案一次排程最多 50 個對外請求（每檔報價 1 個）：持股太多就只跑一輪，免得整次失敗
 }
 async function holdTickUS(env, when) {
   if (!env.GSA_KEY || !env.TG_TOKEN_US || !env.HOLD_SHEET || !env.US || !env.SRC_CHART) return "off";
@@ -1681,6 +1681,7 @@ async function holdTickUS(env, when) {
   if (rep && await hPeek(env, "hold:usrep:" + twDate)) return "off";
   if (!(await env.US.get("hold/chat_us"))) return "off";
   const d = await loadHold(env), us = (d.us || []).filter(x => x.sh > 0); if (!us.length) return "off";
+  holdUsN = us.length;
   const qs = await usQuotes(env, us), ts = Object.values(qs).map(q => q.t), tmax = ts.length ? Math.max(...ts) : 0; if (!tmax) return;
   const etDay = new Date(tmax * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), nowS = when / 1000;
   let st0 = null; const getSt = async () => { if (!st0) { st0 = (await env.US.get("hold/stus", "json")) || {}; if (st0.d !== etDay) st0 = { d: etDay, ev: [] }; } return st0; };
