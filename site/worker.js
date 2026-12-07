@@ -1462,10 +1462,12 @@ async function loadHold(env) {                                  // 試算表 5 �
 async function holdQuotes(h) {                                  // 證交所即時（含漲停價 u、跌停價 w），一次查全部持股
   const ex = [...new Set(h.map(x => `${x.ex}_${x.code.toUpperCase()}.tw`))];
   if (!ex.length) return {};
+  let j; try {                                                  // 證交所偶爾回 520 之類的非 JSON 錯誤頁：當成沒報價，不讓整個流程報錯
   const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" } });
   const ck = (r0.headers.getSetCookie ? r0.headers.getSetCookie() : [r0.headers.get("set-cookie") || ""]).map(x => x.split(";")[0]).filter(Boolean).join("; ");
   const r = await fetch(`${MIS_URL}api/getStockInfo.jsp?ex_ch=${ex.join("%7C")}&json=1&delay=0&_=${Date.now()}`, { headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", cookie: ck, accept: "application/json" } });
-  const j = await r.json(), out = {};
+  j = await r.json(); } catch (e) { return {}; }
+  const out = {};
   for (const m of j.msgArray || []) {
     const pos = x => { const v = num(x); return v != null && v > 0 ? v : null; }, first = s => { for (const t of String(s || "").split("_")) { const v = pos(t); if (v != null) return v; } return null; };
     const z = pos(m.z), c = z != null ? z : (first(m.b) != null ? first(m.b) : first(m.a));
@@ -1531,33 +1533,34 @@ async function holdInsight(env, rows, news, inst) {              // 一次 Gemin
   for (const ln of String(raw).split("\n")) { const m = ln.trim().match(/^(\d{4,6}[A-Z]?)\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/); if (m && ok(m[2])) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""))) out.all = g[1]; }
   return out;
 }
+const EVE = { limitUp: "🚀", limitDn: "💥", stop: "⛔", near: "⚠️", tp: "🎯", add: "➕" };      // Telegram 用的提醒符號（網頁日報不加）
 const EVC = { limitUp: "r", limitDn: "g", stop: "w", near: "w", tp: "r", add: "w" };       // 網頁日報的顏色：紅＝漲、綠＝跌、橘＝警訊（跟網站其他地方一樣）
 function holdReport(d, qs, kind, rich, news) {                        // kind: "mid"（12:10 彙整）／"close"（收盤日報）；rich＝網頁小助手用（帶顏色標記），Telegram 用純文字
-  const cw = (c, t) => rich ? `⟦${c}|${t}⟧` : t, sg = v => v == null ? "" : v >= 0 ? "r" : "g";
+  const cw = (c, t) => rich ? `⟦${c}|${t}⟧` : t, sg = v => v == null ? "" : v >= 0 ? "r" : "g", dot = v => rich || v == null ? "" : v >= 0 ? "🔴 " : "🟢 ";
   const lines = [], rows = d.hold.filter(x => x.sh > 0).map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
   let pl = 0, mv = 0;
   for (const { h, e } of rows) { if (e.px) mv += e.px * h.sh; if (e.pl != null) pl += e.pl; }
-  lines.push(kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `${HOLD_NAME}盤後見解（法人資料已出）` : `${HOLD_NAME}收盤日報`);
+  lines.push(rich ? (kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `${HOLD_NAME}盤後見解（法人資料已出）` : `${HOLD_NAME}收盤日報`) : (kind === "mid" ? `🍑 ${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `🍑 ${HOLD_NAME}盤後見解（法人資料已出）` : `🍑 ${HOLD_NAME}收盤日報`));
   if (kind === "ins") {                                           // 盤後見解：每檔法人買賣超（張）＋AI 一句說明；news 在這裡是 { inst, ai }
     const ins = news || {}, I = ins.inst || {}, ai = ins.ai || { by: {}, all: "" };
     if (ai.all) lines.push("", `🤖 ${ai.all}`);
     lines.push("");
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const v = I[h.code], fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US"));
-      lines.push(`${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}${v ? `｜外資 ${fm(v[0])} 投信 ${fm(v[1])} 自營 ${fm(v[2])}（張）` : "｜法人資料未出"}`);
+      lines.push(`${dot(e.chg)}${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}${v ? `｜外資 ${fm(v[0])} 投信 ${fm(v[1])} 自營 ${fm(v[2])}（張）` : "｜法人資料未出"}`);
       if (ai.by[h.code]) lines.push(`　🤖 ${ai.by[h.code]}`);
     }
     lines.push("", `法人資料來源為證交所與櫃買，單位張；AI 說明僅整理資料，不構成投資建議。`, `—— ${HOLD_NAME}（AI 小助手）`);
     return lines.join("\n");
   }
   const hot = rows.filter(r => r.e.ev.length);
-  if (hot.length) { lines.push(""); lines.push(kind === "mid" ? "目前仍在觸發的項目：" : "今天觸發的項目："); for (const { h, e } of hot) lines.push(`• ${h.name} ${h.code} 現價 ${cw(sg(e.chg), f2(e.px))}：` + e.ev.map(x => cw(EVC[x[0]] || "w", x[1])).join("、")); }
-  else lines.push("", "目前沒有觸發任何停損、停利、加碼或漲跌停。");
+  if (hot.length) { lines.push(""); lines.push((rich ? "" : "🚨 ") + (kind === "mid" ? "目前仍在觸發的項目：" : "今天觸發的項目：")); for (const { h, e } of hot) lines.push(`• ${h.name} ${h.code} 現價 ${cw(sg(e.chg), f2(e.px))}：` + e.ev.map(x => (rich ? "" : (EVE[x[0]] || "") + " ") + cw(EVC[x[0]] || "w", x[1])).join("、")); }
+  else lines.push("", (rich ? "" : "😌 ") + "目前沒有觸發任何停損、停利、加碼或漲跌停。");
   if (kind === "close") {
-    lines.push("", `持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}（已扣預估賣出費稅，僅供參考）`);
+    lines.push("", `${rich ? "" : "📊 "}持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}（已扣預估賣出費稅，僅供參考）`);
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const plp = e.pl != null && h.cost ? e.pl / h.cost * 100 : null;
-      lines.push(`${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl)))}${plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`}`);
+      lines.push(`${dot(e.chg)}${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl)))}${plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`}`);
       const n = news && news[h.code];
       if (n) {
         for (const it of n.items) { const bs = it.d > 0 ? cw("r", "偏多") : it.d < 0 ? cw("g", "偏空") : ""; lines.push(rich ? `　📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧${bs ? " " + bs : ""}` : `　📰 ${it.tag}｜${it.title}（${it.src}）${bs}`); }
@@ -1565,7 +1568,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
       }
     }
   }
-  if (d.mkt.state || d.mkt.act) lines.push("", `櫃買狀態：${d.mkt.state || "—"}　建議：${d.mkt.act || "—"}`);
+  if (d.mkt.state || d.mkt.act) lines.push("", `${rich ? "" : "🏦 "}櫃買狀態：${d.mkt.state || "—"}　建議：${d.mkt.act || "—"}`);
   lines.push("", `—— ${HOLD_NAME}（AI 小助手）`);
   return lines.join("\n");
 }
@@ -1580,6 +1583,9 @@ async function usQuotes(env, list) {
   } catch (e) { /* 這檔抓不到就略過 */ } }));
   return out;
 }
+async function usFx(env) {                                     // 美元兌台幣即時匯率（複委託損益換算用）；抓不到回 null，日報就只寫美元
+  try { const r = await fetch(`${env.SRC_CHART}TWD%3DX?interval=1d&range=5d`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) return null; const v = ((await r.json()).chart.result || [])[0].meta.regularMarketPrice; return v > 20 && v < 50 ? v : null; } catch (e) { return null; }
+}
 function usEval(h, q) {
   const ev = [], px = q && q.c, chg = px && q.prev ? (px / q.prev - 1) * 100 : null;
   if (px) {
@@ -1591,12 +1597,14 @@ function usEval(h, q) {
   }
   return { px, chg, ev, pl: px && h.cost ? px * h.sh - h.cost : null };
 }
-function usReport(us, qs, events, day) {
-  const rows = us.map(h => ({ h, e: usEval(h, qs[h.code]) })).filter(r => r.e.px), lines = [`${US_NAME}美股收盤日報（美東 ${day || "—"}）`];
-  if (events && events.length) { lines.push("", "夜間觸發的項目："); for (const t of events) lines.push("• " + t); } else lines.push("", "這個交易日沒有觸發任何提醒。");
+function usReport(us, qs, events, day, fx) {
+  const rows = us.map(h => ({ h, e: usEval(h, qs[h.code]) })).filter(r => r.e.px), lines = [`💜 ${US_NAME}美股收盤日報（美東 ${day || "—"}）`];
+  if (events && events.length) { lines.push("", "🚨 夜間觸發的項目："); for (const t of events) lines.push("• " + t); } else lines.push("", "😌 這個交易日沒有觸發任何提醒。");
   let pl = 0, mv = 0, cost = 0; for (const { h, e } of rows) { mv += e.px * h.sh; if (e.pl != null) { pl += e.pl; cost += h.cost; } }
-  lines.push("", `持股 ${rows.length} 檔，市值約 USD ${f2(mv)}，未實現損益約 ${pl >= 0 ? "+" : ""}${f2(pl)}（${cost ? pctS(pl / cost * 100) : "—"}，美元、已含買進費用，僅供參考）`);
-  for (const { h, e } of rows) lines.push(`${h.code} ${h.name} ${f2(e.px)} ${e.chg == null ? "" : pctS(e.chg)}｜損益 ${e.pl == null ? "—" : (e.pl >= 0 ? "+" : "") + f2(e.pl)}${e.pl != null && h.cost ? `（${pctS(e.pl / h.cost * 100)}）` : ""}`);
+  lines.push("", `📊 持股 ${rows.length} 檔，市值約 USD ${f2(mv)}，未實現損益約 ${pl >= 0 ? "+" : ""}${f2(pl)}（${cost ? pctS(pl / cost * 100) : "—"}，美元、已含買進費用，僅供參考）`);
+  const tw = v => (v >= 0 ? "+" : "-") + "NT$ " + Math.abs(Math.round(v)).toLocaleString("en-US");
+  if (fx) lines.push(`🇹🇼 折合台幣：市值約 NT$ ${Math.round(mv * fx).toLocaleString("en-US")}，未實現損益約 ${tw(pl * fx)}（以今日匯率 ${fx.toFixed(3)} 換算，實際依你買進當日匯率略有差異）`);
+  for (const { h, e } of rows) lines.push(`${e.chg == null ? "" : e.chg >= 0 ? "🔴 " : "🟢 "}${h.code} ${h.name} ${f2(e.px)} ${e.chg == null ? "" : pctS(e.chg)}｜損益 ${e.pl == null ? "—" : (e.pl >= 0 ? "+" : "") + f2(e.pl)}${fx && e.pl != null ? `（${tw(e.pl * fx)}）` : ""}${e.pl != null && h.cost ? `（${pctS(e.pl / h.cost * 100)}）` : ""}`);
   lines.push("", `—— ${US_NAME}（AI 小助手）`);
   return lines.join("\n");
 }
@@ -1615,9 +1623,9 @@ async function holdTickUS(env, when) {
     const allow = mn >= 1260 || mn <= 60, fresh = [], keys = [], hhmm = `${String(tw.getUTCHours()).padStart(2, "0")}:${String(tw.getUTCMinutes()).padStart(2, "0")}`;
     for (const h of us) { const e = usEval(h, qs[h.code]); for (const [k, msg] of e.ev) { const key = h.code + ":" + k; if (st.on[key]) continue; const line = `${h.code} ${h.name} 現價 ${f2(e.px)}：${msg}`;
       if (allow) { keys.push(key); fresh.push("• " + line); } else { st.on[key] = 1; st.ev.push(`${hhmm}（台灣）${line}`); dirty = true; } } }          // 01:00 之後不打擾，只記錄，放進早上的日報
-    if (fresh.length && await tgSend(env, `${US_NAME}提醒您：\n` + fresh.join("\n") + `\n\n—— ${US_NAME}（AI 小助手）`, true)) { for (const k of keys) st.on[k] = 1; for (const f of fresh) st.ev.push(`${hhmm}（台灣）` + f.slice(2)); dirty = true; }
+    if (fresh.length && await tgSend(env, `💜 ${US_NAME}提醒您：\n` + fresh.join("\n") + `\n\n—— ${US_NAME}（AI 小助手）`, true)) { for (const k of keys) st.on[k] = 1; for (const f of fresh) st.ev.push(`${hhmm}（台灣）` + f.slice(2)); dirty = true; }
   }
-  if (rep && !st.rep && nowS - tmax > 600) { if (await tgSend(env, usReport(us, qs, st.ev, etDay), true)) { st.rep = 1; dirty = true; } }
+  if (rep && !st.rep && nowS - tmax > 600) { if (await tgSend(env, usReport(us, qs, st.ev, etDay, await usFx(env)), true)) { st.rep = 1; dirty = true; } }
   if (dirty) await env.US.put("hold/stus", JSON.stringify(st), { expirationTtl: 3 * 86400 });
 }
 let holdInsDone = "";
@@ -1643,7 +1651,7 @@ async function holdTick(env, when) {
     const e = holdEval(h, qs[h.code.toUpperCase()]);
     for (const [k, msg] of e.ev) { const key = h.code + ":" + k; if (!st.on[key]) { keys.push(key); fresh.push(`• ${h.name} ${h.code} 現價 ${f2(e.px)}：${msg}`); } }
   }
-  if (fresh.length && await tgSend(env, `${HOLD_NAME}提醒您：\n` + fresh.join("\n") + `\n\n—— ${HOLD_NAME}（AI 小助手）`)) { for (const k of keys) st.on[k] = 1; dirty = true; }
+  if (fresh.length && await tgSend(env, `🍑 ${HOLD_NAME}提醒您：\n` + fresh.join("\n") + `\n\n—— ${HOLD_NAME}（AI 小助手）`)) { for (const k of keys) st.on[k] = 1; dirty = true; }
   if (mn >= 730 && !st.s1210 && mn < 760) { st.s1210 = 1; dirty = true; await tgSend(env, holdReport(d, qs, "mid")); }
   if (mn >= 820 && !st.s1340) { st.s1340 = 1; dirty = true; const nw = await holdNews(d.hold.filter(x => x.sh > 0).map(x => x.code)).catch(() => null); await tgSend(env, holdReport(d, qs, "close", false, nw)); }
   if (dirty) await env.US.put("hold/st", JSON.stringify(st), { expirationTtl: 3 * 86400 });
@@ -1683,7 +1691,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
       }
       if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${US_NAME}測試通知：連線正常，之後美股持股提醒都會送到這裡。\n\n—— ${US_NAME}（AI 小助手）`, true) });
       const d = await loadHold(env), us = (d.us || []).filter(x => x.sh > 0), qs = await usQuotes(env, us), tm = Math.max(0, ...Object.values(qs).map(q => q.t));
-      const text = usReport(us, qs, [], tm ? new Date(tm * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : ""), sent = u.searchParams.get("send") === "1" ? await tgSend(env, text, true) : null;
+      const text = usReport(us, qs, [], tm ? new Date(tm * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : "", await usFx(env)), sent = u.searchParams.get("send") === "1" ? await tgSend(env, text, true) : null;
       return json({ n: us.length, sent, text });
     }
   }
