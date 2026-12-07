@@ -1490,12 +1490,33 @@ function holdEval(h, q) {                                       // 回傳每檔�
 async function tgSend(env, text) {
   const chat = env.US ? await env.US.get("hold/chat") : null;
   if (!env.TG_TOKEN || !chat) return false;
-  const r = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true }) });
-  return r.ok;
+  const parts = []; let cur = "";                                // Telegram 一則最多約 4096 字，超過就依行分段
+  for (const ln of text.split("\n")) { if ((cur + "\n" + ln).length > 3600 && cur) { parts.push(cur); cur = ln; } else cur = cur ? cur + "\n" + ln : ln; }
+  if (cur) parts.push(cur);
+  let ok = true;
+  for (const t of parts) { const r = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: t, disable_web_page_preview: true }) }); ok = ok && r.ok; }
+  return ok;
 }
 const HOLD_NAME = "桃奈";
+async function holdNews(codes) {                               // 每檔持股：今天的新聞、近 7 天重點（事件／法人）＋每天 19:00 產生的 AI 判斷（沿用，不另外耗 Gemini 額度）
+  const raw = "https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/", opt = { cf: { cacheTtl: 300 } };
+  const shard = c => { let h = 0; for (const ch of c) h = (h * 31 + ch.charCodeAt(0)) % 1000003; return h % 64; };
+  const need = [...new Set(codes.map(shard))], data = {};
+  await Promise.all(need.map(async n => { try { const r = await fetch(`${raw}s/${n}.json`, opt); if (r.ok) Object.assign(data, await r.json()); } catch (e) { /* 這包讀不到就略過 */ } }));
+  let sums = {}; try { const r = await fetch(raw + "sum.json", opt); if (r.ok) sums = (await r.json()).s || {}; } catch (e) { /* 沒有 AI 判斷就不顯示 */ }
+  const now = Date.now() / 1000, tw0 = Math.floor((now + 8 * 3600) / 86400) * 86400 - 8 * 3600, out = {};
+  const clean = t => String(t || "").replace(/[|⟦⟧\n]/g, " ").trim();
+  for (const c of codes) {
+    const its = (data[c] || []).filter(x => /^https:\/\//.test(x.link || "") && x.t), pri = x => (x.d ? 2 : 0) + (x.k === "事件" || x.k === "法人" ? 1 : 0);
+    const today = its.filter(x => x.t >= tw0).sort((a, b) => pri(b) - pri(a) || b.t - a.t).slice(0, 2).map(x => ({ ...x, tag: "今日" }));
+    const rest = today.length ? [] : its.filter(x => x.t < tw0 && x.t >= now - 7 * 86400 && (x.k === "事件" || x.k === "法人" || x.k === "點名" || x.k === "財報")).sort((a, b) => pri(b) - pri(a) || b.t - a.t).slice(0, 1).map(x => ({ ...x, tag: "近期" }));
+    const sm = sums[c];
+    out[c] = { items: [...today, ...rest].map(x => ({ tag: x.tag, title: clean(x.title).slice(0, 34), src: clean(x.src), link: x.link, d: x.d || 0 })), ai: sm && sm.j ? { b: sm.b || "", j: clean(sm.j).slice(0, 60) } : null };
+  }
+  return out;
+}
 const EVC = { limitUp: "r", limitDn: "g", stop: "w", near: "w", tp: "r", add: "w" };       // 網頁日報的顏色：紅＝漲、綠＝跌、橘＝警訊（跟網站其他地方一樣）
-function holdReport(d, qs, kind, rich) {                        // kind: "mid"（12:10 彙整）／"close"（收盤日報）；rich＝網頁小助手用（帶顏色標記），Telegram 用純文字
+function holdReport(d, qs, kind, rich, news) {                        // kind: "mid"（12:10 彙整）／"close"（收盤日報）；rich＝網頁小助手用（帶顏色標記），Telegram 用純文字
   const cw = (c, t) => rich ? `⟦${c}|${t}⟧` : t, sg = v => v == null ? "" : v >= 0 ? "r" : "g";
   const lines = [], rows = d.hold.filter(x => x.sh > 0).map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
   let pl = 0, mv = 0;
@@ -1506,7 +1527,15 @@ function holdReport(d, qs, kind, rich) {                        // kind: "mid"�
   else lines.push("", "目前沒有觸發任何停損、停利、加碼或漲跌停。");
   if (kind === "close") {
     lines.push("", `持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}（已扣預估賣出費稅，僅供參考）`);
-    for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) lines.push(`${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}`);
+    for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
+      const plp = e.pl != null && h.cost ? e.pl / h.cost * 100 : null;
+      lines.push(`${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl)))}${plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`}`);
+      const n = news && news[h.code];
+      if (n) {
+        for (const it of n.items) { const bs = it.d > 0 ? cw("r", "偏多") : it.d < 0 ? cw("g", "偏空") : ""; lines.push(rich ? `　📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧${bs ? " " + bs : ""}` : `　📰 ${it.tag}｜${it.title}（${it.src}）${bs}`); }
+        if (n.ai) lines.push(`　🤖 ${n.ai.b ? cw(n.ai.b === "偏多" ? "r" : n.ai.b === "偏空" ? "g" : "w", n.ai.b) + " " : ""}${n.ai.j}`);
+      }
+    }
   }
   if (d.mkt.state || d.mkt.act) lines.push("", `櫃買狀態：${d.mkt.state || "—"}　建議：${d.mkt.act || "—"}`);
   lines.push("", `—— ${HOLD_NAME}（AI 小助手）`);
@@ -1527,7 +1556,7 @@ async function holdTick(env, when) {
   }
   if (fresh.length && await tgSend(env, `${HOLD_NAME}提醒您：\n` + fresh.join("\n") + `\n\n—— ${HOLD_NAME}（AI 小助手）`)) { for (const k of keys) st.on[k] = 1; dirty = true; }
   if (mn >= 730 && !st.s1210 && mn < 760) { st.s1210 = 1; dirty = true; await tgSend(env, holdReport(d, qs, "mid")); }
-  if (mn >= 820 && !st.s1340) { st.s1340 = 1; dirty = true; await tgSend(env, holdReport(d, qs, "close")); }
+  if (mn >= 820 && !st.s1340) { st.s1340 = 1; dirty = true; const nw = await holdNews(d.hold.filter(x => x.sh > 0).map(x => x.code)).catch(() => null); await tgSend(env, holdReport(d, qs, "close", false, nw)); }
   if (dirty) await env.US.put("hold/st", JSON.stringify(st), { expirationTtl: 3 * 86400 });
 }
 
@@ -1552,8 +1581,8 @@ async function holdRoute(req, env, u) {                         // /api/tg-setup
   if (u.pathname === "/api/hold-test") {
     if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${HOLD_NAME}測試通知：連線正常，之後停損、停利、漲跌停提醒都會送到這裡。\n\n—— ${HOLD_NAME}（AI 小助手）`) });
     const d = await loadHold(env), qs = await holdQuotes(d.hold.filter(x => x.sh > 0));
-    const kd = u.searchParams.get("kind") === "mid" ? "mid" : "close", text = holdReport(d, qs, kd, true);
-    const sent = u.searchParams.get("send") === "1" ? await tgSend(env, holdReport(d, qs, kd, false)) : null;
+    const kd = u.searchParams.get("kind") === "mid" ? "mid" : "close", nw = kd === "close" ? await holdNews(d.hold.filter(x => x.sh > 0).map(x => x.code)).catch(() => null) : null, text = holdReport(d, qs, kd, true, nw);
+    const sent = u.searchParams.get("send") === "1" ? await tgSend(env, holdReport(d, qs, kd, false, nw)) : null;
     return json({ n: d.hold.length, sent, text });
   }
   return json({ error: "not found" }, 404);
