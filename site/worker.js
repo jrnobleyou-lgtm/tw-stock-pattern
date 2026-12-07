@@ -1653,6 +1653,12 @@ async function holdTickUS(env, when) {
   if (dirty) await env.US.put("hold/stus", JSON.stringify(st), { expirationTtl: 3 * 86400 });
 }
 let holdInsDone = "";
+async function holdTwTwice(env, when) {                           // Cloudflare 排程最短 1 分鐘：盤中（台灣 09:00–13:45）每分鐘整點看一次、過 30 秒再看一次＝30 秒一次；其他時段只看一次
+  const run = t => holdTick(env, t).catch(e => console.log("hold", String(e).slice(0, 80)));
+  await run(when);
+  const tw = new Date(when + 8 * 3600000), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes(), wd = tw.getUTCDay();
+  if (wd >= 1 && wd <= 5 && mn >= 540 && mn <= 825) { await new Promise(r => setTimeout(r, 30000)); await run(when + 30000); }
+}
 async function holdTick(env, when) {
   if (!env.GSA_KEY || !env.TG_TOKEN || !env.HOLD_SHEET || !env.US) return;
   const tw = new Date(when + 8 * 3600000), wd = tw.getUTCDay(), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes(), day = tw.toISOString().slice(0, 10);
@@ -1744,7 +1750,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTick(env, ev.scheduledTime).catch(e => console.log("hold", String(e).slice(0, 80))), holdTickUS(env, ev.scheduledTime).catch(e => console.log("holdus", String(e).slice(0, 80)))])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), holdTickUS(env, ev.scheduledTime).catch(e => console.log("holdus", String(e).slice(0, 80)))])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
