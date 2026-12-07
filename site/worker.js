@@ -1494,17 +1494,19 @@ async function tgSend(env, text) {
   return r.ok;
 }
 const HOLD_NAME = "桃奈";
-function holdReport(d, qs, kind) {                              // kind: "mid"（12:10 彙整）／"close"（收盤日報）
+const EVC = { limitUp: "r", limitDn: "g", stop: "w", near: "w", tp: "r", add: "w" };       // 網頁日報的顏色：紅＝漲、綠＝跌、橘＝警訊（跟網站其他地方一樣）
+function holdReport(d, qs, kind, rich) {                        // kind: "mid"（12:10 彙整）／"close"（收盤日報）；rich＝網頁小助手用（帶顏色標記），Telegram 用純文字
+  const cw = (c, t) => rich ? `⟦${c}|${t}⟧` : t, sg = v => v == null ? "" : v >= 0 ? "r" : "g";
   const lines = [], rows = d.hold.filter(x => x.sh > 0).map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
   let pl = 0, mv = 0;
   for (const { h, e } of rows) { if (e.px) mv += e.px * h.sh; if (e.pl != null) pl += e.pl; }
   lines.push(kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : `${HOLD_NAME}收盤日報`);
   const hot = rows.filter(r => r.e.ev.length);
-  if (hot.length) { lines.push(""); lines.push(kind === "mid" ? "目前仍在觸發的項目：" : "今天觸發的項目："); for (const { h, e } of hot) lines.push(`• ${h.name} ${h.code} 現價 ${f2(e.px)}：` + e.ev.map(x => x[1]).join("、")); }
+  if (hot.length) { lines.push(""); lines.push(kind === "mid" ? "目前仍在觸發的項目：" : "今天觸發的項目："); for (const { h, e } of hot) lines.push(`• ${h.name} ${h.code} 現價 ${cw(sg(e.chg), f2(e.px))}：` + e.ev.map(x => cw(EVC[x[0]] || "w", x[1])).join("、")); }
   else lines.push("", "目前沒有觸發任何停損、停利、加碼或漲跌停。");
   if (kind === "close") {
-    lines.push("", `持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${pl >= 0 ? "+" : ""}${f2(pl)}（已扣預估賣出費稅，僅供參考）`);
-    for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) lines.push(`${h.name} ${f2(e.px)} ${e.chg == null ? "" : pctS(e.chg)}`);
+    lines.push("", `持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}（已扣預估賣出費稅，僅供參考）`);
+    for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) lines.push(`${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}`);
   }
   if (d.mkt.state || d.mkt.act) lines.push("", `櫃買狀態：${d.mkt.state || "—"}　建議：${d.mkt.act || "—"}`);
   lines.push("", `—— ${HOLD_NAME}（AI 小助手）`);
@@ -1550,8 +1552,8 @@ async function holdRoute(req, env, u) {                         // /api/tg-setup
   if (u.pathname === "/api/hold-test") {
     if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${HOLD_NAME}測試通知：連線正常，之後停損、停利、漲跌停提醒都會送到這裡。\n\n—— ${HOLD_NAME}（AI 小助手）`) });
     const d = await loadHold(env), qs = await holdQuotes(d.hold.filter(x => x.sh > 0));
-    const text = holdReport(d, qs, u.searchParams.get("kind") === "mid" ? "mid" : "close");
-    const sent = u.searchParams.get("send") === "1" ? await tgSend(env, text) : null;
+    const kd = u.searchParams.get("kind") === "mid" ? "mid" : "close", text = holdReport(d, qs, kd, true);
+    const sent = u.searchParams.get("send") === "1" ? await tgSend(env, holdReport(d, qs, kd, false)) : null;
     return json({ n: d.hold.length, sent, text });
   }
   return json({ error: "not found" }, 404);
