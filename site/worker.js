@@ -1066,19 +1066,20 @@ async function botFlag(env, set) {
 async function botGemini(env, system, user, opt = {}) {
   if (!env.GEMINI_BOT_KEY) throw new Error("no key");
   if (await botFlag(env)) throw new Error("quota");
+  const why = [];                                                            // 失敗原因（只記狀態碼，方便診斷）
   for (const model of ["gemini-3.5-flash", "gemini-3.5-flash-lite"]) {
     for (const eff of ["low", null]) {                                       // 先帶 reasoning_effort:low（少想一點、不會把輸出額度用光），不支援就不帶
       try {
         const r = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", { method: "POST", signal: AbortSignal.timeout(opt.ms || 15000), headers: { "content-type": "application/json", authorization: "Bearer " + env.GEMINI_BOT_KEY },
           body: JSON.stringify({ model, temperature: 0.2, max_tokens: opt.max || 6000, ...(eff ? { reasoning_effort: eff } : {}), messages: [{ role: "system", content: system }, { role: "user", content: user }] }) });
         if (r.status === 429) { await botFlag(env, true); throw new Error("quota"); }   // 額度用完：馬上停，不要再試其他型號
-        if (!r.ok) continue;
+        if (!r.ok) { why.push(r.status); continue; }
         const j = await r.json(), m = (j.choices || [])[0], c = m && m.message && String(m.message.content || "").trim();
-        if (c) return c + (m.finish_reason === "length" ? "…（內容太長，後面被截掉）" : "");
-      } catch (e) { if (e && e.message === "quota") throw e; /* 換下一種 */ }
+        if (!c) why.push("空"); if (c) return c + (m.finish_reason === "length" ? "…（內容太長，後面被截掉）" : "");
+      } catch (e) { if (e && e.message === "quota") throw e; why.push(e && e.name === "TimeoutError" ? "逾時" : "例外"); /* 換下一種 */ }
     }
   }
-  throw new Error("gemini");
+  throw new Error("gemini " + why.join(","));
 }
 const BOT_SYS = "你是股票型態網站（台股／美股）的小助手。只能根據下面「網站資料」回答；資料裡沒有的就說「查不到」，不要猜、不要補數字。全部用繁體中文、口氣簡短白話；不給買賣建議、不預測漲跌。回答開頭標註資料日期；每一點開頭加一個合適的 emoji（例如 📈📉📰💰），讓畫面好讀；並把每點最關鍵的詞（重大事件、重要數字）用 **兩個星號** 框起來，每點最多兩處。";
 const botNorm = t => String(t).normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");   // 標題正規化：全形轉半形、去標點空白
