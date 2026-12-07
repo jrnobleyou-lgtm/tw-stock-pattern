@@ -160,6 +160,24 @@ async function hmac(keyHex, msg) {
   const k = await crypto.subtle.importKey("raw", unhex(keyHex), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
 }
+// 12/7 SOXX 夜盤（美東 20:00～04:00）：只給登入的管理者。上游網址存在 Worker 機密設定 OVN_URL（含 {s} 代表代號），程式碼與回應都不寫出網址。
+function etEpoch(y, mo, d, h, mi) {                                          // 美東（含夏令）本地時間 → epoch 秒
+  const guess = Date.UTC(y, mo, d, h, mi);
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(new Date(guess)).map(x => [x.type, +x.value]));
+  return Math.round((guess - (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - guess)) / 1000);
+}
+function parseOvn(j) {                                                         // 回傳 {c 成交價, t 成交時間 epoch 秒, s 時段, close 正式盤收盤, vol} 或 null；時段看「成交時間」，不是看現在幾點，才不會把盤後當夜盤
+  const d = j && j.data, p = d && d.primaryData; if (!p) return null;
+  const num = s => { const n = parseFloat(String(s == null ? "" : s).replace(/[$,]/g, "")); return isFinite(n) ? n : null; };
+  const MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+  const m = String(p.lastTradeTimestamp || "").match(/([A-Z][a-z]{2}) (\d{1,2}), (\d{4}) (\d{1,2}):(\d{2}) (AM|PM)/), c = num(p.lastSalePrice);
+  if (!m || !(c > 0) || !(m[1] in MON)) return null;
+  const h = (+m[4] % 12) + (m[6] === "PM" ? 12 : 0), mi = +m[5], mm = h * 60 + mi;
+  const s = mm >= 1200 || mm < 240 ? "夜盤" : mm < 570 ? "盤前" : mm < 960 ? "正式盤" : "盤後";
+  const sd = d.secondaryData, close = sd && /^Closed/i.test(String(sd.lastTradeTimestamp || "")) ? num(sd.lastSalePrice) : null;
+  return { c, t: etEpoch(+m[3], MON[m[1]], +m[2], h, mi), s, close, vol: num(p.volume), real: !!p.isRealTime };
+}
+function glbCfg(env) { try { return JSON.parse(env.GLB_CFG || "{}") || {}; } catch (e) { return {}; } }   // 12/7 台股頁首第二排的海外指數（韓國／日經）：{"KS11":{"name":"…","q":"當日 1 分線網址","h":"10 年日線網址"},…}，存 Worker 機密設定，程式碼不寫來源網址
 async function usAuthed(req, env) {
   const auth = await env.US.get("auth", "json"); if (!auth) return false;
   const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)us_auth=(\d+)\.([0-9a-f]{64})/);
@@ -1424,6 +1442,59 @@ export default {
     if (u.pathname === "/api/targets") return targetsRoute(req, env, u);
     if (u.pathname === "/api/us-news") return usNewsRoute(req, env, u);
     if (u.pathname === "/api/us-sum") return usSumRoute(req, env, u);
+    if (u.pathname === "/api/gq") {                          // 12/7 海外指數即時價（輸出格式同 /api/quote）；上游網址在機密設定 GLB_CFG；3 秒共用快取
+      const k = u.searchParams.get("k") || "", C = glbCfg(env)[k];
+      if (!C || !C.q) return new Response(JSON.stringify({ error: "bad key" }), { status: 400, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      const ck = new Request(u.origin + "/__gq/" + encodeURIComponent(k));
+      try { const hit = await caches.default.match(ck); if (hit) return hit; } catch (e) { /* 沒快取就照常 */ }
+      try {
+        const r = await fetch(C.q, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 20, cacheEverything: true } });
+        const p = r.ok ? parseChart(await r.json()) : null;
+        if (p) { const resp = new Response(JSON.stringify({ ...p, delay: 20 }), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=3" } }); try { ctx.waitUntil(caches.default.put(ck, resp.clone())); } catch (e) { /* 略過 */ } return resp; }
+      } catch (e) { /* 回傳 502 */ }
+      return new Response(JSON.stringify({ error: "unavailable" }), { status: 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    }
+    if (u.pathname === "/api/gidx") {                        // 12/7 台股頁首第二排（SOXX／韓國綜合／日經225）點開的 10 年日 K：即時向上游取、不進 KV，快取 1 小時；SOXX 是美股，只給登入的管理者
+      const J = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      const k = u.searchParams.get("k") || "";
+      let G = null, hUrl = null;
+      { const C = glbCfg(env)[k]; if (C && C.h) { G = [k, C.name || k]; hUrl = C.h; } }      // 三個指數的上游網址都存在 Worker 機密設定 GLB_CFG，不寫進程式碼
+      if (!G || !hUrl) return J({ error: "bad key" }, 400);
+      if (k === "SOXX" && !(env.US && await usAuthed(req, env))) return J({}, 401);
+      const ck = new Request(u.origin + "/__gidx/" + k);
+      try { const hit = await caches.default.match(ck); if (hit) return new Response(hit.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } }); } catch (e) { /* 沒快取就照常 */ }
+      try {
+        const r = await fetch(hUrl, { headers: { "user-agent": "Mozilla/5.0" } });
+        if (!r.ok) return J({ error: "unavailable" }, 502);
+        const j = await r.json(), x = j && j.chart && j.chart.result && j.chart.result[0];
+        if (!x || !x.timestamp) return J({ error: "no data" }, 502);
+        const q = x.indicators.quote[0], off = (x.meta && x.meta.gmtoffset) || 0, r2 = v => Math.round(v * 100) / 100, bars = [];
+        for (let i = 0; i < x.timestamp.length; i++) {
+          const o = q.open[i], h = q.high[i], l = q.low[i], c = q.close[i];
+          if (o == null || h == null || l == null || c == null || !(c > 0)) continue;
+          bars.push([new Date((x.timestamp[i] + off) * 1000).toISOString().slice(0, 10), r2(o), r2(h), r2(l), r2(c), q.volume[i] || 0, 1]);
+        }
+        const body = JSON.stringify({ name: G[1], sym: G[0], bars });
+        try { ctx.waitUntil(caches.default.put(ck, new Response(body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=3600" } }))); } catch (e) { /* 略過 */ }
+        return new Response(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      } catch (e) { return J({ error: "unavailable" }, 502); }
+    }
+    if (u.pathname === "/api/ovn") {                         // 12/7 SOXX 夜盤成交價：只給登入的管理者；不進 KV，只用 10 秒快取
+      const J = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      if (!env.US || !(await usAuthed(req, env))) return J({}, 401);
+      const sym = (u.searchParams.get("s") || "SOXX").toUpperCase();
+      if (!/^[A-Z]{1,5}$/.test(sym)) return J({ error: "bad symbol" }, 400);
+      if (!env.OVN_URL) return J({ error: "not configured" }, 503);
+      const ck = new Request(u.origin + "/__ovn/" + sym);
+      try { const hit = await caches.default.match(ck); if (hit) return new Response(hit.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } }); } catch (e) { /* 沒快取就照常 */ }
+      try {
+        const r = await fetch(String(env.OVN_URL).replace("{s}", sym), { headers: { "user-agent": "Mozilla/5.0", accept: "application/json" } });
+        if (!r.ok) return J({ error: "unavailable", status: r.status }, 502);
+        const o = parseOvn(await r.json()); if (!o) return J({ error: "no data" }, 502);
+        const body = JSON.stringify(o); try { ctx.waitUntil(caches.default.put(ck, new Response(body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=10" } }))); } catch (e) { /* 略過 */ }
+        return new Response(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      } catch (e) { return J({ error: "unavailable" }, 502); }
+    }
     if (u.pathname === "/api/alerts") {                      // 11/19：只給登入的管理者（網頁底部紅色提醒）；不快取
       if (!env.US || !(await usAuthed(req, env))) return new Response("[]", { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       const out = [], tm = (iso) => new Date(iso).toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, hour: "2-digit", minute: "2-digit" });

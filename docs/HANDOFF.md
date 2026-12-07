@@ -17,6 +17,7 @@
 | MACD剛翻紅篩選、小助手5日強勢族群（12/3 上線） | `docs/topics/macd-strong-groups.md` |
 | 小助手族群／全市場排名、問推薦只給硬數據（12/6；含 Gemini 外洩思考過程的坑） | `docs/topics/bot-rank.md` |
 | 營收／EPS 歷史新高：最新 🌟、過去紅星（12/6） | `docs/topics/stars-eps.md` |
+| 台股頁首第二排（SOXX／韓國／日經）、SOXX 夜盤、點開 10 年 K（12/7，未推 main） | `docs/topics/global-idx.md` |
 | 市場情緒頁 CNN 恐懼貪婪（12/5 改版：橫條、歷史上的 CNN 時間線、事件表） | `docs/topics/cnn-fng.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。 新對話開在 `claude/*` 工作分支，可能含還沒上線的改動：讀碼、推送一律以 `origin/main` 為準。
@@ -51,8 +52,11 @@
 - 「長榮」＝長榮航 2618。Worker `GH_TOKEN` 不換細部金鑰。Cloudflare 絕不付費（KV 每天寫 1000 次）。`SIGNAL_LIFE` 維持 20。毛玻璃按鈕色已選琥珀金。GPT 畫圖 zip 檔名與角色常對不上，看畫面對。 **FinMind 對本雲端一律 402，不要再打**。
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
+0. **12/7 台股頁首第二排＋夜盤＋點開 10 年 K：已做好、機密已存，只剩「推 main」與驗證**。程式在遠端工作分支 `claude/great-sagan-iexkij`；固定檢查 179 項、`ui_check` 538 畫面 0 錯誤。**步驟全在 `docs/topics/global-idx.md`「待辦步驟」，照做即可**（交易日 08:50–13:50 不推、使用者說「可以推」才推；**公開分支推送前先搜來源網站字樣**）。
+   - 使用者另交代：做完後研究「git 歷史能不能讓別人看不出我們的資料來源網站」（原話多半打錯，意思是不要讓人知道）；先講做得到／做不到與風險（刪遠端分支被擋，強制覆蓋工作分支只成功一次；舊 commit `fd191572`、`e43b6de6` 仍可用網址讀到，只有 GitHub 客服能清）再動手。
 1. `inst_seen`（法人資料第一次出現時間）累積 3～5 天後，把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40）。改前先問使用者。
 2. **12/6 週六後**：`data/inst/` 每天自動多一檔；下週六 12/11 確認集保 `2026-12-11.json` 進來。
+- **工作教訓（12/7）**：本專案是公開的，**工作分支也公開**；新增任何資料來源（網站名稱、網址、代號）時，網址一律放 Worker 機密設定、程式碼／註解／文件／提示文字都不寫來源名稱，**推任何分支前先搜一次來源網站名稱與網址**。強制覆蓋、刪遠端分支會被擋，錯了很難收回。
 - **工作教訓（12/6）**：①一天內連推 main 會讓 update.yml 兩次資料提交撞車失敗；要等上一次建置跑完再推，補救用 `gh api -X POST …/workflows/update.yml/dispatches -f ref=main -f "inputs[force]=true"`（只有 force 才會發布）。
 ②Cloudflare 沒自動部署時用 API 手動觸發建置（script tag 用 `GET /accounts/{acc}/workers/scripts` 查，trigger 用 `GET /accounts/{acc}/builds/workers/{tag}/triggers`）。③Gemini 輸出一定要驗證（它會吐英文思考過程）。④不要靠 `send_later`／睡眠等待，用 `until` 迴圈輪詢。
 ### 等使用者確認（只講一次，已講過就不再提）
