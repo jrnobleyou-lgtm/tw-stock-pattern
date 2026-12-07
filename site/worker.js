@@ -1493,7 +1493,7 @@ async function tgSend(env, text) {
   const r = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true }) });
   return r.ok;
 }
-const HOLD_NAME = "嫦伊";
+const HOLD_NAME = "桃奈";
 function holdReport(d, qs, kind) {                              // kind: "mid"（12:10 彙整）／"close"（收盤日報）
   const lines = [], rows = d.hold.filter(x => x.sh > 0).map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
   let pl = 0, mv = 0;
@@ -1548,6 +1548,7 @@ async function holdRoute(req, env, u) {                         // /api/tg-setup
     return json({ webhook: (await r.json()).ok, bot: me.result && me.result.username, step: `到 Telegram 打開這個機器人，傳送：/start ${bind}`, bound: !!(await env.US.get("hold/chat")) });
   }
   if (u.pathname === "/api/hold-test") {
+    if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${HOLD_NAME}測試通知：連線正常，之後停損、停利、漲跌停提醒都會送到這裡。\n\n—— ${HOLD_NAME}（AI 小助手）`) });
     const d = await loadHold(env), qs = await holdQuotes(d.hold.filter(x => x.sh > 0));
     const text = holdReport(d, qs, u.searchParams.get("kind") === "mid" ? "mid" : "close");
     const sent = u.searchParams.get("send") === "1" ? await tgSend(env, text) : null;
