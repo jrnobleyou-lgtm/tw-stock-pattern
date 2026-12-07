@@ -1460,7 +1460,7 @@ async function loadHold(env) {                                  // 試算表 5 �
   const d = { hold, us, mkt: { state: g(2, 1), act: g(2, 4), cash: hNum((app[4] || [])[7]) } };
   holdCache = { at: Date.now(), d }; return d;
 }
-async function holdQuotes(h) {                                  // 證交所即時（含漲停價 u、跌停價 w），一次查全部持股
+async function holdQuotesMis(h) {                               // 證交所即時（含漲停價 u、跌停價 w），一次查全部持股
   const ex = [...new Set(h.map(x => `${x.ex}_${x.code.toUpperCase()}.tw`))];
   if (!ex.length) return {};
   let j; try {                                                  // 證交所偶爾回 520 之類的非 JSON 錯誤頁：當成沒報價，不讓整個流程報錯
@@ -1475,6 +1475,17 @@ async function holdQuotes(h) {                                  // 證交所即�
     out[String(m.c).toUpperCase()] = { c, y: pos(m.y), u: pos(m.u), w: pos(m.w), d: String(m.d || ""), t: m.t || "", z };
   }
   return out;
+}
+async function holdQuotes(h, env) {                              // 先問證交所即時；盤後它常回錯誤頁（520）＝拿不到，就改用網站自己的資料（收盤價與漲跌幅，且必須是今天的資料才用）
+  const q = await holdQuotesMis(h);
+  if (Object.values(q).some(x => x && x.c)) return q;
+  try {
+    const d = await botData("https://assets.local", env, false), today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "");
+    if (String(d.asof || "").replace(/\D/g, "").slice(0, 8) !== today) return q;
+    const out = {};
+    for (const x of h) { const st = d.stocks[x.code] || d.stocks[x.code.toUpperCase()]; if (st && st.close > 0) out[x.code.toUpperCase()] = { c: st.close, y: st.chg != null ? st.close / (1 + st.chg / 100) : null, u: null, w: null, d: "", t: "", z: st.close }; }   // d 留空：盤中提醒判斷「今天有成交」仍只認證交所資料
+    return Object.keys(out).length ? out : q;
+  } catch (e) { return q; }
 }
 const f2 = v => v == null ? "—" : (Math.round(v * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
 const pctS = v => (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
@@ -1651,12 +1662,12 @@ async function holdTick(env, when) {
   if (mn > 825 && st.sIns) { holdInsDone = day; return; }
   if (mn > 825) {                                                // 15:30 起每分鐘看法人資料出來沒（只讀一個公開檔），出來就送一則盤後見解（含 AI 一句說明）
     const inst = await holdInst(day); if (!inst || Object.keys(inst).length < 50) return;
-    const d2 = await loadHold(env), qs2 = await holdQuotes(d2.hold.filter(x => x.sh > 0)), rowsI = d2.hold.filter(x => x.sh > 0).map(h => ({ h, e: holdEval(h, qs2[h.code.toUpperCase()]) }));
+    const d2 = await loadHold(env), qs2 = await holdQuotes(d2.hold.filter(x => x.sh > 0), env), rowsI = d2.hold.filter(x => x.sh > 0).map(h => ({ h, e: holdEval(h, qs2[h.code.toUpperCase()]) }));
     const nw = await holdNews(rowsI.map(r => r.h.code)).catch(() => null), ai = await holdInsight(env, rowsI, nw, inst).catch(() => null);
     if (await tgSend(env, holdReport(d2, qs2, "ins", false, { inst, ai }))) { st.sIns = 1; holdInsDone = day; await env.US.put("hold/st", JSON.stringify(st), { expirationTtl: 3 * 86400 }); }
     return;
   }
-  const d = await loadHold(env), qs = await holdQuotes(d.hold.filter(x => x.sh > 0));
+  const d = await loadHold(env), qs = await holdQuotes(d.hold.filter(x => x.sh > 0), env);
   const today = day.replace(/-/g, ""); if (!Object.values(qs).some(q => q.d === today && q.c)) return;       // 今天沒有成交資料＝休市
   let dirty = false; const fresh = [], keys = [];
   if (mn <= 810) for (const h of d.hold.filter(x => x.sh > 0)) {      // 09:00–13:30 即時警示，同一項目一天只通知一次
@@ -1715,7 +1726,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
   }
   if (u.pathname === "/api/hold-test") {
     if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${HOLD_NAME}測試通知：連線正常，之後停損、停利、漲跌停提醒都會送到這裡。\n\n—— ${HOLD_NAME}（AI 小助手）`) });
-    const d = await loadHold(env), qs = await holdQuotes(d.hold.filter(x => x.sh > 0));
+    const d = await loadHold(env), qs = await holdQuotes(d.hold.filter(x => x.sh > 0), env);
     const kd0 = u.searchParams.get("kind");
     if (kd0 === "ins") {                                          // 試跑盤後見解：用最近一個有法人資料的日子（今天沒有就往前找），不改任何狀態
       const hq = d.hold.filter(x => x.sh > 0), rowsI = hq.map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
