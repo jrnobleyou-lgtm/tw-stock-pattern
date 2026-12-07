@@ -636,7 +636,7 @@ function calcMgn(bars,code){
   return out;
 }
 const liveIdx={};   // 即時行情：{TWII:{...},OTC:{...}}
-/* 11/24 美股頁首：指數＋期貨（同台股置頂區）。日K 來自 idx.json（點開才載入的 10 年圖也用它），即時價每 30 秒向 /api/quote 取（Yahoo，期貨近乎 24 小時） */
+/* 11/24 美股頁首：指數＋期貨（同台股置頂區）。日K 來自 idx.json（點開才載入的 10 年圖也用它），即時價每 30 秒向 /api/quote 取（行情來源，期貨近乎 24 小時） */
 const US_COLS=[[["SPX","^GSPC","標普500"],["ES","ES=F","標普期貨"]],[["IXIC","^IXIC","那斯達克"],["NQ","NQ=F","那指期貨"]],[["DJI","^DJI","道瓊"],["YM","YM=F","道瓊期貨"]],[["SOX","^SOX","費城半導體"],["SOXX","SOXX","費半ETF SOXX"]]],US_IDX=US_COLS.flat();   /* 11/24 使用者：三大指數＋費半各一欄，對應的期貨／SOXX 放在下方 */
 const usQ={},usX={};   /* usX：SOXX 盤前／盤後（11/24 使用者選 C：漲跌幅右邊小框，框色跟漲跌） */
 /* 12/7 SOXX 盤前／盤後框＋夜盤框（台美共用）。時間一律顯示台灣時間；夜盤只在登入（adm=1）後才有，資料來自 /api/ovn（夜盤即時成交價）。夜盤沒資料顯示「夜盤 —」，不拿盤後價冒充。 */
@@ -1719,7 +1719,7 @@ function openIndex(key){
   if(D.market==="US"){   /* 11/24 美股指數／期貨：10 年日K 在 idx.json（點開才載入），週／月K 由前端整合 */
     const go=U=>{const ix=U&&U[key]; if(!ix) return; if(!location.hash.endsWith("i-"+key)) return;
       const s={code:key,name:ix.name,group:"美股大盤",industry:"",bars:ix.bars,geo:[],tags:[],defInd:{},idx:true};
-      mountModal(s,`<div class="mtitle"><b>${ix.name}</b> <span class="mute"> ${/^[A-Z]{2}$/.test(key)?"期貨近月連續":"美股大盤"}</span></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span></div>`,{notes:`<p>${ix.name}日 K（約 10 年，可切週K、月K），歷史資料來自 Yahoo Finance，每個美股交易日更新一次；開著這個視窗時最後一根會跟著即時價更新。${key==="SOXX"?"費城半導體以 SOXX（半導體 ETF）代替。":""}${/^[A-Z]{2}$/.test(key)?"期貨為近月連續合約，換月時價格可能有跳空。":""}成交量為官方回報的數字（指數類僅供參考）。</p>`});startLive(chart,ix.sym,true)};
+      mountModal(s,`<div class="mtitle"><b>${ix.name}</b> <span class="mute"> ${/^[A-Z]{2}$/.test(key)?"期貨近月連續":"美股大盤"}</span></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span></div>`,{notes:`<p>${ix.name}日 K（約 10 年，可切週K、月K），歷史資料來自 行情來源，每個美股交易日更新一次；開著這個視窗時最後一根會跟著即時價更新。${key==="SOXX"?"費城半導體以 SOXX（半導體 ETF）代替。":""}${/^[A-Z]{2}$/.test(key)?"期貨為近月連續合約，換月時價格可能有跳空。":""}成交量為官方回報的數字（指數類僅供參考）。</p>`});startLive(chart,ix.sym,true)};
     if(window.__usIdx) go(window.__usIdx); else fetch("idx.json").then(r=>r.ok?r.json():null).then(j=>{window.__usIdx=j;go(j)}).catch(()=>{});
     return;
   }
@@ -2850,7 +2850,7 @@ function sentHTML(S){
   if(S.skew&&S.skew.length>20){const K=S.skew, c=K[K.length-1][1], p=K[K.length-2]?K[K.length-2][1]:c, k1=K.slice(-252).map(r=>r[1]), lk=c>=150?["很高",'#f87171']:c>=140?["偏高",'#fbbf24']:c>=125?["普通",'#e5e7eb']:["偏低",'#7FDBFF'];
     h+=sentCard("SKEW 黑天鵝指數",c.toFixed(1),lk[1],`<small>${lk[0]}・較前日 ${fx(c-p,1)}</small>`,sparkSvg(k1,{lines:[{v:140},{v:150}],color:lk[1],dec:1,dates:K.slice(-252).map(r=>r[0])}),`<span>近 1 年走勢（虛線＝140、150）</span><span>最高 ${Math.max(...k1).toFixed(1)}　最低 ${Math.min(...k1).toFixed(1)}</span>`,
       `SKEW 衡量市場上有多少人在買「標普 500 大跌」的保險（選擇權）。約 125 以下偏低、125～140 普通、140～150 偏高、150 以上很高，越高代表越多人擔心突然暴跌。它和 VIX 不同：VIX 看「抖多大」，SKEW 看「有沒有人在防暴跌」，兩者可以背離。`)}
-  return `<div class="fpg" style="margin-top:22px"><h2>市場情緒 <button class="btn fi" id="shelp" type="button" aria-label="說明">ⓘ</button></h2><div class="src">資料日：${S.asof.slice(5).replace("-","/")}（美股收盤；每天更新）。VIX 等來自 Yahoo，恐懼貪婪來自 CNN。</div><div class="fhelp" id="shelpbox" hidden>${fesc(SENT_HELP).replace(/\n/g,"<br>")}</div><div class="fgrid sgrid">${h}</div><div class="src">僅供參考，非投資建議。</div></div>`}
+  return `<div class="fpg" style="margin-top:22px"><h2>市場情緒 <button class="btn fi" id="shelp" type="button" aria-label="說明">ⓘ</button></h2><div class="src">資料日：${S.asof.slice(5).replace("-","/")}（美股收盤；每天更新）。VIX 等來自 行情來源，恐懼貪婪來自 CNN。</div><div class="fhelp" id="shelpbox" hidden>${fesc(SENT_HELP).replace(/\n/g,"<br>")}</div><div class="fgrid sgrid">${h}</div><div class="src">僅供參考，非投資建議。</div></div>`}
 /* 12/5 使用者：「歷史上的 CNN」＝2020-07 起 CNN 恐懼貪婪每日分數＋大事件時間線（分數是 CNN 美股指標，台股事件也標「同一天的 CNN 美股分數」；事件說明只寫發生什麼，不寫之後漲跌） */
 const CNN_EV=[["2020-10-28","美","歐美疫情反彈、美國大選前夕，美股單日大跌"],["2021-01-27","美","GameStop 軋空風暴"],["2021-05-12","台","台灣本土疫情擴大，加權指數大跌"],["2021-11-26","美","Omicron 變種病毒消息，美股大跌"],["2022-02-24","美","俄羅斯入侵烏克蘭"],["2022-06-13","美","通膨數據超預期，標普 500 較高點跌逾 20%（進入熊市）"],["2022-10-12","美","2022 年熊市低點（標普 500 收盤）"],["2022-11-10","美","10 月 CPI 低於預期，美股單日大漲"],["2023-03-10","美","矽谷銀行倒閉"],["2023-10-27","美","美債殖利率逼近 5%，標普 500 修正低點"],["2024-08-05","全","日圓套利交易平倉，日股與全球股市大跌（台股加權單日大跌）"],["2025-01-27","美","DeepSeek 消息衝擊 AI 類股"],["2025-04-04","美","川普關稅政策衝擊，美股連日大跌"],["2025-04-07","台","關稅衝擊，台股加權指數單日大跌"],["2025-04-08","美","關稅行情的低點附近"],["2025-04-09","美","關稅暫緩 90 天，美股單日大漲"],["2025-11-20","美","輝達財報利多出盡、盤中劇烈反轉，加上聯準會轉鷹與 VIX 飆升，科技股與加密貨幣同步重挫"],["2026-03-30","美","伊朗戰爭擴大，油價暴漲、通膨憂慮升高，市場降息預期大減，標普 500 本季為 2022 年以來最差單季"],["2026-05-01","美","蘋果等重量級財報優於預期，油價降溫、美債殖利率回落，標普 500 與那斯達克再創收盤新高"],["2026-10-23","美","布蘭特原油漲破每桶 116 美元、創四年多新高，通膨壓力再起，美股連續走低"],["2026-11-24","美","AI 與晶片股回吐前一日漲幅（費半跌近 8%），市場擔憂聯準會 12 月升息與新關稅，那斯達克重挫"]];
 function cnnHist(S){

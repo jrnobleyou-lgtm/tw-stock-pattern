@@ -1,6 +1,6 @@
 """把 FinMind 補抓的長歷史（data/fm/<代號>.json，未還原價，2021-06 起）整理成 data/hist_old/<年>.csv.gz（只放 2024-11-11 以前的列）。
 11/21 使用者要 2 年線，歷史補到 5 年（Opus 顧問建議）。
-接縫處理：現有 data/hist 的前段是 Yahoo 時期來的，配股事件前的價格已被除過；FinMind 是真原始價。
+接縫處理：現有 data/hist 的前段是 行情來源 時期來的，配股事件前的價格已被除過；FinMind 是真原始價。
   所以逐檔取「接縫日（2024-11-11 起第一個兩邊都有的日子）」：比例 r ＝ hist 收盤 ÷ FinMind 收盤，
   差超過 0.2% 就把這檔更早的 FinMind 價格全部乘 r（量不動），讓兩段接得起來。除權息還原（含配股）由 adjust_old.csv 負責。
 用法：python3 scripts/merge_old.py   （可重複執行；輸出整批重寫）"""

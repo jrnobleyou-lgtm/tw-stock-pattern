@@ -5,11 +5,11 @@
 - 2016-01～2021-05 官方日資料＋2016～2020 除權息在 main（`data/hist_old`、`adjust_old.csv`）。**FinMind 對本雲端一律 402，不要再打**。
 - 週K／月K 10 年：`scripts/build_wm.py`→`site/m/<代號>.json`（約 39MB／40 秒，update.yml 與盤中循環第一輪產生，`.gitignore` 排除）；前端 `joinOld()`／`loadOld()`。
 - 減資補正（11/24 使用者同意）：`data/adjust_cap.csv`（450 筆，2016～2024-11，k＝恢復買賣參考價÷停止買賣前收盤價）＋原始檔 `data/capred/`。
-  由 `capred_backfill.yml`／`scripts/capred_old.py` 產生，`build_prices`／`build_wm` 會讀；2024-11-11 以後由 `adjust.csv`（Yahoo）負責。
+  由 `capred_backfill.yml`／`scripts/capred_old.py` 產生，`build_prices`／`build_wm` 會讀；2024-11-11 以後由 `adjust.csv`（行情來源）負責。
 - 美股週K／月K 10 年、指數＋期貨 K 線：`scripts/us_wm.py`（idx／wm）、`us_sync.py push-wm`、worker `/admin/m/<代號>.json`、前端 `US_IDX`／`openIndex`。
   每週六 `us.yml` 自動重抓，手動填 `trial=wm` 只跑週月K。美股日K 5 年不急（`us_fetch.py` `KEEP_DAYS=800` 改 1900 並首抓 5y）。
 - 美股頁首：三大指數＋費半各一欄、下方期貨／SOXX，每 30 秒 `/api/quote`；SOXX 盤前盤後 `/api/quote?s=SOXX&ext=1` 回 `ext{k,c,pct}`（worker `splitExt`），漲跌幅右邊小框、框色跟漲跌（使用者選 C）。
-- 美股盤中：`us_intraday.yml`＋`scripts/us_intraday.py`，每 5 分抓 Yahoo 改 KV 的 data.js，成交量沿用昨日；使用者確認有動，之後只觀察。
+- 美股盤中：`us_intraday.yml`＋`scripts/us_intraday.py`，每 5 分抓 行情來源 改 KV 的 data.js，成交量沿用昨日；使用者確認有動，之後只觀察。
 - 週K回測結論（`docs/archive/archive_research_wkbt.md`）：盤整幅度 ≤25% 後突破較穩但近兩年優勢縮水、停損無助；趨勢排名十分位最強－最弱 +6%（多頭有效、空頭反向）。
   週K趨勢狀態回測 `scripts/research/wkstate.py`：持續略優、發動不賺、走空不預測續跌，等使用者看過再調規則。
 

@@ -1,12 +1,13 @@
 """市場情緒（11/21 使用者要求：VIX 波動率情緒＋CNN 恐懼貪婪指數，放在「專業機構多空比」頁下面）。
 資料：
-  - VIX、VIX3M（三個月期）、SKEW：Yahoo 日資料近 3 年（跟網站其他 Yahoo 資料同一個來源）。
+  - VIX、VIX3M（三個月期）、SKEW：行情來源 日資料近 3 年（跟網站其他 行情來源 資料同一個來源）。
   - CNN 恐懼貪婪指數：production.dataviz.cnn.io 的非官方介面（總分＋ 7 項子指標）。這個介面隨時可能改版或擋人，
     抓不到或格式不對就沿用上次的、完全沒有就設 null，頁面只顯示 VIX，不能讓整頁壞掉。
 輸出 data/sentiment.json、site/sentiment.json、site/us/sentiment.json（內容相同）：
   {"asof","fetched","t","vix":[[日期,收盤]…],"vix3m":[…],"skew":[…],"cnn":{"score","rating","prev":{…},"hist":[[日期,分數]…近 380 天],"long":[[日期,分數]…2020 起],"subh":{日期:{key:分數}}（每天累積）,"sub":{key:{"score","rating"}}}|null}
 2 小時內抓過就只複製檔案（update.yml 一天跑很多輪）。失敗不覆蓋舊檔、結束代碼 0。"""
 import datetime, json, os, subprocess, sys, time
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTS = [os.path.join(ROOT, "data", "sentiment.json"), os.path.join(ROOT, "site", "sentiment.json"), os.path.join(ROOT, "site", "us", "sentiment.json")]
@@ -26,8 +27,8 @@ def merge_long(old, new):
     return [[d, m[d]] for d in sorted(m)]
 
 
-def yahoo(sym):
-    j = curl(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=3y&interval=1d")["chart"]["result"][0]
+def chart_rows(sym):
+    j = curl(f"{_src('SRC_CHART')}{sym}?range=3y&interval=1d")["chart"]["result"][0]
     out = []
     for t, c in zip(j["timestamp"], j["indicators"]["quote"][0]["close"]):
         if c is not None:
@@ -100,12 +101,12 @@ def main():
     out = {}
     try:
         for key, sym in (("vix", "%5EVIX"), ("vix3m", "%5EVIX3M"), ("skew", "%5ESKEW")):
-            rows = yahoo(sym)
+            rows = chart_rows(sym)
             if len(rows) < 100:
                 raise ValueError(f"{key} 只有 {len(rows)} 筆")
             out[key] = rows
     except Exception as e:
-        print("市場情緒：Yahoo 抓不到，沿用舊檔", repr(e)[:100])
+        print("市場情緒：行情來源 抓不到，沿用舊檔", repr(e)[:100])
         if old:
             write(old)
         return

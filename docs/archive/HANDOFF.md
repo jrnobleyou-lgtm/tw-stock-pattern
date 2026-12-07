@@ -14,15 +14,15 @@
 |---|---|---|
 | `update.yml` | 上櫃 15:10–17:40、上市隔天 06:00–07:30；push 到 main 也會跑 | 抓官方日 K（`daily_update.py`：證交所 OpenAPI、櫃買 OpenAPI、指數、成交值、台指期歷史）→ 盤中暫時價 → `build_prices.py` → `analyze.py all` → 推 `deploy` |
 | `intraday.yml` | 08:50 啟動，一個工作內循環到 13:50（09:25 備援） | `intraday_loop.sh`：每輪向 `/api/mis` 取全市場現價 → 重算型態 → 推 `deploy` |
-| `us.yml` | 08:10 週二～週六（KV 寫入額度 08:00 重置） | 美股：`us_sync.py pull` → `us_fetch.py`（Yahoo）→ `analyze.py us` → `make_us_page.py` → `us_sync.py push`（用 GitHub OIDC 身分上傳到 KV，不存金鑰） |
-| `weekly-adjust.yml` | 週日 05:00 | Yahoo 重新檢查除權息還原 |
+| `us.yml` | 08:10 週二～週六（KV 寫入額度 08:00 重置） | 美股：`us_sync.py pull` → `us_fetch.py`（行情來源）→ `analyze.py us` → `make_us_page.py` → `us_sync.py push`（用 GitHub OIDC 身分上傳到 KV，不存金鑰） |
+| `weekly-adjust.yml` | 週日 05:00 | 行情來源 重新檢查除權息還原 |
 
 GitHub 的高頻排程常被延遲或略過，所以盤中改成單一長工作循環。
 
 ## 3. 即時資料（`site/worker.js`）
-- `/api/quote?s=`：台股、指數走證交所 MIS（失敗重試 3 次，再退回 Yahoo，Yahoo 台股慢約 20 分）；美股直接 Yahoo（即時）。
+- `/api/quote?s=`：台股、指數走證交所 MIS（失敗重試 3 次，再退回 行情來源，行情來源 台股慢約 20 分）；美股直接 行情來源（即時）。
 - `/api/mis?ex_ch=`：批次取證交所現價（盤中重算用）。
-- `/api/tx`：台指期近月日盤＋夜盤，期交所 MIS；期交所常擋 Cloudflare（520），會自動改用 Yahoo 奇摩股市 `StockServices.stockList;symbols=WTX&,WTX00`（只有目前時段）。
+- `/api/tx`：台指期近月日盤＋夜盤，期交所 MIS；期交所常擋 Cloudflare（520），會自動改用 備援來源 `StockServices.stockList;symbols=WTX&,WTX00`（只有目前時段）。
 - `/api/draw?m=TW|US&c=代號`：管理者畫的型態線；GET 公開（美股需登入），POST 只有管理者。
 - `/admin/*`：管理者專區（美股），密碼 PBKDF2 存 KV `auth`，cookie `us_auth`（Path=/，HttpOnly）＋ `adm=1`（給前端判斷）。`/admin/settings` 可改密碼、看資料狀態。
 - `/api/us-ingest`：美股資料上傳／下載（GitHub OIDC 或 `X-Ingest-Key`，後者是 Worker secret `US_INGEST_KEY`）。

@@ -2,9 +2,10 @@
   python3 scripts/us_wm.py idx  → site/us/idx.json：標普500／那斯達克／道瓊／費半（SOXX）／三種期貨的 10 年日 K（每天跑，約 7 次請求）
   python3 scripts/us_wm.py wm   → data/us/wm/<0-127>.json：每檔個股 10 年週K／月K（每週六跑一次，約 5 分鐘）
 個股格式與台股 site/m 相同：{"w":[[結束日yymmdd,開,高,低,收,成交值(千美元)],...],"m":[...],"e":[[除息／分割日yymmdd,k],...]}
-開高低收是「原始價」（＝還原價÷f），f＝「除權息日 > 該根結束日」的 k 連乘（由 Yahoo 每日 adjclose/close 的變化算出事件）。
+開高低收是「原始價」（＝還原價÷f），f＝「除權息日 > 該根結束日」的 k 連乘（由 行情來源 每日 adjclose/close 的變化算出事件）。
 只存到「最新日期往前 600 天」為止，更近的部分前端用日K 接。上傳到 Cloudflare 見 us_sync.py push-wm。"""
 import csv, datetime, json, os, sys, threading, time, urllib.request, urllib.error
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,7 +14,7 @@ INDEXES = [("SPX", "^GSPC", "標普500"), ("IXIC", "^IXIC", "那斯達克"), ("D
            ("ES", "ES=F", "標普期貨"), ("NQ", "NQ=F", "那指期貨"), ("YM", "YM=F", "道瓊期貨")]
 
 def chart(sym):
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.request.quote(sym.replace('.', '-'))}?range=10y&interval=1d&events=div%7Csplit&includeAdjustedClose=true"
+    url = f"{_src('SRC_CHART')}{urllib.request.quote(sym.replace('.', '-'))}?range=10y&interval=1d&events=div%7Csplit&includeAdjustedClose=true"
     for i in range(3):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40) as r:
@@ -104,7 +105,7 @@ def main_wm():
         if len(rows) >= 60:
             with lock: allrows[code] = rows
     with ThreadPoolExecutor(6) as ex: list(ex.map(work, codes))
-    if stop.is_set(): sys.exit("遇到 429（Yahoo 限流），這次不上傳")
+    if stop.is_set(): sys.exit("遇到 429（行情來源 限流），這次不上傳")
     if len(allrows) < len(codes) * 0.9 and not os.environ.get("US_CODES"): sys.exit(f"只抓到 {len(allrows)}/{len(codes)} 檔，這次不上傳")
     last = max(r[-1][0] for r in allrows.values())
     cut = (datetime.date.fromisoformat(last) - datetime.timedelta(days=600)).isoformat()

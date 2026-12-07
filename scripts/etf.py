@@ -7,6 +7,7 @@
   etf.py build      產生 site/etf.json（清單）與 site/s/<代號>.json（K 線）
 """
 import csv, glob, io, json, os, re, sys, time, urllib.request, urllib.error, datetime, collections
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 from oidc import auth_headers
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -205,8 +206,8 @@ def backfill(nmonths=8):
     write_class(u)
 
 
-def yahoo_backfill(rng="1y"):
-    """用 Yahoo chart 一檔一次補近 rng 的日 K（原始價，未還原；每檔間隔 2 秒，429 就停 3 分鐘再試）。"""
+def alt_backfill(rng="1y"):
+    """用 行情來源 chart 一檔一次補近 rng 的日 K（原始價，未還原；每檔間隔 2 秒，429 就停 3 分鐘再試）。"""
     u = universe_today()
     allrows, n = [], 0
     for c in sorted(u):
@@ -214,7 +215,7 @@ def yahoo_backfill(rng="1y"):
         j = None
         for k in range(3):
             try:
-                j = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range={rng}&interval=1d", headers=UA), timeout=40).read())
+                j = json.loads(urllib.request.urlopen(urllib.request.Request(f"{_src('SRC_CHART')}{sym}?range={rng}&interval=1d", headers=UA), timeout=40).read())
                 break
             except urllib.error.HTTPError as e:
                 if e.code == 429:
@@ -236,12 +237,12 @@ def yahoo_backfill(rng="1y"):
         except Exception:
             pass
         if n % 50 == 0 and n:
-            print("Yahoo 已補", n, "檔", flush=True)
+            print("行情來源 已補", n, "檔", flush=True)
         time.sleep(2)
-    # 官方日 K（證交所／櫃買）優先：已有的 (代號,日期) 不被 Yahoo 蓋掉
+    # 官方日 K（證交所／櫃買）優先：已有的 (代號,日期) 不被 行情來源 蓋掉
     have = set(read_hist().keys())
     merge_rows([r for r in allrows if (r["code"], r["date"]) not in have])
-    print("Yahoo 回補完成", n, "檔", len(allrows), "筆")
+    print("行情來源 回補完成", n, "檔", len(allrows), "筆")
     write_class(u)
 
 
@@ -350,8 +351,8 @@ if __name__ == "__main__":
         daily()
     elif cmd == "backfill":
         backfill(*(sys.argv[2:3] or [8]))
-    elif cmd == "yahoo":
-        yahoo_backfill(*(sys.argv[2:3] or ["1y"]))
+    elif cmd == "alt":
+        alt_backfill(*(sys.argv[2:3] or ["1y"]))
     elif cmd == "live":
         live()
     elif cmd == "build":

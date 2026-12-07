@@ -17,6 +17,11 @@ permissions:
 concurrency:
   group: news
   cancel-in-progress: false
+env:
+  SRC_CHART: ${{ secrets.SRC_CHART }}
+  SRC_SPARK: ${{ secrets.SRC_SPARK }}
+  SRC_RSS: ${{ secrets.SRC_RSS }}
+
 jobs:
   news:
     runs-on: ubuntu-latest

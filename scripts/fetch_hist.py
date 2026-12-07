@@ -1,4 +1,4 @@
-"""用 Yahoo 財經 chart 接口一次補齊全市場 2 年日 K + 除權息紀錄 + 還原價（一次性歷史回補）。
+"""用 行情來源 財經 chart 接口一次補齊全市場 2 年日 K + 除權息紀錄 + 還原價（一次性歷史回補）。
 每檔一次請求。非官方接口 → 放慢、遇到限制就停、不暴力重試：
   - 每次請求間隔 2.0 秒（≈ 每分鐘 30 次）。
   - 429（請求太多）→ 停 10 分鐘，第二次再遇到就中止。
@@ -6,9 +6,10 @@
   - 5xx／逾時 → 指數退避最多 3 次。
 輸出：data/yh/<代號>.json = {"d":[日期],"o":[],"h":[],"l":[],"c":[],"v":[],"adj":[],"div":[[日期,金額]],"split":[[日期,分子,分母]]}
 當天若台灣時間尚未收盤（14:00 前）會略過當天那根未完成的 K 棒。
-用法：python3 fetch_yahoo.py
+用法：python3 fetch_hist.py
 """
 import csv, json, os, sys, time, datetime, urllib.request, urllib.error
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "yh")
@@ -29,7 +30,7 @@ print("待抓", len(todo), "/", len(order), "略過當天未收盤:", skip_today
 
 def fetch(code):
     sym = code + (".TW" if mk[code] == "TWSE" else ".TWO")
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=2y&interval=1d&events=div%2Csplits&includeAdjustedClose=true"
+    url = f"{_src('SRC_CHART')}{sym}?range=2y&interval=1d&events=div%2Csplits&includeAdjustedClose=true"
     for attempt in range(3):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})

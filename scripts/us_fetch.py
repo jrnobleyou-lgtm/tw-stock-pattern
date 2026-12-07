@@ -1,12 +1,13 @@
-"""美股日 K（Yahoo Finance chart API）。
+"""美股日 K（行情來源 chart API）。
   - 第一次（該檔沒有資料）抓 range=5y；之後每日抓 range=5d 補最新幾天。
-  - 還原價直接用 Yahoo 回傳的 adjclose（已含分割＋股利），存成係數 f = adjclose / close。
+  - 還原價直接用 行情來源 回傳的 adjclose（已含分割＋股利），存成係數 f = adjclose / close。
     5 天內若出現分割或除息事件，舊資料的 f 全部會變 → 該檔改抓 5y 重建。
-  - 先抓 AAPL 確認 Yahoo 最新交易日；已經是最新的股票直接略過（中斷後重跑會從斷點接）。
+  - 先抓 AAPL 確認 行情來源 最新交易日；已經是最新的股票直接略過（中斷後重跑會從斷點接）。
   - 每次請求間隔 0.8 秒；遇到 HTTP 429 立刻停止，下次再接。
   - 只保留最近 KEEP_DAYS 個日曆日。
 輸出 data/us/hist.csv（date,code,open,high,low,close,volume,f）與 data/prices_us.csv（analyze.py 用的格式）。"""
 import csv, datetime, json, os, sys, time, urllib.request, urllib.error
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIST = os.path.join(ROOT, "data", "us", "hist_trial.csv" if os.environ.get("US_TRIAL") == "1" else "hist.csv")
@@ -23,7 +24,7 @@ class RateLimited(Exception):
     pass
 
 def chart(code, rng):
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ysym(code)}?range={rng}&interval=1d&events=div%7Csplit&includeAdjustedClose=true"
+    url = f"{_src('SRC_CHART')}{ysym(code)}?range={rng}&interval=1d&events=div%7Csplit&includeAdjustedClose=true"
     for i in range(3):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40) as r:
@@ -58,7 +59,7 @@ def parse(j, skipped=None):
     return out, bool(ev.get("dividends") or ev.get("splits"))
 
 def hourly_fill(code, dates, rows):
-    """11/28 SNDK：Yahoo 日K有幾天整列空白，漲跌幅會跟更早的日子比。改用同檔小時線拼出那天的開高低收（f 沿用前一根）。"""
+    """11/28 SNDK：行情來源 日K有幾天整列空白，漲跌幅會跟更早的日子比。改用同檔小時線拼出那天的開高低收（f 沿用前一根）。"""
     try:
         time.sleep(GAP)
         r = ((chart_h(code) or {}).get("chart", {}).get("result") or [None])[0]
@@ -77,7 +78,7 @@ def hourly_fill(code, dates, rows):
         rows.append([d, round(b[0][0], 4), round(max(x[1] for x in b), 4), round(min(x[2] for x in b), 4), round(b[-1][3], 4), int(sum(x[4] for x in b)), f])
 
 def chart_h(code):
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{ysym(code)}?range=1mo&interval=1h"
+    url = f"{_src('SRC_CHART')}{ysym(code)}?range=1mo&interval=1h"
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=40) as r:
             return json.loads(r.read().decode("utf-8"))
@@ -105,8 +106,8 @@ else:
   try:
     rows, _ = parse(chart("AAPL", "5d")); latest = rows[-1][0] if rows else None
   except RateLimited:
-    sys.exit("Yahoo 限流（429），稍後再跑")
-print("Yahoo 最新交易日", latest)
+    sys.exit("行情來源 限流（429），稍後再跑")
+print("行情來源 最新交易日", latest)
 import threading
 from concurrent.futures import ThreadPoolExecutor
 stop = threading.Event(); lock = threading.Lock(); stat = {"done": 0, "rebuilt": 0}
@@ -143,7 +144,7 @@ def work(code):
 with ThreadPoolExecutor(WORKERS) as ex:
     list(ex.map(work, codes))
 if stop.is_set():
-    print("遇到 429（Yahoo 限流），先停在這裡，下次從斷點接著抓")
+    print("遇到 429（行情來源 限流），先停在這裡，下次從斷點接著抓")
 done, rebuilt = stat["done"], stat["rebuilt"]
 cut = (datetime.date.today() - datetime.timedelta(days=KEEP_DAYS)).isoformat()
 with open(HIST, "w", newline="", encoding="utf-8") as f:
