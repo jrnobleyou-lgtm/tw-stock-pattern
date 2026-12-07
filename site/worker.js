@@ -1549,7 +1549,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const v = I[h.code], fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US"));
       if (rich) { lines.push(`${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}${v ? `｜外資 ${fm(v[0])} 投信 ${fm(v[1])} 自營 ${fm(v[2])}（張）` : "｜法人資料未出"}`); if (ai.by[h.code]) lines.push(`　🤖 ${ai.by[h.code]}`); continue; }
-      lines.push(`${dot(e.chg)}${h.name} ${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
+      lines.push(`${dot(e.chg)}${h.name} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
       lines.push(v ? `　• 外資 ${fm(v[0])}　投信 ${fm(v[1])}　自營 ${fm(v[2])}（張）` : "　• 法人資料未出");
       if (ai.by[h.code]) lines.push(`　• 🤖 ${ai.by[h.code]}`);
     }
@@ -1557,7 +1557,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
     return lines.join("\n");
   }
   const hot = rows.filter(r => r.e.ev.length);
-  if (hot.length) { lines.push(""); lines.push((rich ? "" : "🚨 ") + (kind === "mid" ? "目前仍在觸發的項目：" : "今天觸發的項目：")); for (const { h, e } of hot) lines.push(`• ${h.name} ${h.code} 現價 ${cw(sg(e.chg), f2(e.px))}：` + e.ev.map(x => (rich ? "" : (EVE[x[0]] || "") + " ") + cw(EVC[x[0]] || "w", x[1])).join("、")); }
+  if (hot.length) { lines.push(""); lines.push((rich ? "" : "🚨 ") + (kind === "mid" ? "目前仍在觸發的項目：" : "今天觸發的項目：")); for (const { h, e } of hot) lines.push(`• ${h.name} ${h.code} ${kind === "close" ? "收盤價" : "現價"} ${rich ? "" : "$"}${cw(sg(e.chg), f2(e.px))}：` + e.ev.map(x => (rich ? "" : (EVE[x[0]] || "") + " ") + cw(EVC[x[0]] || "w", x[1])).join("、")); }
   else lines.push("", (rich ? "" : "😌 ") + "目前沒有觸發任何停損、停利、加碼或漲跌停。");
   if (kind === "close") {
     if (rich) lines.push("", `持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}（已扣預估賣出費稅，僅供參考）`);
@@ -1566,7 +1566,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
       const plp = e.pl != null && h.cost ? e.pl / h.cost * 100 : null;
       const plTxt = e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl))) + (plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`);
       if (rich) lines.push(`${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${plTxt}`);
-      else { lines.push(`${dot(e.chg)}${h.name} ${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); }
+      else { lines.push(`${dot(e.chg)}${h.name} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); }
       const n = news && news[h.code], bl = rich ? "　" : "　• ";
       if (n) {
         for (const it of n.items) { const bs = it.d > 0 ? cw("r", "偏多") : it.d < 0 ? cw("g", "偏空") : ""; lines.push(rich ? `　📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧${bs ? " " + bs : ""}` : `${bl}📰 ${it.tag}｜${it.title}（${it.src}）${bs}`); }
@@ -1660,7 +1660,7 @@ async function holdTick(env, when) {
   let dirty = false; const fresh = [], keys = [];
   if (mn <= 810) for (const h of d.hold.filter(x => x.sh > 0)) {      // 09:00–13:30 即時警示，同一項目一天只通知一次
     const e = holdEval(h, qs[h.code.toUpperCase()]);
-    for (const [k, msg] of e.ev) { const key = h.code + ":" + k; if (!st.on[key]) { keys.push(key); fresh.push(`• ${h.name} ${h.code} 現價 ${f2(e.px)}：${msg}`); } }
+    for (const [k, msg] of e.ev) { const key = h.code + ":" + k; if (!st.on[key]) { keys.push(key); fresh.push(`• ${h.name} ${h.code} 現價 $${f2(e.px)}：${msg}`); } }
   }
   if (fresh.length && await tgSend(env, `🍑 ${HOLD_NAME}提醒您：\n` + fresh.join("\n") + `\n\n—— ${HOLD_NAME}（AI 小助手）`)) { for (const k of keys) st.on[k] = 1; dirty = true; }
   if (mn >= 730 && !st.s1210 && mn < 760) { st.s1210 = 1; dirty = true; await tgSend(env, holdReport(d, qs, "mid")); }
