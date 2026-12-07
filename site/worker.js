@@ -1596,7 +1596,10 @@ async function holdTick(env, when) {
   if (dirty) await env.US.put("hold/st", JSON.stringify(st), { expirationTtl: 3 * 86400 });
 }
 
-async function holdRoute(req, env, u) {                         // /api/tg-setup、/api/tg/<金鑰>（Telegram 回呼）、/api/hold-test（試跑，不發訊息）
+async function holdRoute(req, env, u) {
+  try { return await holdRoute0(req, env, u); } catch (e) { return new Response(JSON.stringify({ error: String(e).slice(0, 200) }), { status: 500, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } }); }   // 只有登入的站長走得到這裡（回呼網址驗證失敗也回 JSON），錯誤直接顯示，不要變成 1101
+}
+async function holdRoute0(req, env, u) {                         // /api/tg-setup、/api/tg/<金鑰>（Telegram 回呼）、/api/hold-test（試跑，不發訊息）
   const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
   const hk = (await botSha("tg:" + env.TG_TOKEN)).slice(0, 32), bind = (await botSha("bind:" + env.TG_TOKEN)).slice(0, 8);
   if (u.pathname === "/api/tg/" + hk && req.method === "POST") {
