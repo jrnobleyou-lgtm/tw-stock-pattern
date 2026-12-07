@@ -1414,8 +1414,150 @@ export class Quota {                                                          //
   }
 }
 
+// ── 持股警示（12/7）：只給站長本人。試算表用服務帳戶唯讀（機密 GSA_KEY、HOLD_SHEET），通知走 Telegram（機密 TG_TOKEN）；
+//    持股資料只放 Worker 暫存，不寫進公開紀錄、不進 GitHub。每分鐘由 cron 呼叫 holdTick。
+const b64uBytes = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64uText = s => b64uBytes(new TextEncoder().encode(s));
+let gsTok = null;
+async function gsToken(env) {
+  if (gsTok && gsTok.exp > Date.now() + 120000) return gsTok.t;
+  const k = JSON.parse(env.GSA_KEY), now = Math.floor(Date.now() / 1000);
+  const head = b64uText(JSON.stringify({ alg: "RS256", typ: "JWT" })), body = b64uText(JSON.stringify({ iss: k.client_email, scope: "https://www.googleapis.com/auth/spreadsheets.readonly", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 }));
+  const der = Uint8Array.from(atob(k.private_key.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "")), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = b64uBytes(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(head + "." + body)));
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=" + head + "." + body + "." + sig });
+  const j = await r.json(); if (!j.access_token) throw new Error("gs token " + r.status);
+  gsTok = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 }; return gsTok.t;
+}
+const hNum = v => { if (typeof v === "number") return isFinite(v) ? v : null; const n = parseFloat(String(v == null ? "" : v).replace(/,/g, "")); return isFinite(n) ? n : null; };
+let holdCache = null;
+async function loadHold(env) {                                  // 試算表 5 分鐘讀一次（記憶體暫存），欄位依表頭文字對應，欄位順序變了也不會錯
+  if (holdCache && Date.now() - holdCache.at < 300000) return holdCache.d;
+  const tok = await gsToken(env);
+  const rg = ["即時庫存_台股!A11:AM70", "波段風控框架!A5:AE60", "APP防守決策!A1:K12", "即時庫存_美股!A1:AP60", "即時庫存_台股!A3:I8"];
+  const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${env.HOLD_SHEET}/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&` + rg.map(x => "ranges=" + encodeURIComponent(x)).join("&"), { headers: { authorization: "Bearer " + tok } });
+  if (!r.ok) throw new Error("sheet " + r.status);
+  const vr = (await r.json()).valueRanges.map(x => x.values || []);
+  const col = (hdr, name) => hdr.findIndex(h => String(h).replace(/\s+/g, "").startsWith(name));
+  const inv = vr[0], ih = inv[0] || [], ci = { code: col(ih, "代號"), name: col(ih, "名稱"), stop: col(ih, "停損價"), add: col(ih, "加碼價"), tp: col(ih, "停利價"), mkt: col(ih, "市場"), sh: col(ih, "股數"), avg: col(ih, "成交均價"), cost: col(ih, "成本"), px: col(ih, "現價") };
+  const rk = vr[1], rh = rk[0] || [], cr = { code: col(rh, "代號"), stop: col(rh, "目前有效停損價"), tp: col(rh, "下一階停利價"), sell: col(rh, "達標建議賣出股數"), stage: col(rh, "已完成停利"), warn: col(rh, "自動警示"), note: col(rh, "補充註解") };
+  const rows = {};
+  for (const x of rk.slice(1)) { const c = String(x[cr.code] || "").replace(/-\d+$/, ""); if (c) rows[c] = x; }
+  const hold = [];
+  for (const x of inv.slice(1)) {
+    const raw = String(x[ci.code] || "").trim(); if (!raw) continue;
+    const code = raw.replace(/-\d+$/, ""), rr = rows[code] || [];
+    const mk = String(x[ci.mkt] || "");
+    hold.push({ code, name: String(x[ci.name] || ""), ex: mk.includes("櫃") || mk.includes("OTC") ? "otc" : "tse", sh: hNum(x[ci.sh]) || 0, avg: hNum(x[ci.avg]), cost: hNum(x[ci.cost]),
+      stopA: hNum(x[ci.stop]), stopB: cr.stop >= 0 ? hNum(rr[cr.stop]) : null, addA: hNum(x[ci.add]), tpA: hNum(x[ci.tp]), tpB: cr.tp >= 0 ? hNum(rr[cr.tp]) : null,
+      sell: cr.sell >= 0 ? hNum(rr[cr.sell]) : null, warn: cr.warn >= 0 ? String(rr[cr.warn] || "") : "", note: cr.note >= 0 ? String(rr[cr.note] || "") : "" });
+  }
+  const app = vr[2], g = (r, c) => String((app[r] || [])[c] || "");
+  const d = { hold, mkt: { state: g(2, 1), act: g(2, 4), cash: hNum((app[4] || [])[7]) } };
+  holdCache = { at: Date.now(), d }; return d;
+}
+async function holdQuotes(h) {                                  // 證交所即時（含漲停價 u、跌停價 w），一次查全部持股
+  const ex = [...new Set(h.map(x => `${x.ex}_${x.code.toUpperCase()}.tw`))];
+  if (!ex.length) return {};
+  const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" } });
+  const ck = (r0.headers.getSetCookie ? r0.headers.getSetCookie() : [r0.headers.get("set-cookie") || ""]).map(x => x.split(";")[0]).filter(Boolean).join("; ");
+  const r = await fetch(`${MIS_URL}api/getStockInfo.jsp?ex_ch=${ex.join("%7C")}&json=1&delay=0&_=${Date.now()}`, { headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", cookie: ck, accept: "application/json" } });
+  const j = await r.json(), out = {};
+  for (const m of j.msgArray || []) {
+    const pos = x => { const v = num(x); return v != null && v > 0 ? v : null; }, first = s => { for (const t of String(s || "").split("_")) { const v = pos(t); if (v != null) return v; } return null; };
+    const z = pos(m.z), c = z != null ? z : (first(m.b) != null ? first(m.b) : first(m.a));
+    out[String(m.c).toUpperCase()] = { c, y: pos(m.y), u: pos(m.u), w: pos(m.w), d: String(m.d || ""), t: m.t || "", z };
+  }
+  return out;
+}
+const f2 = v => v == null ? "—" : (Math.round(v * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const pctS = v => (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
+function holdEval(h, q) {                                       // 回傳每檔現況與觸發的項目：停損／停利／加碼／漲停／跌停／預警
+  const px = q && q.c, ev = [];
+  const stop = Math.max(h.stopA || 0, h.stopB || 0) || null;
+  const tps = [h.tpA, h.tpB].filter(v => v > 0), tp = tps.length ? Math.min(...tps) : null;
+  if (px) {
+    if (q.u && px >= q.u) ev.push(["limitUp", "漲停"]);
+    if (q.w && px <= q.w) ev.push(["limitDn", "跌停"]);
+    if (stop && px <= stop) ev.push(["stop", `跌破停損 ${f2(stop)}`]);
+    else if (stop && px <= stop * 1.02) ev.push(["near", `接近停損（預警） 停損 ${f2(stop)}，剩 ${((px / stop - 1) * 100).toFixed(1)}%`]);
+    if (tp && px >= tp) ev.push(["tp", `到達停利 ${f2(tp)}` + (h.sell ? `，建議賣 ${h.sell} 股` : "")]);
+    if (h.addA && px <= h.addA) ev.push(["add", `到加碼價 ${f2(h.addA)}`]);
+  }
+  return { px, stop, tp, ev, chg: px && q.y ? (px / q.y - 1) * 100 : null, pl: px && h.cost ? px * h.sh * (1 - 0.0044) - h.cost : null };
+}
+async function tgSend(env, text) {
+  const chat = env.US ? await env.US.get("hold/chat") : null;
+  if (!env.TG_TOKEN || !chat) return false;
+  const r = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: text.slice(0, 4000), disable_web_page_preview: true }) });
+  return r.ok;
+}
+const HOLD_NAME = "嫦伊";
+function holdReport(d, qs, kind) {                              // kind: "mid"（12:10 彙整）／"close"（收盤日報）
+  const lines = [], rows = d.hold.filter(x => x.sh > 0).map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
+  let pl = 0, mv = 0;
+  for (const { h, e } of rows) { if (e.px) mv += e.px * h.sh; if (e.pl != null) pl += e.pl; }
+  lines.push(kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : `${HOLD_NAME}收盤日報`);
+  const hot = rows.filter(r => r.e.ev.length);
+  if (hot.length) { lines.push(""); lines.push(kind === "mid" ? "目前仍在觸發的項目：" : "今天觸發的項目："); for (const { h, e } of hot) lines.push(`• ${h.name} ${h.code} 現價 ${f2(e.px)}：` + e.ev.map(x => x[1]).join("、")); }
+  else lines.push("", "目前沒有觸發任何停損、停利、加碼或漲跌停。");
+  if (kind === "close") {
+    lines.push("", `持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${pl >= 0 ? "+" : ""}${f2(pl)}（已扣預估賣出費稅，僅供參考）`);
+    for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) lines.push(`${h.name} ${f2(e.px)} ${e.chg == null ? "" : pctS(e.chg)}`);
+  }
+  if (d.mkt.state || d.mkt.act) lines.push("", `櫃買狀態：${d.mkt.state || "—"}　建議：${d.mkt.act || "—"}`);
+  lines.push("", `—— ${HOLD_NAME}（AI 小助手）`);
+  return lines.join("\n");
+}
+async function holdTick(env, when) {
+  if (!env.GSA_KEY || !env.TG_TOKEN || !env.HOLD_SHEET || !env.US) return;
+  const tw = new Date(when + 8 * 3600000), wd = tw.getUTCDay(), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes(), day = tw.toISOString().slice(0, 10);
+  if (wd === 0 || wd === 6 || mn < 540 || mn > 825) return;     // 週一到週五 09:00–13:45
+  const chat = await env.US.get("hold/chat"); if (!chat) return;
+  let st = (await env.US.get("hold/st", "json")) || {}; if (st.d !== day) st = { d: day, on: {}, s1210: 0, s1340: 0 };
+  const d = await loadHold(env), qs = await holdQuotes(d.hold.filter(x => x.sh > 0));
+  const today = day.replace(/-/g, ""); if (!Object.values(qs).some(q => q.d === today && q.c)) return;       // 今天沒有成交資料＝休市
+  let dirty = false; const fresh = [], keys = [];
+  if (mn <= 810) for (const h of d.hold.filter(x => x.sh > 0)) {      // 09:00–13:30 即時警示，同一項目一天只通知一次
+    const e = holdEval(h, qs[h.code.toUpperCase()]);
+    for (const [k, msg] of e.ev) { const key = h.code + ":" + k; if (!st.on[key]) { keys.push(key); fresh.push(`• ${h.name} ${h.code} 現價 ${f2(e.px)}：${msg}`); } }
+  }
+  if (fresh.length && await tgSend(env, `${HOLD_NAME}提醒您：\n` + fresh.join("\n") + `\n\n—— ${HOLD_NAME}（AI 小助手）`)) { for (const k of keys) st.on[k] = 1; dirty = true; }
+  if (mn >= 730 && !st.s1210 && mn < 760) { st.s1210 = 1; dirty = true; await tgSend(env, holdReport(d, qs, "mid")); }
+  if (mn >= 820 && !st.s1340) { st.s1340 = 1; dirty = true; await tgSend(env, holdReport(d, qs, "close")); }
+  if (dirty) await env.US.put("hold/st", JSON.stringify(st), { expirationTtl: 3 * 86400 });
+}
+
+async function holdRoute(req, env, u) {                         // /api/tg-setup、/api/tg/<金鑰>（Telegram 回呼）、/api/hold-test（試跑，不發訊息）
+  const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+  const hk = (await botSha("tg:" + env.TG_TOKEN)).slice(0, 32), bind = (await botSha("bind:" + env.TG_TOKEN)).slice(0, 8);
+  if (u.pathname === "/api/tg/" + hk && req.method === "POST") {
+    if (req.headers.get("x-telegram-bot-api-secret-token") !== hk) return json({ ok: false }, 401);
+    const up = await req.json().catch(() => ({})), m = up.message || {}, txt = String(m.text || "").trim();
+    if (m.chat && txt === "/start " + bind) {
+      await env.US.put("hold/chat", String(m.chat.id));
+      await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: m.chat.id, text: `${HOLD_NAME}已和你的 Telegram 綁定完成。之後持股的停損、停利、漲跌停提醒都會送到這裡。\n\n—— ${HOLD_NAME}（AI 小助手）` }) });
+    }
+    return json({ ok: true });
+  }
+  if (!(await usAuthed(req, env))) return json({ error: "unauthorized" }, 401);
+  if (u.pathname === "/api/tg-setup") {
+    const r = await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/setWebhook`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: u.origin + "/api/tg/" + hk, secret_token: hk, allowed_updates: ["message"] }) });
+    const me = await (await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/getMe`)).json().catch(() => ({}));
+    return json({ webhook: (await r.json()).ok, bot: me.result && me.result.username, step: `到 Telegram 打開這個機器人，傳送：/start ${bind}`, bound: !!(await env.US.get("hold/chat")) });
+  }
+  if (u.pathname === "/api/hold-test") {
+    const d = await loadHold(env), qs = await holdQuotes(d.hold.filter(x => x.sh > 0));
+    const text = holdReport(d, qs, u.searchParams.get("kind") === "mid" ? "mid" : "close");
+    const sent = u.searchParams.get("send") === "1" ? await tgSend(env, text) : null;
+    return json({ n: d.hold.length, sent, text });
+  }
+  return json({ error: "not found" }, 404);
+}
+
 export default {
-  async scheduled(ev, env, ctx) { ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(holdTick(env, ev.scheduledTime).catch(e => console.log("hold", String(e).slice(0, 80)))); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
@@ -1537,6 +1679,7 @@ export default {
         return new Response(JSON.stringify({ error: "unavailable" }), { status: 502, headers: { "content-type": "application/json" } });
       }
     }
+    if ((u.pathname === "/api/tg-setup" || u.pathname === "/api/hold-test" || u.pathname.startsWith("/api/tg/")) && env.TG_TOKEN && env.GSA_KEY) return holdRoute(req, env, u);
     if (u.pathname === "/api/mis") {
       if (MIS_AUTH) {                                                    // 11/26 Opus 架構檢查：不讓外人拿來當證交所代理；只有本專案 main 的工作流程（帶 GitHub 身分憑證）能用
         const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
