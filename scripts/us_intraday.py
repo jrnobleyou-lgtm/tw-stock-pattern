@@ -1,7 +1,8 @@
-"""美股盤中更新（11/23）：開盤期間每 5 分鐘抓 Yahoo 報價，只更新線上 data.js 每檔的 close／pc／chg 與 usLive（美東時間），
+"""美股盤中更新（11/23）：開盤期間每 5 分鐘抓 行情來源 報價，只更新線上 data.js 每檔的 close／pc／chg 與 usLive（美東時間），
 首頁強弱族群由前端重算；型態、標籤不動。每輪只寫 1 筆 KV。休市日（抓不到今天的報價）自動結束。
 用法：python3 us_intraday.py          （在 GitHub Actions 跑，身分用 OIDC；本機用 INGEST_KEY）"""
 import datetime as dt, json, os, sys, time, urllib.request, urllib.parse
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 from concurrent.futures import ThreadPoolExecutor
 from zoneinfo import ZoneInfo
 
@@ -37,7 +38,7 @@ def spark(batch):
     syms = ",".join(c.replace(".", "-") for c in batch)
     for i in range(3):
         try:
-            u = "https://query1.finance.yahoo.com/v8/finance/spark?symbols=%s&range=1d&interval=5m" % urllib.parse.quote(syms, safe=",-")
+            u = _src("SRC_SPARK") + "?symbols=%s&range=1d&interval=5m" % urllib.parse.quote(syms, safe=",-")
             return json.loads(urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read())
         except Exception:
             time.sleep(3 * (i + 1))

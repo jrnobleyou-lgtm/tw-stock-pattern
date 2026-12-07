@@ -17,6 +17,11 @@ permissions:
 concurrency:
   group: us
   cancel-in-progress: false
+env:
+  SRC_CHART: ${{ secrets.SRC_CHART }}
+  SRC_SPARK: ${{ secrets.SRC_SPARK }}
+  SRC_RSS: ${{ secrets.SRC_RSS }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -40,7 +45,7 @@ jobs:
           c=collections.Counter(r['code'] for r in csv.DictReader(open('data/us/hist_trial.csv')))
           print('檔數',len(c),'最多根數',max(c.values()),'中位',sorted(c.values())[len(c)//2])
           PY
-      - name: 抓 Yahoo 最新日 K
+      - name: 抓 行情來源 最新日 K
         if: ${{ inputs.trial == '' }}
         env:
           US_REPAIR: ${{ inputs.repair }}

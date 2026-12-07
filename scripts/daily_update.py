@@ -55,7 +55,7 @@ if j:
             if len(c) == 4 and c.isdigit() and None not in (o, h, l, cl):
                 new_rows.append([d, c, "TWSE", o, h, l, cl, int(num(r["TradeVolume"]) or 0)])
         print("上市新資料日", d, sum(1 for r in new_rows if r[2] == "TWSE"), "檔")
-        try:                                             # 11/19：上市股除權息日當天就寫入還原係數（不必等週日 Yahoo 核對）
+        try:                                             # 11/19：上市股除權息日當天就寫入還原係數（不必等週日 行情來源 核對）
             import exadj
             exj = get("https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL") or []
             exset = {x["Code"] for x in exj if x.get("Date") and roc(x["Date"]) == d}

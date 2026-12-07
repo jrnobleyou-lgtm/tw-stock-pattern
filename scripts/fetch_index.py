@@ -1,7 +1,8 @@
-"""抓大盤指數日 K：加權指數（Yahoo ^TWII）、櫃買指數（櫃買中心月查詢，約 25 次小請求）。
+"""抓大盤指數日 K：加權指數（行情來源 ^TWII）、櫃買指數（櫃買中心月查詢，約 25 次小請求）。
 輸出 data/index_TWII.json / data/index_OTC.json：[[日期, 開, 高, 低, 收, 量, 1.0], ...]
 """
 import json, os, time, datetime, urllib.request, urllib.parse
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UA = {"User-Agent": "Mozilla/5.0"}
 TW = datetime.timezone(datetime.timedelta(hours=8))
@@ -39,7 +40,7 @@ def _first(name):
 BF_TWII = (not FULL) and _first("index_TWII.json") > "2017-01-31"
 BF_OTC = (not FULL) and _first("index_OTC.json") > "2017-01-31"
 # 加權指數
-j = get("https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII?range=" + ("10y" if (FULL or BF_TWII) else "1mo") + "&interval=1d")
+j = get(_src("SRC_CHART") + "%5ETWII?range=" + ("10y" if (FULL or BF_TWII) else "1mo") + "&interval=1d")
 rows = []
 if j and j["chart"]["result"]:
     r = j["chart"]["result"][0]; q = r["indicators"]["quote"][0]

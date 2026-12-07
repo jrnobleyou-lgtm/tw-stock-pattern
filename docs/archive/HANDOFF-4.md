@@ -49,7 +49,7 @@
 - ✅ 11/17 使用者同意上線：頁首「上班模式」移到第一列最右邊（電腦版，搜尋框右邊）；搜尋容錯 `fuzzyStocks()`（多打／少打／代號差一碼都找得到相近的，標「找不到完全符合…改顯示相近的」）。
 - ✅ 每週同步排程的步驟搬成專案 skill `.claude/skills/weekly-sync/SKILL.md`（含 2b 關注清單同步）：以後改步驟改這個檔即可。排程 `trig_01C1hrzzY2io3gRmGr7zX3ce` 是早期對話用 http_api 建的，我（agent）不能改，使用者要自己把「指示」換成短版：`每週六族群同步。照專案 tw-stock-pattern 裡 .claude/skills/weekly-sync/SKILL.md 的步驟執行（沒有專案就先 git clone https://github.com/jrnobleyou-lgtm/tw-stock-pattern；用 Skill 工具叫 weekly-sync，找不到就直接讀該檔）。全程繁體中文。`
 - ✅ 11/17 深夜 關注清單搬出公開 GitHub（使用者：傾向搬；repo 公開，歷史紀錄裡仍有舊版 `data/watchlist_tw.txt`，清歷史要使用者自己做，我的環境擋強制推送）：現在存在 Cloudflare KV `state/watchlist_tw`（每行「代號,名稱」）；寫入＝`scripts/apply_watchlist.py <試算表json>`（Cloudflare API，少於 20 檔拒寫）；讀取＝`news.py priority_codes()` 用 `us_sync.get()`（GitHub OIDC，`news.yml` 已加 `id-token: write`，Worker `/api/us-ingest` 只認 main 分支的工作）。`data/watchlist_tw.txt` 已從專案移除並加進 .gitignore；每週同步 skill 的 2b 改成呼叫 apply_watchlist.py。讀不到時只剩成交值前 100 名當優先名單（不會中斷）。
-- 使用者 11/17 問「盤中報價抓 Yahoo 被發現？」：程式與資料來源在公開專案裡本來就看得到；台股盤中主來源是證交所 MIS（官方），Yahoo 只是備援（MIS 失敗）與台指期備援、美股盤中報價。
+- 使用者 11/17 問「盤中報價抓 行情來源 被發現？」：程式與資料來源在公開專案裡本來就看得到；台股盤中主來源是證交所 MIS（官方），行情來源 只是備援（MIS 失敗）與台指期備援、美股盤中報價。
 - ✅ 11/18 凌晨 使用者定案：頁首標題做成框（版本 2＋3：㊙️ 圖示〔使用者指定〕、紫色發光框；不在首頁時框內多「↩ 回首頁」小標，小標左邊不留空白；`#home-link` 的 CSS，`html.sub` 非首頁時才有小標），美股頁共用。
 - ✅ 網站不再公開寫資料來源：`worker.js` 的 /api/quote、/api/tx 回傳拿掉 `src` 欄位（前端改用 `q.delay>0` 顯示「延遲約20分」）；頁尾與美股頁首改「資料來自公開市場資訊」；程式註解與重訊說明的來源名稱拿掉（新聞媒體名稱保留，作為連結文章的出處）。GitHub 公開 repo 內的程式碼與歷史紀錄不動（使用者決定：要藏 GitHub 上的來源得換 repo，成本高，暫不做）。
 - 使用者 11/18 決定 ETF 專區（尚未開工，已 grilling）：只做台股 ETF；要有主動式／被動式區分、成分股（連到外部網站，不自己做）、折溢價與規模（評估中，較難：需要即時淨值；證交所 mis all_etf 在本環境被擋，要試 Actions/Worker）；ETF 不做型態判斷；放導覽列獨立「ETF專區」。另問台股是否顯示平均目標價／PE：PE（本益比）／PB／殖利率可用證交所 BWIBBU_d＋櫃買同類開放資料，平均目標價沒有可靠免費來源。
@@ -59,7 +59,7 @@
 - Opus 顧問結論重點：
   - PE：上市 `twse.com.tw/rwd/zh/afterTrading/BWIBBU_d?response=json&date=YYYYMMDD&selectType=ALL`（當天收盤後就有，含收盤價、股利年度、財報年季）、`openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL`（慢一天）；上櫃 `tpex.org.tw/openapi/v1/tpex_mainboard_peratio_analysis`（虧損寫 N/A）。自算 PE（收盤價÷近四季單季 EPS）對台積電 22.08 vs 官方 22.09。盤中不讓 PE 跳，固定收盤值標日期；虧損顯示「虧損」；極端 PE 標「獲利低基期」。
   - 目標價：無免費正式來源；做「近 60 天法人目標價」參考清單（鉅亨 FactSet 速報＋新聞法人類 AI 抽取，程式驗證 0.3～3 倍現價、原文含該數字，只存數字／券商／日期／標題／連結），≥3 家才顯示最高最低中位數，<2 家只列清單，標上調下調，存 news-data `targets.json`；錯誤率 >10% 不上線。
-  - ETF：不要放進 `groups_tw_all.csv`／`D.stocks`（1,980 檔數字前後必須一致）；清單用 `openapi.twse.com.tw/v1/opendata/t187ap47_L`（基金類型含主動式、槓桿反向；發行單位數×收盤價＝約略規模）＋ 上櫃行情（`tpex_mainboard_daily_close_quotes` 118 檔 ETF）；尾碼 A 主動股票、D 主動債券、B 被動債券、T 平衡、L 槓桿、R 反向，名稱「主動」開頭；舊代號無尾碼要看官方類型；市值型／高股息／主題用名稱關鍵字＋`data/etf_class.csv`；歷史另存 `data/hist_etf/`；`site/etf.json`＋`site/s/<代號>.json`；`openStock()` 要能讀 etf.json；`intraday` 要加 ETF 代號；固定檢查加 ETF 案例；驗證：1,980 檔 total／groups／五種型態前後一致、抽查 0050／00878／00981A／00679B／00631L。第二版再測 Cloudflare 能不能抓 mis `all_etf.txt`（折溢價）。成分股連結：Yahoo `https://tw.stock.yahoo.com/quote/{代號}.TW/holding`（上櫃 `.TWO`）、MoneyDJ `https://www.moneydj.com/ETF/X/Basic/Basic0007.xdjhtm?etfid={代號}.TW`（上櫃也用 `.TW`）。
+  - ETF：不要放進 `groups_tw_all.csv`／`D.stocks`（1,980 檔數字前後必須一致）；清單用 `openapi.twse.com.tw/v1/opendata/t187ap47_L`（基金類型含主動式、槓桿反向；發行單位數×收盤價＝約略規模）＋ 上櫃行情（`tpex_mainboard_daily_close_quotes` 118 檔 ETF）；尾碼 A 主動股票、D 主動債券、B 被動債券、T 平衡、L 槓桿、R 反向，名稱「主動」開頭；舊代號無尾碼要看官方類型；市值型／高股息／主題用名稱關鍵字＋`data/etf_class.csv`；歷史另存 `data/hist_etf/`；`site/etf.json`＋`site/s/<代號>.json`；`openStock()` 要能讀 etf.json；`intraday` 要加 ETF 代號；固定檢查加 ETF 案例；驗證：1,980 檔 total／groups／五種型態前後一致、抽查 0050／00878／00981A／00679B／00631L。第二版再測 Cloudflare 能不能抓 mis `all_etf.txt`（折溢價）。成分股連結：行情來源 `https://tw.stock.src.com/quote/{代號}.TW/holding`（上櫃 `.TWO`）、MoneyDJ `https://www.moneydj.com/ETF/X/Basic/Basic0007.xdjhtm?etfid={代號}.TW`（上櫃也用 `.TW`）。
 - **三率回補**（背景 byhj0sule，`MARGIN_FM=<scratchpad>/margin_fm.json python3 scripts/margins.py backfill`，剩約 1,811 檔，預計 11/18 03:00 前後完成；程式被環境收掉就重跑，可續跑）；檢查提醒 `trig_01YDGL5r8Cuqw9objv8GA9sT` 台灣 03:30：完成就複製成 `data/margin_fm.json` 提交推 main（13:50 後或 08:50 前）、手動觸發 update.yml、驗證消息分頁／「三率三升」／所有篩選鈕（`scripts/ui_check.js`）。
 - **每天 07:47 日報**（`trig_01Uhcg4uxGQoczg7zAGxg21B`）：第一行報新聞 AI 警告，並含各型號工作狀況 KPI（`daily.json` 的 `api`，從 11/18 起有資料）；3.8-flash 在後備位試用。11/19 08:30 對照新聞統計（`trig_01EKR7bV9p6M9bjwKG983fWh`）。
 - 使用者已把每週同步排程（`trig_01C1hrzzY2io3gRmGr7zX3ce`）指示換成短版（讀 `.claude/skills/weekly-sync/SKILL.md`）；關注清單存 Cloudflare KV `state/watchlist_tw`，由 `scripts/apply_watchlist.py` 寫入、`news.py` 讀取（已驗證優先名單 198 檔）。
@@ -77,7 +77,7 @@
 
 ## 2026-11-18 白天（壓縮前最終狀態；已上線＝✅）
 - ✅ 11/18 08:25 三率回補完成（1,977 檔）上線；「三率三升」574 檔。
-- ✅ 本益比／股價淨值比／殖利率（K 線標題下一行＋綜合篩選 6 顆）、ETF 專區（導覽「ETF專區」、`#etf`、主動／被動＋分類、槓桿反向預設隱藏、`#e-<代號>` K 線）上線。ETF 歷史用 Yahoo 補近 1 年（`etf.py yahoo`，未還原配息）；每天由 `update.yml` 的 ETF 步驟更新、`intraday_loop.sh` 每輪 `etf.py build`。
+- ✅ 本益比／股價淨值比／殖利率（K 線標題下一行＋綜合篩選 6 顆）、ETF 專區（導覽「ETF專區」、`#etf`、主動／被動＋分類、槓桿反向預設隱藏、`#e-<代號>` K 線）上線。ETF 歷史用 行情來源 補近 1 年（`etf.py alt`，未還原配息）；每天由 `update.yml` 的 ETF 步驟更新、`intraday_loop.sh` 每輪 `etf.py build`。
 - ✅ **目標價（使用者 11/18）：只有登入後看得到**。`news.py` 把 `targets.py` 整理的資料存 Cloudflare KV `state/targets_tw.json`（沒新資料不寫，省額度），Worker `/api/targets?c=&close=` 驗證登入（cookie `us_auth`）才回；前端消息分頁只有 `adm=1` 才抓。公開的 `f/<代號>.json` 沒有目標價；`analyze.py` 的 `SHOW_TARGETS=1` 才會寫進（預設關）。鉅亨「Factset 最新調查」速報標題本來就在公開新聞列表裡，使用者決定不拿掉（視為新聞標題＋連結）。
 - ✅ 11/18 13:55 上線：華航 2610、長榮航 2618 改「航空/運輸」（台股試算表第 197、198 列＋異動紀錄；美股 UAL、CSX 是隔壁線改的，已用 API 寫進 KV `state/groups_us*.csv`，美股頁今晚 20:08 更新生效）；「聯絡我們／免責聲明」（頁尾連結 `#about`，正式語氣，信箱 swingbreakout888@gmail.com 用程式組字）；型態介紹頁電腦版圖放大＋「本站怎麼標、什麼時候失敗」收摺（`window.LZV` 2）；手機導覽五顆同一列（`html.nvA`）；手機股票列表版本 3（`MCV` 3：拿掉重複的成交值／收盤欄，標記放在每檔下面整排，名稱＋成交值、股價＋漲跌幅各用框框〔`MBX` 2、底色 `MBC` 4 較透明純黑〕、標記文字粗體淺灰 #cdd3e6、名稱成交值粗體、股價漲跌幅放大）；手機「底部」鈕放標題列右邊空白（`mc3`）。使用者決定：版本 1 細框線先 hold（`MBX=1` 可切）。
 - ⏳ **外部連結（未上線，待使用者說好）**：頁首「上班模式」旁一顆淡紫框按鈕「🔗 母子單計算器 ↗」（`#xl`，連到 `https://timber-quiet-heart-sapphire.grok.me/`，使用者請 Grok 做的「台股波段母子單計算器」，新分頁開啟 `rel=noopener`；`window.XLV` 2 可改首頁橫幅）。環境網路已加這個網址（`update_environment`），名稱「母子單計算器」是我依內容暫取，使用者可改。
@@ -117,12 +117,12 @@
 - ✅ 新聞日報排程 `trig_01Uhcg4uxGQoczg7zAGxg21B` 改用 Haiku，提示詞拿掉預算比較與優先名單檔數（假設費用不再提問）。
 - ✅ **Opus 全站審查（11/19，只讀）**並修正：①`news-data` 公開分支上殘留 `targets.json`（目標價外洩）→ `news.yml` 發布前 `rm -f targets.json`，已確認 404 ②上市股除權息日當天寫還原係數：`scripts/exadj.py`（收盤－漲跌價差＝昨日參考價，差 >0.04% 即除權息；漲跌價差 0 的要預告表 TWT48U_ALL 有列才採用），`daily_update.py` 上市段呼叫；實測抓到 11/18 的 2344、5434，已手動補進 `adjust.csv`；固定檢查 `test_exadj.py` ③盤中判斷（今日強勢、三大法人沿用）要求暫時價日期＝台灣今天，凌晨 06:00 不再誤判成盤中 ④漲停價升降單位改看「漲停價所在價位」（昨收 93 → 102.0）⑤`intraday_loop.sh` 分析連續 3 輪失敗，結束時讓工作失敗（GitHub 寄信）⑥`/api/draw-list` 快取鍵只看 `span`。
 - Opus 審查**尚未做**的：新聞排程 GitHub 身分權限過大（news.yml 也能寫 `site/`、`state/`）；`weekly_adjust.py` 每週會丟掉 2 年前的除權息事件；幾支程式用 UTC 當「今天」（月初早上少算月份，影響小）；`/api/mis`、`/api/quote` 完全公開（出事再加限制）；Cloudflare 每月建置分鐘數待到 Cloudflare 查；固定檢查 `test_pipeline` 是否只讀固定資料（待確認）；測試缺口：ui_check 沒開 K 線視窗、沒跑美股模式、Worker 無測試；index.html 美股／台股分支散在各處（建議集中成設定表，不建議現在拆檔）。
-- 注意：新程式只處理「往後」的新資料；11/17 以前漏掉的上市除權息事件要等週日（11/22）Yahoo 核對補上。
+- 注意：新程式只處理「往後」的新資料；11/17 以前漏掉的上市除權息事件要等週日（11/22）行情來源 核對補上。
 
 ## 2026-11-19 下午（Opus 審查第二批，已上線＝✅）
 - ✅ **使用者不看信** → 通知改成「登入後網頁底部紅色提醒」：Worker `/api/alerts`（要登入，401 給訪客）回傳異常清單，前端 `alertPoll()`（cookie `adm=1` 才抓，每 5 分，可按 ✕ 關）。來源：KV `intraday/stale`（看門狗在週一～五台灣 09:20–13:40 發現 deploy 超過 15 分鐘沒更新就記第一次時間，恢復就刪）、`cron/newsfail`、`deploy/check` 不是「正常」。`intraday_loop.sh` 的「連續 3 輪分析失敗讓工作失敗」保留（只是備援，不靠信）。休市日會誤報一次，提醒文字已寫「休市日可忽略」。
 - ✅ **新聞排程 OIDC 權限收窄**（`worker.js githubOidcOk` 回 `"full"`／`"limited"`）：只有 `us.yml`（claim `workflow==="us"` 或 `workflow_ref` 含 `/us.yml@`）能讀寫全部 `site/`、`state/`；其他（新聞）只能讀 `state/watchlist_tw`、`state/targets_tw.json`、寫 `state/targets_tw.json`。已實測：新聞排程仍讀到優先名單 202 檔、目標價存 KV 成功；美股更新（手動，11/19 15:51）下載與上傳步驟都成功。X-Ingest-Key 仍是全權限。
-- ✅ `weekly_adjust.py`：只替換 Yahoo 看得到的區間（近 2 年），更早的除權息事件保留。
+- ✅ `weekly_adjust.py`：只替換 行情來源 看得到的區間（近 2 年），更早的除權息事件保留。
 - ✅ **修了一個真 bug**：沒有 `site/f/<代號>.json` 的股票（例如新股）打開「消息」分頁會 `Cannot read properties of null (reading 'mAth')`（`revBars` 裡 `f.mAth` → `f&&f.mAth`）。`scripts/ui_check.js` 現在也會開個股 K 線視窗（新股、停牌、有形態、一般、強勢標籤各幾檔）並切「消息」分頁，192 個畫面 0 錯誤。
 - 已確認沒問題：`test_pipeline` 只讀固定案例，不吃當天資料。
 - **還沒做**：ui_check 跑美股模式（要用 `market:"US"` 的模擬資料）、Worker 單元測試、各程式用 UTC 當「今天」（月初早上少算月份，影響小）、`/api/mis`／`/api/quote` 公開（出事再說）、Cloudflare 每月建置分鐘數（要到 Cloudflare 後台看）、index.html 美股／台股分支集中成設定表（不建議現在拆）。

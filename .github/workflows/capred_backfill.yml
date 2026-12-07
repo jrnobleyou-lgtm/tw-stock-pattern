@@ -4,6 +4,11 @@ on: workflow_dispatch
 permissions:
   contents: write
 concurrency: capred
+env:
+  SRC_CHART: ${{ secrets.SRC_CHART }}
+  SRC_SPARK: ${{ secrets.SRC_SPARK }}
+  SRC_RSS: ${{ secrets.SRC_RSS }}
+
 jobs:
   run:
     runs-on: ubuntu-latest

@@ -7,11 +7,12 @@
     items.json         近 30 天有判斷結果的文章
     s/<0-63>.json      依股票代號分包（Worker 的 /api/news 讀這個）
     meta.json          本輪時間、各家篇數、額度用完到幾點
-規則（使用者定）：不花錢；付費、要登入會員的文章不抓（抓不到全文就整篇跳過）；Yahoo 不用；AI 要讀全文。
+規則（使用者定）：不花錢；付費、要登入會員的文章不抓（抓不到全文就整篇跳過）；行情來源 不用；AI 要讀全文。
 AI：Gemini 免費 API（GEMINI_API_KEY），每輪向 Google 取型號清單，自動挑最新正式版 flash-lite、再 flash（新型號第一次用前先跑 8 篇自我檢查；抓不到清單退回寫死預設；全部被停用就寄信）；先 flash-lite、再 flash（11/16 實測：flash 偏樂觀；GitHub Models 已被 GitHub 停掉，Groq／Cloudflare 免費模型品質也不夠，都不用）。兩個都用完就當輪不判，等額度回來再補。
 2026-11-16 依 Fable 審查修正：編碼錯誤、AI 回傳格式防呆、股票比對（名稱／代號須出現在文中、撞名清單）、
 篇號用 A1…、限流等待、全文上限 6000 字、文章時間、先濾掉沒提到上市櫃的文章、每批存檔、同標題去重。"""
 import urllib.error, concurrent.futures as cf, csv, email.utils, hashlib, html, json, os, re, subprocess, sys, time
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -231,21 +232,21 @@ def src_technews():
     return out
 
 
-def src_yahoo():
+def src_stk():
     """11/19 使用者：「研究報告」分類（個股分析、主題報告）很重要，加讀（去重）。"""
     out, seen = [], set()
     for c in ("tw-market", "research"):
         try:
-            for a in rss(f"https://tw.stock.yahoo.com/rss?category={c}"):
+            for a in rss(f"{_src('SRC_RSS')}?category={c}"):
                 if a["link"] not in seen:
                     seen.add(a["link"])
                     out.append(dict(a, src="Yahoo股市"))
         except Exception as e:
-            print("Yahoo 分類失敗", c, repr(e)[:80], file=sys.stderr)
+            print("行情來源 分類失敗", c, repr(e)[:80], file=sys.stderr)
     return out
 
 
-SOURCES = (src_udn, src_ctee, src_cnyes, src_moneydj, src_cna, src_uanalyze, src_technews, src_yahoo)
+SOURCES = (src_udn, src_ctee, src_cnyes, src_moneydj, src_cna, src_uanalyze, src_technews, src_stk)
 
 
 # ───────── 內文（抓不到全文＝付費／會員文章，跳過） ─────────

@@ -7,8 +7,8 @@
 # 主題：排程資料與後端
 
 ## Worker API
-- `/api/quote?s=`：台股走證交所 MIS（重試 3 次）再退 Yahoo；美股 Yahoo 即時。回傳**不含 `src`**（前端用 `q.delay>0` 顯示「延遲約20分」）。
-- `/api/mis`（批次現價）、`/api/tx`（台指期，期交所常回 520 改用 Yahoo 奇摩 `WTX&,WTX00`）、`/api/macro`（匯率／油／美債；`?m=US` 道瓊／標普／那指／費半／VIX）。
+- `/api/quote?s=`：台股走證交所 MIS（重試 3 次）再退 行情來源；美股 行情來源 即時。回傳**不含 `src`**（前端用 `q.delay>0` 顯示「延遲約20分」）。
+- `/api/mis`（批次現價）、`/api/tx`（台指期，期交所常回 520 改用 備援來源 `WTX&,WTX00`）、`/api/macro`（匯率／油／美債；`?m=US` 道瓊／標普／那指／費半／VIX）。
 - `/api/news?c=`：讀 raw.githubusercontent news-data 分包（200 快取 300 秒、404 60 秒）。
 - `/api/draw?m=&c=`（GET 公開、美股要登入、POST 管理者）、`/api/draw-list`（`span=1` 公開、90 秒快取、快取鍵只看 span；`all=1` 要登入）。
 - `/api/targets?c=&close=`（要登入）、`/api/alerts`（要登入）。
@@ -28,7 +28,7 @@
 - 美股頁面存在 KV：前端改動要等下次 us.yml push 才換新。`site/.assetsignore` 排除 `us`、`us/*`。
 
 ## 資料來源與限制
-- 台股日 K：證交所／櫃買 OpenAPI。除權息：上市當天由 `scripts/exadj.py` 算（收盤－漲跌價差＝參考價，差 >0.04%；價差 0 時要 TWT48U_ALL 有列），`daily_update.py` 呼叫，寫 `adjust.csv`；週日 Yahoo 補漏。只有除權息／分割，沒有減資（使用者定：不補）。
+- 台股日 K：證交所／櫃買 OpenAPI。除權息：上市當天由 `scripts/exadj.py` 算（收盤－漲跌價差＝參考價，差 >0.04%；價差 0 時要 TWT48U_ALL 有列），`daily_update.py` 呼叫，寫 `adjust.csv`；週日 行情來源 補漏。只有除權息／分割，沒有減資（使用者定：不補）。
 - 三大法人 `fetch_inst()`（BFI82U，僅上市）、外資台指期淨未平倉 `fetch_fut_foreign()`（期交所 futContractsDateDown CSV）；盤中（平日 15:00 前）不重抓，沿用 `site/cache/inst.json`、`fut.json`；抓不到不可放舊數字。
 - 權值股股數 `fetch_shares()`（t187ap03_L，排除 91 開頭）、`index_weights()`。
 - `analyze.py cached()`：新聞／重訊／畫線／PE／股數抓不到時讀線上 `/cache/<名稱>.json`（`site/cache/` 不進版控）。
@@ -42,4 +42,4 @@
 - 畫線新增／修改／刪除（`drawRoute` PUT）會自動送「只重算畫線股」（`autoRecmp`，3 分鐘內連改合併，Worker 排程每 10 分補送 `recmp/dirty/*`）；也可手動按。美股同樣有：`us_recompare.yml`（`US_NO_FETCH=1`、`us_sync.py pull-live／push-partial`，只寫 3 筆 KV）。
 
 
-- 11/26 即時報價（worker `misQuote`）：證交所回空資料時 3 秒後換新連線憑證重試；`^TWII`／`^TWOII` 失敗時沿用最近一次最多 10 分鐘（`stale:true`）。Yahoo 沒有 `^TWOII`，櫃買指數無備援。`/api/mis` 的 `EX` 正規式收大小寫（ETF 代號結尾英文字母要大寫）。ETF 盤中：`etf.py live()`→`data/etf_live.json`（不進版控）→`build()` 接成今天的暫時日K，`etf.json` 有 `live{date,hms}`，前端標「盤中 hh:mm」。
+- 11/26 即時報價（worker `misQuote`）：證交所回空資料時 3 秒後換新連線憑證重試；`^TWII`／`^TWOII` 失敗時沿用最近一次最多 10 分鐘（`stale:true`）。行情來源 沒有 `^TWOII`，櫃買指數無備援。`/api/mis` 的 `EX` 正規式收大小寫（ETF 代號結尾英文字母要大寫）。ETF 盤中：`etf.py live()`→`data/etf_live.json`（不進版控）→`build()` 接成今天的暫時日K，`etf.json` 有 `live{date,hms}`，前端標「盤中 hh:mm」。

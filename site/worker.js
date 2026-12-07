@@ -1,4 +1,4 @@
-// 盤中即時 K 棒：瀏覽器呼叫 /api/quote?s=2330.TW ，這裡代為向 Yahoo 取當日 1 分 K 並合成今天的 開高低收量。
+// 盤中即時 K 棒：瀏覽器呼叫 /api/quote?s=2330.TW ，這裡代為向 行情來源 取當日 1 分 K 並合成今天的 開高低收量。
 // 其餘網址由 Cloudflare 直接提供靜態網站檔案（不會進到這支程式）。
 const SYM = /^(\d{4,6}[A-Z]?\.(TW|TWO)|\^TWII|\^TWOII|\^(GSPC|IXIC|DJI|SOX)|[A-Z]{1,3}=F|[A-Z][A-Z0-9.\-]{0,9})$/;     // 最後一種是美股代號
 
@@ -42,7 +42,7 @@ function splitExt(j) {
   return { k: ext.k, c: Math.round(ext.c * 100) / 100, pct: Math.round((ext.c / regClose - 1) * 10000) / 100, t: ext.t };
 }
 
-// ── 證交所即時行情（mis.twse.com.tw，幾秒延遲）：個股、加權、櫃買指數都有；失敗才退回 Yahoo（約延遲 20 分）
+// ── 證交所即時行情（mis.twse.com.tw，幾秒延遲）：個股、加權、櫃買指數都有；失敗才退回 行情來源（約延遲 20 分）
 const MIS_URL = "https://mis.twse.com.tw/stock/";
 const MIS_AUTH = true;    // 11/27 收盤後確認盤中循環全程沒有 401，改 true：只有本專案 main 的工作流程（帶 GitHub 身分憑證）能用 /api/mis
 let misCookie = "", misCookieAt = 0, misErr = "";
@@ -253,7 +253,7 @@ async function usRoute(req, env, u) {
     let nwRow = "讀不到";
     try {
       const nm = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/meta.json", { cf: { cacheTtl: 300 } })).json();
-      const NM = { udn: "經濟日報", ctee: "工商時報", cnyes: "鉅亨網", moneydj: "MoneyDJ", cna: "中央社", uanalyze: "優分析", technews: "科技新報", yahoo: "Yahoo股市", search: "鉅亨逐檔搜尋" };
+      const NM = { udn: "經濟日報", ctee: "工商時報", cnyes: "鉅亨網", moneydj: "MoneyDJ", cna: "中央社", uanalyze: "優分析", technews: "科技新報", stk: "Yahoo股市", search: "鉅亨逐檔搜尋" };
       const z = nm.zero || {};
       let todayN = null;      // 11/29 使用者：最後一輪旁邊要顯示「當天」篇數（和下面每日統計表的「判斷篇數」同一個數字），不是庫存累積總數（meta.n 是近 30 天全部）
       try { const dj1 = await (await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/daily.json", { cf: { cacheTtl: 300 } })).json(), td = (dj1[new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)] || {}).articles; if (typeof td === "number") todayN = td; } catch (e) { /* 讀不到就不顯示篇數 */ }
@@ -473,9 +473,10 @@ async function usIngest(req, env, u) {          // 每日更新程式用：上�
   return new Response(JSON.stringify({ ok: true, n: Object.keys(j.files || {}).length }), { headers: { "content-type": "application/json" } });
 }
 
-// 備援：Yahoo 奇摩股市的台指期近一（WTX&）與現貨（WTX00），只有「目前時段」的報價，期交所連不上時使用
-async function yahooTX() {
-  const r = await fetch("https://tw.stock.yahoo.com/_td-stock/api/resource/StockServices.stockList;symbols=WTX%26%2CWTX00", { headers: { "user-agent": "Mozilla/5.0" } });
+// 備援：另一個來源的台指期近一與現貨（網址在機密設定 SRC_FUT），只有「目前時段」的報價，期交所連不上時使用
+async function altTX(env) {
+  if (!env.SRC_FUT) return null;
+  const r = await fetch(env.SRC_FUT, { headers: { "user-agent": "Mozilla/5.0" } });
   if (!r.ok) return null;
   const arr = await r.json(), f = arr.find(x => x.symbol === "WTX&"), sp = arr.find(x => x.symbol === "WTX00");
   if (!f) return null;
@@ -1083,7 +1084,7 @@ const BOT_SYS = "你是股票型態網站（台股／美股）的小助手。只
 const botNorm = t => String(t).normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");   // 標題正規化：全形轉半形、去標點空白
 const botGram = t => { const g = new Set(); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };
 const botSim = (a, b) => { if (!a.size || !b.size) return 0; let k = 0; for (const x of a) if (b.has(x)) k++; return k / Math.min(a.size, b.size); };   // 2-gram 重疊 ÷ 較短標題
-const BOT_SRC = { "經濟日報": 3, "工商時報": 3, "鉅亨網": 3, "中央社": 3, "MoneyDJ": 2, "優分析": 2, "科技新報": 2 };   // 來源可靠度，其餘（轉載、Yahoo）1
+const BOT_SRC = { "經濟日報": 3, "工商時報": 3, "鉅亨網": 3, "中央社": 3, "MoneyDJ": 2, "優分析": 2, "科技新報": 2 };   // 來源可靠度，其餘（轉載、行情來源）1
 const botScore = x => (BOT_SRC[x.src] || 1) - (/會員|付費|訂閱|專屬|解鎖/.test(x.title) || /…$|\.\.\.$|\[…\]$/.test(x.title) ? 5 : 0) + (x.w ? 0.5 : 0);   // 付費牆（標題含會員／付費…或被截斷）大幅降權；有整理理由的略加分
 function botDedup(items) {                                                   // 11/28 新聞去重：同一檔股票的新聞，標題相似度 ≥0.6 視為同一則，只留分數最高的一則
   const out = [];
@@ -1526,7 +1527,7 @@ export default {
         let out = { day: day.fut, night: night.fut, spot: day.spot, spotNight: night.spot };
         if (!out.day && !out.night) {
           const err = txErr;
-          try { const y = await yahooTX(); if (y) out = y; } catch (e) { /* 兩邊都失敗 */ }
+          try { const y = await altTX(env); if (y) out = y; } catch (e) { /* 兩邊都失敗 */ }
           out.dbg = { colo: (req.cf && req.cf.colo) || "", err };
         }
         const resp = new Response(JSON.stringify(out), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=5" } });
@@ -1544,19 +1545,19 @@ export default {
       const arr = await misBatch(u.searchParams.get("ex_ch") || "");
       return new Response(JSON.stringify(arr ? { msgArray: arr } : { error: "unavailable" }), { status: arr ? 200 : 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
-    if (u.pathname === "/api/macro") {                                   // 盤後一眼看懂：匯率、原油、美債、美股指數（Yahoo，公開資料，快取 60 秒）
+    if (u.pathname === "/api/macro") {                                   // 盤後一眼看懂：匯率、原油、美債、美股指數（行情來源，公開資料，快取 60 秒）
       const SY = u.searchParams.get("m") === "US"
         ? [["^TNX", "美債10年殖利率"], ["CL=F", "原油 WTI"], ["GC=F", "黃金"], ["DX-Y.NYB", "美元指數"], ["TSM", "台積電 ADR（TSM）"], ["^VIX", "VIX恐慌指數"]]
         : [["TWD=X", "美元／台幣"], ["CL=F", "原油 WTI"], ["^TNX", "美債10年殖利率"]];
       const one = async ([sy, name]) => {
         try {
-          const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sy)}?interval=1d&range=5d`, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 60, cacheEverything: true } });
+          const r = await fetch(`${env.SRC_CHART}${encodeURIComponent(sy)}?interval=1d&range=5d`, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 60, cacheEverything: true } });
           if (!r.ok) return { s: sy, name, error: 1 };
           const j = await r.json(), res = j.chart && j.chart.result && j.chart.result[0];
           const m = res.meta || {}, rawCl = (res.indicators.quote[0] || {}).close || [], ts = res.timestamp || [];
           const cl = rawCl.filter(x => x != null);
           const price = m.regularMarketPrice != null ? m.regularMarketPrice : cl[cl.length - 1];
-          // 昨天收盤＝日期早於現價那天的最後一筆有效收盤（Yahoo 偶爾漏填今天的收盤，不能直接拿倒數第二筆）
+          // 昨天收盤＝日期早於現價那天的最後一筆有效收盤（行情來源 偶爾漏填今天的收盤，不能直接拿倒數第二筆）
           const off = m.gmtoffset || 0, dayOf = t => Math.floor((t + off) / 86400);
           let prev = null;
           if (m.regularMarketTime && ts.length === rawCl.length) {
@@ -1597,13 +1598,13 @@ export default {
     const qKey = new Request(u.origin + "/__q/" + encodeURIComponent(sym) + "/" + (u.searchParams.get("ext") === "1" ? "x" : "n"));   // 11/26 Opus 架構檢查：同一檔 3 秒內共用結果，不讓每個請求都打證交所
     try { const hit = await caches.default.match(qKey); if (hit) return hit; } catch (e) { /* 沒快取就照常 */ }
     const respond = (body, status, cc) => { const r = new Response(body, { status, headers: { "content-type": "application/json", "cache-control": cc } }); if (status === 200) { try { ctx.waitUntil(caches.default.put(qKey, r.clone())); } catch (e) { /* 略過 */ } } return r; };
-    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(isUS ? sym.replace(/\./g, "-") : sym)}?interval=1m&range=1d&includePrePost=${isUS && u.searchParams.get("ext") === "1" ? "true" : "false"}`;
+    const url = `${env.SRC_CHART}${encodeURIComponent(isUS ? sym.replace(/\./g, "-") : sym)}?interval=1m&range=1d&includePrePost=${isUS && u.searchParams.get("ext") === "1" ? "true" : "false"}`;
     let out = { error: "unavailable" }, status = 502;
     let q = null;
     for (let k = 0; k < (isUS ? 0 : 3) && !q; k++) { if (k) await new Promise(r => setTimeout(r, 300)); try { q = await misQuote(sym); } catch (e) { misCookie = ""; misErr = "exc " + String(e).slice(0, 80); } }
     if (q) lastGood[sym] = { q, at: Date.now() };
-    else if (lastGood[sym] && Date.now() - lastGood[sym].at < (/^\^TW/.test(sym) ? 600000 : 90000)) q = { ...lastGood[sym].q, stale: true };   // 指數沒有 Yahoo 備援（櫃買指數 Yahoo 查不到），證交所暫時失敗時沿用最近一次最多 10 分鐘   // 失敗就換新的連線 cookie 再試一次
-    try { if (q) return respond(JSON.stringify(q), 200, "public, max-age=3"); } catch (e) { /* 改用 Yahoo */ }
+    else if (lastGood[sym] && Date.now() - lastGood[sym].at < (/^\^TW/.test(sym) ? 600000 : 90000)) q = { ...lastGood[sym].q, stale: true };   // 指數沒有 行情來源 備援（櫃買指數 行情來源 查不到），證交所暫時失敗時沿用最近一次最多 10 分鐘   // 失敗就換新的連線 cookie 再試一次
+    try { if (q) return respond(JSON.stringify(q), 200, "public, max-age=3"); } catch (e) { /* 改用 行情來源 */ }
     try {
       const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 20, cacheEverything: true } });
       if (r.ok) { const jj = await r.json(); const ex = isUS && u.searchParams.get("ext") === "1" ? splitExt(jj) : null; const p = parseChart(jj); if (p && ex) p.ext = ex; if (!p && ex) { out = { ext: ex, noReg: 1 }; status = 200; } else if (p) { out = { ...p, delay: isUS ? 0 : 20, dbg: { colo: (req.cf && req.cf.colo) || "", misErr } }; status = 200; } }

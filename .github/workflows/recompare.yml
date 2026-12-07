@@ -2,6 +2,9 @@ name: recompare
 on:
   workflow_dispatch:
 env:
+  SRC_CHART: ${{ secrets.SRC_CHART }}
+  SRC_SPARK: ${{ secrets.SRC_SPARK }}
+  SRC_RSS: ${{ secrets.SRC_RSS }}
   SITE_URL: https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev
 permissions:
   contents: write

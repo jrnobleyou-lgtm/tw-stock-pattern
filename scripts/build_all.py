@@ -1,6 +1,6 @@
-"""合併 Yahoo 歷史（含還原係數）+ 官方近期資料 → data/prices_all.csv
+"""合併 行情來源 歷史（含還原係數）+ 官方近期資料 → data/prices_all.csv
 欄位：date,code,name,market,open,high,low,close,volume,f   （f = 還原係數 = 還原收盤 / 原始收盤；原始價 × f = 還原價）
-Yahoo 資料到哪一天為止，之後的日子改用官方（證交所/櫃買）每日資料補上（f=1）。
+行情來源 資料到哪一天為止，之後的日子改用官方（證交所/櫃買）每日資料補上（f=1）。
 """
 import csv, glob, json, os, datetime
 
@@ -40,7 +40,7 @@ for code, g in grp.items():
         nyh += 1 if rows else 0
     last_yh[code] = last
     out += rows
-# 官方資料補在 Yahoo 最後一天之後
+# 官方資料補在 行情來源 最後一天之後
 for date in sorted(official):
     for code, (name, o, h, l, c, v, mk) in official[date].items():
         if code in grp and date > last_yh.get(code, ""):
@@ -51,4 +51,4 @@ with open(os.path.join(ROOT, "data", "prices_all.csv"), "w", newline="", encodin
     w.writerow(["date", "code", "name", "market", "open", "high", "low", "close", "volume", "f"])
     w.writerows(out)
 dates = sorted({r[0] for r in out})
-print(f"合併完成：{len(out)} 列；Yahoo 有資料 {nyh} 檔；官方補列 {nof}；日期 {dates[0]} ~ {dates[-1]}（{len(dates)} 天）")
+print(f"合併完成：{len(out)} 列；行情來源 有資料 {nyh} 檔；官方補列 {nof}；日期 {dates[0]} ~ {dates[-1]}（{len(dates)} 天）")
