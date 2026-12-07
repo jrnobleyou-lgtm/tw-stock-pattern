@@ -1551,6 +1551,7 @@ const EVE = { limitUp: "🚀", limitDn: "💥", stop: "⛔", near: "⚠️", tp:
 const EVC = { limitUp: "r", limitDn: "g", stop: "w", near: "w", tp: "r", add: "w" };       // 網頁日報的顏色：紅＝漲、綠＝跌、橘＝警訊（跟網站其他地方一樣）
 function holdReport(d, qs, kind, rich, news) {                        // kind: "mid"（12:10 彙整）／"close"（收盤日報）；rich＝網頁小助手用（帶顏色標記），Telegram 用純文字
   const cw = (c, t) => rich ? `⟦${c}|${t}⟧` : t, sg = v => v == null ? "" : v >= 0 ? "r" : "g", dot = v => rich || v == null ? "" : v >= 0 ? "🔴 " : "🟢 ";
+  const nm = h => rich && /^[A-Z0-9]{2,6}$/.test(String(h.code).toUpperCase()) ? `⟦i|${String(h.code).toUpperCase()}|${h.name}⟧` : h.name;      // 網頁版：股名可點，開 K 線（和其他按鈕一樣）
   const lines = [], rows = d.hold.filter(x => x.sh > 0).map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
   let pl = 0, mv = 0;
   for (const { h, e } of rows) { if (e.px) mv += e.px * h.sh; if (e.pl != null) pl += e.pl; }
@@ -1561,8 +1562,8 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
     lines.push("");
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const v = I[h.code], fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US"));
-      if (rich) { lines.push(`${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}${v ? `｜外資 ${fm(v[0])} 投信 ${fm(v[1])} 自營 ${fm(v[2])}（張）` : "｜法人資料未出"}`); if (ai.by[h.code]) lines.push(`　🤖 ${ai.by[h.code]}`); continue; }
-      lines.push(`${dot(e.chg)}${h.name} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
+      if (rich) { lines.push(`${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}${v ? `｜外資 ${fm(v[0])} 投信 ${fm(v[1])} 自營 ${fm(v[2])}（張）` : "｜法人資料未出"}`); if (ai.by[h.code]) lines.push(`　🤖 ${ai.by[h.code]}`); continue; }
+      lines.push(`${dot(e.chg)}${nm(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
       lines.push(v ? `　• 外資 ${fm(v[0])}　投信 ${fm(v[1])}　自營 ${fm(v[2])}（張）` : "　• 法人資料未出");
       if (ai.by[h.code]) lines.push(`　• 🤖 ${ai.by[h.code]}`);
     }
@@ -1570,7 +1571,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
     return lines.join("\n");
   }
   const hot = rows.filter(r => r.e.ev.length);
-  if (hot.length) { lines.push(""); lines.push((rich ? "" : "🚨 ") + (kind === "mid" ? "目前仍在觸發的項目：" : "今天觸發的項目：")); for (const { h, e } of hot) lines.push(`• ${h.name} ${h.code} ${kind === "close" ? "收盤價" : "現價"} ${rich ? "" : "$"}${cw(sg(e.chg), f2(e.px))}：` + e.ev.map(x => (rich ? "" : (EVE[x[0]] || "") + " ") + cw(EVC[x[0]] || "w", x[1])).join("、")); }
+  if (hot.length) { lines.push(""); lines.push((rich ? "" : "🚨 ") + (kind === "mid" ? "目前仍在觸發的項目：" : "今天觸發的項目：")); for (const { h, e } of hot) lines.push(`• ${nm(h)} ${h.code} ${kind === "close" ? "收盤價" : "現價"} ${rich ? "" : "$"}${cw(sg(e.chg), f2(e.px))}：` + e.ev.map(x => (rich ? "" : (EVE[x[0]] || "") + " ") + cw(EVC[x[0]] || "w", x[1])).join("、")); }
   else lines.push("", (rich ? "" : "😌 ") + "目前沒有觸發任何停損、停利、加碼或漲跌停。");
   if (kind === "close") {
     if (rich) lines.push("", `持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}（已扣預估賣出費稅，僅供參考）`);
@@ -1578,8 +1579,8 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const plp = e.pl != null && h.cost ? e.pl / h.cost * 100 : null;
       const plTxt = e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl))) + (plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`);
-      if (rich) lines.push(`${h.name} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${plTxt}`);
-      else { lines.push(`${dot(e.chg)}${h.name} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); }
+      if (rich) lines.push(`${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${plTxt}`);
+      else { lines.push(`${dot(e.chg)}${nm(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); }
       const n = news && news[h.code], bl = rich ? "　" : "　• ";
       if (n) {
         for (const it of n.items) { const bs = it.d > 0 ? cw("r", "偏多") : it.d < 0 ? cw("g", "偏空") : ""; lines.push(rich ? `　📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧${bs ? " " + bs : ""}` : `${bl}📰 ${it.tag}｜${it.title}（${it.src}）${bs}`); }
@@ -1616,7 +1617,8 @@ function usEval(h, q) {
   }
   return { px, chg, ev, pl: px && h.cost ? px * h.sh - h.cost : null };
 }
-function usReport(us, qs, events, day, fx) {
+function usReport(us, qs, events, day, fx, rich) {
+  const ic = h => rich && /^[A-Z0-9]{2,6}$/.test(h.code) ? `⟦i|${h.code}|${h.code} ${h.name}⟧` : `${h.code} ${h.name}`;
   const rows = us.map(h => ({ h, e: usEval(h, qs[h.code]) })).filter(r => r.e.px), lines = [`💜 ${US_NAME}美股收盤日報（美東 ${day || "—"}）`];
   if (events && events.length) { lines.push("", "🚨 夜間觸發的項目："); for (const t of events) lines.push("• " + t); } else lines.push("", "😌 這個交易日沒有觸發任何提醒。");
   let pl = 0, mv = 0, cost = 0; for (const { h, e } of rows) { mv += e.px * h.sh; if (e.pl != null) { pl += e.pl; cost += h.cost; } }
@@ -1626,7 +1628,7 @@ function usReport(us, qs, events, day, fx) {
   if (fx) lines.push(`• 🇹🇼 折合台幣：市值約 NT$ ${Math.round(mv * fx).toLocaleString("en-US")}，損益 ${tw(pl * fx)}（以今日匯率 ${fx.toFixed(3)} 換算，實際依買進當日匯率略有差異）`);
   lines.push("");
   for (const { h, e } of rows) {
-    lines.push(`${e.chg == null ? "" : e.chg >= 0 ? "🔴 " : "🟢 "}${h.code} ${h.name} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
+    lines.push(`${e.chg == null ? "" : e.chg >= 0 ? "🔴 " : "🟢 "}${ic(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
     if (e.pl != null) lines.push(`　• 損益 ${e.pl >= 0 ? "+" : ""}${f2(e.pl)} USD${fx ? `（${tw(e.pl * fx)}）` : ""}${h.cost ? `（${pctS(e.pl / h.cost * 100)}）` : ""}`);
   }
   lines.push("", `—— ${US_NAME}（AI 小助手）`);
@@ -1727,7 +1729,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
       }
       if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${US_NAME}測試通知：連線正常，之後美股持股提醒都會送到這裡。\n\n—— ${US_NAME}（AI 小助手）`, true) });
       const d = await loadHold(env), us = (d.us || []).filter(x => x.sh > 0), qs = await usQuotes(env, us), tm = Math.max(0, ...Object.values(qs).map(q => q.t));
-      const text = usReport(us, qs, [], tm ? new Date(tm * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : "", await usFx(env)), sent = u.searchParams.get("send") === "1" ? await tgSend(env, text, true) : null;
+      const dayU = tm ? new Date(tm * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : "", fxU = await usFx(env), text = usReport(us, qs, [], dayU, fxU, true), sent = u.searchParams.get("send") === "1" ? await tgSend(env, usReport(us, qs, [], dayU, fxU, false), true) : null;
       return json({ n: us.length, sent, text });
     }
   }
