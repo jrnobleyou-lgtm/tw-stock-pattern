@@ -1541,9 +1541,10 @@ async function holdInsight(env, rows, news, inst) {              // 一次 Gemin
   }).join("\n");
   const sys = "你是持股小助手。只根據使用者提供的資料，用繁體中文為每一檔寫一句 30 字以內的客觀說明（今天股價、法人買賣超、新聞重點的對照）；不給買賣建議、不預測漲跌、不補資料裡沒有的數字；沒有新聞或法人就只說股價與損益。輸出格式：每檔一行『代號｜說明』，最後一行『總評｜兩句內的整體說明』。不要輸出任何其他文字。";
   const raw = await botGemini(env, sys, lines, { max: 4000, ms: 25000 }), out = { by: {}, all: "" };
-  const ok = t => t && t.length <= 70 && !BOT_BAD.test(t) && !/[A-Za-z]{3,}|[*#`\[\]{}<>⟦⟧]|https?|內容太長/.test(t);
-  for (const ln of String(raw).split("\n")) { const m = ln.trim().match(/^(\d{4,6}[A-Z]?)\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/); if (m && ok(m[2])) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""))) out.all = g[1]; }
-  out.dbg = { rawChars: String(raw).length, lines: String(raw).split("\n").filter(x => x.trim()).length, kept: Object.keys(out.by).length, all: !!out.all };
+  const drop = { len: 0, bad: 0, en: 0 };                                    // 被檢查丟掉的原因統計（只記數量，診斷用）
+  const ok = (t, lim) => { if (!t) return false; if (t.length > lim) { drop.len++; return false; } if (BOT_BAD.test(t)) { drop.bad++; return false; } if (/[a-z]{3,}|[*#`\[\]{}<>⟦⟧]|https?|內容太長/.test(t)) { drop.en++; return false; } return true; };   // 英文只擋小寫單字，大寫縮寫（AI、ETF、CPO）放行
+  for (const ln of String(raw).split("\n")) { const m = ln.trim().match(/^(\d{4,6}[A-Z]?)\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/); if (m && ok(m[2], 100)) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""), 140)) out.all = g[1]; }
+  out.dbg = { rawChars: String(raw).length, lines: String(raw).split("\n").filter(x => x.trim()).length, kept: Object.keys(out.by).length, all: !!out.all, drop };
   return out;
 }
 const EVE = { limitUp: "🚀", limitDn: "💥", stop: "⛔", near: "⚠️", tp: "🎯", add: "➕" };      // Telegram 用的提醒符號（網頁日報不加）
