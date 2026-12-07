@@ -54,20 +54,20 @@
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
 0. **12/7 持股警示（台股＋美股）已上線，只剩使用者測試與綁定**（細節 `docs/topics/hold-alert.md`）。**給使用者的測試網址一律寫完整網址**（12/7 他說「打不開」，因為我只寫了 `/api/…` 沒有網域）；要登入同一瀏覽器開，沒登入回 401 是正常。
-   - 美股機器人綁定：`https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/tg-us-setup`（畫面給 `/start 碼`，傳給美股機器人）→ 測試 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test-us?ping=1`、日報 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test-us?send=1`。台股已綁定完成（使用者收過通知）。
-   - 台股盤後見解試跑 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test?kind=ins`：12/7 晚使用者開出現 Cloudflare 1101；已改成錯誤直接顯示 JSON（`holdRoute` try/catch，已上線）。**請使用者再開一次、把畫面給你，依錯誤修**（本機用真實新聞／法人跑格式沒問題，疑似單次請求量大）；修好再請他確認 AI 句子被丟掉的比例。
+   - 美股機器人綁定：`https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/tg-us-setup`（畫面給 `/start 碼`，傳給美股機器人）
+     → 測試 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test-us?ping=1`、日報 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test-us?send=1`。台股已綁定完成（使用者收過通知）。
+   - 台股盤後見解試跑 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/api/hold-test?kind=ins`：12/7 晚使用者開出現 Cloudflare 1101；已改成錯誤直接顯示 JSON（已上線）。
+     **請使用者再開一次、把畫面給你，依錯誤修**（本機用真實資料跑沒問題，疑似單次請求量大）；修好再請他確認 AI 句子被丟掉的比例。
    - 12/8（週二）起觀察：台股 09:00–13:30 盤中提醒、12:10 彙整、13:40 日報、15:30 後法人出來送盤後見解；美股 21:00–01:00 提醒、早上 08:00 日報。有沒有收到、有沒有重複，請使用者回報。
 1. **使用者交代的後續（12/7）**：①GitHub 客服信（請清舊 commit `fd191572`、`e43b6de6`、`60ed20c4`，只有客服清得掉）：使用者說**放最後**，我寫好內容、他自己送；②改寫 main 歷史藏來源名稱（真實 1108 個 commit，要完整 clone、全部換字、強制覆蓋、39 條分支）：使用者原要做，我建議**等客服信有回音再看**，強制覆蓋會被擋要請他到 GitHub 設定放行；
    ③程式裡 Yahoo 網址已全搬機密（GitHub `SRC_CHART`／`SRC_SPARK`／`SRC_RSS`、Worker `SRC_CHART`／`SRC_FUT`），文件已換中性說法；只剩新聞頁來源顯示名稱「Yahoo股市」沒改（使用者沒回要不要藏）；④小助手頭像由使用者自己在 BotFather 改。
 1. `inst_seen`（法人資料第一次出現時間）累積 3～5 天後，把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40）。改前先問使用者。
 2. **12/6 週六後**：`data/inst/` 每天自動多一檔；下週六 12/11 確認集保 `2026-12-11.json` 進來。
 - **工作教訓（12/7）**：本專案是公開的，**工作分支也公開**；新增任何資料來源（網站名稱、網址、代號）時，網址一律放 Worker 機密設定、程式碼／註解／文件／提示文字都不寫來源名稱，**推任何分支前先搜一次來源網站名稱與網址**。強制覆蓋、刪遠端分支會被擋，錯了很難收回。
-- **工作教訓（12/6）**：①一天內連推 main 會讓 update.yml 兩次資料提交撞車失敗；要等上一次建置跑完再推，補救用 `gh api -X POST …/workflows/update.yml/dispatches -f ref=main -f "inputs[force]=true"`（只有 force 才會發布）。
-②Cloudflare 沒自動部署時用 API 手動觸發建置（script tag 用 `GET /accounts/{acc}/workers/scripts` 查，trigger 用 `GET /accounts/{acc}/builds/workers/{tag}/triggers`）。③Gemini 輸出一定要驗證（它會吐英文思考過程）。④不要靠 `send_later`／睡眠等待，用 `until` 迴圈輪詢。
 ### 等使用者確認（只講一次，已講過就不再提）
 - 使用者自己看：管理者專區美股頁（星星說明、排名、推薦回答、CNN）；小助手「問推薦」AI 開場白實際長相（Gemini 額度用完時有固定開場備援）；「自選集保大戶」手機實測。
 - 美股頁（我登不進 `/admin/`，請使用者登入看）：MACD剛翻紅篩選、小助手 5日強勢族群、💖、搜尋框、新頁首、10 年週月K、指數頁首、盤後 6 卡、嫣紫；手機版強勢／DMI／估值／法人頁不用左右滑、資訊列「億」不被切。
 - 台股：設定頁「網站使用統計」有數字、「2026-11 月統計」鈕；族群表平均漲幅；家裡電腦 A＋最大時搜尋框是否蓋到標題；設定頁比對紀錄、靛藍回上一頁鈕；限流用沒登入無痕視窗連點 25 次。美股「只重算畫線股」等他畫美股線才能驗證。
 - 觀察：新聞補漏成功率是否高於 69%、萬泰科 6190 要出現在消息頁。
 ### 之後再說
-- 新聞對到個股（現約 37%）、新聞去重聚合、籌碼＋型態預測、族群輪動預測、月營收創高／法說重訊提醒、個股空單比例（FINRA）、ETF 成分股連結／折溢價／規模。、美股 52 週新高低／相對強度／財報日跳空、`summary.py` 金鑰輪替、index.html 台美分支集中成設定表（不建議現在拆）。
+- 新聞對到個股、籌碼＋型態預測、族群輪動預測、月營收創高／法說重訊提醒、ETF 成分股連結等，原文見 `docs/archive/archive_handoff_1207.md`。
