@@ -26,7 +26,7 @@
 - 消息分頁讀 `site/f/<代號>.json`；新聞列標題 `a.nl`（`nlTitle()` 尾字＋圖示不換行），AI 摘要框 `.aisum`。
 
 ## 管理者畫線（粉紅 #ff5fd2；新 kind 要加進 worker 白名單）
-- 圓弧 arc（12/5：點 3 下＝左端、頂或底、右端；畫完按「圓弧頂／圓弧底」切換、調弧度／大小／位置；worker 白名單已加）；平行線 chan、杯柄 cup（點 4 下→`cupAdj()` 調整列，`cu-ok` 才存）；上一步／下一步；`extDraw` ◀◀◀▶▶▶。自動重算已送出再按顯示「不用再按」。
+- 圓弧 arc：細節見 `docs/archive/archive_frontend_1208.md`（12/5 點 3 下＝左端、頂或底、右端）。
 
 - 籌碼分頁「集保大戶持股比例」一律預設進「持股比例走勢」（12/5 使用者定；不管滿不滿 4 週，不滿時該頁顯示「已累積 N 週」提示）。
 
@@ -38,4 +38,5 @@
 - `analyze.py trend_rank()` 欄位 `tr`（0～100）＝26 週報酬排名×0.5＋收盤÷52 週高排名×0.5；`trChip`、篩選 `tr20`、排序 `tr`；美股待驗證。
 - 使用統計 `trk(e,k,n)`／`trkPage(h)`：sendBeacon `/api/track`（pg／fl／st／sk），pg 60 秒、其餘 10 秒內不重送，美股不送。
 - **12/8 K 線選項沿用**：`Chart.loadPrefs/savePrefs`，localStorage `ks:TW`／`ks:US`（日週月、形態、支撐、回檔%、反彈%、區間框、還原價、大量高低、均線開關、布林／DMI／KD／MACD）；臨時工具（畫線、剪刀、自訂區間）不存。「大量高低」鈕移到「均線」後面。
-- **12/8 網站導覽**：`runTour(steps,key,force)`＋`TOUR_HOME`／`TOUR_CHART`（index.html 最後）；第一次自動（localStorage `tour:home:v1`、`tour:chart:v1`，webdriver 自動化不跑）；首頁左下琥珀金「🧭 網站導覽」鈕、K 線視窗右上「🧭 導覽」鈕可重看。
+- **12/8 網站導覽**：`runTour`＋`TOURS`（index.html 最後）：首頁、型態篩選 scr、綜合篩選 mix、ETF、專業機構 funds，族群頁／狀態頁共用排序導覽（key `tour:<頁>:v1`）；第一次自動跑、左下金鈕重看，K 線視窗右上「🧭 導覽」。
+  步驟可帶 `act` 按鈕、`usedEl`框實際內容、`centerEl`置中卡片；美股頁整個不顯示（使用者 12/8）；webdriver 自動化不跑。細節 `docs/archive/archive_frontend_1208.md`。
