@@ -1602,14 +1602,14 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
   lines.push(rich ? (kind === "snap" ? `${HOLD_NAME}盤中快照（收盤後會送正式日報）` : kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `${HOLD_NAME}收盤日報`) : (kind === "snap" ? `🍑 ${HOLD_NAME}盤中快照` : kind === "mid" ? `🍑 ${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `🍑 ${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `🍑 ${HOLD_NAME}收盤日報`));
   if (kind === "ins") {                                           // 持股盤後籌碼：每檔 3 行資料（價量強弱／法人與連買賣天數／集保大戶）＋AI 一句見解，最上面 AI 總評；news 在這裡是 { inst, chips, ai }
     const ins = news || {}, I = ins.inst || {}, C = ins.chips || {}, ai = ins.ai || { by: {}, all: "" };
-    const fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US")), sp = x => (x >= 0 ? "+" : "") + x.toLocaleString("en-US"), sk = n => n >= 2 ? `（連買${n}天）` : n <= -2 ? `（連賣${-n}天）` : "";
+    const fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US")), sp = x => ((x = +x || 0) >= 0 ? "+" : "") + x.toLocaleString("en-US"), sk = n => n >= 2 ? `（連買${n}天）` : n <= -2 ? `（連賣${-n}天）` : "";
     if (ai.all) lines.push("", `🤔 ${rich ? "" : "總評："}${ai.all}`);
     lines.push("");
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const v = I[h.code], c = C[h.code] || {}, B = rich ? "　" : "　• ";
       const mk = [c.vr != null ? `量比 ${c.vr}` : "", c.w5 != null ? `5日 ${cw(sg(c.w5), sp(c.w5) + "%")}${c.rel != null ? `（${c.rel >= 0 ? "贏" : "輸"}大盤 ${Math.abs(c.rel)} 點）` : ""}` : ""].filter(Boolean).join("｜");
       lines.push((rich ? `${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}` : `${dot(e.chg)}${nm(h)} ${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`) + (mk ? "｜" + mk : ""));
-      lines.push(B + (v ? `外資 ${fm(v[0])}${sk(c.sf || 0)} 投信 ${fm(v[1])}${sk(c.st || 0)} 自營 ${fm(v[2])}（張）${c.ir != null ? `｜近5日法人占量 ${cw(sg(c.ir), sp(c.ir) + "%")}` : ""}` : "法人資料未出"));
+      lines.push(B + (v ? `外資 ${fm(v[0])}${sk(c.sf || 0)} 投信 ${fm(v[1])}${sk(c.st || 0)} 自營 ${fm(v[2])}（張）${c.ir != null ? `｜近5日法人占量 ${cw(sg(+c.ir || 0), sp(c.ir) + "%")}` : ""}` : "法人資料未出"));
       lines.push(B + (c.big ? `千張大戶 ${c.big[0].toFixed(1)}%${c.big[1] != null ? `（${cw(sg(c.big[1]), sp(c.big[1]))}）` : ""}${c.hd != null ? `｜股東 ${c.hn.toLocaleString("en-US")} 人（${cw(sg(-c.hd), sp(c.hd))}）` : ""}｜集保 ${String(c.td).slice(5).replace("-", "/")}` : "集保資料：無（ETF 或新股）"));
       if (ai.by && ai.by[h.code]) lines.push(B + "🤔 " + ai.by[h.code]);
     }
@@ -1731,7 +1731,7 @@ async function hUnclaim(env, k) { holdMem.delete(k); await botDO(env, { op: "unc
 async function hPeek(env, k) { const m = holdMem.get(k); if (m && m > Date.now()) return true; const r = await botDO(env, { op: "peek", k }); return !!(r && r.on); }
 const etMin = t => { const p = new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit", minute: "2-digit" }).split(":"); return (+p[0] % 24) * 60 + +p[1]; };
 const holdTail = (h, e, k) => { const t = []; if (e.plp != null) t.push(`損益 ${pctS(e.plp)}`); if (k !== "stop" && k !== "near" && e.gap != null && e.stop) t.push(`距停損 ${e.gap.toFixed(1)}%`); return t.length ? "｜" + t.join("｜") : ""; };
-let holdUsN = 0, holdInsDone = "", holdCloseDone = "", holdClosed = "", holdEmpty = 0, holdAiMem = null;
+let holdUsN = 0, holdInsDone = "", holdCloseDone = "", holdClosed = "", holdEmpty = 0, holdAiMem = null, holdAiTry = { day: "", n: 0 };
 async function holdTwTwice(env, when) {                           // Cloudflare 排程最短 1 分鐘：盤中（台灣 09:00–13:45）每分鐘整點看一次、過 30 秒再看一次＝30 秒一次；其他時段只看一次
   const run = t => holdTick(env, t).catch(e => { console.log("hold", String(e).slice(0, 80)); return null; });
   const r = await run(when); if (r === "off") return;
@@ -1776,7 +1776,7 @@ async function holdInsTick(env, day) {                            // 15:30 起�
     let ai = holdAiMem && holdAiMem.day === day ? holdAiMem.ai : null;                       // 送失敗要重送時用記憶體裡的結果，不再呼叫 AI
     let chips = holdAiMem && holdAiMem.day === day ? holdAiMem.chips : null;
     if (!chips) chips = await holdChips(env, hq.map(r => r.code), inst, day).catch(() => ({}));
-    if (!ai) { const nw = await holdNews(hq.map(r => r.code)).catch(() => null); ai = await holdInsight(env, rowsI, chips, inst, nw).catch(() => null); if (ai && (ai.all || Object.keys(ai.by).length)) holdAiMem = { day, ai, chips }; }
+    if (!ai) { const nw = await holdNews(hq.map(r => r.code)).catch(() => null); ai = await holdInsight(env, rowsI, chips, inst, nw).catch(() => null); if (ai && (ai.all || Object.keys(ai.by).length)) holdAiMem = { day, ai, chips }; else { holdAiTry = holdAiTry.day === day ? { day, n: holdAiTry.n + 1 } : { day, n: 1 }; if (holdAiTry.n < 4) return; } }   // AI 忙碌（逾時／503）：下一分鐘再試，最多 4 次，還是不行才先送資料、不附 AI
     if (await tgSend(env, holdReport(d2, qs2, "ins", false, { inst, chips, ai }))) {
       await hClaim(env, `hold:${day}:insdone`, 86400); holdInsDone = day;
       await botDO(env, { op: "cput", k: `hold:ins:${day}`, v: holdReport(d2, qs2, "ins", true, { inst, chips, ai }), ttl: 86400 });   // 小助手「持股盤後籌碼」按鈕讀這份，不再呼叫 AI

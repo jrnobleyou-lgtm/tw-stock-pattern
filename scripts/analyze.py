@@ -76,6 +76,27 @@ def drawn_channels(raw, drawings):
                     "pos": round(min(max((c - lo) / (up - lo), 0), 1), 2), "d0": min(q[0] for q in d["pts"][:4]), "d1": max(q[0] for q in d["pts"][:4])})
     return out
 
+def drawn_necks(raw, drawings):
+    """管理者自己畫的頸線（kind=neck、2 個點，價格是原始價；水平或斜的都可以）→ 沿線延伸到最新一根，比最新收盤：
+    站上（收盤 ≥ 線）／接近（在線下 3% 內，準備突破）／跌破（低於線 3% 以上）。回傳 [{"kind","status","price","pct"}]。"""
+    import bisect
+    ds = [b["d"] for b in raw]
+    T = len(raw) - 1
+    out = []
+    for d in drawings:
+        if not isinstance(d, dict) or d.get("kind") != "neck" or len(d.get("pts") or []) < 2 or not ds:
+            continue
+        try:
+            (a, pa), (b, pb) = [(bisect.bisect_left(ds, q[0]), float(q[1])) for q in d["pts"][:2]]
+        except (TypeError, ValueError, IndexError):
+            continue
+        v = pa if a == b else pa + (pb - pa) / (b - a) * (T - a)
+        if v <= 0:
+            continue
+        pct = (raw[T]["c"] / v - 1) * 100
+        out.append({"kind": "自畫頸線", "status": "above" if pct >= 0 else "near" if pct >= -3 else "below", "price": round(v, 2), "pct": round(pct, 1)})
+    return out
+
 def gl_of(g):
     """族群清單：主族群、副族群都可以用「+」或「、」列多個（例如 汽車+電池/能源+機器人/自動化），第一個是主族群。"""
     out = []
@@ -609,7 +630,7 @@ def main():
         try:
             _t = open(os.path.join(os.environ["LIVE_DIR"], "data.js"), encoding="utf-8").read()
             for _c, _s in json.loads(_t[len("window.DATA="):].rstrip().rstrip(";"))["stocks"].items():
-                if _s.get("dch") or _s.get("drawUpd") or any(str(x).startswith("✏️") for x in _s.get("tags", [])):
+                if _s.get("dch") or _s.get("dnk") or _s.get("drawUpd") or any(str(x).startswith("✏️") for x in _s.get("tags", [])):
                     only.add(_c)
         except Exception as e:
             print("讀不到線上資料（只算現有畫線的股票）", repr(e)[:80])     # 11/21：只重算有畫線的股票（recompare.yml），結果存 site/partial.json
@@ -655,6 +676,7 @@ def main():
             if len(geo) != n_geo:
                 rc_changed.append([code, g["名稱"], "拿掉 %d 個系統形態（以畫線為準）" % (n_geo - len(geo))])
         dch = drawn_channels(raw, adm[code]) if code in adm else []
+        dnk = drawn_necks(raw, adm[code]) if code in adm else []
         chans = PT.detect_channels(bars, T)             # 趨勢通道（長、短各一）：獨立欄位，不進形態打架；和楔形／三角形同時成立只留最後碰線日期較近的（相同留通道）
         if dch:                                        # 11/21 使用者（台達電 2308）：畫了通道就以畫的為準，時間重疊的系統通道拿掉
             n_ch = len(chans)
@@ -673,6 +695,8 @@ def main():
         state, tags, sub = E.apply_patterns(state, tags, sub, geo)
         if chan:                                       # 標記（個股視窗上方的小標籤）：上升趨勢通道／（突破上緣）
             tags = list(tags) + [chan["kind"] + ("" if chan["status"] == "inchan" else "（突破上緣）" if chan["side"] > 0 else "（跌破下緣）")]
+        for nk_ in dnk:                                 # 12/8 使用者：自己畫的頸線，標站上／接近／跌破
+            tags = list(tags) + [{"above": "站上自畫頸線", "near": "接近自畫頸線", "below": "跌破自畫頸線"}[nk_["status"]]]
         for dc in dch:
             tags = list(tags) + [dc["kind"] + ("" if dc["status"] == "inchan" else "（突破上緣）" if dc["side"] > 0 else "（跌破下緣）")]
         if state == "轉強":                         # 均線還沒排列向上（5>10>20 且三條都往上）之前的轉強＝弱轉強
@@ -825,6 +849,8 @@ def main():
                               "L": chan["L"], "width": chan["width"], "move": chan["move"], "r2": chan["r2"], "pos": chan["pos"], "acc": chan["acc"], "side": chan["side"], "which": chan["which"]})
         if dch:
             st["dch"] = [{k: dc[k] for k in ("kind", "dir", "status", "pos", "side")} for dc in dch]   # 管理者畫的通道：篩選鈕要算進去
+        if dnk:
+            st["dnk"] = [{k: n_[k] for k in ("status", "price", "pct")} for n_ in dnk]   # 管理者畫的頸線：篩選鈕要算進去
         gfull = st["geo"]
         if not us:                                       # 台股：data.js 只留篩選要用的欄位，畫圖座標放進個股檔 s/<代號>.json（點開才下載）
             st["geo"] = [{k: g[k] for k in ("kind", "dir", "status", "day", "pos", "acc", "side", "which") if k in g} for g in gfull]

@@ -14,7 +14,7 @@ for code, st in new.items():
     old = D["stocks"].get(code)
     if old is None:
         continue
-    for k in ("drawUpd", "dch"):
+    for k in ("drawUpd", "dch", "dnk"):
         old.pop(k, None)
     old.update({k: v for k, v in st.items() if not k.startswith("_")})      # _w／_s 是分析途中的暫存欄，全市場版最後會刪掉
     sp = os.path.join(SRC, "s", code + ".json")
