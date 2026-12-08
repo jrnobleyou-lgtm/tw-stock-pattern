@@ -3614,7 +3614,7 @@ function runTour(steps,key,force){
     requestAnimationFrame(()=>requestAnimationFrame(place))}
   function go(d){if(i+d>=list.length)return done();i=Math.max(0,i+d);show()}
   addEventListener("resize",place);addEventListener("keydown",kd,true);show()}
-const usedEl=q=>()=>{const c=document.querySelector(q);if(!c||!c.getClientRects().length)return null;const cr=c.getBoundingClientRect(),ks=[...c.children].filter(e=>e.getClientRects().length);if(!ks.length)return c;const rs=ks.map(e=>e.getBoundingClientRect()),rt=Math.max(...rs.map(x=>x.right)),t=Math.min(cr.top,...rs.map(x=>x.top)),b=Math.max(cr.bottom,...rs.map(x=>x.bottom));return{getClientRects:()=>[1],getBoundingClientRect:()=>({left:cr.left,top:t,width:rt-cr.left,height:b-t}),scrollIntoView(){c.scrollIntoView({block:"center",inline:"nearest"})}}};
+const usedEl=q=>()=>{const c=document.querySelector(q);if(!c||!c.getClientRects().length)return null;return{getClientRects:()=>c.getClientRects(),getBoundingClientRect:()=>{const g=document.createRange();g.selectNodeContents(c);const r=g.getBoundingClientRect();return r.width?r:c.getBoundingClientRect()},scrollIntoView:o=>c.scrollIntoView(o)}};
 const centerEl=()=>({getClientRects:()=>[1],getBoundingClientRect:()=>({left:0,top:0,width:0,height:0}),scrollIntoView(){}});
 const learnAct=["👉 直接點開看",()=>{const b=document.querySelector(".learnb");if(b)b.click()}];
 const TOUR_HOME=[
