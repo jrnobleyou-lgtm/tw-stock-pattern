@@ -35,8 +35,4 @@
 - 新聞去重 `mark_dup`／`same_event`、前端 `loadNews`、12/5 下市公司不抓新聞等細節見 `docs/archive/archive_news_1208.md`。
 - 使用者說回家要構思「新聞」後續做法，等他說；之前的舊新聞不回頭補標，新規則從 12/3 21:00 起的新聞更新才生效。
 
-- 12/6 月營收／季營收／EPS 歷史新高星星規則見 `docs/topics/stars-eps.md`。
-- **12/8 AI 摘要開放所有人＋公司簡介**：①`summary.py` 加 `p` 公司簡介（`pdt` 日期）
-  ②Worker `/api/sum?c=&gen=1`（`sumGen`）：沒有或超過 7 天的台股 4 位數非 ETF，使用者點開「✨AI 摘要」分頁才用 `GEMINI_BOT_KEY` 即時產生（資料取自 `f/<代號>.json` 的營收／EPS＋`holdNews`），全站每天 150 次（DO `sumAi`）、每 IP 20 秒一次、同一檔同時一次，結果存 DO 快取 24 小時（不寫 KV）；③前端台股非 ETF 一律顯示摘要分頁。美股照舊要登入、不即時產生。
-- 12/8 簡介改寫「市場現在看的題材」：`site/themes.json`（`{"代號":"最新題材"}`，使用者可請我補；`summary.py` 與 Worker `sumGen` 都優先採用）。已填 2454（Google TPU 客製化 ASIC）。簡介每次摘要重寫，不沿用舊的。
-- 12/8 簡介旁「👉 點我看族群」按鈕：按鈕一律照網站自己的族群分類（`s.groups`，最多 3 顆），不讓 AI 另外挑（12/8 使用者定）；AI 只拿到「本股在網站的族群分類」當寫簡介的參考。
+- 12/6 起新增（營收／EPS 星星、AI 摘要開放、公司簡介、**新聞主角標記 m**）全搬到 `docs/topics/news-ai-sum.md`。
