@@ -21,7 +21,7 @@ def filter_by_drawings(geo, bars, drawings):
        沒有重疊 → 兩個都留；重疊但系統的沒有比畫線更往後 → 以管理者為準，系統的拿掉；
        重疊且系統的延伸到畫線之後（例如畫了 V，系統認出完整的 W）→ 系統的留著，並回報「型態已更新」。"""
     spans = [(d.get("d0"), d.get("d1"), d.get("name") or "") for d in drawings
-             if isinstance(d, dict) and d.get("kind") != "hline" and d.get("d0")]
+             if isinstance(d, dict) and d.get("kind") not in ("hline", "neck") and d.get("d0")]   # 水平線、自己畫的頸線只是輔助線，不當型態範圍
     if any(not isinstance(d, dict) for d in drawings):
         return [], []                                # 舊格式（只有名稱）：維持全部以管理者為準
     import bisect
