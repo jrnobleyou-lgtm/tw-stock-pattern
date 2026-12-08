@@ -1599,7 +1599,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const plp = e.pl != null && h.cost ? e.pl / h.cost * 100 : null;
       const plTxt = e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl))) + (plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`);
-      const ucost = h.cost && h.sh ? h.cost / h.sh : null, cbTxt = ucost ? `每股成本 ${f2(ucost)}｜損益平衡價 ${f2(ucost / (1 - 0.0044))}` : "";
+      const ucost = h.cost && h.sh ? h.cost / h.sh : null, cbTxt = ucost ? `每股成本 ${f2(ucost)}｜損益平衡價 ${f2(twBE(ucost, h.code))}` : "";
       if (rich) lines.push(`${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${plTxt}${cbTxt ? "｜" + cbTxt : ""}`);
       else { lines.push(`${dot(e.chg)}${nm(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); if (cbTxt) lines.push(`　• ${cbTxt}`); }
       const n = news && news[h.code], bl = rich ? "　" : "　• ";
@@ -1615,7 +1615,9 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
 }
 // ── 美股持股警示（12/7）：另一個 Telegram 機器人（機密 TG_TOKEN_US）、署名嫣紫；現價用網站原本的美股報價來源；只看單日漲跌 ±10% 與試算表填的停損／停利／加碼價
 const US_NAME = "嫣紫";
-const US_SELL_FEE = 0.003; // 預估美股賣出費用率（複委託手續費等，估計值）
+// 損益平衡價（依試算表「參數」分頁費率：台股手續費 0.1425%＋證交稅 股票0.3%／ETF 0.1%；美股每股 $0.10 與成交金額 0.4% 取低＋SEC 規費 0.003%）
+const twBE = (u, code) => u / (1 - 0.001425 - (String(code).startsWith("00") ? 0.001 : 0.003));
+const usBE = u => { const a = u / (1 - 0.004 - 0.00003); return a * 0.004 <= 0.1 ? a : (u + 0.1) / (1 - 0.00003); };
 async function usQuotes(env, list) {
   const out = {};
   await Promise.all(list.map(async h => { try {
@@ -1652,7 +1654,7 @@ function usReport(us, qs, events, day, fx, rich) {
   for (const { h, e } of rows) {
     lines.push(`${e.chg == null ? "" : e.chg >= 0 ? "🔴 " : "🟢 "}${ic(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
     if (e.pl != null) lines.push(`　• 損益 ${e.pl >= 0 ? "+" : ""}${f2(e.pl)} USD${fx ? `（${tw(e.pl * fx)}）` : ""}${h.cost ? `（${pctS(e.pl / h.cost * 100)}）` : ""}`);
-    if (h.cost && h.sh) { const uc = h.cost / h.sh; lines.push(`　• 每股成本 $${f2(uc)}｜損益平衡價 $${f2(uc / (1 - US_SELL_FEE))}`); }
+    if (h.cost && h.sh) { const uc = h.cost / h.sh; lines.push(`　• 每股成本 $${f2(uc)}｜損益平衡價 $${f2(usBE(uc))}`); }
   }
   lines.push("", `—— ${US_NAME}（AI 小助手）`);
   return lines.join("\n");
