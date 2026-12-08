@@ -1573,7 +1573,7 @@ async function holdChips(env, codes, inst, iday) {               // 12/8 持股�
       const n = T.p.length, big = T.p[n - 1][14], pb = n >= 2 && T.p[n - 2].length >= 15 ? T.p[n - 2][14] : null;
       o.big = [big, pb == null ? null : Math.round((big - pb) * 100) / 100]; o.hd = n >= 2 && T.h ? T.h[n - 1] - T.h[n - 2] : null; o.hn = T.h ? T.h[n - 1] : null; o.td = T.d[n - 1];
     }
-    if (!s.stale) { if (s.vr != null) o.vr = s.vr; if (typeof s.w5 === "number") { o.w5 = s.w5; if (m5 != null) o.rel = Math.round((s.w5 - m5) * 10) / 10; } }
+    if (s.state) o.state = s.state + (s.sub ? "／" + s.sub : ""); if (!s.stale) { if (s.vr != null) o.vr = s.vr; if (typeof s.w5 === "number") { o.w5 = s.w5; if (m5 != null) o.rel = Math.round((s.w5 - m5) * 10) / 10; } }
     out[c] = o;
   }));
   return out;
@@ -1581,13 +1581,13 @@ async function holdChips(env, codes, inst, iday) {               // 12/8 持股�
 async function holdInsight(env, rows, chips, inst, news) {              // 一次 Gemini 呼叫（獨立金鑰 GEMINI_BOT_KEY）：只寫一句總評；只送漲跌與算好的籌碼數字，不送股數與金額；輸出一律驗證，不合格就不顯示
   const sp = x => (x >= 0 ? "+" : "") + x, lines = rows.map(({ h, e }) => {
     const v = inst && inst[h.code], c = (chips && chips[h.code]) || {};
-    return `${h.code} ${h.name}｜今日 ${e.chg == null ? "—" : pctS(e.chg)}｜法人 ${v ? `外資 ${sp(v[0])}${c.sf ? `（${c.sf > 0 ? "連買" : "連賣"}${Math.abs(c.sf)}天）` : ""} 投信 ${sp(v[1])}${c.st ? `（${c.st > 0 ? "連買" : "連賣"}${Math.abs(c.st)}天）` : ""} 自營 ${sp(v[2])}（張）` : "—"}｜大戶比例週變化 ${c.big && c.big[1] != null ? sp(c.big[1]) + " 點" : "—"}｜近5日法人占量 ${c.ir == null ? "—" : c.ir + "%"}｜量比 ${c.vr == null ? "—" : c.vr}｜5日相對大盤 ${c.rel == null ? "—" : sp(c.rel) + " 點"}｜新聞 ${((news && news[h.code] ? news[h.code].items : []).map(x => x.title).join("；")) || "無"}`;
+    return `${h.code} ${h.name}｜今日 ${e.chg == null ? "—" : pctS(e.chg)}｜法人 ${v ? `外資 ${sp(v[0])}${c.sf ? `（${c.sf > 0 ? "連買" : "連賣"}${Math.abs(c.sf)}天）` : ""} 投信 ${sp(v[1])}${c.st ? `（${c.st > 0 ? "連買" : "連賣"}${Math.abs(c.st)}天）` : ""} 自營 ${sp(v[2])}（張）` : "—"}｜大戶比例週變化 ${c.big && c.big[1] != null ? sp(c.big[1]) + " 點" : "—"}｜近5日法人占量 ${c.ir == null ? "—" : c.ir + "%"}｜量比 ${c.vr == null ? "—" : c.vr}｜5日相對大盤 ${c.rel == null ? "—" : sp(c.rel) + " 點"}｜型態 ${c.state || "—"}｜持股損益 ${e.pl != null && h.cost ? pctS(e.pl / h.cost * 100) : "—"}｜新聞 ${((news && news[h.code] ? news[h.code].items : []).map(x => x.title).join("；")) || "無"}`;
   }).join("\n");
-  const sys = "你是持股小助手。只根據使用者提供的數字，用繁體中文為每一檔寫一句你自己的見解（40 字以內）：解讀法人與大戶的籌碼方向（偏多、偏空、轉折、分歧、集中或分散）、和今天股價與新聞是否互相印證、有什麼要留意的地方；要有判斷，不要只複述數字。不給買進賣出的建議、不預測目標價或漲跌幅、不補資料裡沒有的數字；沒有資料就說資料不足。輸出格式：每檔一行『代號｜見解』，最後一行『總評｜兩句內的整體籌碼見解』。不要輸出任何其他文字。";
+  const sys = "你是資深台股籌碼分析師，替持股者寫盤後看法。對每一檔寫一段 60 字以內『你自己的判斷』：先下結論（籌碼偏多、偏空、中性觀望、或分歧），再說最關鍵的理由（哪個數字最重要、法人與大戶方向是否一致、和型態與新聞是互相印證還是矛盾），最後提醒明天要留意什麼（例如投信是否續賣、量能是否跟上、股價是否靠近關鍵價位）。不要逐項複述數字，要講數字背後的意思；可以直接說出風險；不給買進賣出的指令、不預測目標價或漲跌幅、不補資料裡沒有的數字。輸出格式：每檔一行『代號｜看法』，最後一行『總評｜整體持股的籌碼判斷，兩句內，同樣要有結論與要留意的地方』。不要輸出任何其他文字。";
   const raw = await botGemini(env, sys, lines, { max: 4000, ms: 25000 }), out = { by: {}, all: "" };
   const drop = { len: 0, bad: 0, en: 0 };                                    // 被檢查丟掉的原因統計（只記數量，診斷用）
   const ok = (t, lim) => { if (!t) return false; if (t.length > lim) { drop.len++; return false; } if (BOT_BAD.test(t)) { drop.bad++; return false; } if (/[a-z]{3,}|[*#`\[\]{}<>⟦⟧]|https?|內容太長/.test(t)) { drop.en++; return false; } return true; };   // 英文只擋小寫單字，大寫縮寫（AI、ETF、CPO）放行
-  for (const ln of String(raw).split("\n")) { const m = ln.trim().match(/^(\d{4,6}[A-Z]?)\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/); if (m && ok(m[2], 100)) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""), 140)) out.all = g[1]; }
+  for (const ln of String(raw).split("\n")) { const m = ln.trim().match(/^(\d{4,6}[A-Z]?)\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/); if (m && ok(m[2], 130)) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""), 160)) out.all = g[1]; }
   out.dbg = { rawChars: String(raw).length, kept: Object.keys(out.by).length, all: !!out.all, drop };
   return out;
 }
