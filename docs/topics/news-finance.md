@@ -4,7 +4,7 @@
 ## 新聞來源（`scripts/news.py`）
 - 經濟日報、工商、鉅亨（API＋逐檔 `search_arts`、`meta.rot`）、MoneyDJ（4 分類，排除 5850web）、中央社、優分析、科技新報、Yahoo股市。
 - 抓不到全文＝付費跳過；DIGITIMES／財訊／自由不做；經濟日報兩岸、基金、房地產不補。RSS 只有最新 20 篇（故加夜間兩輪）。
-- 手動補文章 `data/news_extra.txt`（每行一網址）；改版排查 `curl -s -m 20 -A "Mozilla/5.0" <網址>`（403／429／空白＝被擋）。查漏：看 `md5(連結)[:16]` 是否在 news-data 的 `seen.json`。
+- 手動補文章 `data/news_extra.txt`，格式見 `docs/archive/archive_news_1208.md`。
 
 ## AI 與節流
 - 只用 Gemini 免費；`pick_models()` 挑最新 flash-lite→flash（新型號先 `self_check()`）；全掛寫 `news_fatal.flag`。`BLOCKED_MODELS` 暫停 gemini-3.8-flash（太慢）；11/27 起不用 3.5-flash 備援。
@@ -20,7 +20,7 @@
 
 ## 重訊、目標價、關注清單
 - 重訊 `scripts/mops.py`（鉅亨公告＋開放資料隔天校正）；「今天有重訊」＝上一交易日 13:30 後，連續重複只算第一次。
-- 目標價 `scripts/targets.py`：FactSet 速報（每 2 小時）＋具名券商句子；0.3～3 倍現價、60 天、同家留最新、≥3 家才算最高／中位數／最低；一句多檔只收緊貼的（`targets._multi`）。待查 2454。
+- 目標價細節見 `docs/archive/archive_news_1208.md`（`scripts/targets.py`）。
 - 存 KV `state/targets_tw.json`，只有登入看得到（`SHOW_TARGETS` 預設關）；每檔至少留最新一筆，超過 60 天標「已超過 60 天」。
 - 關注清單：KV `state/watchlist_tw`，`scripts/apply_watchlist.py` 寫入（<20 檔拒寫），來源分頁「關注股票_台股」；不放 GitHub。
 
@@ -32,9 +32,11 @@
 
 ## 新聞小模型：12/4 已整個拿掉（使用者定），舊說明見 `docs/archive/archive_small_model_1204.md`；AI 摘要仍在（`summary.py`→news-data `sum.json`→`/api/sum?c=`；月統計 `news_month.py`）。
 ## 新聞重複標記（12/3 上線，main `e224aba`）
-- `scripts/news.py` `mark_dup`／`same_event`：同一檔、72 小時內、標題 2-gram 相似度 ≥0.45（月份／季別不同不算）；只處理上修；第一則維持上修，之後的 d 改 0、`dup:1`、`d0:1`（原判斷）、`g`＝組別、`dr`＝對照第一則。每次存檔從原始 AI 判斷重算，第一則 30 天後消失時，剩下最早的自動變「首」。
-- 前端 `loadNews`：第一則標綠「首」、重複標橘「NG」，同檔有 2 組以上加圈號（①②）；圖例一行（使用者 12/3 選 B）。檢查 `scripts/tests/test_news_dup.py`。試跑線上 3806 則上修有 67 則被改（1.8%）。
+- 新聞去重 `mark_dup`／`same_event`、前端 `loadNews`、12/5 下市公司不抓新聞等細節見 `docs/archive/archive_news_1208.md`。
 - 使用者說回家要構思「新聞」後續做法，等他說；之前的舊新聞不回頭補標，新規則從 12/3 21:00 起的新聞更新才生效。
 
-- **12/5 要下市的公司不抓新聞**（未推 main，等使用者說可以推）：`news.py` `DELISTED`＝證交所終止上市名單（近 400 天）＋標題「公司名＋終止上市／下市」；`resolve()` 略過；燦坤風險提示、全額交割、現增憑證終止上市不算。舊新聞不動；美股不做。測試 `tests/test_news_delist.py`。
 - 12/6 月營收／季營收／EPS 歷史新高星星規則見 `docs/topics/stars-eps.md`。
+- **12/8 AI 摘要開放所有人＋公司簡介**：①`summary.py` 加 `p` 公司簡介（`pdt` 日期）
+  ②Worker `/api/sum?c=&gen=1`（`sumGen`）：沒有或超過 7 天的台股 4 位數非 ETF，使用者點開「✨AI 摘要」分頁才用 `GEMINI_BOT_KEY` 即時產生（資料取自 `f/<代號>.json` 的營收／EPS＋`holdNews`），全站每天 150 次（DO `sumAi`）、每 IP 20 秒一次、同一檔同時一次，結果存 DO 快取 24 小時（不寫 KV）；③前端台股非 ETF 一律顯示摘要分頁。美股照舊要登入、不即時產生。
+- 12/8 簡介改寫「市場現在看的題材」：`site/themes.json`（`{"代號":"最新題材"}`，使用者可請我補；`summary.py` 與 Worker `sumGen` 都優先採用）。已填 2454（Google TPU 客製化 ASIC）。簡介每次摘要重寫，不沿用舊的。
+- 12/8 簡介旁「👉 點我看族群」按鈕：按鈕一律照網站自己的族群分類（`s.groups`，最多 3 顆），不讓 AI 另外挑（12/8 使用者定）；AI 只拿到「本股在網站的族群分類」當寫簡介的參考。

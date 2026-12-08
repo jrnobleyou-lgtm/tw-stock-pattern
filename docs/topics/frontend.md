@@ -37,3 +37,5 @@
 - `scripts/bigvol.py`：日K近 20 根內、60 根量前 5、≥前 20 均量 1.5 倍；週K近 10 週、26 週前 5、≥前 4 週 1.5 倍。欄位 `bv`／`bvd`、`bw`／`bwd`。美股用成交值，不改回股數。
 - `analyze.py trend_rank()` 欄位 `tr`（0～100）＝26 週報酬排名×0.5＋收盤÷52 週高排名×0.5；`trChip`、篩選 `tr20`、排序 `tr`；美股待驗證。
 - 使用統計 `trk(e,k,n)`／`trkPage(h)`：sendBeacon `/api/track`（pg／fl／st／sk），pg 60 秒、其餘 10 秒內不重送，美股不送。
+- **12/8 K 線選項沿用**：`Chart.loadPrefs/savePrefs`，localStorage `ks:TW`／`ks:US`（日週月、形態、支撐、回檔%、反彈%、區間框、還原價、大量高低、均線開關、布林／DMI／KD／MACD）；臨時工具（畫線、剪刀、自訂區間）不存。「大量高低」鈕移到「均線」後面。
+- **12/8 網站導覽**：`runTour(steps,key,force)`＋`TOUR_HOME`／`TOUR_CHART`（index.html 最後）；第一次自動（localStorage `tour:home:v1`、`tour:chart:v1`，webdriver 自動化不跑）；首頁左下琥珀金「🧭 網站導覽」鈕、K 線視窗右上「🧭 導覽」鈕可重看。
