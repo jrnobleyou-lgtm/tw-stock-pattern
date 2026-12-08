@@ -1555,17 +1555,40 @@ async function holdNews(codes) {                               // 每檔持股�
 async function holdInst(day) {                                  // 個股三大法人（張）：[外資, 投信, 自營]；update.yml 約 15:40～17:40 寫進 data/inst，讀不到＝還沒出來
   try { const r = await fetch(`https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/main/data/inst/${day.slice(0, 4)}/${day.slice(5, 7)}${day.slice(8, 10)}.json`, { cf: { cacheTtl: 60 } }); return r.ok ? await r.json() : null; } catch (e) { return null; }
 }
-async function holdInsight(env, rows, news, inst) {              // 一次 Gemini 呼叫（獨立金鑰 GEMINI_BOT_KEY）：每檔一句客觀說明＋總評；只送漲跌、損益%、新聞標題、法人張數，不送股數與金額；輸出一律驗證，不合格的就不顯示
-  const lines = rows.map(({ h, e }) => {
-    const n = news && news[h.code], v = inst && inst[h.code], ni = (n ? n.items : []).map(x => `${x.title}${x.d > 0 ? "（偏多）" : x.d < 0 ? "（偏空）" : ""}`).join("；");
-    return `${h.code} ${h.name}｜今日 ${e.chg == null ? "—" : pctS(e.chg)}｜持股損益 ${e.pl != null && h.cost ? pctS(e.pl / h.cost * 100) : "—"}｜法人 ${v ? `外資 ${v[0]} 投信 ${v[1]} 自營 ${v[2]}（張）` : "—"}｜新聞 ${ni || "無"}${n && n.ai ? `｜AI 判斷 ${n.ai.j}` : ""}`;
+async function holdChips(env, codes, inst, iday) {               // 12/8 持股盤後籌碼：每檔的法人連買賣天數、近 5 日占量、集保千張大戶週增減、量比、5 日相對大盤（全部讀網站自己的檔，不寫 KV、不呼叫 AI）
+  const O = "https://assets.local", out = {};
+  let d = null; try { d = await botData(O, env, false); } catch (e) { /* 讀不到就只顯示法人當天張數 */ }
+  const w5s = d ? Object.values(d.stocks).map(x => x && x.w5).filter(x => typeof x === "number") : [], m5 = w5s.length > 50 ? bmed(w5s) : null;
+  const streak = a => { let n = 0, sgn = a.length ? Math.sign(a[a.length - 1]) : 0; if (!sgn) return 0; for (let i = a.length - 1; i >= 0 && Math.sign(a[i]) === sgn; i--) n++; return n * sgn; };   // 正＝連買天數、負＝連賣天數
+  await Promise.all(codes.map(async c => {
+    const s = (d && d.stocks[c]) || {}, f = (await botFin(c, env, O).catch(() => null)) || {}, o = {}, raw = inst && inst[c];
+    const I = f.inst && Array.isArray(f.inst.d) && Array.isArray(f.inst.r) ? f.inst : null;                  // 新股、ETF 可能沒有法人歷史：沒有就不算連續天數
+    if (raw && I) {
+      const ds = I.d.slice(), rs = I.r.slice(); if (iday && ds[ds.length - 1] < iday) { ds.push(iday); rs.push(raw); }     // 個股檔比當天原始檔晚出：缺的那天接上去
+      o.sf = streak(rs.map(x => x[0])); o.st = streak(rs.map(x => x[1]));
+      if (I.d[I.d.length - 1] === iday && typeof s.ir === "number") o.ir = s.ir;                              // 占量（％）是個股檔算好的，日期對得上才顯示
+    }
+    const T = f.tdcc;
+    if (T && Array.isArray(T.p) && T.p.length && T.p[T.p.length - 1].length >= 15) {                          // 集保：千張以上大戶比例與股東人數，本週對上週
+      const n = T.p.length, big = T.p[n - 1][14], pb = n >= 2 && T.p[n - 2].length >= 15 ? T.p[n - 2][14] : null;
+      o.big = [big, pb == null ? null : Math.round((big - pb) * 100) / 100]; o.hd = n >= 2 && T.h ? T.h[n - 1] - T.h[n - 2] : null; o.hn = T.h ? T.h[n - 1] : null; o.td = T.d[n - 1];
+    }
+    if (s.state) o.state = s.state + (s.sub ? "／" + s.sub : ""); if (!s.stale) { if (s.vr != null) o.vr = s.vr; if (typeof s.w5 === "number") { o.w5 = s.w5; if (m5 != null) o.rel = Math.round((s.w5 - m5) * 10) / 10; } }
+    out[c] = o;
+  }));
+  return out;
+}
+async function holdInsight(env, rows, chips, inst, news) {              // 一次 Gemini 呼叫（獨立金鑰 GEMINI_BOT_KEY）：只寫一句總評；只送漲跌與算好的籌碼數字，不送股數與金額；輸出一律驗證，不合格就不顯示
+  const sp = x => (x >= 0 ? "+" : "") + x, lines = rows.map(({ h, e }) => {
+    const v = inst && inst[h.code], c = (chips && chips[h.code]) || {};
+    return `${h.code} ${h.name}｜今日 ${e.chg == null ? "—" : pctS(e.chg)}｜法人 ${v ? `外資 ${sp(v[0])}${c.sf ? `（${c.sf > 0 ? "連買" : "連賣"}${Math.abs(c.sf)}天）` : ""} 投信 ${sp(v[1])}${c.st ? `（${c.st > 0 ? "連買" : "連賣"}${Math.abs(c.st)}天）` : ""} 自營 ${sp(v[2])}（張）` : "—"}｜大戶比例週變化 ${c.big && c.big[1] != null ? sp(c.big[1]) + " 點" : "—"}｜近5日法人占量 ${c.ir == null ? "—" : c.ir + "%"}｜量比 ${c.vr == null ? "—" : c.vr}｜5日相對大盤 ${c.rel == null ? "—" : sp(c.rel) + " 點"}｜型態 ${c.state || "—"}｜持股損益 ${e.pl != null && h.cost ? pctS(e.pl / h.cost * 100) : "—"}｜新聞 ${((news && news[h.code] ? news[h.code].items : []).map(x => x.title).join("；")) || "無"}`;
   }).join("\n");
-  const sys = "你是持股小助手。只根據使用者提供的資料，用繁體中文為每一檔寫一句 30 字以內的客觀說明（今天股價、法人買賣超、新聞重點的對照）；不給買賣建議、不預測漲跌、不補資料裡沒有的數字；沒有新聞或法人就只說股價與損益。輸出格式：每檔一行『代號｜說明』，最後一行『總評｜兩句內的整體說明』。不要輸出任何其他文字。";
+  const sys = "你是資深台股籌碼分析師，替持股者寫盤後看法。對每一檔寫一段 60 字以內『你自己的判斷』：先下結論（籌碼偏多、偏空、中性觀望、或分歧），再說最關鍵的理由（哪個數字最重要、法人與大戶方向是否一致、和型態與新聞是互相印證還是矛盾），最後提醒明天要留意什麼（例如投信是否續賣、量能是否跟上、股價是否靠近關鍵價位）。不要逐項複述數字，要講數字背後的意思；可以直接說出風險；不給買進賣出的指令、不預測目標價或漲跌幅、不補資料裡沒有的數字。輸出格式：每檔一行『代號｜看法』，最後一行『總評｜整體持股的籌碼判斷，兩句內，同樣要有結論與要留意的地方』。不要輸出任何其他文字。";
   const raw = await botGemini(env, sys, lines, { max: 4000, ms: 25000 }), out = { by: {}, all: "" };
   const drop = { len: 0, bad: 0, en: 0 };                                    // 被檢查丟掉的原因統計（只記數量，診斷用）
   const ok = (t, lim) => { if (!t) return false; if (t.length > lim) { drop.len++; return false; } if (BOT_BAD.test(t)) { drop.bad++; return false; } if (/[a-z]{3,}|[*#`\[\]{}<>⟦⟧]|https?|內容太長/.test(t)) { drop.en++; return false; } return true; };   // 英文只擋小寫單字，大寫縮寫（AI、ETF、CPO）放行
-  for (const ln of String(raw).split("\n")) { const m = ln.trim().match(/^(\d{4,6}[A-Z]?)\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/); if (m && ok(m[2], 100)) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""), 140)) out.all = g[1]; }
-  out.dbg = { rawChars: String(raw).length, lines: String(raw).split("\n").filter(x => x.trim()).length, kept: Object.keys(out.by).length, all: !!out.all, drop };
+  for (const ln of String(raw).split("\n")) { const m = ln.trim().match(/^(\d{4,6}[A-Z]?)\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/); if (m && ok(m[2], 130)) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""), 160)) out.all = g[1]; }
+  out.dbg = { rawChars: String(raw).length, kept: Object.keys(out.by).length, all: !!out.all, drop };
   return out;
 }
 const EVE = { limitUp: "🚀", limitDn: "💥", stop: "⛔", near: "⚠️", tp: "🎯", add: "➕" };      // Telegram 用的提醒符號（網頁日報不加）
@@ -1576,19 +1599,21 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
   const lines = [], rows = d.hold.filter(x => x.sh > 0).map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
   let pl = 0, mv = 0;
   for (const { h, e } of rows) { if (e.px) mv += e.px * h.sh; if (e.pl != null) pl += e.pl; }
-  lines.push(rich ? (kind === "snap" ? `${HOLD_NAME}盤中快照（收盤後會送正式日報）` : kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `${HOLD_NAME}盤後見解（法人資料已出）` : `${HOLD_NAME}收盤日報`) : (kind === "snap" ? `🍑 ${HOLD_NAME}盤中快照` : kind === "mid" ? `🍑 ${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `🍑 ${HOLD_NAME}盤後見解（法人資料已出）` : `🍑 ${HOLD_NAME}收盤日報`));
-  if (kind === "ins") {                                           // 盤後見解：每檔法人買賣超（張）＋AI 一句說明；news 在這裡是 { inst, ai }
-    const ins = news || {}, I = ins.inst || {}, ai = ins.ai || { by: {}, all: "" };
+  lines.push(rich ? (kind === "snap" ? `${HOLD_NAME}盤中快照（收盤後會送正式日報）` : kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `${HOLD_NAME}收盤日報`) : (kind === "snap" ? `🍑 ${HOLD_NAME}盤中快照` : kind === "mid" ? `🍑 ${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `🍑 ${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `🍑 ${HOLD_NAME}收盤日報`));
+  if (kind === "ins") {                                           // 持股盤後籌碼：每檔 3 行資料（價量強弱／法人與連買賣天數／集保大戶）＋AI 一句見解，最上面 AI 總評；news 在這裡是 { inst, chips, ai }
+    const ins = news || {}, I = ins.inst || {}, C = ins.chips || {}, ai = ins.ai || { by: {}, all: "" };
+    const fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US")), sp = x => (x >= 0 ? "+" : "") + x.toLocaleString("en-US"), sk = n => n >= 2 ? `（連買${n}天）` : n <= -2 ? `（連賣${-n}天）` : "";
     if (ai.all) lines.push("", `🤖 ${rich ? "" : "總評："}${ai.all}`);
     lines.push("");
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
-      const v = I[h.code], fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US"));
-      if (rich) { lines.push(`${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}${v ? `｜外資 ${fm(v[0])} 投信 ${fm(v[1])} 自營 ${fm(v[2])}（張）` : "｜法人資料未出"}`); if (ai.by[h.code]) lines.push(`　🤖 ${ai.by[h.code]}`); continue; }
-      lines.push(`${dot(e.chg)}${nm(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
-      lines.push(v ? `　• 外資 ${fm(v[0])}　投信 ${fm(v[1])}　自營 ${fm(v[2])}（張）` : "　• 法人資料未出");
-      if (ai.by[h.code]) lines.push(`　• 🤖 ${ai.by[h.code]}`);
+      const v = I[h.code], c = C[h.code] || {}, B = rich ? "　" : "　• ";
+      const mk = [c.vr != null ? `量比 ${c.vr}` : "", c.w5 != null ? `5日 ${cw(sg(c.w5), sp(c.w5) + "%")}${c.rel != null ? `（${c.rel >= 0 ? "贏" : "輸"}大盤 ${Math.abs(c.rel)} 點）` : ""}` : ""].filter(Boolean).join("｜");
+      lines.push((rich ? `${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}` : `${dot(e.chg)}${nm(h)} ${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`) + (mk ? "｜" + mk : ""));
+      lines.push(B + (v ? `外資 ${fm(v[0])}${sk(c.sf || 0)} 投信 ${fm(v[1])}${sk(c.st || 0)} 自營 ${fm(v[2])}（張）${c.ir != null ? `｜近5日法人占量 ${cw(sg(c.ir), sp(c.ir) + "%")}` : ""}` : "法人資料未出"));
+      lines.push(B + (c.big ? `千張大戶 ${c.big[0].toFixed(1)}%${c.big[1] != null ? `（${cw(sg(c.big[1]), sp(c.big[1]))}）` : ""}${c.hd != null ? `｜股東 ${c.hn.toLocaleString("en-US")} 人（${cw(sg(-c.hd), sp(c.hd))}）` : ""}｜集保 ${String(c.td).slice(5).replace("-", "/")}` : "集保資料：無（ETF 或新股）"));
+      if (ai.by && ai.by[h.code]) lines.push(B + "🤖 " + ai.by[h.code]);
     }
-    lines.push("", `法人買賣超單位為張；AI 說明僅整理資料，不構成投資建議。`, `—— ${HOLD_NAME}（AI 小助手）`);
+    lines.push("", `法人買賣超單位為張；千張大戶＝持股 1,000 張以上；AI 總評僅整理資料，不構成投資建議。`, `—— ${HOLD_NAME}（AI 小助手）`);
     return lines.join("\n");
   }
   const hot = rows.filter(r => r.e.ev.length);
@@ -1749,10 +1774,12 @@ async function holdInsTick(env, day) {                            // 15:30 起�
   try {
     const d2 = await loadHold(env), hq = d2.hold.filter(x => x.sh > 0), qs2 = await holdQuotes(hq, env), rowsI = hq.map(h => ({ h, e: holdEval(h, qs2[h.code.toUpperCase()]) }));
     let ai = holdAiMem && holdAiMem.day === day ? holdAiMem.ai : null;                       // 送失敗要重送時用記憶體裡的結果，不再呼叫 AI
-    if (!ai) { const nw = await holdNews(hq.map(r => r.code)).catch(() => null); ai = await holdInsight(env, rowsI, nw, inst).catch(() => null); if (ai && (ai.all || Object.keys(ai.by).length)) holdAiMem = { day, ai }; }
-    if (await tgSend(env, holdReport(d2, qs2, "ins", false, { inst, ai }))) {
+    let chips = holdAiMem && holdAiMem.day === day ? holdAiMem.chips : null;
+    if (!chips) chips = await holdChips(env, hq.map(r => r.code), inst, day).catch(() => ({}));
+    if (!ai) { const nw = await holdNews(hq.map(r => r.code)).catch(() => null); ai = await holdInsight(env, rowsI, chips, inst, nw).catch(() => null); if (ai && (ai.all || Object.keys(ai.by).length)) holdAiMem = { day, ai, chips }; }
+    if (await tgSend(env, holdReport(d2, qs2, "ins", false, { inst, chips, ai }))) {
       await hClaim(env, `hold:${day}:insdone`, 86400); holdInsDone = day;
-      await botDO(env, { op: "cput", k: `hold:ins:${day}`, v: holdReport(d2, qs2, "ins", true, { inst, ai }), ttl: 86400 });   // 小助手「盤後見解」按鈕讀這份，不再呼叫 AI
+      await botDO(env, { op: "cput", k: `hold:ins:${day}`, v: holdReport(d2, qs2, "ins", true, { inst, chips, ai }), ttl: 86400 });   // 小助手「持股盤後籌碼」按鈕讀這份，不再呼叫 AI
     }
   } finally { await hUnclaim(env, run); }
 }
@@ -1832,13 +1859,13 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
   if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${cfg.name}測試通知：連線正常，之後${cfg.scope}提醒都會送到這裡。\n\n—— ${cfg.name}（AI 小助手）`, us) });
   if (!us && u.searchParams.get("kind") === "ins") {
     const day = twDay();
-    if (u.searchParams.get("cached") === "1") { const r = await botDO(env, { op: "cget", k: `hold:ins:${day}` }); const sent = r && r.v && u.searchParams.get("send") === "1" ? await tgSend(env, botPlain(r.v)) : null; return json({ sent, text: r && r.v ? r.v : "今天的盤後見解還沒產生（法人資料出來後自動送，約 15:30 之後）。" }); }
+    if (u.searchParams.get("cached") === "1") { const r = await botDO(env, { op: "cget", k: `hold:ins:${day}` }); const sent = r && r.v && u.searchParams.get("send") === "1" ? await tgSend(env, botPlain(r.v)) : null; return json({ sent, text: r && r.v ? r.v : "今天的持股盤後籌碼還沒產生（法人資料出來後自動送，約 15:30 之後）。" }); }
     const d = await loadHold(env), hq = d.hold.filter(x => x.sh > 0), qs = await holdQuotes(hq, env);   // 試跑盤後見解：用最近一個有法人資料的日子（今天沒有就往前找），不改任何狀態
     const rowsI = hq.map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
-    let inst = null; for (let i = 0; i < 6 && !inst; i++) inst = await holdInst(new Date(Date.now() + 8 * 3600e3 - i * 86400e3).toISOString().slice(0, 10));
-    const nw = await holdNews(hq.map(x => x.code)).catch(() => null), ai = await holdInsight(env, rowsI, nw, inst).catch(e => ({ by: {}, all: "（AI 失敗：" + String(e).slice(0, 40) + "）" }));
-    const sent1 = u.searchParams.get("send") === "1" ? await tgSend(env, holdReport(d, qs, "ins", false, { inst, ai })) : null;
-    return json({ n: d.hold.length, sent: sent1, ai: ai.dbg || null, text: holdReport(d, qs, "ins", true, { inst, ai }) });
+    let inst = null, iday = ""; for (let i = 0; i < 6 && !inst; i++) { iday = new Date(Date.now() + 8 * 3600e3 - i * 86400e3).toISOString().slice(0, 10); inst = await holdInst(iday); }
+    const chips = await holdChips(env, hq.map(x => x.code), inst, iday).catch(() => ({})), nw = await holdNews(hq.map(x => x.code)).catch(() => null), ai = await holdInsight(env, rowsI, chips, inst, nw).catch(e => ({ by: {}, all: "（AI 失敗：" + String(e).slice(0, 40) + "）" }));
+    const sent1 = u.searchParams.get("send") === "1" ? await tgSend(env, holdReport(d, qs, "ins", false, { inst, chips, ai })) : null;
+    return json({ n: d.hold.length, sent: sent1, ai: ai.dbg || null, text: holdReport(d, qs, "ins", true, { inst, chips, ai }) });
   }
   const kd = u.searchParams.get("kind");
   if (!us && (kd === "mid" || kd === "close")) { const d = await loadHold(env), hq = d.hold.filter(x => x.sh > 0), qs = await holdQuotes(hq, env), nw = kd === "close" ? await holdNews(hq.map(x => x.code)).catch(() => null) : null; const sent = u.searchParams.get("send") === "1" ? await tgSend(env, holdReport(d, qs, kd, false, nw)) : null; return json({ n: d.hold.length, sent, text: holdReport(d, qs, kd, true, nw) }); }
