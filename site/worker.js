@@ -1603,7 +1603,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
   if (kind === "ins") {                                           // 持股盤後籌碼：每檔 3 行資料（價量強弱／法人與連買賣天數／集保大戶）＋AI 一句見解，最上面 AI 總評；news 在這裡是 { inst, chips, ai }
     const ins = news || {}, I = ins.inst || {}, C = ins.chips || {}, ai = ins.ai || { by: {}, all: "" };
     const fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US")), sp = x => (x >= 0 ? "+" : "") + x.toLocaleString("en-US"), sk = n => n >= 2 ? `（連買${n}天）` : n <= -2 ? `（連賣${-n}天）` : "";
-    if (ai.all) lines.push("", `🤖 ${rich ? "" : "總評："}${ai.all}`);
+    if (ai.all) lines.push("", `🤔 ${rich ? "" : "總評："}${ai.all}`);
     lines.push("");
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const v = I[h.code], c = C[h.code] || {}, B = rich ? "　" : "　• ";
@@ -1611,7 +1611,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
       lines.push((rich ? `${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}` : `${dot(e.chg)}${nm(h)} ${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`) + (mk ? "｜" + mk : ""));
       lines.push(B + (v ? `外資 ${fm(v[0])}${sk(c.sf || 0)} 投信 ${fm(v[1])}${sk(c.st || 0)} 自營 ${fm(v[2])}（張）${c.ir != null ? `｜近5日法人占量 ${cw(sg(c.ir), sp(c.ir) + "%")}` : ""}` : "法人資料未出"));
       lines.push(B + (c.big ? `千張大戶 ${c.big[0].toFixed(1)}%${c.big[1] != null ? `（${cw(sg(c.big[1]), sp(c.big[1]))}）` : ""}${c.hd != null ? `｜股東 ${c.hn.toLocaleString("en-US")} 人（${cw(sg(-c.hd), sp(c.hd))}）` : ""}｜集保 ${String(c.td).slice(5).replace("-", "/")}` : "集保資料：無（ETF 或新股）"));
-      if (ai.by && ai.by[h.code]) lines.push(B + "🤖 " + ai.by[h.code]);
+      if (ai.by && ai.by[h.code]) lines.push(B + "🤔 " + ai.by[h.code]);
     }
     lines.push("", `法人買賣超單位為張；千張大戶＝持股 1,000 張以上；AI 總評僅整理資料，不構成投資建議。`, `—— ${HOLD_NAME}（AI 小助手）`);
     return lines.join("\n");
