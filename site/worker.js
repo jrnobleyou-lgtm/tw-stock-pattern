@@ -1544,7 +1544,7 @@ async function holdNews(codes) {                               // 每檔持股�
   const now = Date.now() / 1000, tw0 = Math.floor((now + 8 * 3600) / 86400) * 86400 - 8 * 3600, out = {};
   const clean = t => String(t || "").replace(/[|⟦⟧\n]/g, " ").trim();
   for (const c of codes) {
-    const nmC = holdNames[c] || "", its = (data[c] || []).filter(x => /^https:\/\//.test(x.link || "") && x.t && (!nmC || String(x.title || "").includes(nmC) || String(x.title || "").includes(c))), pri = x => (x.d ? 2 : 0) + (x.k === "事件" || x.k === "法人" ? 1 : 0);
+    const nmC = holdNames[c] || "", its = (data[c] || []).filter(x => /^https:\/\//.test(x.link || "") && x.t && x.m !== 0 && (!nmC || String(x.title || "").includes(nmC) || String(x.title || "").includes(c))), pri = x => (x.d ? 2 : 0) + (x.k === "事件" || x.k === "法人" ? 1 : 0);
     const today = its.filter(x => x.t >= tw0).sort((a, b) => pri(b) - pri(a) || b.t - a.t).slice(0, 2).map(x => ({ ...x, tag: "今日" }));
     const rest = today.length ? [] : its.filter(x => x.t < tw0 && x.t >= now - 7 * 86400 && (x.k === "事件" || x.k === "法人" || x.k === "點名" || x.k === "財報")).sort((a, b) => pri(b) - pri(a) || b.t - a.t).slice(0, 1).map(x => ({ ...x, tag: "近期" }));
     const sm = sums[c];

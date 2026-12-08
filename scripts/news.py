@@ -365,6 +365,34 @@ def mentions_any(txt, names):
     return any(n in txt for n in names if len(n) >= 3 or n not in AMBIG)
 
 
+MKT_TITLE = re.compile(r"台股|大盤|收盤|開盤|盤後|收漲|收跌|\d+點|量縮|量增|加權")
+
+
+def main_flag(s, idx, n, title, text, names, codes):
+    """12/8：這則新聞對這支股票來說是不是「主角」（1＝是，0＝只是順帶提到）。
+    標題有公司名稱／代號＝1；盤勢文（標題沒任何公司）＝0；法人目標價表放行；其餘看內文出現次數與同篇家數。
+    text 為 None（舊資料沒存內文）時，只看家數：同篇 ≤2 家算 1。"""
+    c = s["c"]; nm = codes.get(c, "")
+    ok_nm = bool(nm) and (len(nm) >= 3 or nm not in AMBIG)
+    if (ok_nm and nm in title) or c in title:
+        return 1
+    if ok_nm and len(nm) >= 3 and nm[:2] not in AMBIG and nm[:2] in title:   # 簡稱（台積、聯發）
+        return 1
+    k, w = str(s.get("k") or ""), str(s.get("w") or "")
+    if k.startswith("法人") and re.search(r"目標價|評等|EPS|買進|評價|預估", w) and re.search(r"\d", w):
+        return 1
+    if MKT_TITLE.search(title) and not mentions_any(title, names):
+        return 0
+    if text is None:
+        return 1 if n <= 2 else 0
+    cnt = (text.count(nm) if ok_nm else 0) + len(re.findall(r"[（(]" + re.escape(c) + r"[）)\-]", text))
+    if k[:2] in ("法說", "財報", "公告", "月營"):
+        return 1 if cnt >= 2 else 0
+    if n <= 2:
+        return 1 if cnt >= 2 or (ok_nm and nm in text[:150]) else 0
+    return 1 if cnt >= 3 and idx < 2 else 0
+
+
 def resolve(s, a, names, codes):
     """AI 給的公司 → 代號。名稱、代號互相矛盾就丟掉；名稱或代號必須真的出現在標題或內文。"""
     if not isinstance(s, dict):
@@ -833,12 +861,14 @@ def main(out):
         shards = [dict() for _ in range(NSHARD)]
         for x in items:
             for s in x["ai"]:
+                if "m" not in s:                          # 舊資料補標記（沒存內文，只看標題與同篇家數）
+                    s["m"] = main_flag(s, x["ai"].index(s), len(x["ai"]), x["title"], None, names, codes)
                 if s.get("k") == "盤面" or (s.get("k") == "點名" and s["d"] == 0):      # 盤面（股價漲跌）一律不顯示；投顧點名又沒利多利空：不顯示（11/17 Fable：盤面不該有上修下修）
                     continue
                 lst = shards[shard(s["c"])].setdefault(s["c"], [])
                 if any(tkey(y["title"]) == tkey(x["title"]) for y in lst):   # 同一篇多家轉載只留一則
                     continue
-                lst.append({"t": x["t"], "day": x.get("day", 0), "src": x["src"], "title": x["title"], "link": x["link"], "d": s["d"], "k": s.get("k", ""), "w": s["w"]})
+                lst.append({"t": x["t"], "day": x.get("day", 0), "src": x["src"], "title": x["title"], "link": x["link"], "d": s["d"], "k": s.get("k", ""), "w": s["w"], **({"m": 0} if s.get("m") == 0 else {})})
         for sh_ in shards:
             for lst_ in sh_.values():
                 mark_dup(lst_)
@@ -1016,6 +1046,9 @@ def main(out):
                         continue                        # 盤面（股價漲跌）一律不收；投顧點名又沒有利多利空：不收
                     if c and d is not None and c not in [y["c"] for y in ss]:
                         ss.append({"c": c, "d": d, "k": str(s.get("kind") or "")[:4], "w": str(s.get("why") or "")[:40]})
+                ss = ss[:5]                              # 提示詞要求每篇最多 5 家，程式也強制
+                for i_, s_ in enumerate(ss):
+                    s_["m"] = main_flag(s_, i_, len(ss), a["title"], a["text"], names, codes)
                 seen[a["k"]] = now
                 done += 1
                 if ss:
