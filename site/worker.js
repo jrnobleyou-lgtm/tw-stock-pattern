@@ -1731,7 +1731,7 @@ async function hUnclaim(env, k) { holdMem.delete(k); await botDO(env, { op: "unc
 async function hPeek(env, k) { const m = holdMem.get(k); if (m && m > Date.now()) return true; const r = await botDO(env, { op: "peek", k }); return !!(r && r.on); }
 const etMin = t => { const p = new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit", minute: "2-digit" }).split(":"); return (+p[0] % 24) * 60 + +p[1]; };
 const holdTail = (h, e, k) => { const t = []; if (e.plp != null) t.push(`損益 ${pctS(e.plp)}`); if (k !== "stop" && k !== "near" && e.gap != null && e.stop) t.push(`距停損 ${e.gap.toFixed(1)}%`); return t.length ? "｜" + t.join("｜") : ""; };
-let holdUsN = 0, holdInsDone = "", holdCloseDone = "", holdClosed = "", holdEmpty = 0, holdAiMem = null, holdAiTry = { day: "", n: 0 };
+let holdUsN = 0, holdInsDone = "", holdCloseDone = "", holdClosed = "", holdEmpty = 0, holdAiMem = null, holdAiTry = { day: "", n: 0 }, holdLiveMem = { day: "", at: 0 };
 async function holdTwTwice(env, when) {                           // Cloudflare 排程最短 1 分鐘：盤中（台灣 09:00–13:45）每分鐘整點看一次、過 30 秒再看一次＝30 秒一次；其他時段只看一次
   const run = t => holdTick(env, t).catch(e => { console.log("hold", String(e).slice(0, 80)); return null; });
   const r = await run(when); if (r === "off") return;
@@ -1859,13 +1859,17 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
   if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${cfg.name}測試通知：連線正常，之後${cfg.scope}提醒都會送到這裡。\n\n—— ${cfg.name}（AI 小助手）`, us) });
   if (!us && u.searchParams.get("kind") === "ins") {
     const day = twDay();
-    if (u.searchParams.get("cached") === "1") { const r = await botDO(env, { op: "cget", k: `hold:ins:${day}` }); const sent = r && r.v && u.searchParams.get("send") === "1" ? await tgSend(env, botPlain(r.v)) : null; return json({ sent, text: r && r.v ? r.v : "今天的持股盤後籌碼還沒產生（法人資料出來後自動送，約 15:30 之後）。" }); }
+    let fall = "";
+    if (u.searchParams.get("cached") === "1") { const r = await botDO(env, { op: "cget", k: `hold:ins:${day}` }); if (r && r.v) { const sent = u.searchParams.get("send") === "1" ? await tgSend(env, botPlain(r.v)) : null; return json({ sent, text: r.v }); } fall = "1"; }   // 今天的還沒產生：改用最近一個有法人資料的日子現場算一份（標明是哪一天）
     const d = await loadHold(env), hq = d.hold.filter(x => x.sh > 0), qs = await holdQuotes(hq, env);   // 試跑盤後見解：用最近一個有法人資料的日子（今天沒有就往前找），不改任何狀態
     const rowsI = hq.map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
     let inst = null, iday = ""; for (let i = 0; i < 6 && !inst; i++) { iday = new Date(Date.now() + 8 * 3600e3 - i * 86400e3).toISOString().slice(0, 10); inst = await holdInst(iday); }
-    const chips = await holdChips(env, hq.map(x => x.code), inst, iday).catch(() => ({})), nw = await holdNews(hq.map(x => x.code)).catch(() => null), ai = await holdInsight(env, rowsI, chips, inst, nw).catch(e => ({ by: {}, all: "", busy: true }));
+    const memo = holdLiveMem.day === iday && Date.now() - holdLiveMem.at < 600000 && !u.searchParams.get("fresh") ? holdLiveMem : null;   // 10 分鐘內重複按，不再重打 AI
+    const chips = memo ? memo.chips : await holdChips(env, hq.map(x => x.code), inst, iday).catch(() => ({})), nw = memo ? null : await holdNews(hq.map(x => x.code)).catch(() => null), ai = memo ? memo.ai : await holdInsight(env, rowsI, chips, inst, nw).catch(e => ({ by: {}, all: "", busy: true }));
+    if (!memo && ai && (ai.all || Object.keys(ai.by || {}).length)) holdLiveMem = { day: iday, at: Date.now(), chips, ai };
+    const note = fall ? `（今天的持股盤後籌碼還沒產生，先用 ${iday.slice(5).replace("-", "/")} 的法人資料現場算一份給你看）\n\n` : "";
     const sent1 = u.searchParams.get("send") === "1" ? await tgSend(env, holdReport(d, qs, "ins", false, { inst, chips, ai })) : null;
-    return json({ n: d.hold.length, sent: sent1, ai: ai.dbg || null, text: holdReport(d, qs, "ins", true, { inst, chips, ai }) });
+    return json({ n: d.hold.length, sent: sent1, ai: ai.dbg || null, text: note + holdReport(d, qs, "ins", true, { inst, chips, ai }) });
   }
   const kd = u.searchParams.get("kind");
   if (!us && (kd === "mid" || kd === "close")) { const d = await loadHold(env), hq = d.hold.filter(x => x.sh > 0), qs = await holdQuotes(hq, env), nw = kd === "close" ? await holdNews(hq.map(x => x.code)).catch(() => null) : null; const sent = u.searchParams.get("send") === "1" ? await tgSend(env, holdReport(d, qs, kd, false, nw)) : null; return json({ n: d.hold.length, sent, text: holdReport(d, qs, kd, true, nw) }); }

@@ -5,3 +5,4 @@
 - **比對（`analyze.py` 的 `drawn_necks`）**：沿頸線（或自訂價位）延伸到最新一根，比最新收盤：站上（≥線）／接近（線下 3% 內）／跌破；標籤「站上／接近／跌破自畫頸線」、`st["dnk"]`、型態篩選頁三顆鈕（`nkup／nknr／nkdn`）。`neck`、`neckov` 不當型態時間範圍（`filter_by_drawings` 排除）。固定檢查 `scripts/tests/test_drawn_neck.py`。
 - 「只重算畫線股」（`recompare`）已把 `dnk` 算進去；`merge_partial.py` 合併時會先清 `dnk`。美股同一套程式，要等 `us.yml` 重跑才有。
 - 還沒做：只處理日 K；週 K 刪頸線不會留自訂價位；圖下方說明文字仍寫系統頸線價位。
+- 三顆篩選鈕（站上／接近／跌破自畫頸線）只有管理者（cookie `adm=1`）看得到，`FILTERS` 項目加 `adm:1`。
