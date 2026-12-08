@@ -1603,7 +1603,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
   if (kind === "ins") {                                           // 持股盤後籌碼：每檔 3 行資料（價量強弱／法人與連買賣天數／集保大戶）＋AI 一句見解，最上面 AI 總評；news 在這裡是 { inst, chips, ai }
     const ins = news || {}, I = ins.inst || {}, C = ins.chips || {}, ai = ins.ai || { by: {}, all: "" };
     const fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US")), sp = x => ((x = +x || 0) >= 0 ? "+" : "") + x.toLocaleString("en-US"), sk = n => n >= 2 ? `（連買${n}天）` : n <= -2 ? `（連賣${-n}天）` : "";
-    if (ai.all) lines.push("", `🤔 ${rich ? "" : "總評："}${ai.all}`);
+    if (ai.all) lines.push("", `🤔 ${rich ? "" : "總評："}${ai.all}`); else if (ai.busy) lines.push("", `🤔 AI 見解這次一直忙碌，沒有產生；下面資料先給你。`);
     lines.push("");
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const v = I[h.code], c = C[h.code] || {}, B = rich ? "　" : "　• ";
@@ -1776,7 +1776,7 @@ async function holdInsTick(env, day) {                            // 15:30 起�
     let ai = holdAiMem && holdAiMem.day === day ? holdAiMem.ai : null;                       // 送失敗要重送時用記憶體裡的結果，不再呼叫 AI
     let chips = holdAiMem && holdAiMem.day === day ? holdAiMem.chips : null;
     if (!chips) chips = await holdChips(env, hq.map(r => r.code), inst, day).catch(() => ({}));
-    if (!ai) { const nw = await holdNews(hq.map(r => r.code)).catch(() => null); ai = await holdInsight(env, rowsI, chips, inst, nw).catch(() => null); if (ai && (ai.all || Object.keys(ai.by).length)) holdAiMem = { day, ai, chips }; else { holdAiTry = holdAiTry.day === day ? { day, n: holdAiTry.n + 1 } : { day, n: 1 }; if (holdAiTry.n < 4) return; } }   // AI 忙碌（逾時／503）：下一分鐘再試，最多 4 次，還是不行才先送資料、不附 AI
+    if (!ai) { const nw = await holdNews(hq.map(r => r.code)).catch(() => null); ai = await holdInsight(env, rowsI, chips, inst, nw).catch(() => null); if (ai && (ai.all || Object.keys(ai.by).length)) holdAiMem = { day, ai, chips }; else { holdAiTry = holdAiTry.day === day ? { day, n: holdAiTry.n + 1 } : { day, n: 1 }; if (holdAiTry.n === 1) await tgSend(env, `${HOLD_NAME}：法人資料已經出來了，但 AI 見解現在忙碌（Gemini 逾時），我每分鐘重試一次，請稍等幾分鐘～\n\n—— ${HOLD_NAME}（AI 小助手）`).catch(() => 0); if (holdAiTry.n < 4) return; ai = { by: {}, all: "", busy: true }; } }   // AI 忙碌（逾時／503）：下一分鐘再試，最多 4 次，還是不行才先送資料、不附 AI
     if (await tgSend(env, holdReport(d2, qs2, "ins", false, { inst, chips, ai }))) {
       await hClaim(env, `hold:${day}:insdone`, 86400); holdInsDone = day;
       await botDO(env, { op: "cput", k: `hold:ins:${day}`, v: holdReport(d2, qs2, "ins", true, { inst, chips, ai }), ttl: 86400 });   // 小助手「持股盤後籌碼」按鈕讀這份，不再呼叫 AI
@@ -1863,7 +1863,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
     const d = await loadHold(env), hq = d.hold.filter(x => x.sh > 0), qs = await holdQuotes(hq, env);   // 試跑盤後見解：用最近一個有法人資料的日子（今天沒有就往前找），不改任何狀態
     const rowsI = hq.map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
     let inst = null, iday = ""; for (let i = 0; i < 6 && !inst; i++) { iday = new Date(Date.now() + 8 * 3600e3 - i * 86400e3).toISOString().slice(0, 10); inst = await holdInst(iday); }
-    const chips = await holdChips(env, hq.map(x => x.code), inst, iday).catch(() => ({})), nw = await holdNews(hq.map(x => x.code)).catch(() => null), ai = await holdInsight(env, rowsI, chips, inst, nw).catch(e => ({ by: {}, all: "（AI 失敗：" + String(e).slice(0, 40) + "）" }));
+    const chips = await holdChips(env, hq.map(x => x.code), inst, iday).catch(() => ({})), nw = await holdNews(hq.map(x => x.code)).catch(() => null), ai = await holdInsight(env, rowsI, chips, inst, nw).catch(e => ({ by: {}, all: "", busy: true }));
     const sent1 = u.searchParams.get("send") === "1" ? await tgSend(env, holdReport(d, qs, "ins", false, { inst, chips, ai })) : null;
     return json({ n: d.hold.length, sent: sent1, ai: ai.dbg || null, text: holdReport(d, qs, "ins", true, { inst, chips, ai }) });
   }
