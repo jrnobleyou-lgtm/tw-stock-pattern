@@ -33,10 +33,9 @@
 ## 我的自選💖
 - `.fv`（`fvBtn`）、導覽 `#myfav`；localStorage `fav_TW／US`；管理者另存 KV `fav/TW|US`（`/api/fav?m=`）；台股 KV 空時用 `state/watchlist_tw`。
 
-## 大量K棒、週K趨勢排名、使用統計
-- `scripts/bigvol.py`：日K近 20 根內、60 根量前 5、≥前 20 均量 1.5 倍；週K近 10 週、26 週前 5、≥前 4 週 1.5 倍。欄位 `bv`／`bvd`、`bw`／`bwd`。美股用成交值，不改回股數。
-- `analyze.py trend_rank()` 欄位 `tr`（0～100）＝26 週報酬排名×0.5＋收盤÷52 週高排名×0.5；`trChip`、篩選 `tr20`、排序 `tr`；美股待驗證。
-- 使用統計 `trk(e,k,n)`／`trkPage(h)`：sendBeacon `/api/track`（pg／fl／st／sk），pg 60 秒、其餘 10 秒內不重送，美股不送。
+## 大量K棒、週K趨勢排名、使用統計：細節搬到 `docs/archive/archive_frontend_1208b.md`（bigvol.py、trend_rank、trk）
 - **12/8 K 線選項沿用**：`Chart.loadPrefs/savePrefs`，localStorage `ks:TW`／`ks:US`（日週月、形態、支撐、回檔%、反彈%、區間框、還原價、大量高低、均線開關、布林／DMI／KD／MACD）；臨時工具（畫線、剪刀、自訂區間）不存。「大量高低」鈕移到「均線」後面。
 - **12/8 網站導覽**：`runTour`＋`TOURS`（index.html 最後）：首頁、型態篩選 scr、綜合篩選 mix、ETF、專業機構 funds，族群頁／狀態頁共用排序導覽（key `tour:<頁>:v1`）；第一次自動跑、左下金鈕重看，K 線視窗右上「🧭 導覽」。
   步驟可帶 `act` 按鈕、`usedEl`框實際內容、`centerEl`置中卡片；美股頁整個不顯示（使用者 12/8）；webdriver 自動化不跑。細節 `docs/archive/archive_frontend_1208.md`。
+- **12/8 K 線視窗分頁鈕毛玻璃四色（已上線）**：`.mtabs .btn[data-mt=k|n|c|s]`＝金／藍／綠／粉紅（使用者選 A 組、AI摘要不要紫色因為圖內其他按鈕已有紫、要求整體調亮）；選到的更亮。導覽 `TOUR_CHART` 把「上方分頁」拆成四步（K線圖、消息、籌碼、AI摘要各一步，AI摘要沒資料時按鈕隱藏會自動略過）；自動跳出紀錄 key 仍 `tour:chart:v1`，只有按「🧭 導覽」才看到新步驟。
+- 12/8 另：消息頁與偏多／偏空標籤只顯示新聞「主角」（`x.m!==0`，見 news-ai-sum.md）；個股視窗本機測試要用 `location.hash='#s-代號'` 才會載完 K 線。
