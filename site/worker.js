@@ -1518,6 +1518,7 @@ function holdEval(h, q) {                                       // 回傳每檔�
   const pl = px && h.cost ? px * h.sh * (1 - 0.0044) - h.cost : null;
   return { px, stop, tp, ev, chg: px && q.y ? (px / q.y - 1) * 100 : null, pl, plp: pl != null && h.cost ? pl / h.cost * 100 : null, gap: px && stop ? (px / stop - 1) * 100 : null };
 }
+const tgHtml = t => ({ text: String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/⟦l\|([^|]*)\|(.*?)⟧/g, (m, u, ti) => /^https:\/\//.test(u) ? `<a href="${u.replace(/"/g, "&quot;")}">${ti}</a>` : ti), parse_mode: "HTML", disable_web_page_preview: true });   // Telegram 用 HTML 模式：先跳脫，再把 ⟦l|網址|標題⟧ 換成超連結
 async function tgSend(env, text, us) {
   const chat = env.US ? await env.US.get(us ? "hold/chat_us" : "hold/chat") : null;
   const tok = us ? env.TG_TOKEN_US : env.TG_TOKEN; if (!tok || !chat) return false;
@@ -1526,7 +1527,7 @@ async function tgSend(env, text, us) {
   if (cur) parts.push(cur);
   for (const t of parts) {                                       // 每段失敗重試一次（429 先等一下）；仍失敗就回 false，呼叫端會放掉旗標、下一輪補送，並留一筆失敗記錄（10 分鐘最多寫一次）
     let ok = false, code = 0;
-    for (let i = 0; i < 2 && !ok; i++) { try { const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: t, disable_web_page_preview: true }) }); ok = r.ok; code = r.status; if (!ok && r.status === 429) await new Promise(r => setTimeout(r, 1500)); } catch (e) { code = -1; } }
+    for (let i = 0; i < 2 && !ok; i++) { try { const r = await fetch(`https://api.telegram.org/bot${tok}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, ...tgHtml(t) }) }); ok = r.ok; code = r.status; if (!ok && r.status === 429) await new Promise(r => setTimeout(r, 1500)); } catch (e) { code = -1; } }
     if (!ok) { if (await hClaim(env, "hold:failw", 600)) await env.US.put("hold/fail", JSON.stringify({ t: Date.now(), us: !!us, code }), { expirationTtl: 7 * 86400 }).catch(() => 0); return false; }
   }
   return true;
@@ -1602,7 +1603,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
       else { lines.push(`${dot(e.chg)}${nm(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); }
       const n = news && news[h.code], bl = rich ? "　" : "　• ";
       if (n) {
-        for (const it of n.items) { const bs = it.d > 0 ? cw("r", "偏多") : it.d < 0 ? cw("g", "偏空") : ""; lines.push(rich ? `　📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧${bs ? " " + bs : ""}` : `${bl}📰 ${it.tag}｜${it.title}（${it.src}）${bs}`); if (!rich && it.link) lines.push(`　　🔗 ${it.link}`); }
+        for (const it of n.items) { const bs = it.d > 0 ? cw("r", "偏多") : it.d < 0 ? cw("g", "偏空") : ""; lines.push(rich ? `　📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧${bs ? " " + bs : ""}` : `${bl}📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧（${it.src}）${bs}`); }
         if (n.ai) lines.push(`${bl}🤖 ${n.ai.b ? cw(n.ai.b === "偏多" ? "r" : n.ai.b === "偏空" ? "g" : "w", n.ai.b) + " " : ""}${n.ai.j}`);
       }
     }
@@ -1785,7 +1786,7 @@ async function tgWebhook(req, env, cfg, hk, json) {              // Telegram 回
   if (req.headers.get("x-telegram-bot-api-secret-token") !== hk) return json({ ok: false }, 401);
   const up = await req.json().catch(() => ({})), m = up.message || {}, txt = String(m.text || "").trim();
   if (!m.chat || m.chat.type !== "private") return json({ ok: true });
-  const say = (id, t) => fetch(`https://api.telegram.org/bot${cfg.tok}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: id, text: t, disable_web_page_preview: true }) });
+  const say = (id, t) => fetch(`https://api.telegram.org/bot${cfg.tok}/sendMessage`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: id, ...tgHtml(t) }) });
   const mm = txt.match(/^\/start\s+(\S+)$/);
   if (mm) {
     const want = await env.US.get(cfg.bind);
@@ -1821,7 +1822,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
   if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${cfg.name}測試通知：連線正常，之後${cfg.scope}提醒都會送到這裡。\n\n—— ${cfg.name}（AI 小助手）`, us) });
   if (!us && u.searchParams.get("kind") === "ins") {
     const day = twDay();
-    if (u.searchParams.get("cached") === "1") { const r = await botDO(env, { op: "cget", k: `hold:ins:${day}` }); const sent = r && r.v && u.searchParams.get("send") === "1" ? await tgSend(env, botPlain(r.v).replace(/⟦l\|(.*?)\|(.*?)⟧/g, "$2 $1")) : null; return json({ sent, text: r && r.v ? r.v : "今天的盤後見解還沒產生（法人資料出來後自動送，約 15:30 之後）。" }); }
+    if (u.searchParams.get("cached") === "1") { const r = await botDO(env, { op: "cget", k: `hold:ins:${day}` }); const sent = r && r.v && u.searchParams.get("send") === "1" ? await tgSend(env, botPlain(r.v)) : null; return json({ sent, text: r && r.v ? r.v : "今天的盤後見解還沒產生（法人資料出來後自動送，約 15:30 之後）。" }); }
     const d = await loadHold(env), hq = d.hold.filter(x => x.sh > 0), qs = await holdQuotes(hq, env);   // 試跑盤後見解：用最近一個有法人資料的日子（今天沒有就往前找），不改任何狀態
     const rowsI = hq.map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
     let inst = null; for (let i = 0; i < 6 && !inst; i++) inst = await holdInst(new Date(Date.now() + 8 * 3600e3 - i * 86400e3).toISOString().slice(0, 10));
