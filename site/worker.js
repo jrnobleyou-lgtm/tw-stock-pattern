@@ -1008,7 +1008,7 @@ async function botNews(code, origin) {
     let h = 0; for (const ch of code) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
     const r = await fetch(`https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/s/${h % 64}.json`, { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 300, "404": 60, "500-599": 0 } } });
     if (!r.ok) return [];
-    return ((await r.json())[code] || []).filter(x => /^https:\/\//.test(x.link || ""));
+    return ((await r.json())[code] || []).filter(x => x.m !== 0 && /^https:\/\//.test(x.link || ""));   // 12/8 非主角（順帶提到）不顯示
   } catch (e) { return []; }
 }
 function botStockTxt(d, s, news) {
