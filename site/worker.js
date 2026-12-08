@@ -1515,7 +1515,7 @@ function holdEval(h, q) {                                       // 回傳每檔�
     if (tp && pz >= tp) ev.push(["tp", `到達停利 ${f2(tp)}` + (h.sell ? `，建議賣 ${h.sell} 股` : "")]);
     if (h.addA && pz <= h.addA) ev.push(["add", `到加碼價 ${f2(h.addA)}`]);
   }
-  const pl = px && h.cost ? px * h.sh * (1 - 0.0044) - h.cost : null;
+  const pl = px && h.cost ? twSell(px, h.sh, h.code) - h.cost : null;
   return { px, stop, tp, ev, chg: px && q.y ? (px / q.y - 1) * 100 : null, pl, plp: pl != null && h.cost ? pl / h.cost * 100 : null, gap: px && stop ? (px / stop - 1) * 100 : null };
 }
 const tgHtml = t => ({ text: String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/⟦l\|([^|]*)\|(.*?)⟧/g, (m, u, ti) => /^https:\/\//.test(u) ? `<a href="${u.replace(/"/g, "&quot;")}">${ti}</a>` : ti), parse_mode: "HTML", disable_web_page_preview: true });   // Telegram 用 HTML 模式：先跳脫，再把 ⟦l|網址|標題⟧ 換成超連結
@@ -1599,7 +1599,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const plp = e.pl != null && h.cost ? e.pl / h.cost * 100 : null;
       const plTxt = e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl))) + (plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`);
-      const ucost = h.cost && h.sh ? h.cost / h.sh : null, cbTxt = ucost ? `每股成本 ${f2(ucost)}｜損益平衡價 ${f2(twBE(ucost, h.code))}` : "";
+      const ucost = h.cost && h.sh ? h.cost / h.sh : null, cbTxt = ucost ? `每股成本 ${f22(ucost)}｜損益平衡價 ${f22(twBE(ucost, h.code, h.sh))}` : "";
       if (rich) lines.push(`${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${plTxt}${cbTxt ? "｜" + cbTxt : ""}`);
       else { lines.push(`${dot(e.chg)}${nm(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); if (cbTxt) lines.push(`　• ${cbTxt}`); }
       const n = news && news[h.code], bl = rich ? "　" : "　• ";
@@ -1616,7 +1616,10 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
 // ── 美股持股警示（12/7）：另一個 Telegram 機器人（機密 TG_TOKEN_US）、署名嫣紫；現價用網站原本的美股報價來源；只看單日漲跌 ±10% 與試算表填的停損／停利／加碼價
 const US_NAME = "嫣紫";
 // 損益平衡價（依試算表「參數」分頁費率：台股手續費 0.1425%＋證交稅 股票0.3%／ETF 0.1%；美股每股 $0.10 與成交金額 0.4% 取低＋SEC 規費 0.003%）
-const twBE = (u, code) => u / (1 - 0.001425 - (String(code).startsWith("00") ? 0.001 : 0.003));
+const f22 = n => Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const twSell = (px, sh, code) => { const v = px * sh, fee = Math.max(sh >= 1000 ? 20 : 1, Math.round(v * 0.001425)), tax = Math.round(v * (String(code).startsWith("00") ? 0.001 : 0.003)); return v - fee - tax; }; // 賣出實收
+const twBE = (u, code, sh) => { const t = String(code).startsWith("00") ? 0.001 : 0.003, mn = sh >= 1000 ? 20 : 1; let p = u / (1 - 0.001425 - t); if (sh && p * sh * 0.001425 < mn) p = (u * sh + mn) / (sh * (1 - t)); return p; };
+const usSell = (px, sh) => { const v = px * sh; return v - Math.min(0.1 * sh, 0.004 * v) - 0.00003 * v; }; // 賣出實收
 const usBE = u => { const a = u / (1 - 0.004 - 0.00003); return a * 0.004 <= 0.1 ? a : (u + 0.1) / (1 - 0.00003); };
 async function usQuotes(env, list) {
   const out = {};
@@ -1639,7 +1642,7 @@ function usEval(h, q) {
     if (h.tp && px >= h.tp) ev.push(["tp", `到達停利 $${f2(h.tp)}`]);
     if (h.add && px <= h.add) ev.push(["add", `到加碼價 $${f2(h.add)}`]);
   }
-  return { px, chg, ev, pl: px && h.cost ? px * h.sh - h.cost : null };
+  return { px, chg, ev, pl: px && h.cost ? usSell(px, h.sh) - h.cost : null };
 }
 function usReport(us, qs, events, day, fx, rich) {
   const ic = h => rich && /^[A-Z0-9]{2,6}$/.test(h.code) ? `⟦i|${h.code}|${h.code} ${h.name}⟧` : `${h.code} ${h.name}`;
@@ -1647,14 +1650,14 @@ function usReport(us, qs, events, day, fx, rich) {
   if (events && events.length) { lines.push("", "🚨 夜間觸發的項目："); for (const t of events) lines.push("• " + t); } else lines.push("", "😌 這個交易日沒有觸發任何提醒。");
   let pl = 0, mv = 0, cost = 0; for (const { h, e } of rows) { mv += e.px * h.sh; if (e.pl != null) { pl += e.pl; cost += h.cost; } }
   const dt = v => v == null ? "" : v >= 0 ? "🔴 " : "🟢 ";
-  lines.push("", "📊 總覽", `• 持股 ${rows.length} 檔，市值約 ${f2(mv)} USD`, `• 未實現損益 ${dt(pl)}${pl >= 0 ? "+" : ""}${f2(pl)} USD（${cost ? pctS(pl / cost * 100) : "—"}，已含買進費用，僅供參考）`);
+  lines.push("", "📊 總覽", `• 持股 ${rows.length} 檔，市值約 ${f2(mv)} USD`, `• 未實現損益 ${dt(pl)}${pl >= 0 ? "+" : ""}${f2(pl)} USD（${cost ? pctS(pl / cost * 100) : "—"}，已含買進與預估賣出費用，僅供參考）`);
   const tw = v => (v >= 0 ? "+" : "-") + "NT$ " + Math.abs(Math.round(v)).toLocaleString("en-US");
   if (fx) lines.push(`• 🇹🇼 折合台幣：市值約 NT$ ${Math.round(mv * fx).toLocaleString("en-US")}，損益 ${tw(pl * fx)}（以今日匯率 ${fx.toFixed(3)} 換算，實際依買進當日匯率略有差異）`);
   lines.push("");
   for (const { h, e } of rows) {
     lines.push(`${e.chg == null ? "" : e.chg >= 0 ? "🔴 " : "🟢 "}${ic(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
     if (e.pl != null) lines.push(`　• 損益 ${e.pl >= 0 ? "+" : ""}${f2(e.pl)} USD${fx ? `（${tw(e.pl * fx)}）` : ""}${h.cost ? `（${pctS(e.pl / h.cost * 100)}）` : ""}`);
-    if (h.cost && h.sh) { const uc = h.cost / h.sh; lines.push(`　• 每股成本 $${f2(uc)}｜損益平衡價 $${f2(usBE(uc))}`); }
+    if (h.cost && h.sh) { const uc = h.cost / h.sh; lines.push(`　• 每股成本 $${f22(uc)}｜損益平衡價 $${f22(usBE(uc))}`); }
   }
   lines.push("", `—— ${US_NAME}（AI 小助手）`);
   return lines.join("\n");
