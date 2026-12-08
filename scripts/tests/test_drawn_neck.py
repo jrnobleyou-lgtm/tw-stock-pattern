@@ -36,3 +36,20 @@ class DrawnNeck(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NeckOverride(unittest.TestCase):
+    def test_override_applies_to_pattern_started_before(self):
+        raw = bars(60, lambda i: 90 if i < 59 else 105)
+        ds = [b["d"] for b in raw]
+        geo = [{"neck": 94.0, "pts": [(20, 80), (30, 94)]}]
+        ov = [{"kind": "neckov", "pts": [[ds[59], 100]]}]
+        r = A.drawn_necks(raw, ov, geo, raw)
+        self.assertEqual(r[0]["status"], "above")
+
+    def test_override_ignored_when_pattern_is_newer_or_gone(self):
+        raw = bars(60, lambda i: 105)
+        ds = [b["d"] for b in raw]
+        ov = [{"kind": "neckov", "pts": [[ds[30], 100]]}]
+        self.assertEqual(A.drawn_necks(raw, ov, [], raw), [])                                   # 形態已不存在
+        self.assertEqual(A.drawn_necks(raw, ov, [{"neck": 94.0, "pts": [(40, 80)]}], raw), [])   # 形態是畫完之後才開始的新形態

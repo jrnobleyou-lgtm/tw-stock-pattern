@@ -20,6 +20,7 @@
 | AI 摘要開放、公司簡介、新聞主角標記 m（12/8，順帶提到的新聞不餵 AI） | `docs/topics/news-ai-sum.md` |
 | 台股頁首第二排（SOXX／韓國／日經）、SOXX 夜盤、點開 10 年 K（12/7 已上線） | `docs/topics/global-idx.md` |
 | 持股警示（試算表→Telegram 停損停利漲跌停、12:10 彙整、收盤日報；12/7 上線，只給站長；美股未做） | `docs/topics/hold-alert.md` |
+| 畫線「頸線」、自訂頸線、站上／跌破自畫頸線（12/8） | `docs/topics/draw-neck.md` |
 | 市場情緒頁 CNN 恐懼貪婪（12/5 改版：橫條、歷史上的 CNN 時間線、事件表） | `docs/topics/cnn-fng.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。 新對話開在 `claude/*` 工作分支，可能含還沒上線的改動：讀碼、推送一律以 `origin/main` 為準。
@@ -55,7 +56,7 @@
 ## 待辦（12/3 更新；更早待辦原文 `docs/archive/archive_handoff_1201.md`）
 ### 要檢查（新對話先做）
 0. **持股警示（台股＋美股）驗收已全部完成（12/8 使用者確認）**（細節 `docs/topics/hold-alert.md`）。給使用者的測試網址一律寫完整網址（他說過「打不開」）；要登入同一瀏覽器開，沒登入回 401 是正常。
-   - **12/8 深夜推 main：持股盤後籌碼＋小助手收合鈕**（見 hold-alert.md 最後兩條）。待使用者看真實內容：12/9（週三）15:30 後 Telegram 收到的盤後籌碼、AI 判斷是否夠有看法；不滿意就調 `holdInsight` 提示詞。
+   - **12/8 深夜推 main：持股盤後籌碼＋小助手收合鈕＋畫線頸線**（hold-alert.md、draw-neck.md）。待使用者：12/9（週三）15:30 後 Telegram 的盤後籌碼 AI 判斷夠不夠有看法（不夠調 `holdInsight` 提示詞；AI 忙碌會先通知、重試 4 次）；美股頁頸線要等 `us.yml` 重跑（推完先問使用者要不要，會用 KV 寫入）。
 1. `inst_seen`（法人資料第一次出現時間）累積 3～5 天後，把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40）。改前先問使用者。
 2. **12/6 週六後**：`data/inst/` 每天自動多一檔；下週六 12/11 確認集保 `2026-12-11.json` 進來。
 - **工作教訓（12/7）**：本專案是公開的，**工作分支也公開**；新增任何資料來源（網站名稱、網址、代號）時，網址一律放 Worker 機密設定、程式碼／註解／文件／提示文字都不寫來源名稱，**推任何分支前先搜一次來源網站名稱與網址**。強制覆蓋、刪遠端分支會被擋，錯了很難收回。

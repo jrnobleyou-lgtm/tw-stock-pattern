@@ -2049,7 +2049,10 @@ class Chart{
       const pts=this.drPts.filter((p,k,a)=>!k||p[0]!==a[k-1][0]||p[1]!==a[k-1][1]);      // 連點兩下重複的點只留一個
       const d={id:Date.now().toString(36),kind:this.drMode,name:nm.trim(),note:nt.trim(),pts};
       this.saveDrawings([...this.drawings,d]); this.drMode=null;this.drPts=[];this.drForm=false;return this.build()}
-    if(a.startsWith("drdel-")){const id=a.slice(6);this.saveDrawings(this.drawings.filter(d=>d.id!==id));return this.build()}
+    if(a.startsWith("drdel-")){const id=a.slice(6),dd=this.drawings.find(d=>d.id===id);let L=this.drawings.filter(d=>d.id!==id);
+      if(dd&&dd.kind==="neck"&&(dd.pts||[]).length>=2&&this.tf==="D"&&this.bars.length){const N=this.bars.length,[p0,p1]=dd.pts.map(([q,pp])=>[this.idxOfDate(q),pp]),v=p0[0]===p1[0]?p0[1]:p0[1]+(p1[1]-p0[1])/(p1[0]-p0[0])*(N-1-p0[0]);
+        L=L.filter(d=>d.kind!=="neckov");L.push({id:Date.now().toString(36),kind:"neckov",name:"自訂頸線",note:"",pts:[[this.bars[N-1].d,+v.toFixed(2)]]})}   /* 12/8 使用者：刪掉自畫頸線後，系統頸線就用我畫的價位（斜的記刪掉那天在線上的價位）；按「還原系統頸線」才回原本 */
+      this.saveDrawings(L);return this.build()}
     if(a.startsWith("cbdel-")){this.cboxes.splice(+a.slice(6),1);saveBoxes(this.s.code,this.cboxes);return this.build()}
     if(a==="crapply"||a==="crsave"){
       const f=this.el.querySelector("#cr-from").value,t=this.el.querySelector("#cr-to").value;
@@ -2415,9 +2418,9 @@ class Chart{
         (gm.lines||[]).forEach(L=>{const [d0,p0,d1,p1]=[L[0],ad&&L[4]!=null?L[4]:L[1],L[2],ad&&L[5]!=null?L[5]:L[3]];if(d0){const WV=window.WLV??5,ln=`x1="${x(idxOf(B,d0))}" y1="${y(p0)}" x2="${x(idxOf(B,d1))}" y2="${y(p1)}"`;
           if(WV===5) o+=`<line ${ln} stroke="#000" stroke-width="6.4" stroke-opacity=".6"/><line ${ln} stroke="#D6DBE3" stroke-width="3" stroke-opacity=".6"/>`;
           else o+=`<line ${ln} stroke="${LC}" stroke-width="1.4" stroke-opacity=".9"/>`}});
-        const nk=ad&&gm.neckA!=null?gm.neckA:gm.neck;
+        const nk0=ad&&gm.neckA!=null?gm.neckA:gm.neck, ovd=nk0?(this.drawings||[]).filter(d=>d.kind==="neckov"&&d.pts&&d.pts[0]&&((B[pts[0][0]]||{}).d||"")<=d.pts[0][0]).pop():null, nk=ovd?ovd.pts[0][1]:nk0;   /* 12/8 使用者：刪掉自畫頸線後，系統頸線改用我畫的價位（只套用在我畫之前就開始的形態） */
         if(nk&&!(this.drawings||[]).some(d=>d.kind==="neck")){const i0=pts[0][0];   /* 12/8 使用者：自己畫了頸線，系統的頸線就不畫 */o+=`<line x1="${x(Math.max(vs,i0))}" x2="${W-pr}" y1="${y(nk)}" y2="${y(nk)}" stroke="${LC}" stroke-width="1.6" stroke-dasharray="6 4" stroke-opacity=".95"/>`;
-          const xn0=x(Math.max(vs,i0)); neckJobs.push([`頸線 ${fmt(nk)}`,xn0+(W-pr-xn0)*0.6,y(nk),gm.dir==="bull"?"#dc2626":gm.dir==="bear"?"#15803d":"#0369a1",gm.dir==="bear"?["down","up"]:["up","down"]])}      // 頸線文字：看跌（綠）放下方、看漲（紅）放上方，跟線隔一點空隙；離太遠就用白色直線連回頸線
+          const xn0=x(Math.max(vs,i0)); neckJobs.push([`頸線 ${fmt(nk)}${ovd?"（自訂）":""}`,xn0+(W-pr-xn0)*0.6,y(nk),gm.dir==="bull"?"#dc2626":gm.dir==="bear"?"#15803d":"#0369a1",gm.dir==="bear"?["down","up"]:["up","down"]])}      // 頸線文字：看跌（綠）放下方、看漲（紅）放上方，跟線隔一點空隙；離太遠就用白色直線連回頸線
         const [li,lp]=pts.reduce((a,b)=>b[1]>a[1]?b:a);
         labels.push([dn(gm.kind),x(li),y(lp),{color:ZC,weight:700}]);
       }
@@ -2554,6 +2557,7 @@ class Chart{
     // 管理者畫的型態線（粉紅色，和系統畫的線區分）
     const DC="#ff5fd2";
     const drawOne=(d,preview)=>{
+      if(d.kind==="neckov") return;      /* 自訂頸線只是記一個價位，不畫線（畫在系統頸線的位置上） */
       const P=d.pts.map(([dd,pp])=>[this.idxOfDate(dd),pp]).filter(([i])=>i>=0); if(!P.length) return;
       if(d.kind==="hline"){const [i,pp]=P[0];o+=`<line x1="${x(Math.max(vs,i))}" x2="${W-pr}" y1="${y(pp)}" y2="${y(pp)}" stroke="#000" stroke-width="4.6" stroke-opacity=".75" ${preview?'stroke-dasharray="4 3"':""}/><line x1="${x(Math.max(vs,i))}" x2="${W-pr}" y1="${y(pp)}" y2="${y(pp)}" stroke="${DC}" stroke-width="1.8" ${preview?'stroke-dasharray="4 3"':""}/>`;
         if(!preview&&d.name) labels.push([d.name+" "+fmt(pp),x(Math.max(vs,i))+30,y(pp),{color:DC,weight:700,prefer:["up","down","right"]}]);return}
@@ -2760,7 +2764,7 @@ class Chart{
     else if(this.scMode==="menu") rb.innerHTML=`<div class="rangebar"><span>剪刀要做什麼？</span><button class="btn on" data-a="sc-box">自訂盤整區間</button><button class="btn on" data-a="sc-zoom">放大 K 線圖</button></div><div class="note" style="margin:2px 0 6px">點空白處或按 ESC 取消。</div>`;
     else if(this.scMode==="box") rb.innerHTML=`<div class="note" style="margin:6px 0">✂️ 自訂盤整區間：在圖上按住，拖出框的大小（左右＝日期、上下＝價格），放開就存起來。點空白處或按 ESC 取消。</div>`;
     else if(this.scMode==="zoom") rb.innerHTML=`<div class="note" style="margin:6px 0">✂️ 放大 K 線圖：在圖上按住，左右拖出要看的範圍，放開就放大。點空白處或按 ESC 取消。</div>`;
-    else { rb.dataset.form=""; rb.innerHTML=((this.isAdmin&&(this.drUndo.length||this.drRedo.length))?`<div class="chips">${UD()}</div>`:"")+((this.isAdmin&&(this.drawings||[]).length)?`<div class="chips">${this.drawings.map(d=>`<span class="chip2"><span class="btn" style="cursor:default;color:#ff5fd2" title="${(d.note||"").replace(/"/g,"")}">✏️ ${d.name}</span><button class="btn" data-a="drdel-${d.id}" title="刪除這條線">×</button></span>`).join("")}</div>`:"")+((this.isAdmin&&this.tf==="D"&&(this.drawings||[]).some(d=>/^(line|chan|hline|neck)$/.test(d.kind)))?this.drawings.filter(d=>/^(line|chan|hline|neck)$/.test(d.kind)).map(d=>EXR(d.id,d.name,d.kind)).join(""):"")+((this.cboxes||[]).length?`<div class="chips">${this.cboxes.map((c,i)=>`<span class="chip2"><span class="btn" style="cursor:default;color:#fb923c">自訂框 ${MD(c.from)}～${MD(c.to)}　${fmt(c.lo)}–${fmt(c.hi)}</span><button class="btn" data-a="cbdel-${i}" title="刪除這個框">×</button></span>`).join("")}</div>`:""); }
+    else { rb.dataset.form=""; rb.innerHTML=((this.isAdmin&&(this.drUndo.length||this.drRedo.length))?`<div class="chips">${UD()}</div>`:"")+((this.isAdmin&&(this.drawings||[]).length)?`<div class="chips">${this.drawings.map(d=>d.kind==="neckov"?`<span class="chip2"><span class="btn" style="cursor:default;color:#ff5fd2" title="系統頸線目前用你畫的這個價位">📌 自訂頸線 ${fmt(d.pts[0][1])}</span><button class="btn" data-a="drdel-${d.id}" title="不用自訂價位，系統頸線回到原本的">還原系統頸線</button></span>`:`<span class="chip2"><span class="btn" style="cursor:default;color:#ff5fd2" title="${(d.note||"").replace(/"/g,"")}">✏️ ${d.name}</span><button class="btn" data-a="drdel-${d.id}" title="刪除這條線">×</button></span>`).join("")}</div>`:"")+((this.isAdmin&&this.tf==="D"&&(this.drawings||[]).some(d=>/^(line|chan|hline|neck)$/.test(d.kind)))?this.drawings.filter(d=>/^(line|chan|hline|neck)$/.test(d.kind)).map(d=>EXR(d.id,d.name,d.kind)).join(""):"")+((this.cboxes||[]).length?`<div class="chips">${this.cboxes.map((c,i)=>`<span class="chip2"><span class="btn" style="cursor:default;color:#fb923c">自訂框 ${MD(c.from)}～${MD(c.to)}　${fmt(c.lo)}–${fmt(c.hi)}</span><button class="btn" data-a="cbdel-${i}" title="刪除這個框">×</button></span>`).join("")}</div>`:""); }
     rb.querySelectorAll("[data-a]").forEach(el=>el.onclick=()=>this.act(el.dataset.a));
     BINDX();
     // 右側：統計

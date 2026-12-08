@@ -21,7 +21,7 @@ def filter_by_drawings(geo, bars, drawings):
        沒有重疊 → 兩個都留；重疊但系統的沒有比畫線更往後 → 以管理者為準，系統的拿掉；
        重疊且系統的延伸到畫線之後（例如畫了 V，系統認出完整的 W）→ 系統的留著，並回報「型態已更新」。"""
     spans = [(d.get("d0"), d.get("d1"), d.get("name") or "") for d in drawings
-             if isinstance(d, dict) and d.get("kind") not in ("hline", "neck") and d.get("d0")]   # 水平線、自己畫的頸線只是輔助線，不當型態範圍
+             if isinstance(d, dict) and d.get("kind") not in ("hline", "neck", "neckov") and d.get("d0")]   # 水平線、自己畫的頸線只是輔助線，不當型態範圍
     if any(not isinstance(d, dict) for d in drawings):
         return [], []                                # 舊格式（只有名稱）：維持全部以管理者為準
     import bisect
@@ -76,7 +76,7 @@ def drawn_channels(raw, drawings):
                     "pos": round(min(max((c - lo) / (up - lo), 0), 1), 2), "d0": min(q[0] for q in d["pts"][:4]), "d1": max(q[0] for q in d["pts"][:4])})
     return out
 
-def drawn_necks(raw, drawings):
+def drawn_necks(raw, drawings, geo=None, bars=None):
     """管理者自己畫的頸線（kind=neck、2 個點，價格是原始價；水平或斜的都可以）→ 沿線延伸到最新一根，比最新收盤：
     站上（收盤 ≥ 線）／接近（在線下 3% 內，準備突破）／跌破（低於線 3% 以上）。回傳 [{"kind","status","price","pct"}]。"""
     import bisect
@@ -84,11 +84,19 @@ def drawn_necks(raw, drawings):
     T = len(raw) - 1
     out = []
     for d in drawings:
-        if not isinstance(d, dict) or d.get("kind") != "neck" or len(d.get("pts") or []) < 2 or not ds:
+        if not isinstance(d, dict) or d.get("kind") not in ("neck", "neckov") or not ds:
             continue
         try:
-            (a, pa), (b, pb) = [(bisect.bisect_left(ds, q[0]), float(q[1])) for q in d["pts"][:2]]
-        except (TypeError, ValueError, IndexError):
+            if d["kind"] == "neckov":                 # 「自訂頸線」：刪掉自畫頸線後留下的水平價位，只套用在「畫它之前就開始的系統形態」上（形態過期就不再用）
+                od, pv = d["pts"][0][0], float(d["pts"][0][1])
+                if not any(g.get("neck") and g.get("pts") and bars[min(i for i, _ in g["pts"])]["d"] <= od for g in (geo or [])):
+                    continue
+                a = b = 0; pa = pb = pv
+            else:
+                if len(d.get("pts") or []) < 2:
+                    continue
+                (a, pa), (b, pb) = [(bisect.bisect_left(ds, q[0]), float(q[1])) for q in d["pts"][:2]]
+        except (TypeError, ValueError, IndexError, KeyError):
             continue
         v = pa if a == b else pa + (pb - pa) / (b - a) * (T - a)
         if v <= 0:
@@ -676,7 +684,7 @@ def main():
             if len(geo) != n_geo:
                 rc_changed.append([code, g["名稱"], "拿掉 %d 個系統形態（以畫線為準）" % (n_geo - len(geo))])
         dch = drawn_channels(raw, adm[code]) if code in adm else []
-        dnk = drawn_necks(raw, adm[code]) if code in adm else []
+        dnk = drawn_necks(raw, adm[code], geo, bars) if code in adm else []
         chans = PT.detect_channels(bars, T)             # 趨勢通道（長、短各一）：獨立欄位，不進形態打架；和楔形／三角形同時成立只留最後碰線日期較近的（相同留通道）
         if dch:                                        # 11/21 使用者（台達電 2308）：畫了通道就以畫的為準，時間重疊的系統通道拿掉
             n_ch = len(chans)
