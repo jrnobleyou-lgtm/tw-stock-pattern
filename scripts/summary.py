@@ -14,7 +14,7 @@ BIAS = ("偏多", "偏空", "中性")
 PROMPT = ("你是台股資料整理助理。只根據下面資料，用繁體中文輸出 JSON（不要其他文字）：{\"b\":\"偏多、偏空或中性\",\"r\":\"營收與獲利趨勢，一到兩句，要有數字\","
           "\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「無」\",\"j\":\"整體判斷與理由，一句話\","
           "\"p\":\"公司簡介（180 字內）：①主要產品與營收主要來自哪些業務（不要寫百分比數字）；②市場現在關注這家公司的題材與成長動能（優先採用資料裡的「最新題材」與近期消息，其次是你對近期產業趨勢的認識，例如客製化 ASIC、AI 伺服器、先進封裝），不要只寫過去的舊業務；③最近轉型或新推出的產品。不確定的不要寫\","
-          "\"pu\":[\"利多、成長的重點片語\"],\"pd\":[\"利空、衰退的重點片語\"]}。pu、pd 的片語必須原樣出現在 r、n、j 的文字裡，每個 12 字以內，各最多 4 個，沒有就給空陣列。"
+          "\"g\":[\"相關族群：只能從資料裡的「可選族群」挑 0～3 個，原名照抄，優先挑和市場現在題材最相關的；沒有合適的就給空陣列\"],\"pu\":[\"利多、成長的重點片語\"],\"pd\":[\"利空、衰退的重點片語\"]}。pu、pd 的片語必須原樣出現在 r、n、j 的文字裡，每個 12 字以內，各最多 4 個，沒有就給空陣列。"
           "規則：不要給買賣建議、不要預測股價、資料沒有的不要編造；b 要依營收獲利與消息的實際方向判斷，偏空就寫偏空。\n\n")
 
 
@@ -25,12 +25,26 @@ def load_json(p, d):
         return d
 
 
+def _group_names():
+    try:
+        names = set()
+        for r in csv.DictReader(open(os.path.join(ROOT, "data", "groups_tw_all.csv"), encoding="utf-8")):
+            for k in ("主族群", "副族群", "建議新增細族"):
+                names |= {y.strip() for y in (r.get(k) or "").split("+") if y.strip()}
+        return names
+    except Exception:
+        return set()
+
+
+GROUP_NAMES = _group_names()
 THEMES = load_json(os.path.join(ROOT, "site", "themes.json"), {})   # 12/8 使用者：公司簡介要寫市場現在看的題材；重點個股可在 site/themes.json 手動寫最新題材（優先採用）
 
 
 def build_ctx(code, name, items, eps, rev_all, months, now):
     """回傳 (給 AI 的資料文字, 近 30 天有 AI 判斷的新聞數)。rev_all＝{YYYY-MM: {代號: 千元}}。"""
     L = [f"股票：{code} {name}"]
+    if GROUP_NAMES:
+        L.append("可選族群：" + "、".join(sorted(GROUP_NAMES)))
     if THEMES.get(code):
         L.append(f"最新題材（站長提供，優先採用）：{THEMES[code]}")
     for ym in months:
@@ -73,6 +87,8 @@ def parse(txt):
         if out["b"] not in BIAS or not out["r"] or not out["j"]:
             return None
         out["n"] = out["n"] or "無"
+        gl = d.get("g") if isinstance(d.get("g"), list) else []     # 12/8 使用者：簡介旁的按鈕要能進「相關族群」；只收真的存在的族群名（網頁端會再核對一次）
+        out["g"] = [x.strip() for x in gl if isinstance(x, str) and x.strip() in GROUP_NAMES][:3]
         out = {k: v[:300] for k, v in out.items()}
         pf = str(d.get("p", "")).strip()[:300]              # 12/8 使用者：摘要多一段公司簡介（主要產品、營收來源、近期轉型）；含買賣建議字眼的不收
         if pf and not re.search(r"建議|買進|賣出|看漲|看跌|目標價|可望|飆", pf):

@@ -1655,7 +1655,7 @@ function usReport(us, qs, events, day, fx, rich) {
 }
 // ── 12/8 個股 AI 摘要即時產生（使用者 12/8：開放給所有人，沒有現成摘要的股票點開分頁才產生）：全站每天最多 SUM_LIM 次、每個 IP 20 秒一次、同一檔同時只產一次，結果存 DO 快取 24 小時（不寫 KV）
 const SUM_LIM = 150;
-const SUM_SYS = "你是台股資料整理助理。只根據使用者提供的資料，用繁體中文輸出 JSON（不要其他文字）：{\"b\":\"偏多、偏空或中性\",\"r\":\"營收與獲利趨勢，一到兩句\",\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「無」\",\"j\":\"整體判斷與理由，一句話\",\"p\":\"公司簡介（180 字內）：①主要產品與營收主要來自哪些業務（不要寫百分比數字）；②市場現在關注這家公司的題材與成長動能（優先採用資料裡的「最新題材」與近期消息，其次是你對近期產業趨勢的認識，例如客製化 ASIC、AI 伺服器、先進封裝），不要只寫過去的舊業務；③最近轉型或新推出的產品。不確定的不要寫\",\"pu\":[\"利多、成長的重點片語\"],\"pd\":[\"利空、衰退的重點片語\"]}。pu、pd 的片語必須原樣出現在 r、n、j 的文字裡，每個 12 字以內，各最多 4 個，沒有就給空陣列。規則：不要給買賣建議、不要預測股價、資料沒有的不要編造；b 要依營收獲利與消息的實際方向判斷，偏空就寫偏空。";
+const SUM_SYS = "你是台股資料整理助理。只根據使用者提供的資料，用繁體中文輸出 JSON（不要其他文字）：{\"b\":\"偏多、偏空或中性\",\"r\":\"營收與獲利趨勢，一到兩句\",\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「無」\",\"j\":\"整體判斷與理由，一句話\",\"p\":\"公司簡介（180 字內）：①主要產品與營收主要來自哪些業務（不要寫百分比數字）；②市場現在關注這家公司的題材與成長動能（優先採用資料裡的「最新題材」與近期消息，其次是你對近期產業趨勢的認識，例如客製化 ASIC、AI 伺服器、先進封裝），不要只寫過去的舊業務；③最近轉型或新推出的產品。不確定的不要寫\",\"g\":[\"相關族群：只能從資料裡的「可選族群」挑 0～3 個，原名照抄，優先挑和市場現在題材最相關的；沒有合適的就給空陣列\"],\"pu\":[\"利多、成長的重點片語\"],\"pd\":[\"利空、衰退的重點片語\"]}。pu、pd 的片語必須原樣出現在 r、n、j 的文字裡，每個 12 字以內，各最多 4 個，沒有就給空陣列。規則：不要給買賣建議、不要預測股價、資料沒有的不要編造；b 要依營收獲利與消息的實際方向判斷，偏空就寫偏空。";
 async function sumGen(env, origin, code, ip) {
   if (!/^[1-9][0-9]{3}$/.test(code)) return { s: null, why: "na" };
   const ck = "sumod:" + code, hit = await botDO(env, { op: "cget", k: ck }); if (hit && hit.v) { try { return { s: JSON.parse(hit.v) }; } catch (e) { /* 重做 */ } }
@@ -1665,6 +1665,7 @@ async function sumGen(env, origin, code, ip) {
   try {
     const q = await botDO(env, { op: "sumAi", day: twDay(), lim: SUM_LIM }); if (q && q.ok === false) return { s: null, why: "limit" };
     const f = await (await env.ASSETS.fetch(new Request(origin + "/f/" + code + ".json"))).json().catch(() => ({})), L = [`股票：${code} ${st.name || ""}`];
+    const gnames = new Set((d.groups || []).map(g => g.name)); if (gnames.size) L.push("可選族群：" + [...gnames].join("、"));
     const th = (await (await env.ASSETS.fetch(new Request(origin + "/themes.json"))).json().catch(() => ({})))[code]; if (th) L.push(`最新題材（站長提供，優先採用）：${th}`);
     const rv = (f.rev || []).slice().sort((a, b) => a[0] < b[0] ? 1 : -1);
     for (const r of rv.slice(0, 3).reverse()) L.push(`${r[0]} 月營收 ${(r[1] / 1e5).toFixed(1)} 億元` + (r[2] != null ? `，年增 ${r[2] >= 0 ? "+" : ""}${r[2]}%` : ""));
@@ -1677,6 +1678,7 @@ async function sumGen(env, origin, code, ip) {
     out.n = out.n || "無"; const body = out.r + out.n + out.j;
     for (const k of ["pu", "pd"]) out[k] = (Array.isArray(o[k]) ? o[k] : []).filter(x => typeof x === "string" && x.trim().length >= 2 && x.trim().length <= 20 && body.includes(x.trim())).map(x => x.trim()).slice(0, 4);
     const pf = String(o.p || "").trim().slice(0, 300); if (pf && !BOT_BAD.test(pf) && !/建議|買進|賣出|看漲|看跌|目標價|可望|飆/.test(pf)) out.p = pf;
+    out.g = (Array.isArray(o.g) ? o.g : []).filter(x => typeof x === "string" && gnames.has(x.trim())).map(x => x.trim()).slice(0, 3);
     out.d = twDay(); const l = rv[0], pv = rv[1];
     if (l) out.rv = { m: l[0], v: Math.round(l[1] / 1e4) / 10, mom: pv && pv[1] ? Math.round((l[1] / pv[1] - 1) * 1000) / 10 : null, yoy: l[2] != null ? l[2] : null, hi: !!f.revHi, since: "" };
     await botDO(env, { op: "cput", k: ck, v: JSON.stringify(out), ttl: 86400 });

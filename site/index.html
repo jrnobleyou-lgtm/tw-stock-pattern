@@ -1416,7 +1416,7 @@ async function loadSum(s,np){
   const ar=v=>v==null?"—":v>0?`<span class="smup">▲${v}%</span>`:v<0?`<span class="smdn">▼${Math.abs(v)}%</span>`:"持平";   /* 紅＝上升、綠＝下降 */
   const rvLine=r=>r?`<div class="smrv">📈 ${+r.m.slice(5)} 月營收 ${r.v.toLocaleString("en-US")} 億${r.hi?` <span class="smstar">⭐ 創歷史新高</span>${r.since?`<small>（${r.since} 起）</small>`:""}`:""}　月增 ${ar(r.mom)}　年增 ${ar(r.yoy)}</div>`:"";
   np.innerHTML=`<div class="sumc"><div class="sumh"><span class="sumt">${esc(x.b)}</span><small>${esc(s.name)} ${esc(s.code)}・AI 整理（${esc(x.d)}），僅供參考，不是投資建議</small></div>
-    ${(()=>{const gs=[...new Set(s.groups||[s.group])].filter(g=>g&&D.groups.some(x=>x.name===g)).slice(0,3),go=gs.length?`<div class="smgo">${gs.map(g=>`<button type="button" class="btn smgb" data-swg="${esc(g).replace(/"/g,"&quot;")}" title="看 ${esc(g)} 族群的股票">👉 點我看「${esc(g)}」族群相關股票</button>`).join("")}</div>`:"";   /* 12/8 使用者：簡介右邊做按鈕，直接進相關族群頁 */
+    ${(()=>{const gs=[...new Set([...(x.g||[]),...(s.groups||[s.group])])].filter(g=>g&&D.groups.some(x2=>x2.name===g)).slice(0,5),go=gs.length?`<div class="smgo">${gs.map(g=>`<button type="button" class="btn smgb" data-swg="${esc(g).replace(/"/g,"&quot;")}" title="看 ${esc(g)} 族群的股票">👉 點我看「${esc(g)}」族群相關股票</button>`).join("")}</div>`:"";   /* 12/8 使用者：簡介右邊做按鈕，直接進相關族群頁 */
       return x.p?`<div class="smprow"><p class="smprof"><b>🏢 公司簡介</b><br>${esc(x.p)}<br><small class="mute">AI 依公開資訊整理，可能有誤，請自行查證。</small></p>${go}</div>`:go?`<div class="smprow">${go}</div>`:""})()}
     <p><b>① 營收／獲利</b><br>${rvLine(x.rv)}${hl(x.r)}</p><p><b>② 近期消息</b><br>${hl(x.n)}</p><p><b>③ 整體判斷</b><br>${hl(x.j)}</p></div>`;
 }
