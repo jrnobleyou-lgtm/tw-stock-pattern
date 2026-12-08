@@ -3614,12 +3614,13 @@ function runTour(steps,key,force){
     requestAnimationFrame(()=>requestAnimationFrame(place))}
   function go(d){if(i+d>=list.length)return done();i=Math.max(0,i+d);show()}
   addEventListener("resize",place);addEventListener("keydown",kd,true);show()}
+const usedEl=q=>()=>{const c=document.querySelector(q);if(!c||!c.getClientRects().length)return null;const cr=c.getBoundingClientRect(),ks=[...c.children].filter(e=>e.getClientRects().length);if(!ks.length)return c;const rs=ks.map(e=>e.getBoundingClientRect()),rt=Math.max(...rs.map(x=>x.right)),t=Math.min(cr.top,...rs.map(x=>x.top)),b=Math.max(cr.bottom,...rs.map(x=>x.bottom));return{getClientRects:()=>[1],getBoundingClientRect:()=>({left:cr.left,top:t,width:rt-cr.left,height:b-t}),scrollIntoView(){c.scrollIntoView({block:"center",inline:"nearest"})}}};
 const centerEl=()=>({getClientRects:()=>[1],getBoundingClientRect:()=>({left:0,top:0,width:0,height:0}),scrollIntoView(){}});
 const learnAct=["👉 直接點開看",()=>{const b=document.querySelector(".learnb");if(b)b.click()}];
 const TOUR_HOME=[
   {sel:"#sf",t:"🔎 搜尋",d:"輸入股票代號或名稱（例如 2330、台積電），按「搜尋」直接開 K 線圖。"},
   {sel:"#swwrap",t:"📊 型態統計與強弱族群",d:"上面五顆是全市場每天收盤後自動判斷的狀態：轉強、弱轉強、型態好、盤整、走弱，點進去看是哪幾檔。下面是今天最強、最弱的族群，點族群名稱進族群頁。"},
-  {sel:".sortbar.gsb",t:"↕ 族群排序",d:"下拉選單可以改族群的排序方式：強勢型態比例（預設）、檔數、轉強檔數、走弱比例、今日族群漲跌、成交值、族群名稱…；旁邊的按鈕可切換順序或自訂順序。每個篩選頁、族群頁也都有這種排序。"},
+  {sel:usedEl(".sortbar.gsb"),t:"↕ 族群排序",d:"下拉選單可以改族群的排序方式：強勢型態比例（預設）、檔數、轉強檔數、走弱比例、今日族群漲跌、成交值、族群名稱…；旁邊的按鈕可切換順序或自訂順序。每個篩選頁、族群頁也都有這種排序。"},
   {sel:"#app .tw",t:"📋 族群表",d:"這是全部族群的列表，點族群名稱進去看裡面的每一檔股票。"},
   {sel:"#n-home",t:"🏠 族群統計",d:"回到首頁：看全部台股有多少檔轉強、弱轉強、型態好、盤整、走弱，以及今天最強、最弱的族群與族群表。"},
   {sel:"#n-scr",t:"🎯 型態篩選",d:"依型態挑股票：強勢止跌反彈、突破、趨勢通道、MACD 剛翻紅…每個型態都有條件說明與符合的股票。"},
@@ -3634,22 +3635,22 @@ const TOUR_SCR=[
   {sel:".learnb",act:learnAct,t:"📖 什麼是股票型態？",d:"不懂什麼是股票型態？看這顆「📖 什麼是股票型態？」，有白話說明與圖例。想現在看，直接按下面的「👉 直接點開看」。"},
   {sel:"#app .filters",t:"🎯 型態按鈕",d:"每顆按鈕是一種型態或訊號，後面的數字是今天符合的檔數；點一顆就列出那些股票。彩色邊框的是趨勢通道、MACD 這類特別條件。"},
   {sel:"#app > p.note",t:"📝 條件說明",d:"你點的那個型態是怎麼判斷的，條件寫在這一行；換型態就會跟著換。"},
-  {sel:"#app .sortbar",t:"↕ 排序",d:"可以依成交值、收盤價、漲跌幅等排序，旁邊的 ⇅ 切換由大到小或由小到大。"},
+  {sel:usedEl("#app .sortbar"),t:"↕ 排序",d:"可以依成交值、收盤價、漲跌幅等排序，旁邊的 ⇅ 切換由大到小或由小到大。"},
   {sel:"#app tr.row",t:"📈 個股列表",d:"點任一檔開 K 線圖；左邊的 ♡ 加進「我的自選」。"}];
 const TOUR_SORT=[
   {sel:".learnb",act:learnAct,t:"📖 什麼是股票型態？",d:"不懂這裡的型態名稱？看這顆按鈕，有白話說明與圖例；想現在看，按下面的「👉 直接點開看」。"},
-  {sel:"#app .sortbar",t:"↕ 排序",d:"下拉選單可以依成交值、收盤價、漲跌幅等排序，旁邊的 ⇅ 切換由大到小或由小到大。"},
+  {sel:usedEl("#app .sortbar"),t:"↕ 排序",d:"下拉選單可以依成交值、收盤價、漲跌幅等排序，旁邊的 ⇅ 切換由大到小或由小到大。"},
   {sel:"#app tr.row",t:"📈 個股列表",d:"點任一檔開 K 線圖；左邊的 ♡ 加進「我的自選」。"}];
 const TOUR_MIX=[
   {sel:"#app > p.note",t:"🧮 綜合篩選",d:"這裡看的是消息與基本面（不是型態），例如重訊、營收、本益比、法人買賣超。"},
   {sel:"#app .filters",t:"🎯 條件按鈕",d:"每顆按鈕是一個條件，後面的數字是今天符合的檔數。外資、投信、土洋同買同賣是法人籌碼；大量高低中值是用爆量那天的價位當支撐壓力。點一顆就列出那些股票。"},
-  {sel:"#app .sortbar",t:"↕ 排序",d:"可以依成交值、漲跌幅等排序，⇅ 切換由大到小。"},
+  {sel:usedEl("#app .sortbar"),t:"↕ 排序",d:"可以依成交值、漲跌幅等排序，⇅ 切換由大到小。"},
   {sel:"#app tr.row",t:"📈 個股列表",d:"右邊的標籤顯示這檔還符合哪些條件；點股票開 K 線，切到「消息」看重訊內容。"}];
 const TOUR_ETF=[
   {sel:"#app > p.note",t:"🧺 ETF 專區",d:"台股上市櫃的 ETF 清單。ETF 不做型態判斷，只提供 K 線與基本資訊；K 線價格沒有配息還原。"},
   {sel:"#app .filters",t:"🏷 主動式／被動式",d:"先分主動式或被動式 ETF。"},
   {sel:()=>document.querySelectorAll("#app .filters")[1],t:"🗂 ETF 分類",d:"再依類型細分：市值型、高股息、主題、海外、債券、槓桿、反向…，點一顆只看那一類。"},
-  {sel:"#app .sortbar",t:"↕ 排序",d:"預設依成交值排序，也可以改依漲跌幅等。"},
+  {sel:usedEl("#app .sortbar"),t:"↕ 排序",d:"預設依成交值排序，也可以改依漲跌幅等。"},
   {sel:"#app tr.row",t:"📈 ETF 列表",d:"點任一檔看 K 線與基本資訊。"}];
 const TOUR_FUNDS=[
   {sel:"#fhelp",t:"ⓘ 先看說明",d:"不確定數字怎麼看？點這顆 ⓘ，會用白話說明。"},
