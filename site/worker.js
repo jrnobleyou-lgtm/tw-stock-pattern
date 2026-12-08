@@ -1470,8 +1470,10 @@ async function loadHold(env) {                                  // 試算表 5 �
   const uh = (vr[3] || [])[0] || [], cu = { code: col(uh, "代號"), name: col(uh, "名稱"), stop: col(uh, "停損價"), add: col(uh, "加碼價"), tp: col(uh, "停利價"), sh: col(uh, "股數"), cost: col(uh, "成本USD") }, us = [];
   for (const x of (vr[3] || []).slice(1)) { const code = String(x[cu.code] || "").trim(); if (!code) continue; us.push({ code, name: String(x[cu.name] || ""), sh: hNum(x[cu.sh]) || 0, cost: hNum(x[cu.cost]), stop: hNum(x[cu.stop]), add: hNum(x[cu.add]), tp: hNum(x[cu.tp]) }); }
   const d = { hold, us, mkt: { state: g(2, 1), act: g(2, 4), cash: hNum((app[4] || [])[7]) } };
+  holdNames = {}; for (const x of hold) holdNames[x.code] = x.name;
   holdCache = { at: Date.now(), d }; return d;
 }
+let holdNames = {};                                              // 代號→名稱（日報挑新聞用：標題要提到這家公司才算）
 async function holdQuotesMis(h) {                               // 即時行情（含漲停價 u、跌停價 w），一次查全部持股
   const ex = [...new Set(h.map(x => `${x.ex}_${x.code.toUpperCase()}.tw`))];
   if (!ex.length) return {};
@@ -1542,7 +1544,7 @@ async function holdNews(codes) {                               // 每檔持股�
   const now = Date.now() / 1000, tw0 = Math.floor((now + 8 * 3600) / 86400) * 86400 - 8 * 3600, out = {};
   const clean = t => String(t || "").replace(/[|⟦⟧\n]/g, " ").trim();
   for (const c of codes) {
-    const its = (data[c] || []).filter(x => /^https:\/\//.test(x.link || "") && x.t), pri = x => (x.d ? 2 : 0) + (x.k === "事件" || x.k === "法人" ? 1 : 0);
+    const nmC = holdNames[c] || "", its = (data[c] || []).filter(x => /^https:\/\//.test(x.link || "") && x.t && (!nmC || String(x.title || "").includes(nmC) || String(x.title || "").includes(c))), pri = x => (x.d ? 2 : 0) + (x.k === "事件" || x.k === "法人" ? 1 : 0);
     const today = its.filter(x => x.t >= tw0).sort((a, b) => pri(b) - pri(a) || b.t - a.t).slice(0, 2).map(x => ({ ...x, tag: "今日" }));
     const rest = today.length ? [] : its.filter(x => x.t < tw0 && x.t >= now - 7 * 86400 && (x.k === "事件" || x.k === "法人" || x.k === "點名" || x.k === "財報")).sort((a, b) => pri(b) - pri(a) || b.t - a.t).slice(0, 1).map(x => ({ ...x, tag: "近期" }));
     const sm = sums[c];
