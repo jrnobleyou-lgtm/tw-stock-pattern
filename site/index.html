@@ -3616,9 +3616,35 @@ function runTour(steps,key,force){
 const TOUR_HOME=[
   {sel:"#sf",t:"🔎 搜尋",d:"輸入股票代號或名稱（例如 2330、台積電），按「搜尋」直接開 K 線圖。"},
   {sel:"#swwrap",t:"📊 型態統計與強弱族群",d:"上面五顆是全市場每天收盤後自動判斷的狀態：轉強、弱轉強、型態好、盤整、走弱，點進去看是哪幾檔。下面是今天最強、最弱的族群，點族群名稱進族群頁。"},
+  {sel:".sortbar.gsb",t:"📋 族群表",d:"再往下是全部族群的列表：預設依強勢型態比例排序，可以改成平均漲幅等其他排序；點族群名稱進去看裡面的每一檔股票。"},
   {sel:"nav",t:"🧭 功能列",d:"型態篩選、綜合篩選（用條件挑股票）、ETF 專區、專業機構多空比、我的自選💖（點個股旁的💖加入）。"},
   {sel:"#botb",up:44,t:"🤖 AI 小助手",d:"右下角的小助手可以查族群、盤後大綱、新聞重點、個股，也能直接問問題。"},
   {sel:"#tourb",t:"🧭 想再看一次？",d:"點這顆金色按鈕，隨時重看網站導覽。點進任何一檔股票的 K 線視窗，右上角也有「🧭 導覽」。"}];
+const TOUR_SCR=[
+  {sel:".learnb",t:"📖 什麼是股票型態？",d:"不熟這些型態名稱？點這顆看白話說明與圖例。"},
+  {sel:"#app .filters",t:"🎯 型態按鈕",d:"每顆按鈕是一種型態或訊號，後面的數字是今天符合的檔數；點一顆就列出那些股票。彩色邊框的是趨勢通道、MACD 這類特別條件。"},
+  {sel:"#app > p.note",t:"📝 條件說明",d:"你點的那個型態是怎麼判斷的，條件寫在這一行；換型態就會跟著換。"},
+  {sel:"#app .sortbar",t:"↕ 排序",d:"可以依成交值、收盤價、漲跌幅等排序，旁邊的 ⇅ 切換由大到小或由小到大。"},
+  {sel:"#app tr.row",t:"📈 個股列表",d:"點任一檔開 K 線圖；左邊的 ♡ 加進「我的自選」。"}];
+const TOUR_MIX=[
+  {sel:"#app > p.note",t:"🧮 綜合篩選",d:"這裡看的是消息與基本面（不是型態），例如重訊、營收、本益比、法人買賣超。"},
+  {sel:"#app .filters",t:"🎯 條件按鈕",d:"每顆按鈕是一個條件，後面的數字是今天符合的檔數。外資、投信、土洋同買同賣是法人籌碼；大量高低中值是用爆量那天的價位當支撐壓力。點一顆就列出那些股票。"},
+  {sel:"#app .sortbar",t:"↕ 排序",d:"可以依成交值、漲跌幅等排序，⇅ 切換由大到小。"},
+  {sel:"#app tr.row",t:"📈 個股列表",d:"右邊的標籤顯示這檔還符合哪些條件；點股票開 K 線，切到「消息」看重訊內容。"}];
+const TOUR_ETF=[
+  {sel:"#app > p.note",t:"🧺 ETF 專區",d:"台股上市櫃的 ETF 清單。ETF 不做型態判斷，只提供 K 線與基本資訊；K 線價格沒有配息還原。"},
+  {sel:"#app .filters",t:"🏷 主動式／被動式",d:"先分主動式或被動式 ETF。"},
+  {sel:()=>document.querySelectorAll("#app .filters")[1],t:"🗂 ETF 分類",d:"再依類型細分：市值型、高股息、主題、海外、債券、槓桿、反向…，點一顆只看那一類。"},
+  {sel:"#app .sortbar",t:"↕ 排序",d:"預設依成交值排序，也可以改依漲跌幅等。"},
+  {sel:"#app tr.row",t:"📈 ETF 列表",d:"點任一檔看 K 線與基本資訊。"}];
+const TOUR_FUNDS=[
+  {sel:"#fhelp",t:"ⓘ 先看說明",d:"不確定數字怎麼看？點這顆 ⓘ，會用白話說明。"},
+  {sel:".fgrid:not(.sgrid)",t:"⚖️ 專業機構多空比",d:"美國期貨市場「槓桿基金」的持倉：淨口數是負的代表淨空單；多單÷空單越低越偏空；52 週百分位 0＝一年來最空、100＝最多。每週五公布。"},
+  {sel:".sgrid",t:"🌡 市場情緒",d:"VIX 恐慌指數與 CNN 恐懼貪婪指數等，看市場現在是緊張還是貪婪。"},
+  {sel:"#cnnhist",t:"📅 歷史上的 CNN",d:"想看過去幾次極度恐懼、極度貪婪時發生了什麼事，點這裡。"}];
+const TB={sel:"#tourb",t:"🧭 想再看一次？",d:"點這顆金色按鈕，隨時重看這一頁的導覽。"};[TOUR_SCR,TOUR_MIX,TOUR_ETF,TOUR_FUNDS].forEach(t=>t.push(TB));
+const TOURS={"":["tour:home:v1",TOUR_HOME],scr:["tour:scr:v1",TOUR_SCR],mix:["tour:mix:v1",TOUR_MIX],etf:["tour:etf:v1",TOUR_ETF],funds:["tour:funds:v1",TOUR_FUNDS]};
+const tourPage=()=>{const h=decodeURIComponent(location.hash.slice(1)),p=h.split("-")[0];return TOURS[p]&&(h===p||h.startsWith(p+"-"))?p:null};
 const TOUR_CHART=[
   {sel:"#chart .chart",t:"📈 K 線圖",d:"滑鼠滾輪縮放、拖曳平移（手機雙指縮放、單指拖曳）；點一根 K 棒，左上會顯示那天的資料。"},
   {sel:'[data-a="tf-D"]',t:"🗓 日／週／月 K 與形態",d:"切換日 K、週 K、月 K；「形態」開關盤整區間與突破訊號。"},
@@ -3628,11 +3654,12 @@ const TOUR_CHART=[
   {sel:"#tourk",t:"🧭 重看導覽",d:"想再看一次就點這裡。"}];
 window.__tourChart=force=>D.market==="US"?0:runTour(TOUR_CHART,"tour:chart:v1",force);
 (function(){
-  const b=document.createElement("button");b.id="tourb";b.type="button";b.textContent="🧭 網站導覽";b.title="第一次來？點我看網站導覽";
-  try{if(localStorage.getItem("tour:home:v1"))b.classList.add("seen")}catch(e){}
-  b.onclick=()=>{b.classList.add("seen");runTour(TOUR_HOME,"tour:home:v1",true)};document.body.appendChild(b);
-  const vis=()=>{const home=!location.hash||location.hash==="#";b.style.display=D.market!=="US"&&home&&!document.querySelector(".modal")?"":"none"};vis();addEventListener("hashchange",()=>setTimeout(vis,50));setInterval(vis,1500);
-  setTimeout(()=>{if(D.market!=="US"&&(!location.hash||location.hash==="#")&&document.querySelector("#swwrap")&&!document.querySelector(".modal"))runTour(TOUR_HOME,"tour:home:v1",false)},2500);
+  const b=document.createElement("button");b.id="tourb";b.type="button";b.textContent="🧭 網站導覽";b.title="第一次來？點我看這一頁的導覽";
+  const seen=k=>{try{return !!localStorage.getItem(TOURS[k][0])}catch(e){return false}};
+  b.onclick=()=>{const k=tourPage();if(k===null)return;b.classList.add("seen");runTour(TOURS[k][1],TOURS[k][0],true)};document.body.appendChild(b);
+  const vis=()=>{const k=tourPage(),ok=D.market!=="US"&&k!==null&&!document.querySelector(".modal");b.style.display=ok?"":"none";if(k!==null)b.classList.toggle("seen",seen(k));
+    if(ok&&!seen(k)&&!document.getElementById("tour")&&document.querySelector("#app tr.row,#app .filters,#fhelp,#swwrap"))runTour(TOURS[k][1],TOURS[k][0],false)};
+  vis();addEventListener("hashchange",()=>setTimeout(vis,600));setInterval(vis,1500);
 })();
 </script>
 </body>
