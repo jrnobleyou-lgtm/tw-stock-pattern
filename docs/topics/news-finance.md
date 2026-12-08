@@ -20,7 +20,7 @@
 
 ## 重訊、目標價、關注清單
 - 重訊 `scripts/mops.py`（鉅亨公告＋開放資料隔天校正）；「今天有重訊」＝上一交易日 13:30 後，連續重複只算第一次。
-- 目標價 `scripts/targets.py`：FactSet 速報（每 2 小時）＋具名券商句子；0.3～3 倍現價、60 天、同家留最新、≥3 家才算最高／中位數／最低；一句多檔只收緊貼的（`targets._multi`）。待查 2454。
+- 目標價細節見 `docs/archive/archive_news_1208.md`（`scripts/targets.py`）。
 - 存 KV `state/targets_tw.json`，只有登入看得到（`SHOW_TARGETS` 預設關）；每檔至少留最新一筆，超過 60 天標「已超過 60 天」。
 - 關注清單：KV `state/watchlist_tw`，`scripts/apply_watchlist.py` 寫入（<20 檔拒寫），來源分頁「關注股票_台股」；不放 GitHub。
 
