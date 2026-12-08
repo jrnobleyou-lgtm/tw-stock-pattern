@@ -4,7 +4,7 @@
 ## 新聞來源（`scripts/news.py`）
 - 經濟日報、工商、鉅亨（API＋逐檔 `search_arts`、`meta.rot`）、MoneyDJ（4 分類，排除 5850web）、中央社、優分析、科技新報、Yahoo股市。
 - 抓不到全文＝付費跳過；DIGITIMES／財訊／自由不做；經濟日報兩岸、基金、房地產不補。RSS 只有最新 20 篇（故加夜間兩輪）。
-- 手動補文章 `data/news_extra.txt`（每行一網址）；改版排查 `curl -s -m 20 -A "Mozilla/5.0" <網址>`（403／429／空白＝被擋）。查漏：看 `md5(連結)[:16]` 是否在 news-data 的 `seen.json`。
+- 手動補文章 `data/news_extra.txt`，格式見 `docs/archive/archive_news_1208.md`。
 
 ## AI 與節流
 - 只用 Gemini 免費；`pick_models()` 挑最新 flash-lite→flash（新型號先 `self_check()`）；全掛寫 `news_fatal.flag`。`BLOCKED_MODELS` 暫停 gemini-3.8-flash（太慢）；11/27 起不用 3.5-flash 備援。
