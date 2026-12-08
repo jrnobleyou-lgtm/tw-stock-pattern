@@ -1578,17 +1578,17 @@ async function holdChips(env, codes, inst, iday) {               // 12/8 持股�
   }));
   return out;
 }
-async function holdInsight(env, rows, chips, inst) {              // 一次 Gemini 呼叫（獨立金鑰 GEMINI_BOT_KEY）：只寫一句總評；只送漲跌與算好的籌碼數字，不送股數與金額；輸出一律驗證，不合格就不顯示
+async function holdInsight(env, rows, chips, inst, news) {              // 一次 Gemini 呼叫（獨立金鑰 GEMINI_BOT_KEY）：只寫一句總評；只送漲跌與算好的籌碼數字，不送股數與金額；輸出一律驗證，不合格就不顯示
   const sp = x => (x >= 0 ? "+" : "") + x, lines = rows.map(({ h, e }) => {
     const v = inst && inst[h.code], c = (chips && chips[h.code]) || {};
-    return `${h.code} ${h.name}｜今日 ${e.chg == null ? "—" : pctS(e.chg)}｜法人 ${v ? `外資 ${sp(v[0])}${c.sf ? `（${c.sf > 0 ? "連買" : "連賣"}${Math.abs(c.sf)}天）` : ""} 投信 ${sp(v[1])}${c.st ? `（${c.st > 0 ? "連買" : "連賣"}${Math.abs(c.st)}天）` : ""} 自營 ${sp(v[2])}（張）` : "—"}｜大戶比例週變化 ${c.big && c.big[1] != null ? sp(c.big[1]) + " 點" : "—"}｜量比 ${c.vr == null ? "—" : c.vr}｜5日相對大盤 ${c.rel == null ? "—" : sp(c.rel) + " 點"}`;
+    return `${h.code} ${h.name}｜今日 ${e.chg == null ? "—" : pctS(e.chg)}｜法人 ${v ? `外資 ${sp(v[0])}${c.sf ? `（${c.sf > 0 ? "連買" : "連賣"}${Math.abs(c.sf)}天）` : ""} 投信 ${sp(v[1])}${c.st ? `（${c.st > 0 ? "連買" : "連賣"}${Math.abs(c.st)}天）` : ""} 自營 ${sp(v[2])}（張）` : "—"}｜大戶比例週變化 ${c.big && c.big[1] != null ? sp(c.big[1]) + " 點" : "—"}｜近5日法人占量 ${c.ir == null ? "—" : c.ir + "%"}｜量比 ${c.vr == null ? "—" : c.vr}｜5日相對大盤 ${c.rel == null ? "—" : sp(c.rel) + " 點"}｜新聞 ${((news && news[h.code] ? news[h.code].items : []).map(x => x.title).join("；")) || "無"}`;
   }).join("\n");
-  const sys = "你是持股小助手。只根據使用者提供的數字，用繁體中文寫一行『總評｜…』，兩句內（70 字以內）整理整體持股的籌碼重點，例如哪幾檔法人連買或連賣、大戶比例增減；不給買賣建議、不預測漲跌、不補資料裡沒有的數字。只輸出這一行，不要輸出其他文字。";
-  const raw = await botGemini(env, sys, lines, { max: 2000, ms: 25000 }), out = { by: {}, all: "" };
+  const sys = "你是持股小助手。只根據使用者提供的數字，用繁體中文為每一檔寫一句你自己的見解（40 字以內）：解讀法人與大戶的籌碼方向（偏多、偏空、轉折、分歧、集中或分散）、和今天股價與新聞是否互相印證、有什麼要留意的地方；要有判斷，不要只複述數字。不給買進賣出的建議、不預測目標價或漲跌幅、不補資料裡沒有的數字；沒有資料就說資料不足。輸出格式：每檔一行『代號｜見解』，最後一行『總評｜兩句內的整體籌碼見解』。不要輸出任何其他文字。";
+  const raw = await botGemini(env, sys, lines, { max: 4000, ms: 25000 }), out = { by: {}, all: "" };
   const drop = { len: 0, bad: 0, en: 0 };                                    // 被檢查丟掉的原因統計（只記數量，診斷用）
   const ok = (t, lim) => { if (!t) return false; if (t.length > lim) { drop.len++; return false; } if (BOT_BAD.test(t)) { drop.bad++; return false; } if (/[a-z]{3,}|[*#`\[\]{}<>⟦⟧]|https?|內容太長/.test(t)) { drop.en++; return false; } return true; };   // 英文只擋小寫單字，大寫縮寫（AI、ETF、CPO）放行
-  for (const ln of String(raw).split("\n")) { const g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/); if (g && ok(g[1].replace(/\s+/g, ""), 140)) out.all = g[1]; }
-  out.dbg = { rawChars: String(raw).length, all: !!out.all, drop };
+  for (const ln of String(raw).split("\n")) { const m = ln.trim().match(/^(\d{4,6}[A-Z]?)\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/); if (m && ok(m[2], 100)) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""), 140)) out.all = g[1]; }
+  out.dbg = { rawChars: String(raw).length, kept: Object.keys(out.by).length, all: !!out.all, drop };
   return out;
 }
 const EVE = { limitUp: "🚀", limitDn: "💥", stop: "⛔", near: "⚠️", tp: "🎯", add: "➕" };      // Telegram 用的提醒符號（網頁日報不加）
@@ -1600,8 +1600,8 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
   let pl = 0, mv = 0;
   for (const { h, e } of rows) { if (e.px) mv += e.px * h.sh; if (e.pl != null) pl += e.pl; }
   lines.push(rich ? (kind === "snap" ? `${HOLD_NAME}盤中快照（收盤後會送正式日報）` : kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `${HOLD_NAME}收盤日報`) : (kind === "snap" ? `🍑 ${HOLD_NAME}盤中快照` : kind === "mid" ? `🍑 ${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `🍑 ${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `🍑 ${HOLD_NAME}收盤日報`));
-  if (kind === "ins") {                                           // 持股盤後籌碼：每檔 3 行（價量強弱／法人與連買賣天數／集保大戶）＋AI 一句總評；news 在這裡是 { inst, chips, ai }
-    const ins = news || {}, I = ins.inst || {}, C = ins.chips || {}, ai = ins.ai || { all: "" };
+  if (kind === "ins") {                                           // 持股盤後籌碼：每檔 3 行資料（價量強弱／法人與連買賣天數／集保大戶）＋AI 一句見解，最上面 AI 總評；news 在這裡是 { inst, chips, ai }
+    const ins = news || {}, I = ins.inst || {}, C = ins.chips || {}, ai = ins.ai || { by: {}, all: "" };
     const fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US")), sp = x => (x >= 0 ? "+" : "") + x.toLocaleString("en-US"), sk = n => n >= 2 ? `（連買${n}天）` : n <= -2 ? `（連賣${-n}天）` : "";
     if (ai.all) lines.push("", `🤖 ${rich ? "" : "總評："}${ai.all}`);
     lines.push("");
@@ -1611,6 +1611,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
       lines.push((rich ? `${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}` : `${dot(e.chg)}${nm(h)} ${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`) + (mk ? "｜" + mk : ""));
       lines.push(B + (v ? `外資 ${fm(v[0])}${sk(c.sf || 0)} 投信 ${fm(v[1])}${sk(c.st || 0)} 自營 ${fm(v[2])}（張）${c.ir != null ? `｜近5日法人占量 ${cw(sg(c.ir), sp(c.ir) + "%")}` : ""}` : "法人資料未出"));
       lines.push(B + (c.big ? `千張大戶 ${c.big[0].toFixed(1)}%${c.big[1] != null ? `（${cw(sg(c.big[1]), sp(c.big[1]))}）` : ""}${c.hd != null ? `｜股東 ${c.hn.toLocaleString("en-US")} 人（${cw(sg(-c.hd), sp(c.hd))}）` : ""}｜集保 ${String(c.td).slice(5).replace("-", "/")}` : "集保資料：無（ETF 或新股）"));
+      if (ai.by && ai.by[h.code]) lines.push(B + "🤖 " + ai.by[h.code]);
     }
     lines.push("", `法人買賣超單位為張；千張大戶＝持股 1,000 張以上；AI 總評僅整理資料，不構成投資建議。`, `—— ${HOLD_NAME}（AI 小助手）`);
     return lines.join("\n");
@@ -1775,7 +1776,7 @@ async function holdInsTick(env, day) {                            // 15:30 起�
     let ai = holdAiMem && holdAiMem.day === day ? holdAiMem.ai : null;                       // 送失敗要重送時用記憶體裡的結果，不再呼叫 AI
     let chips = holdAiMem && holdAiMem.day === day ? holdAiMem.chips : null;
     if (!chips) chips = await holdChips(env, hq.map(r => r.code), inst, day).catch(() => ({}));
-    if (!ai) { ai = await holdInsight(env, rowsI, chips, inst).catch(() => null); if (ai && ai.all) holdAiMem = { day, ai, chips }; }
+    if (!ai) { const nw = await holdNews(hq.map(r => r.code)).catch(() => null); ai = await holdInsight(env, rowsI, chips, inst, nw).catch(() => null); if (ai && (ai.all || Object.keys(ai.by).length)) holdAiMem = { day, ai, chips }; }
     if (await tgSend(env, holdReport(d2, qs2, "ins", false, { inst, chips, ai }))) {
       await hClaim(env, `hold:${day}:insdone`, 86400); holdInsDone = day;
       await botDO(env, { op: "cput", k: `hold:ins:${day}`, v: holdReport(d2, qs2, "ins", true, { inst, chips, ai }), ttl: 86400 });   // 小助手「持股盤後籌碼」按鈕讀這份，不再呼叫 AI
@@ -1862,7 +1863,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
     const d = await loadHold(env), hq = d.hold.filter(x => x.sh > 0), qs = await holdQuotes(hq, env);   // 試跑盤後見解：用最近一個有法人資料的日子（今天沒有就往前找），不改任何狀態
     const rowsI = hq.map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
     let inst = null, iday = ""; for (let i = 0; i < 6 && !inst; i++) { iday = new Date(Date.now() + 8 * 3600e3 - i * 86400e3).toISOString().slice(0, 10); inst = await holdInst(iday); }
-    const chips = await holdChips(env, hq.map(x => x.code), inst, iday).catch(() => ({})), ai = await holdInsight(env, rowsI, chips, inst).catch(e => ({ by: {}, all: "（AI 失敗：" + String(e).slice(0, 40) + "）" }));
+    const chips = await holdChips(env, hq.map(x => x.code), inst, iday).catch(() => ({})), nw = await holdNews(hq.map(x => x.code)).catch(() => null), ai = await holdInsight(env, rowsI, chips, inst, nw).catch(e => ({ by: {}, all: "（AI 失敗：" + String(e).slice(0, 40) + "）" }));
     const sent1 = u.searchParams.get("send") === "1" ? await tgSend(env, holdReport(d, qs, "ins", false, { inst, chips, ai })) : null;
     return json({ n: d.hold.length, sent: sent1, ai: ai.dbg || null, text: holdReport(d, qs, "ins", true, { inst, chips, ai }) });
   }
