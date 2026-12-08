@@ -1873,21 +1873,26 @@ const textW=(t,fs)=>{let w=0;for(const ch of String(t))w+=/[⺀-鿿＀-￯]/.tes
 class Chart{
   constructor(el, s, opts){
     this.el=el; this.s=s; this.opts=opts||{}; this.raw=stockBars(s);
-    this.tf="D"; this.geo=true; this.sup=true; this.pb=false; this.rb=false; this.bv=!!window.__bvCtx; this.adjOn=window.ADJDEF!==false&&this.raw.some(b=>Math.abs(b.f-1)>1e-6);   /* 11/16 使用者同意：有除權息還原資料的股票，打開 K 線預設用還原價（按鈕可切回原始價） */
-    this.maOn={5:1,10:1,20:1,60:1,120:0,250:0,[MA2Y]:0}; this.maOpen=true;
-    this.ind={boll:0,dmi:0,kd:0,macd:0,mgb:0,mgk:0,...(s.defInd||{})};
+    const P=this.loadPrefs();   /* 12/8 使用者：K 線視窗的選項（均線、指標、形態、支撐、回檔／反彈、區間框、還原價、大量高低、日週月）換股票、換頁都沿用上次的設定；台股美股分開記，存在這台裝置 */
+    this.tf="D"; this.geo=P.geo!=null?!!P.geo:true; this.sup=P.sup!=null?!!P.sup:true; this.pb=!!P.pb; this.rb=!!P.rb; this.bv=!!window.__bvCtx||!!P.bv; this.adjOn=window.ADJDEF!==false&&(P.adj!=null?!!P.adj:true)&&this.raw.some(b=>Math.abs(b.f-1)>1e-6);   /* 11/16 使用者同意：有除權息還原資料的股票，打開 K 線預設用還原價（按鈕可切回原始價） */
+    this.maOn={5:1,10:1,20:1,60:1,120:0,250:0,[MA2Y]:0,...(P.ma||{})}; this.maOpen=P.maOpen!=null?!!P.maOpen:true;
+    this.ind={boll:0,dmi:0,kd:0,macd:0,mgb:0,mgk:0,...(P.ind||{}),...(s.defInd||{})};
     this.mg=s.group==="台股大盤"; if(this.mg){this.ind.mgb=1; loadMgn().then(()=>{this.cache={};this.draw()})}   /* 12/2 使用者：打開加權、櫃買預設開融資餘額 */
     if(/^scr-kd(lo|hi)$/.test(baseRaw||"")) this.ind.kd=1;
     if(/^scr-dmi(b|up|soon|pre)$/.test(baseRaw||"")) this.ind.dmi=1;
     if(/^scr-dmi(b|up|soon|pre)$/.test(baseRaw||"")) this.ind.kd=1;   /* 11/15 使用者：從任何 DMI 篩選點進來都同時開 DMI 和 KD */      /* 從「KD低檔／高檔鈍化」篩選點進來的個股，預設開 KD */
     if(baseRaw==="scr-mcr") this.ind.macd=1;   /* 12/3 使用者：從「MACD剛翻紅」篩選點進來的個股，預設開日 MACD */
-    this.sel=null; this.scissor=false; this.scMode=null; this.boxOn=true; this.chn=0; this.range=null; this.active=null; this.listOpen=false;
+    this.sel=null; this.scissor=false; this.scMode=null; this.boxOn=P.box!=null?!!P.box:true; this.chn=0; this.range=null; this.active=null; this.listOpen=false;
     this.cboxes=loadBoxes(s.code);
     this.isAdmin=/(?:^|;\s*)adm=1/.test(document.cookie); this.drMode=null; this.drPts=[]; this.drForm=false; this.drawings=[]; this.drUndo=[]; this.drRedo=[]; this.drPtRedo=[];
     if(/^[A-Za-z0-9.\-^]{1,12}$/.test(s.code)) fetch(`/api/draw?m=${D.market==="US"?"US":"TW"}&c=${encodeURIComponent(s.code)}`,{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(v=>{if(Array.isArray(v)&&v.length){this.drawings=v;this.draw()}}).catch(()=>{});
     this.custom=loadRanges(s.code); this.ptrs=new Map();
-    this.setTF(window.__bvCtx==="W"?"W":"D");
+    this.setTF(window.__bvCtx==="W"?"W":(["D","W","M"].includes(P.tf)?P.tf:"D"));
+    if(this.maOn[MA2Y]) this.loadHist();
   }
+  prefKey(){return "ks:"+(D.market==="US"?"US":"TW")}
+  loadPrefs(){try{const o=JSON.parse(localStorage.getItem(this.prefKey())||"null");return o&&typeof o==="object"?o:{}}catch(e){return {}}}
+  savePrefs(){try{const ind={boll:this.ind.boll,dmi:this.ind.dmi,kd:this.ind.kd,macd:this.ind.macd}; localStorage.setItem(this.prefKey(),JSON.stringify({tf:this.tf,geo:+this.geo,sup:+this.sup,pb:+this.pb,rb:+this.rb,bv:+this.bv,adj:this.raw.some(b=>Math.abs(b.f-1)>1e-6)?+this.adjOn:this.loadPrefs().adj,box:+this.boxOn,ma:this.maOn,maOpen:+this.maOpen,ind}))}catch(e){}}
   ma2y(){   /* 2 年線（台股 480／美股 504 日）：個股檔只有最近 520 根，更早的收盤與還原係數在 h/<代號>.json（要看 2 年線才載入）；週K／月K不補 */
     const cl=this.bars.map(b=>b.c), H=this.hist;
     if(this.tf!=="D"||!H||!H.c) return sma(cl,MA2Y);
@@ -1936,8 +1941,8 @@ class Chart{
     const hasAdj=this.raw.some(b=>Math.abs(b.f-1)>1e-6);
     const row1=[["D","日K"],["W","週K"],["M","月K"]].map(([k,t])=>this.btn("tf-"+k,t,this.tf===k)).join("")+
       this.btn("geo","形態",this.geo,`style="color:${this.geo?"#1E40AF":"#4D7CFF"};font-weight:700"`);      // 開啟（黃底）用深藍、關閉（黑底）用亮一點的藍才看得清楚
-    const row2=this.btn("maopen",(MA_ALL.some(n=>this.maOn[n])?"✓ ":"")+"均線"+(this.maOpen?" ▴":" ▾"),MA_ALL.some(n=>this.maOn[n]))+(this.mg?this.btn("mgb","融資餘額",this.ind.mgb)+(this.s.code==="TWII"?this.btn("mgk","融資維持率",this.ind.mgk):""):"")+this.btn("boll","布林",this.ind.boll)+this.btn("dmi","DMI趨勢",this.ind.dmi)+this.btn("kd","KD",this.ind.kd)+this.btn("macd","MACD",this.ind.macd);
-    const row3=this.btn("list","自訂區間"+(this.custom.length?`（${this.custom.length}）`:""),this.listOpen)+this.btn("scissor","✂️ 剪刀",!!this.scMode)+this.btn("boxon","區間框",this.boxOn)+((this.s.geo||[]).some(g=>/趨勢通道/.test(g.kind))?this.btn("chn",(()=>{const g=(this.s.geo||[]).find(g=>/趨勢通道/.test(g.kind)),nm=g&&/上升/.test(g.kind)?"上升通道":"下降通道";return this.chn?nm+"："+this.chnWhich():nm})(),!!this.chn):"")+(this.isAdmin?this.btn("draw","✏️ 畫線",!!this.drMode):"")+this.btn("adj","還原價",this.adjOn,hasAdj?"":'disabled title="這檔沒有除權息調整"')+this.btn("sup","支撐",this.sup)+this.btn("pb","回檔%",this.pb)+this.btn("rb","反彈%",this.rb)+this.btn("bv","大量高低",this.bv);
+    const row2=this.btn("maopen",(MA_ALL.some(n=>this.maOn[n])?"✓ ":"")+"均線"+(this.maOpen?" ▴":" ▾"),MA_ALL.some(n=>this.maOn[n]))+this.btn("bv","大量高低",this.bv)+(this.mg?this.btn("mgb","融資餘額",this.ind.mgb)+(this.s.code==="TWII"?this.btn("mgk","融資維持率",this.ind.mgk):""):"")+this.btn("boll","布林",this.ind.boll)+this.btn("dmi","DMI趨勢",this.ind.dmi)+this.btn("kd","KD",this.ind.kd)+this.btn("macd","MACD",this.ind.macd);
+    const row3=this.btn("list","自訂區間"+(this.custom.length?`（${this.custom.length}）`:""),this.listOpen)+this.btn("scissor","✂️ 剪刀",!!this.scMode)+this.btn("boxon","區間框",this.boxOn)+((this.s.geo||[]).some(g=>/趨勢通道/.test(g.kind))?this.btn("chn",(()=>{const g=(this.s.geo||[]).find(g=>/趨勢通道/.test(g.kind)),nm=g&&/上升/.test(g.kind)?"上升通道":"下降通道";return this.chn?nm+"："+this.chnWhich():nm})(),!!this.chn):"")+(this.isAdmin?this.btn("draw","✏️ 畫線",!!this.drMode):"")+this.btn("adj","還原價",this.adjOn,hasAdj?"":'disabled title="這檔沒有除權息調整"')+this.btn("sup","支撐",this.sup)+this.btn("pb","回檔%",this.pb)+this.btn("rb","反彈%",this.rb);
     const row4=this.btn("older","◀ 早",0,'title="看更早"')+this.btn("newer","近 ▶",0,'title="看更近"')+this.btn("out","−",0,'title="縮小"')+this.btn("in","+",0,'title="放大"')+this.btn("reset","重設");
     const allOn=MA_ALL.every(n=>this.maOn[n]);
     const maopts=this.maOpen?`<div class="chips">${this.btn("maall",allOn?"✓ 全選":"全選",allOn)}${MA_ALL.map(n=>`<button class="btn ${this.maOn[n]?"on":""}" data-a="ma-${n}" style="${this.maOn[n]?"":"border-color:"+MA_COL[n]}">${this.maOn[n]?"✓ ":""}${/大盤|台指期/.test(this.s.group||"")&&this.tf!=="D"&&n!==MA2Y?n+(this.tf==="W"?"週":"個月"):maTxt(n)}</button>`).join("")}</div>`:"";
@@ -1969,7 +1974,8 @@ class Chart{
     this.ro.observe(cv);
     this.draw();
   }
-  act(a){
+  act(a){const r=this.act0(a); if(/^(tf-|adj$|maall$|ma-|maopen$|boll$|dmi$|kd$|macd$|geo$|sup$|bv$|pb$|rb$|boxon$)/.test(a)) this.savePrefs(); return r}
+  act0(a){
     const N=this.bars.length;
     if(a.startsWith("tf-")) return this.setTF(a.slice(3));
     if(a==="adj"){this.adjOn=!this.adjOn;return this.setTF(this.tf)}
