@@ -1622,7 +1622,7 @@ function mountModal(s, headHTML, opts){
     if(kt==="s"){const nb=el.querySelector('[data-mt="n"]');sumGet(s.code).then(x=>{if(!el.isConnected)return;const sb=el.querySelector('[data-mt="s"]');if((x||sumCanGen(s))&&sb){sb.style.display="";sb.click()}else if(nb)nb.click()})}   /* 這檔沒有 AI 摘要就改停在消息 */
     else if(bt)bt.click()}
   chart=new Chart(el.querySelector("#chart"), s, opts||{});
-  {const tk=el.querySelector("#tourk");if(tk)tk.onclick=()=>window.__tourChart(true);setTimeout(()=>{if(el.isConnected)window.__tourChart(false)},900)}
+  {const tk=el.querySelector("#tourk");if(tk&&D.market==="US")tk.style.display="none";if(tk)tk.onclick=()=>window.__tourChart(true);setTimeout(()=>{if(el.isConnected)window.__tourChart(false)},900)}
   {const pn=el.querySelector(".mpanel"),hd=el.querySelector(".mhead"),ch=el.querySelector("#chart");   /* 11/26 電腦版：右側按鈕區往上補到標題列第一排下面 */
     const fit=()=>{let x=0;if(matchMedia("(min-width:901px)").matches&&!pn.classList.contains("nws")){const r=[...hd.querySelectorAll(".mtags,.pevr")].filter(e=>e.offsetHeight>0).map(e=>e.offsetTop);if(r.length)x=Math.max(0,ch.offsetTop-Math.min(...r))}pn.style.setProperty("--lift",x+"px")};
     window.__fitUp=fit;fit();requestAnimationFrame(fit);if(window.ResizeObserver)new ResizeObserver(fit).observe(hd);addEventListener("resize",fit)}
@@ -3603,22 +3603,63 @@ function runTour(steps,key,force){
   const done=()=>{try{localStorage.setItem(key,"1")}catch(e){}root.remove();removeEventListener("resize",place);removeEventListener("keydown",kd,true)};
   const kd=e=>{if(e.key==="Escape"){e.stopPropagation();done()}else if(e.key==="ArrowRight")go(1);else if(e.key==="ArrowLeft")go(-1)};
   function place(){const st=list[i],r=st.e.getBoundingClientRect(),pad=6,vw=innerWidth,vh=innerHeight;
-    const x=Math.max(2,r.left-pad),y=Math.max(2,r.top-pad),w=Math.min(vw-4-x,r.width+pad*2),h=Math.min(vh-4-y,r.height+pad*2);
+    if(st.c){spot.style.cssText="left:50%;top:50%;width:0;height:0;border:0;box-shadow:0 0 0 9999px rgba(5,5,15,.74)";card.style.left=Math.max(8,(vw-card.offsetWidth)/2)+"px";card.style.top=Math.max(8,(vh-card.offsetHeight)/2)+"px";return}
+    const up=st.up||0,x=Math.max(2,r.left-pad),y=Math.max(2,r.top-pad-up),w=Math.min(vw-4-x,r.width+pad*2),h=Math.min(vh-4-y,r.height+pad*2+up);
     spot.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
     const ch=card.offsetHeight,cw=card.offsetWidth;let cy=y+h+12;if(cy+ch>vh-8)cy=y-ch-12;if(cy<8)cy=Math.max(8,Math.min(vh-ch-8,y+12));
     card.style.left=Math.max(8,Math.min(vw-cw-8,x))+"px";card.style.top=cy+"px"}
   function show(){const st=list[i];st.e.scrollIntoView({block:"center",inline:"nearest"});
-    card.innerHTML=`<b>${st.t}</b>${st.d}<div class="tn"><span class="tc">${i+1} / ${list.length}</span>${i?'<button class="btn" data-t="p">上一步</button>':""}<button class="btn on" data-t="n">${i<list.length-1?"下一步":"完成"}</button><button class="btn" data-t="x">跳過</button></div>`;
-    card.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const k=b.dataset.t;k==="x"?done():go(k==="p"?-1:1)});
+    card.innerHTML=`<b>${st.t}</b>${st.d}<div class="tn"><span class="tc">${i+1} / ${list.length}</span>${i?'<button class="btn" data-t="p">上一步</button>':""}${st.act?`<button class="btn" data-t="a" style="border-color:#ffc440;color:#ffe9a8">${st.act[0]}</button>`:""}<button class="btn on" data-t="n">${i<list.length-1?"下一步":"完成"}</button><button class="btn" data-t="x">跳過</button></div>`;
+    card.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const k=b.dataset.t;if(k==="a"){done();st.act[1]();return}k==="x"?done():go(k==="p"?-1:1)});
     requestAnimationFrame(()=>requestAnimationFrame(place))}
   function go(d){if(i+d>=list.length)return done();i=Math.max(0,i+d);show()}
   addEventListener("resize",place);addEventListener("keydown",kd,true);show()}
+const usedEl=q=>()=>{const c=document.querySelector(q);if(!c||!c.getClientRects().length)return null;return{getClientRects:()=>c.getClientRects(),getBoundingClientRect:()=>{const g=document.createRange();g.selectNodeContents(c);const r=g.getBoundingClientRect();return r.width?r:c.getBoundingClientRect()},scrollIntoView:o=>c.scrollIntoView(o)}};
+const centerEl=()=>({getClientRects:()=>[1],getBoundingClientRect:()=>({left:0,top:0,width:0,height:0}),scrollIntoView(){}});
+const learnAct=["👉 直接點開看",()=>{const b=document.querySelector(".learnb");if(b)b.click()}];
 const TOUR_HOME=[
   {sel:"#sf",t:"🔎 搜尋",d:"輸入股票代號或名稱（例如 2330、台積電），按「搜尋」直接開 K 線圖。"},
   {sel:"#swwrap",t:"📊 型態統計與強弱族群",d:"上面五顆是全市場每天收盤後自動判斷的狀態：轉強、弱轉強、型態好、盤整、走弱，點進去看是哪幾檔。下面是今天最強、最弱的族群，點族群名稱進族群頁。"},
-  {sel:"nav",t:"🧭 功能列",d:"型態篩選、綜合篩選（用條件挑股票）、ETF 專區、專業機構多空比、我的自選💖（點個股旁的💖加入）。"},
-  {sel:"#botb",t:"🤖 AI 小助手",d:"右下角的小助手可以查族群、盤後大綱、新聞重點、個股，也能直接問問題。"},
+  {sel:usedEl(".sortbar.gsb"),t:"↕ 族群排序",d:"下拉選單可以改族群的排序方式：強勢型態比例（預設）、檔數、轉強檔數、走弱比例、今日族群漲跌、成交值、族群名稱…；旁邊的按鈕可切換順序或自訂順序。每個篩選頁、族群頁也都有這種排序。"},
+  {sel:"#app .tw",t:"📋 族群表",d:"這是全部族群的列表，點族群名稱進去看裡面的每一檔股票。"},
+  {sel:"#n-home",t:"🏠 族群統計",d:"回到首頁：看全部台股有多少檔轉強、弱轉強、型態好、盤整、走弱，以及今天最強、最弱的族群與族群表。"},
+  {sel:"#n-scr",t:"🎯 型態篩選",d:"依型態挑股票：強勢止跌反彈、突破、趨勢通道、MACD 剛翻紅…每個型態都有條件說明與符合的股票。"},
+  {sel:"#n-mix",t:"🧮 綜合篩選",d:"用消息與基本面挑股票：今天有重訊、月營收創新高、本益比、法人買賣超、大量高低點等條件。"},
+  {sel:"#n-etf",t:"🧺 ETF 專區",d:"台股上市櫃 ETF 清單，可分主動式／被動式與類型（高股息、市值型、債券…），看 K 線與漲跌。"},
+  {sel:"#n-funds",t:"⚖️ 專業機構多空比及市場情緒",d:"美國期貨市場專業機構（槓桿基金）的多空持倉，加上 VIX 與 CNN 恐懼貪婪等市場情緒指標。"},
+  {sel:"#n-fav",t:"💖 我的自選",d:"在任何股票旁點 💖 加入，之後在這裡集中看；資料存在你自己的瀏覽器。"},
+  {sel:"#botb",up:44,t:"🤖 AI 小助手",d:"右下角的小助手可以查族群、盤後大綱、新聞重點、個股，也能直接問問題。"},
+  {sel:centerEl,c:1,t:"⬆⬇ 捲動時右側出現的三顆小按鈕",d:"頁面往下捲時，右側會浮出 ▲ 回到頂端、▼ 直接跳到最底部，左側有 ← 返回上一頁（回到你剛才看的位置）。頁面很長時很好用。"},
   {sel:"#tourb",t:"🧭 想再看一次？",d:"點這顆金色按鈕，隨時重看網站導覽。點進任何一檔股票的 K 線視窗，右上角也有「🧭 導覽」。"}];
+const TOUR_SCR=[
+  {sel:".learnb",act:learnAct,t:"📖 什麼是股票型態？",d:"不懂什麼是股票型態？看這顆「📖 什麼是股票型態？」，有白話說明與圖例。想現在看，直接按下面的「👉 直接點開看」。"},
+  {sel:"#app .filters",t:"🎯 型態按鈕",d:"每顆按鈕是一種型態或訊號，後面的數字是今天符合的檔數；點一顆就列出那些股票。彩色邊框的是趨勢通道、MACD 這類特別條件。"},
+  {sel:"#app > p.note",t:"📝 條件說明",d:"你點的那個型態是怎麼判斷的，條件寫在這一行；換型態就會跟著換。"},
+  {sel:usedEl("#app .sortbar"),t:"↕ 排序",d:"可以依成交值、收盤價、漲跌幅等排序，旁邊的 ⇅ 切換由大到小或由小到大。"},
+  {sel:"#app tr.row",t:"📈 個股列表",d:"點任一檔開 K 線圖；左邊的 ♡ 加進「我的自選」。"}];
+const TOUR_SORT=[
+  {sel:".learnb",act:learnAct,t:"📖 什麼是股票型態？",d:"不懂這裡的型態名稱？看這顆按鈕，有白話說明與圖例；想現在看，按下面的「👉 直接點開看」。"},
+  {sel:usedEl("#app .sortbar"),t:"↕ 排序",d:"下拉選單可以依成交值、收盤價、漲跌幅等排序，旁邊的 ⇅ 切換由大到小或由小到大。"},
+  {sel:"#app tr.row",t:"📈 個股列表",d:"點任一檔開 K 線圖；左邊的 ♡ 加進「我的自選」。"}];
+const TOUR_MIX=[
+  {sel:"#app > p.note",t:"🧮 綜合篩選",d:"這裡看的是消息與基本面（不是型態），例如重訊、營收、本益比、法人買賣超。"},
+  {sel:"#app .filters",t:"🎯 條件按鈕",d:"每顆按鈕是一個條件，後面的數字是今天符合的檔數。外資、投信、土洋同買同賣是法人籌碼；大量高低中值是用爆量那天的價位當支撐壓力。點一顆就列出那些股票。"},
+  {sel:usedEl("#app .sortbar"),t:"↕ 排序",d:"可以依成交值、漲跌幅等排序，⇅ 切換由大到小。"},
+  {sel:"#app tr.row",t:"📈 個股列表",d:"右邊的標籤顯示這檔還符合哪些條件；點股票開 K 線，切到「消息」看重訊內容。"}];
+const TOUR_ETF=[
+  {sel:"#app > p.note",t:"🧺 ETF 專區",d:"台股上市櫃的 ETF 清單。ETF 不做型態判斷，只提供 K 線與基本資訊；K 線價格沒有配息還原。"},
+  {sel:"#app .filters",t:"🏷 主動式／被動式",d:"先分主動式或被動式 ETF。"},
+  {sel:()=>document.querySelectorAll("#app .filters")[1],t:"🗂 ETF 分類",d:"再依類型細分：市值型、高股息、主題、海外、債券、槓桿、反向…，點一顆只看那一類。"},
+  {sel:usedEl("#app .sortbar"),t:"↕ 排序",d:"預設依成交值排序，也可以改依漲跌幅等。"},
+  {sel:"#app tr.row",t:"📈 ETF 列表",d:"點任一檔看 K 線與基本資訊。"}];
+const TOUR_FUNDS=[
+  {sel:"#fhelp",t:"ⓘ 先看說明",d:"不確定數字怎麼看？點這顆 ⓘ，會用白話說明。"},
+  {sel:".fgrid:not(.sgrid)",t:"⚖️ 專業機構多空比",d:"美國期貨市場「槓桿基金」的持倉：淨口數是負的代表淨空單；多單÷空單越低越偏空；52 週百分位 0＝一年來最空、100＝最多。每週五公布。"},
+  {sel:".sgrid",t:"🌡 市場情緒",d:"VIX 恐慌指數與 CNN 恐懼貪婪指數等，看市場現在是緊張還是貪婪。"},
+  {sel:"#cnnhist",t:"📅 歷史上的 CNN",d:"想看過去幾次極度恐懼、極度貪婪時發生了什麼事，點這裡。"}];
+const TB={sel:"#tourb",t:"🧭 想再看一次？",d:"點這顆金色按鈕，隨時重看這一頁的導覽。"};[TOUR_SCR,TOUR_MIX,TOUR_ETF,TOUR_FUNDS,TOUR_SORT].forEach(t=>t.push(TB));
+const TOURS={"":["tour:home:v1",TOUR_HOME],scr:["tour:scr:v1",TOUR_SCR],mix:["tour:mix:v1",TOUR_MIX],etf:["tour:etf:v1",TOUR_ETF],funds:["tour:funds:v1",TOUR_FUNDS],g:["tour:sort:v1",TOUR_SORT],st:["tour:sort:v1",TOUR_SORT]};
+const tourPage=()=>{const h=decodeURIComponent(location.hash.slice(1)),p=h.split("-")[0];return TOURS[p]&&(h===p||h.startsWith(p+"-"))?p:null};
 const TOUR_CHART=[
   {sel:"#chart .chart",t:"📈 K 線圖",d:"滑鼠滾輪縮放、拖曳平移（手機雙指縮放、單指拖曳）；點一根 K 棒，左上會顯示那天的資料。"},
   {sel:'[data-a="tf-D"]',t:"🗓 日／週／月 K 與形態",d:"切換日 K、週 K、月 K；「形態」開關盤整區間與突破訊號。"},
@@ -3626,13 +3667,14 @@ const TOUR_CHART=[
   {sel:".mtabs",t:"🗂 上方分頁",d:"K 線圖、消息（新聞與重訊）、籌碼（法人、集保大戶）、✨AI 摘要（公司簡介＋營收獲利＋近期消息，沒有現成的會即時整理）。"},
   {sel:".nvb",t:"◀ ▶ 上一檔／下一檔",d:"依你點進來那一頁的順序，一檔一檔往下看。"},
   {sel:"#tourk",t:"🧭 重看導覽",d:"想再看一次就點這裡。"}];
-window.__tourChart=force=>runTour(TOUR_CHART,"tour:chart:v1",force);
+window.__tourChart=force=>D.market==="US"?0:runTour(TOUR_CHART,"tour:chart:v1",force);
 (function(){
-  const b=document.createElement("button");b.id="tourb";b.type="button";b.textContent="🧭 網站導覽";b.title="第一次來？點我看網站導覽";
-  try{if(localStorage.getItem("tour:home:v1"))b.classList.add("seen")}catch(e){}
-  b.onclick=()=>{b.classList.add("seen");runTour(TOUR_HOME,"tour:home:v1",true)};document.body.appendChild(b);
-  const vis=()=>{const home=!location.hash||location.hash==="#";b.style.display=home&&!document.querySelector(".modal")?"":"none"};vis();addEventListener("hashchange",()=>setTimeout(vis,50));setInterval(vis,1500);
-  setTimeout(()=>{if((!location.hash||location.hash==="#")&&document.querySelector("#swwrap")&&!document.querySelector(".modal"))runTour(TOUR_HOME,"tour:home:v1",false)},2500);
+  const b=document.createElement("button");b.id="tourb";b.type="button";b.textContent="🧭 網站導覽";b.title="第一次來？點我看這一頁的導覽";
+  const seen=k=>{try{return !!localStorage.getItem(TOURS[k][0])}catch(e){return false}};
+  b.onclick=()=>{const k=tourPage();if(k===null)return;b.classList.add("seen");runTour(TOURS[k][1],TOURS[k][0],true)};document.body.appendChild(b);
+  const vis=()=>{const k=tourPage(),ok=D.market!=="US"&&k!==null&&!document.querySelector(".modal");b.style.display=ok?"":"none";if(k!==null)b.classList.toggle("seen",seen(k));
+    if(ok&&!seen(k)&&!document.getElementById("tour")&&document.querySelector("#app tr.row,#app .filters,#fhelp,#swwrap"))runTour(TOURS[k][1],TOURS[k][0],false)};
+  vis();addEventListener("hashchange",()=>setTimeout(vis,600));setInterval(vis,1500);
 })();
 </script>
 </body>
