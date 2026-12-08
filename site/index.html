@@ -1213,9 +1213,9 @@ const FILTERS = [
   {k:"cup", name:"杯柄", f:s=>s.geo.some(g=>g.kind==="杯柄")},
   {k:"rnd", name:"圓弧底", f:s=>s.geo.some(g=>g.kind==="圓弧底")},
   {k:"bot", name:"底部反轉（雙底・頭肩底・V底）", f:s=>s.geo.some(g=>(["雙重底","雙重底（不對稱）","頭肩底","V形底"].includes(g.kind)||(g.kind==="島型反轉底"&&g.status!=="hist")))},   /* 11/16 使用者同意：島型反轉底也算 */
-  {k:"nkup", name:"站上自畫頸線", f:s=>(s.dnk||[]).some(n=>n.status==="above")},   /* 12/8 使用者：自己畫的頸線，和最新收盤比 */
-  {k:"nknr", name:"接近自畫頸線（線下 3% 內）", f:s=>(s.dnk||[]).some(n=>n.status==="near")},
-  {k:"nkdn", name:"跌破自畫頸線", f:s=>(s.dnk||[]).some(n=>n.status==="below")},
+  {k:"nkup", name:"站上自畫頸線", adm:1, f:s=>(s.dnk||[]).some(n=>n.status==="above")},   /* 12/8 使用者：自己畫的頸線，和最新收盤比 */
+  {k:"nknr", name:"接近自畫頸線（線下 3% 內）", adm:1, f:s=>(s.dnk||[]).some(n=>n.status==="near")},
+  {k:"nkdn", name:"跌破自畫頸線", adm:1, f:s=>(s.dnk||[]).some(n=>n.status==="below")},
   {k:"chup", name:"上升趨勢通道（在通道內或剛突破）", f:s=>(s.geo||[]).concat(s.dch||[]).some(g=>g.kind==="上升趨勢通道")},   /* 11/21 使用者：型態篩選多兩個上升／下降 */
   {k:"chdn", name:"下降趨勢通道（在通道內或剛突破）", f:s=>(s.geo||[]).concat(s.dch||[]).some(g=>g.kind==="下降趨勢通道")},
   {k:"chin", name:"趨勢通道（目前在通道內）", f:s=>(s.geo||[]).some(g=>/趨勢通道/.test(g.kind)&&g.status==="inchan")||(s.dch||[]).some(g=>g.status==="inchan")},   /* 11/21 使用者：上升／下降通道，日K；在通道內 */
@@ -1299,7 +1299,7 @@ function screener(key,mix){
   const US_=D.market==="US";
   key = key || (mix?(US_?"wk":"mops"):"rb3");
   const [bk,sk] = key.split(".");
-  const GF=FILTERS.filter(x=>!!x.m===!!mix&&(!mix||!US_||/^(wk|td|m3up|bvu|bvd|bwu|bwd|tr20)$/.test(x.k))), cur = GF.find(x=>x.k===bk) || GF[0];
+  const GF=FILTERS.filter(x=>(!x.adm||/(?:^|;\s*)adm=1/.test(document.cookie))&&!!x.m===!!mix&&(!mix||!US_||/^(wk|td|m3up|bvu|bvd|bwu|bwd|tr20)$/.test(x.k))), cur = GF.find(x=>x.k===bk) || GF[0];
   const all = Object.values(D.stocks);
   let list = all.filter(cur.f);
   if(STRK.test(cur.k)&&window.A20F) list=list.filter(s=>s.a20);
