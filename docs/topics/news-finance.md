@@ -32,9 +32,8 @@
 
 ## 新聞小模型：12/4 已整個拿掉（使用者定），舊說明見 `docs/archive/archive_small_model_1204.md`；AI 摘要仍在（`summary.py`→news-data `sum.json`→`/api/sum?c=`；月統計 `news_month.py`）。
 ## 新聞重複標記（12/3 上線，main `e224aba`）
-- `scripts/news.py` `mark_dup`／`same_event`：同一檔、72 小時內、標題 2-gram 相似度 ≥0.45（月份／季別不同不算）；只處理上修；第一則維持上修，之後的 d 改 0、`dup:1`、`d0:1`（原判斷）、`g`＝組別、`dr`＝對照第一則。每次存檔從原始 AI 判斷重算，第一則 30 天後消失時，剩下最早的自動變「首」。
-- 前端 `loadNews`：第一則標綠「首」、重複標橘「NG」，同檔有 2 組以上加圈號（①②）；圖例一行（使用者 12/3 選 B）。檢查 `scripts/tests/test_news_dup.py`。試跑線上 3806 則上修有 67 則被改（1.8%）。
+- 新聞去重 `mark_dup`／`same_event`、前端 `loadNews`、12/5 下市公司不抓新聞等細節見 `docs/archive/archive_news_1208.md`。
 - 使用者說回家要構思「新聞」後續做法，等他說；之前的舊新聞不回頭補標，新規則從 12/3 21:00 起的新聞更新才生效。
 
-- **12/5 要下市的公司不抓新聞**（未推 main，等使用者說可以推）：`news.py` `DELISTED`＝證交所終止上市名單（近 400 天）＋標題「公司名＋終止上市／下市」；`resolve()` 略過；燦坤風險提示、全額交割、現增憑證終止上市不算。舊新聞不動；美股不做。測試 `tests/test_news_delist.py`。
 - 12/6 月營收／季營收／EPS 歷史新高星星規則見 `docs/topics/stars-eps.md`。
+- **12/8 AI 摘要開放所有人＋公司簡介**：①`summary.py` 加 `p` 公司簡介（`pdt` 日期，90 天內沿用）；②Worker `/api/sum?c=&gen=1`（`sumGen`）：沒有或超過 7 天的台股 4 位數非 ETF，使用者點開「✨AI 摘要」分頁才用 `GEMINI_BOT_KEY` 即時產生（資料取自 `f/<代號>.json` 的營收／EPS＋`holdNews`），全站每天 150 次（DO `sumAi`）、每 IP 20 秒一次、同一檔同時一次，結果存 DO 快取 24 小時（不寫 KV）；③前端台股非 ETF 一律顯示摘要分頁。美股照舊要登入、不即時產生。

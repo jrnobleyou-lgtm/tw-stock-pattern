@@ -13,6 +13,7 @@ MAX_CALLS, GAP, NEWS_DAYS, NEWS_MAX, WORKERS = 220, 5, 30, 10, 2      # 11/29 �
 BIAS = ("偏多", "偏空", "中性")
 PROMPT = ("你是台股資料整理助理。只根據下面資料，用繁體中文輸出 JSON（不要其他文字）：{\"b\":\"偏多、偏空或中性\",\"r\":\"營收與獲利趨勢，一到兩句，要有數字\","
           "\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「無」\",\"j\":\"整體判斷與理由，一句話\","
+          "\"p\":\"公司簡介（150 字內）：主要產品或服務、營收主要來自哪些業務（不要寫百分比數字）、最近轉型或新推出的產品（依資料裡的消息，沒有就不寫）；依你對這家公司的認識，不確定的不要寫\","
           "\"pu\":[\"利多、成長的重點片語\"],\"pd\":[\"利空、衰退的重點片語\"]}。pu、pd 的片語必須原樣出現在 r、n、j 的文字裡，每個 12 字以內，各最多 4 個，沒有就給空陣列。"
           "規則：不要給買賣建議、不要預測股價、資料沒有的不要編造；b 要依營收獲利與消息的實際方向判斷，偏空就寫偏空。\n\n")
 
@@ -68,6 +69,9 @@ def parse(txt):
             return None
         out["n"] = out["n"] or "無"
         out = {k: v[:300] for k, v in out.items()}
+        pf = str(d.get("p", "")).strip()[:250]              # 12/8 使用者：摘要多一段公司簡介（主要產品、營收來源、近期轉型）；含買賣建議字眼的不收
+        if pf and not re.search(r"建議|買進|賣出|看漲|看跌|目標價|可望|飆", pf):
+            out["p"] = pf
         body = out["r"] + out["n"] + out["j"]
         for k in ("pu", "pd"):                     # 11/29 紅字（利多）綠字（利空）重點：只收真的出現在文字裡、長度合理的片語
             v = d.get(k) if isinstance(d.get(k), list) else []
@@ -145,6 +149,11 @@ def main(nd):
     with cf.ThreadPoolExecutor(WORKERS) as ex:
         for c, got in ex.map(one, cand):
             if got:
+                op = old.get(c, {})                       # 公司簡介不常變：舊的不到 90 天就沿用（簡介每季更新一次）
+                if op.get("p") and op.get("pdt") and (datetime.now(TW).date() - datetime.strptime(op["pdt"], "%Y-%m-%d").date()).days < 90:
+                    got["p"], got["pdt"] = op["p"], op["pdt"]
+                elif got.get("p"):
+                    got["pdt"] = today
                 res[c] = {**got, "d": today, "rv": rev_facts(c, rev_all)}
             elif c in old:
                 res[c] = old[c]
