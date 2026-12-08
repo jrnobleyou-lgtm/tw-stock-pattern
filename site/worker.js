@@ -1821,7 +1821,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
   if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${cfg.name}測試通知：連線正常，之後${cfg.scope}提醒都會送到這裡。\n\n—— ${cfg.name}（AI 小助手）`, us) });
   if (!us && u.searchParams.get("kind") === "ins") {
     const day = twDay();
-    if (u.searchParams.get("cached") === "1") { const r = await botDO(env, { op: "cget", k: `hold:ins:${day}` }); return json({ text: r && r.v ? r.v : "今天的盤後見解還沒產生（法人資料出來後自動送，約 15:30 之後）。" }); }
+    if (u.searchParams.get("cached") === "1") { const r = await botDO(env, { op: "cget", k: `hold:ins:${day}` }); const sent = r && r.v && u.searchParams.get("send") === "1" ? await tgSend(env, botPlain(r.v).replace(/⟦l\|(.*?)\|(.*?)⟧/g, "$2 $1")) : null; return json({ sent, text: r && r.v ? r.v : "今天的盤後見解還沒產生（法人資料出來後自動送，約 15:30 之後）。" }); }
     const d = await loadHold(env), hq = d.hold.filter(x => x.sh > 0), qs = await holdQuotes(hq, env);   // 試跑盤後見解：用最近一個有法人資料的日子（今天沒有就往前找），不改任何狀態
     const rowsI = hq.map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
     let inst = null; for (let i = 0; i < 6 && !inst; i++) inst = await holdInst(new Date(Date.now() + 8 * 3600e3 - i * 86400e3).toISOString().slice(0, 10));
