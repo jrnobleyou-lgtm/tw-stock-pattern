@@ -275,6 +275,8 @@ def news_bias():
             continue
         day = time.strftime("%Y-%m-%d", time.gmtime(x["t"] + 8 * 3600))
         for s_ in x.get("ai", []):
+            if s_.get("m") == 0:
+                continue                         # 12/8：只是順帶提到這家公司的新聞不算（見 news.py main_flag）
             if s_.get("k") in ("事件", "法人") and s_.get("d") in (1, -1):
                 votes[s_["c"]].add((day, s_["d"]))
     out = {}
