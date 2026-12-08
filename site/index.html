@@ -1622,7 +1622,7 @@ function mountModal(s, headHTML, opts){
     if(kt==="s"){const nb=el.querySelector('[data-mt="n"]');sumGet(s.code).then(x=>{if(!el.isConnected)return;const sb=el.querySelector('[data-mt="s"]');if((x||sumCanGen(s))&&sb){sb.style.display="";sb.click()}else if(nb)nb.click()})}   /* 這檔沒有 AI 摘要就改停在消息 */
     else if(bt)bt.click()}
   chart=new Chart(el.querySelector("#chart"), s, opts||{});
-  {const tk=el.querySelector("#tourk");if(tk)tk.onclick=()=>window.__tourChart(true);setTimeout(()=>{if(el.isConnected)window.__tourChart(false)},900)}
+  {const tk=el.querySelector("#tourk");if(tk&&D.market==="US")tk.style.display="none";if(tk)tk.onclick=()=>window.__tourChart(true);setTimeout(()=>{if(el.isConnected)window.__tourChart(false)},900)}
   {const pn=el.querySelector(".mpanel"),hd=el.querySelector(".mhead"),ch=el.querySelector("#chart");   /* 11/26 電腦版：右側按鈕區往上補到標題列第一排下面 */
     const fit=()=>{let x=0;if(matchMedia("(min-width:901px)").matches&&!pn.classList.contains("nws")){const r=[...hd.querySelectorAll(".mtags,.pevr")].filter(e=>e.offsetHeight>0).map(e=>e.offsetTop);if(r.length)x=Math.max(0,ch.offsetTop-Math.min(...r))}pn.style.setProperty("--lift",x+"px")};
     window.__fitUp=fit;fit();requestAnimationFrame(fit);if(window.ResizeObserver)new ResizeObserver(fit).observe(hd);addEventListener("resize",fit)}
@@ -3603,7 +3603,7 @@ function runTour(steps,key,force){
   const done=()=>{try{localStorage.setItem(key,"1")}catch(e){}root.remove();removeEventListener("resize",place);removeEventListener("keydown",kd,true)};
   const kd=e=>{if(e.key==="Escape"){e.stopPropagation();done()}else if(e.key==="ArrowRight")go(1);else if(e.key==="ArrowLeft")go(-1)};
   function place(){const st=list[i],r=st.e.getBoundingClientRect(),pad=6,vw=innerWidth,vh=innerHeight;
-    const x=Math.max(2,r.left-pad),y=Math.max(2,r.top-pad),w=Math.min(vw-4-x,r.width+pad*2),h=Math.min(vh-4-y,r.height+pad*2);
+    const up=st.up||0,x=Math.max(2,r.left-pad),y=Math.max(2,r.top-pad-up),w=Math.min(vw-4-x,r.width+pad*2),h=Math.min(vh-4-y,r.height+pad*2+up);
     spot.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
     const ch=card.offsetHeight,cw=card.offsetWidth;let cy=y+h+12;if(cy+ch>vh-8)cy=y-ch-12;if(cy<8)cy=Math.max(8,Math.min(vh-ch-8,y+12));
     card.style.left=Math.max(8,Math.min(vw-cw-8,x))+"px";card.style.top=cy+"px"}
@@ -3617,7 +3617,7 @@ const TOUR_HOME=[
   {sel:"#sf",t:"🔎 搜尋",d:"輸入股票代號或名稱（例如 2330、台積電），按「搜尋」直接開 K 線圖。"},
   {sel:"#swwrap",t:"📊 型態統計與強弱族群",d:"上面五顆是全市場每天收盤後自動判斷的狀態：轉強、弱轉強、型態好、盤整、走弱，點進去看是哪幾檔。下面是今天最強、最弱的族群，點族群名稱進族群頁。"},
   {sel:"nav",t:"🧭 功能列",d:"型態篩選、綜合篩選（用條件挑股票）、ETF 專區、專業機構多空比、我的自選💖（點個股旁的💖加入）。"},
-  {sel:"#botb",t:"🤖 AI 小助手",d:"右下角的小助手可以查族群、盤後大綱、新聞重點、個股，也能直接問問題。"},
+  {sel:"#botb",up:44,t:"🤖 AI 小助手",d:"右下角的小助手可以查族群、盤後大綱、新聞重點、個股，也能直接問問題。"},
   {sel:"#tourb",t:"🧭 想再看一次？",d:"點這顆金色按鈕，隨時重看網站導覽。點進任何一檔股票的 K 線視窗，右上角也有「🧭 導覽」。"}];
 const TOUR_CHART=[
   {sel:"#chart .chart",t:"📈 K 線圖",d:"滑鼠滾輪縮放、拖曳平移（手機雙指縮放、單指拖曳）；點一根 K 棒，左上會顯示那天的資料。"},
@@ -3626,13 +3626,13 @@ const TOUR_CHART=[
   {sel:".mtabs",t:"🗂 上方分頁",d:"K 線圖、消息（新聞與重訊）、籌碼（法人、集保大戶）、✨AI 摘要（公司簡介＋營收獲利＋近期消息，沒有現成的會即時整理）。"},
   {sel:".nvb",t:"◀ ▶ 上一檔／下一檔",d:"依你點進來那一頁的順序，一檔一檔往下看。"},
   {sel:"#tourk",t:"🧭 重看導覽",d:"想再看一次就點這裡。"}];
-window.__tourChart=force=>runTour(TOUR_CHART,"tour:chart:v1",force);
+window.__tourChart=force=>D.market==="US"?0:runTour(TOUR_CHART,"tour:chart:v1",force);
 (function(){
   const b=document.createElement("button");b.id="tourb";b.type="button";b.textContent="🧭 網站導覽";b.title="第一次來？點我看網站導覽";
   try{if(localStorage.getItem("tour:home:v1"))b.classList.add("seen")}catch(e){}
   b.onclick=()=>{b.classList.add("seen");runTour(TOUR_HOME,"tour:home:v1",true)};document.body.appendChild(b);
-  const vis=()=>{const home=!location.hash||location.hash==="#";b.style.display=home&&!document.querySelector(".modal")?"":"none"};vis();addEventListener("hashchange",()=>setTimeout(vis,50));setInterval(vis,1500);
-  setTimeout(()=>{if((!location.hash||location.hash==="#")&&document.querySelector("#swwrap")&&!document.querySelector(".modal"))runTour(TOUR_HOME,"tour:home:v1",false)},2500);
+  const vis=()=>{const home=!location.hash||location.hash==="#";b.style.display=D.market!=="US"&&home&&!document.querySelector(".modal")?"":"none"};vis();addEventListener("hashchange",()=>setTimeout(vis,50));setInterval(vis,1500);
+  setTimeout(()=>{if(D.market!=="US"&&(!location.hash||location.hash==="#")&&document.querySelector("#swwrap")&&!document.querySelector(".modal"))runTour(TOUR_HOME,"tour:home:v1",false)},2500);
 })();
 </script>
 </body>
