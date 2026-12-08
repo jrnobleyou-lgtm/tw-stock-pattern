@@ -1213,6 +1213,9 @@ const FILTERS = [
   {k:"cup", name:"杯柄", f:s=>s.geo.some(g=>g.kind==="杯柄")},
   {k:"rnd", name:"圓弧底", f:s=>s.geo.some(g=>g.kind==="圓弧底")},
   {k:"bot", name:"底部反轉（雙底・頭肩底・V底）", f:s=>s.geo.some(g=>(["雙重底","雙重底（不對稱）","頭肩底","V形底"].includes(g.kind)||(g.kind==="島型反轉底"&&g.status!=="hist")))},   /* 11/16 使用者同意：島型反轉底也算 */
+  {k:"nkup", name:"站上自畫頸線", f:s=>(s.dnk||[]).some(n=>n.status==="above")},   /* 12/8 使用者：自己畫的頸線，和最新收盤比 */
+  {k:"nknr", name:"接近自畫頸線（線下 3% 內）", f:s=>(s.dnk||[]).some(n=>n.status==="near")},
+  {k:"nkdn", name:"跌破自畫頸線", f:s=>(s.dnk||[]).some(n=>n.status==="below")},
   {k:"chup", name:"上升趨勢通道（在通道內或剛突破）", f:s=>(s.geo||[]).concat(s.dch||[]).some(g=>g.kind==="上升趨勢通道")},   /* 11/21 使用者：型態篩選多兩個上升／下降 */
   {k:"chdn", name:"下降趨勢通道（在通道內或剛突破）", f:s=>(s.geo||[]).concat(s.dch||[]).some(g=>g.kind==="下降趨勢通道")},
   {k:"chin", name:"趨勢通道（目前在通道內）", f:s=>(s.geo||[]).some(g=>/趨勢通道/.test(g.kind)&&g.status==="inchan")||(s.dch||[]).some(g=>g.status==="inchan")},   /* 11/21 使用者：上升／下降通道，日K；在通道內 */
@@ -2023,7 +2026,7 @@ class Chart{
     if(a==="boxon"){this.boxOn=!this.boxOn;return this.build()}
     if(a==="chn"){const n=(this.s.geo||[]).filter(g=>/趨勢通道/.test(g.kind)).length;this.chn=this.chn>=n?0:this.chn+1;return this.build()}   /* 關 → 第 1 條（長）→ 第 2 條（短）→ 關 */
     if(a==="draw"){this.drMode=this.drMode?null:"menu";this.drPts=[];this.drForm=false;this.scMode=null;return this.build()}
-    if(a==="dr-poly"||a==="dr-line"||a==="dr-hline"||a==="dr-chan"||a==="dr-cup"||a==="dr-arc"){this.drMode=a.slice(3);this.drPts=[];this.drOff=null;return this.build()}
+    if(a==="dr-poly"||a==="dr-line"||a==="dr-hline"||a==="dr-chan"||a==="dr-cup"||a==="dr-arc"||a==="dr-neck"||a==="dr-neckh"){this.drMode=a.slice(3);this.drPts=[];this.drOff=null;return this.build()}
     if(a==="ch-wide"||a==="ch-narrow"||a==="ch-flip"){const o=this.drOff||-1;this.drOff=a==="ch-flip"?-o:+(o*(a==="ch-wide"?1.15:1/1.15)).toFixed(2);return this.draw()}
     if(a==="cu-ok"){this.drForm=true;return this.build()}
     if(/^cu-/.test(a)){this.cupAdj(a);return this.draw()}
@@ -2046,7 +2049,10 @@ class Chart{
       const pts=this.drPts.filter((p,k,a)=>!k||p[0]!==a[k-1][0]||p[1]!==a[k-1][1]);      // 連點兩下重複的點只留一個
       const d={id:Date.now().toString(36),kind:this.drMode,name:nm.trim(),note:nt.trim(),pts};
       this.saveDrawings([...this.drawings,d]); this.drMode=null;this.drPts=[];this.drForm=false;return this.build()}
-    if(a.startsWith("drdel-")){const id=a.slice(6);this.saveDrawings(this.drawings.filter(d=>d.id!==id));return this.build()}
+    if(a.startsWith("drdel-")){const id=a.slice(6),dd=this.drawings.find(d=>d.id===id);let L=this.drawings.filter(d=>d.id!==id);
+      if(dd&&dd.kind==="neck"&&(dd.pts||[]).length>=2&&this.tf==="D"&&this.bars.length){const N=this.bars.length,[p0,p1]=dd.pts.map(([q,pp])=>[this.idxOfDate(q),pp]),v=p0[0]===p1[0]?p0[1]:p0[1]+(p1[1]-p0[1])/(p1[0]-p0[0])*(N-1-p0[0]);
+        L=L.filter(d=>d.kind!=="neckov");L.push({id:Date.now().toString(36),kind:"neckov",name:"自訂頸線",note:"",pts:[[this.bars[N-1].d,+v.toFixed(2)]]})}   /* 12/8 使用者：刪掉自畫頸線後，系統頸線就用我畫的價位（斜的記刪掉那天在線上的價位）；按「還原系統頸線」才回原本 */
+      this.saveDrawings(L);return this.build()}
     if(a.startsWith("cbdel-")){this.cboxes.splice(+a.slice(6),1);saveBoxes(this.s.code,this.cboxes);return this.build()}
     if(a==="crapply"||a==="crsave"){
       const f=this.el.querySelector("#cr-from").value,t=this.el.querySelector("#cr-to").value;
@@ -2096,7 +2102,8 @@ class Chart{
       if(this.drMode==="arc"&&this.drPts.length>=3){this.drPts[1][1]=+p.toFixed(2);this.build();return}   /* 圓弧第 2 階段：點圖上的位置＝弧頂（底）價位 */
       if(this.drMode==="cup"&&this.drPts.length>=4){this.drPts[1][1]=+p.toFixed(2);this.draw();return}   /* 杯柄第 2 階段（11/28）：點圖上的位置＝杯底價位，也可按鈕調弧度、大小、位置 */
       this.drPtRedo=[];this.drPts.push([i<this.bars.length?this.bars[i].d:this.futDate(i-this.bars.length+1),+p.toFixed(2)]);
-      const need=this.drMode==="hline"?1:this.drMode==="line"?2:this.drMode==="cup"?4:this.drMode==="arc"?3:0;
+      if(this.drMode==="neckh"){const N0=this.bars.length,i0=Math.min(i,N0-1),pv=this.drPts[0][1];this.drMode="neck";this.drPts=[this.drPts[0],[i0<N0-1?this.bars[N0-1].d:this.futDate(10),pv]];this.drForm=true;this.build();return}   /* 12/8 使用者：水平頸線點一下就好，右端自動到最新一根（可再左右加長） */
+      const need=this.drMode==="hline"?1:this.drMode==="line"||this.drMode==="neck"?2:this.drMode==="cup"?4:this.drMode==="arc"?3:0;
       if(this.drMode==="chan"&&this.drPts.length===2){this.drOff=-Math.round(this.drPts[1][1]*0.08*100)/100||-1;this.build();return}   /* 平行線：畫完第 1 條，自動帶出第 2 條（預設在下方約 8%） */
       if(need&&this.drPts.length>=need){if(this.drMode==="cup"||this.drMode==="arc")this.build();else{this.drForm=true;this.build()}} else this.draw();
       return;
@@ -2218,7 +2225,7 @@ class Chart{
     const d=pend?{kind:this.drMode,pts:this.drPts}:(this.drawings||[]).find(x=>x.id===id); if(!d) return;
     const P=d.pts.map(([dd,pp])=>[this.idxOfDate(dd),pp]);
     let segs;
-    if(d.kind==="line"&&P.length>=2) segs=[[0,1]]; else if(d.kind==="chan"&&P.length>=4) segs=[[0,1],[2,3]]; else if(d.kind==="chan"&&P.length===2) segs=[[0,1]]; else if(d.kind==="hline"&&side==="L") segs=[[0,-1]]; else return;
+    if((d.kind==="line"||d.kind==="neck")&&P.length>=2) segs=[[0,1]]; else if(d.kind==="chan"&&P.length>=4) segs=[[0,1],[2,3]]; else if(d.kind==="chan"&&P.length===2) segs=[[0,1]]; else if(d.kind==="hline"&&side==="L") segs=[[0,-1]]; else return;
     const NP=P.map(q=>q.slice());
     for(const [a,b] of segs){
       if(b<0){const ni=P[a][0]+n; if(ni<0||ni>N-1) return; NP[a][0]=ni; continue}
@@ -2411,9 +2418,9 @@ class Chart{
         (gm.lines||[]).forEach(L=>{const [d0,p0,d1,p1]=[L[0],ad&&L[4]!=null?L[4]:L[1],L[2],ad&&L[5]!=null?L[5]:L[3]];if(d0){const WV=window.WLV??5,ln=`x1="${x(idxOf(B,d0))}" y1="${y(p0)}" x2="${x(idxOf(B,d1))}" y2="${y(p1)}"`;
           if(WV===5) o+=`<line ${ln} stroke="#000" stroke-width="6.4" stroke-opacity=".6"/><line ${ln} stroke="#D6DBE3" stroke-width="3" stroke-opacity=".6"/>`;
           else o+=`<line ${ln} stroke="${LC}" stroke-width="1.4" stroke-opacity=".9"/>`}});
-        const nk=ad&&gm.neckA!=null?gm.neckA:gm.neck;
-        if(nk){const i0=pts[0][0];o+=`<line x1="${x(Math.max(vs,i0))}" x2="${W-pr}" y1="${y(nk)}" y2="${y(nk)}" stroke="${LC}" stroke-width="1.6" stroke-dasharray="6 4" stroke-opacity=".95"/>`;
-          const xn0=x(Math.max(vs,i0)); neckJobs.push([`頸線 ${fmt(nk)}`,xn0+(W-pr-xn0)*0.6,y(nk),gm.dir==="bull"?"#dc2626":gm.dir==="bear"?"#15803d":"#0369a1",gm.dir==="bear"?["down","up"]:["up","down"]])}      // 頸線文字：看跌（綠）放下方、看漲（紅）放上方，跟線隔一點空隙；離太遠就用白色直線連回頸線
+        const nk0=ad&&gm.neckA!=null?gm.neckA:gm.neck, ovd=nk0?(this.drawings||[]).filter(d=>d.kind==="neckov"&&d.pts&&d.pts[0]&&((B[pts[0][0]]||{}).d||"")<=d.pts[0][0]).pop():null, nk=ovd?ovd.pts[0][1]:nk0;   /* 12/8 使用者：刪掉自畫頸線後，系統頸線改用我畫的價位（只套用在我畫之前就開始的形態） */
+        if(nk&&!(this.drawings||[]).some(d=>d.kind==="neck")){const i0=pts[0][0];   /* 12/8 使用者：自己畫了頸線，系統的頸線就不畫 */o+=`<line x1="${x(Math.max(vs,i0))}" x2="${W-pr}" y1="${y(nk)}" y2="${y(nk)}" stroke="${LC}" stroke-width="1.6" stroke-dasharray="6 4" stroke-opacity=".95"/>`;
+          const xn0=x(Math.max(vs,i0)); neckJobs.push([`頸線 ${fmt(nk)}${ovd?"（自訂）":""}`,xn0+(W-pr-xn0)*0.6,y(nk),gm.dir==="bull"?"#dc2626":gm.dir==="bear"?"#15803d":"#0369a1",gm.dir==="bear"?["down","up"]:["up","down"]])}      // 頸線文字：看跌（綠）放下方、看漲（紅）放上方，跟線隔一點空隙；離太遠就用白色直線連回頸線
         const [li,lp]=pts.reduce((a,b)=>b[1]>a[1]?b:a);
         labels.push([dn(gm.kind),x(li),y(lp),{color:ZC,weight:700}]);
       }
@@ -2550,9 +2557,14 @@ class Chart{
     // 管理者畫的型態線（粉紅色，和系統畫的線區分）
     const DC="#ff5fd2";
     const drawOne=(d,preview)=>{
+      if(d.kind==="neckov") return;      /* 自訂頸線只是記一個價位，不畫線（畫在系統頸線的位置上） */
       const P=d.pts.map(([dd,pp])=>[this.idxOfDate(dd),pp]).filter(([i])=>i>=0); if(!P.length) return;
       if(d.kind==="hline"){const [i,pp]=P[0];o+=`<line x1="${x(Math.max(vs,i))}" x2="${W-pr}" y1="${y(pp)}" y2="${y(pp)}" stroke="#000" stroke-width="4.6" stroke-opacity=".75" ${preview?'stroke-dasharray="4 3"':""}/><line x1="${x(Math.max(vs,i))}" x2="${W-pr}" y1="${y(pp)}" y2="${y(pp)}" stroke="${DC}" stroke-width="1.8" ${preview?'stroke-dasharray="4 3"':""}/>`;
         if(!preview&&d.name) labels.push([d.name+" "+fmt(pp),x(Math.max(vs,i))+30,y(pp),{color:DC,weight:700,prefer:["up","down","right"]}]);return}
+      if(d.kind==="neck"){if(P.length<2){P.forEach(([i,pp])=>{if(i>=vs)o+=`<circle cx="${x(i)}" cy="${y(pp)}" r="2.6" fill="${DC}"/>`});return}
+        const [a,b]=P,ln=`x1="${x(a[0])}" y1="${y(a[1])}" x2="${x(b[0])}" y2="${y(b[1])}"`;o+=`<line ${ln} stroke="#000" stroke-width="4.6" stroke-opacity=".75" ${preview?'stroke-dasharray="4 3"':""}/><line ${ln} stroke="${DC}" stroke-width="2" stroke-dasharray="${preview?"4 3":"7 4"}"/>`;
+        if(!preview){const ix=Math.max(vs,Math.min(a[0],b[0])),jx=Math.min(ve-1,Math.max(a[0],b[0])),mx=ix+(jx-ix)*0.6,pm=a[0]===b[0]?a[1]:a[1]+(b[1]-a[1])*(mx-a[0])/(b[0]-a[0]);if(jx>ix)neckJobs.push([`頸線 ${fmt(pm)}`,x(mx),y(pm),"#be185d",["up","down"]])}
+        P.forEach(([i,pp])=>{if(i>=vs&&(i<ve||(i>=B.length&&x(i)<W)))o+=`<circle cx="${x(i)}" cy="${y(pp)}" r="2.6" fill="${DC}"/>`});return}
       if(d.kind==="chan"){[P.slice(0,2),P.slice(2,4)].forEach(sg=>{if(sg.length<2) return;const pc=sg.map(([i,pp],k)=>(k?"L":"M")+x(i)+","+y(pp)).join("");o+=`<path d="${pc}" fill="none" stroke="#000" stroke-width="5" stroke-opacity=".75" ${preview?'stroke-dasharray="4 3"':""}/><path d="${pc}" fill="none" stroke="${DC}" stroke-width="2.2" ${preview?'stroke-dasharray="4 3"':""}/>`})}
       else if(d.kind==="cup"||d.kind==="arc"){
         let pc="";
@@ -2737,22 +2749,22 @@ class Chart{
         this.extH1=setTimeout(()=>{this.extH2=setInterval(()=>this.extDraw(id,sd,+n,false),90)},350);
         const st=()=>{this.stopExt();for(const ev of ["pointerup","pointercancel"]) window.removeEventListener(ev,st)};
         for(const ev of ["pointerup","pointercancel"]) window.addEventListener(ev,st)})});
-    const PEX=()=>(this.isAdmin&&this.tf==="D"&&/^(line|chan|hline)$/.test(this.drMode)&&this.drPts.length)?EXR("pend","這條線",this.drMode):"";
+    const PEX=()=>(this.isAdmin&&this.tf==="D"&&/^(line|chan|hline|neck)$/.test(this.drMode)&&this.drPts.length)?EXR("pend","這條線",this.drMode):"";
     if(this.drMode){
-      if(this.drForm){ if(rb.dataset.form!=="1"){rb.dataset.form="1";rb.innerHTML=`<div class="rangebar" style="flex-wrap:wrap"><input id="dr-name" placeholder="型態名稱，例如 雙重底" maxlength="30" value="${this.drMode==="arc"?(this.arcTop()?"圓弧頂":"圓弧底"):""}" style="flex:1;min-width:140px"><input id="dr-note" placeholder="備註（選填）" maxlength="200" style="flex:2;min-width:160px"><button class="btn on" data-a="dr-save">儲存</button><button class="btn" data-a="dr-cancel">取消</button></div>${PEX()}`;
+      if(this.drForm){ if(rb.dataset.form!=="1"){rb.dataset.form="1";rb.innerHTML=`<div class="rangebar" style="flex-wrap:wrap"><input id="dr-name" placeholder="型態名稱，例如 雙重底" maxlength="30" value="${this.drMode==="arc"?(this.arcTop()?"圓弧頂":"圓弧底"):this.drMode==="neck"?"頸線":""}" style="flex:1;min-width:140px"><input id="dr-note" placeholder="備註（選填）" maxlength="200" style="flex:2;min-width:160px"><button class="btn on" data-a="dr-save">儲存</button><button class="btn" data-a="dr-cancel">取消</button></div>${PEX()}`;
           rb.querySelectorAll("[data-a]").forEach(el=>el.onclick=()=>this.act(el.dataset.a)); BINDX(); const n=rb.querySelector("#dr-name"); n&&n.focus()} }
       else { rb.dataset.form=""; rb.innerHTML=this.drMode==="menu"
-        ?`<div class="rangebar"><span>畫什麼？</span><button class="btn on" data-a="dr-poly">折線（W、M、頭肩）</button><button class="btn on" data-a="dr-line">直線</button><button class="btn on" data-a="dr-hline">水平線</button><button class="btn on" data-a="dr-chan">平行線（畫一條，自動帶第二條）</button><button class="btn on" data-a="dr-cup">杯柄（點 4 下）</button><button class="btn on" data-a="dr-arc">圓弧（點 3 下，畫完選頂或底）</button>${UD()}</div><div class="note" style="margin:2px 0 6px">點空白處或按 ESC 取消。</div>`
+        ?`<div class="rangebar"><span>畫什麼？</span><button class="btn on" data-a="dr-poly">折線（W、M、頭肩）</button><button class="btn on" data-a="dr-line">直線</button><button class="btn on" data-a="dr-hline">水平線</button><button class="btn on" data-a="dr-neckh">頸線（水平，點 1 下）</button><button class="btn on" data-a="dr-neck">頸線（斜，點 2 下）</button><button class="btn on" data-a="dr-chan">平行線（畫一條，自動帶第二條）</button><button class="btn on" data-a="dr-cup">杯柄（點 4 下）</button><button class="btn on" data-a="dr-arc">圓弧（點 3 下，畫完選頂或底）</button>${UD()}</div><div class="note" style="margin:2px 0 6px">點空白處或按 ESC 取消。</div>`
         :(this.drMode==="chan"&&this.drPts.length===2)?`<div class="rangebar"><span>✏️ 第 2 條平行線已自動帶出：點圖上想要的位置，或按「加寬／縮小」；上下顛倒按「翻面」</span><button class="btn on" data-a="ch-wide">加寬 ＋</button><button class="btn on" data-a="ch-narrow">縮小 －</button><button class="btn on" data-a="ch-flip">翻面 ⇅</button><button class="btn on" data-a="ch-ok">確定</button><button class="btn" data-a="dr-cancel">取消</button>${UD()}</div>${PEX()}`
         :(this.drMode==="arc"&&this.drPts.length>=3)?`<div class="rangebar" style="flex-wrap:wrap"><span>✏️ 圓弧畫好了：選頂或底，點圖上想要的位置，或用按鈕調整</span><button class="btn ${this.arcTop()?"on":""}" data-a="ar-top">圓弧頂 ⌒</button><button class="btn ${this.arcTop()?"":"on"}" data-a="ar-bot">圓弧底 ⌣</button><button class="btn on" data-a="ar-deep">弧度加深</button><button class="btn on" data-a="ar-shallow">弧度變淺</button><button class="btn on" data-a="ar-big">放大 ＋</button><button class="btn on" data-a="ar-small">縮小 －</button><button class="btn on" data-a="ar-l">◀ 左移</button><button class="btn on" data-a="ar-r">右移 ▶</button><button class="btn on" data-a="ar-u">▲ 上移</button><button class="btn on" data-a="ar-d">▼ 下移</button><div style="flex:0 0 100%;display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span class="mute" style="min-width:2.6em">左端</span><button class="btn on" data-a="ar-Lu">▲ 上</button><button class="btn on" data-a="ar-Ld">▼ 下</button><button class="btn on" data-a="ar-Ll">◀ 加長</button><button class="btn on" data-a="ar-Lr">▶ 縮短</button></div><div style="flex:0 0 100%;display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span class="mute" style="min-width:2.6em">右端</span><button class="btn on" data-a="ar-Ru">▲ 上</button><button class="btn on" data-a="ar-Rd">▼ 下</button><button class="btn on" data-a="ar-Rl">◀ 縮短</button><button class="btn on" data-a="ar-Rr">▶ 加長</button></div><button class="btn on" data-a="ar-ok">確定</button><button class="btn" data-a="dr-cancel">取消</button>${UD()}</div>`
         :(this.drMode==="cup"&&this.drPts.length>=4)?`<div class="rangebar" style="flex-wrap:wrap"><span>✏️ 杯子畫好了：點圖上想要的杯底位置，或用按鈕調整</span><button class="btn on" data-a="cu-deep">弧度加深</button><button class="btn on" data-a="cu-shallow">弧度變淺</button><button class="btn on" data-a="cu-big">放大 ＋</button><button class="btn on" data-a="cu-small">縮小 －</button><button class="btn on" data-a="cu-l">◀ 左移</button><button class="btn on" data-a="cu-r">右移 ▶</button><button class="btn on" data-a="cu-u">▲ 上移</button><button class="btn on" data-a="cu-d">▼ 下移</button><button class="btn on" data-a="cu-ok">確定</button><button class="btn" data-a="dr-cancel">取消</button>${UD()}</div>`
-        :`<div class="rangebar"><span>✏️ ${this.drMode==="poly"?`在圖上依序點下每個轉折點（已點 ${this.drPts.length} 個），畫完按「完成」`:this.drMode==="line"?"點兩下：起點、終點":this.drMode==="arc"?`圓弧：依序點 ①左端 ②最高（頂）或最低（底）點 ③右端（已點 ${this.drPts.length}/3 個）`:this.drMode==="cup"?`杯柄：依序點 ①杯口左緣 ②杯底 ③杯口右緣 ④柄的最低點（已點 ${this.drPts.length}/4 個）`:this.drMode==="chan"?`平行線：點兩下畫第 1 條（起點、終點），第 2 條會自動帶出（已點 ${this.drPts.length}/2 個）`:"點一下要畫線的價位"}</span>${this.drMode==="poly"?`<button class="btn on" data-a="dr-done" ${this.drPts.length<2?"disabled":""}>完成</button>`:""}<button class="btn" data-a="dr-cancel">取消</button>${UD()}</div><div class="note" style="margin:2px 0 6px">${this.drMode==="poly"?"點錯了可按 ESC 取消重來。":"最後一根 K 棒右邊的空白處也可以點（日 K）。按 ESC 取消。"}</div>`;
+        :`<div class="rangebar"><span>✏️ ${this.drMode==="poly"?`在圖上依序點下每個轉折點（已點 ${this.drPts.length} 個），畫完按「完成」`:this.drMode==="line"?"點兩下：起點、終點":this.drMode==="neckh"?"點一下：頸線的起點（價位就是這一點的高度），右端會自動畫到最新一根":this.drMode==="neck"?`點兩下畫斜頸線：起點、終點（已點 ${this.drPts.length}/2 個）`:this.drMode==="arc"?`圓弧：依序點 ①左端 ②最高（頂）或最低（底）點 ③右端（已點 ${this.drPts.length}/3 個）`:this.drMode==="cup"?`杯柄：依序點 ①杯口左緣 ②杯底 ③杯口右緣 ④柄的最低點（已點 ${this.drPts.length}/4 個）`:this.drMode==="chan"?`平行線：點兩下畫第 1 條（起點、終點），第 2 條會自動帶出（已點 ${this.drPts.length}/2 個）`:"點一下要畫線的價位"}</span>${this.drMode==="poly"?`<button class="btn on" data-a="dr-done" ${this.drPts.length<2?"disabled":""}>完成</button>`:""}<button class="btn" data-a="dr-cancel">取消</button>${UD()}</div><div class="note" style="margin:2px 0 6px">${this.drMode==="poly"?"點錯了可按 ESC 取消重來。":"最後一根 K 棒右邊的空白處也可以點（日 K）。按 ESC 取消。"}</div>`;
         rb.querySelectorAll("[data-a]").forEach(el=>el.onclick=()=>this.act(el.dataset.a)); BINDX(); }
     }
     else if(this.scMode==="menu") rb.innerHTML=`<div class="rangebar"><span>剪刀要做什麼？</span><button class="btn on" data-a="sc-box">自訂盤整區間</button><button class="btn on" data-a="sc-zoom">放大 K 線圖</button></div><div class="note" style="margin:2px 0 6px">點空白處或按 ESC 取消。</div>`;
     else if(this.scMode==="box") rb.innerHTML=`<div class="note" style="margin:6px 0">✂️ 自訂盤整區間：在圖上按住，拖出框的大小（左右＝日期、上下＝價格），放開就存起來。點空白處或按 ESC 取消。</div>`;
     else if(this.scMode==="zoom") rb.innerHTML=`<div class="note" style="margin:6px 0">✂️ 放大 K 線圖：在圖上按住，左右拖出要看的範圍，放開就放大。點空白處或按 ESC 取消。</div>`;
-    else { rb.dataset.form=""; rb.innerHTML=((this.isAdmin&&(this.drUndo.length||this.drRedo.length))?`<div class="chips">${UD()}</div>`:"")+((this.isAdmin&&(this.drawings||[]).length)?`<div class="chips">${this.drawings.map(d=>`<span class="chip2"><span class="btn" style="cursor:default;color:#ff5fd2" title="${(d.note||"").replace(/"/g,"")}">✏️ ${d.name}</span><button class="btn" data-a="drdel-${d.id}" title="刪除這條線">×</button></span>`).join("")}</div>`:"")+((this.isAdmin&&this.tf==="D"&&(this.drawings||[]).some(d=>/^(line|chan|hline)$/.test(d.kind)))?this.drawings.filter(d=>/^(line|chan|hline)$/.test(d.kind)).map(d=>EXR(d.id,d.name,d.kind)).join(""):"")+((this.cboxes||[]).length?`<div class="chips">${this.cboxes.map((c,i)=>`<span class="chip2"><span class="btn" style="cursor:default;color:#fb923c">自訂框 ${MD(c.from)}～${MD(c.to)}　${fmt(c.lo)}–${fmt(c.hi)}</span><button class="btn" data-a="cbdel-${i}" title="刪除這個框">×</button></span>`).join("")}</div>`:""); }
+    else { rb.dataset.form=""; rb.innerHTML=((this.isAdmin&&(this.drUndo.length||this.drRedo.length))?`<div class="chips">${UD()}</div>`:"")+((this.isAdmin&&(this.drawings||[]).length)?`<div class="chips">${this.drawings.map(d=>d.kind==="neckov"?`<span class="chip2"><span class="btn" style="cursor:default;color:#ff5fd2" title="系統頸線目前用你畫的這個價位">📌 自訂頸線 ${fmt(d.pts[0][1])}</span><button class="btn" data-a="drdel-${d.id}" title="不用自訂價位，系統頸線回到原本的">還原系統頸線</button></span>`:`<span class="chip2"><span class="btn" style="cursor:default;color:#ff5fd2" title="${(d.note||"").replace(/"/g,"")}">✏️ ${d.name}</span><button class="btn" data-a="drdel-${d.id}" title="刪除這條線">×</button></span>`).join("")}</div>`:"")+((this.isAdmin&&this.tf==="D"&&(this.drawings||[]).some(d=>/^(line|chan|hline|neck)$/.test(d.kind)))?this.drawings.filter(d=>/^(line|chan|hline|neck)$/.test(d.kind)).map(d=>EXR(d.id,d.name,d.kind)).join(""):"")+((this.cboxes||[]).length?`<div class="chips">${this.cboxes.map((c,i)=>`<span class="chip2"><span class="btn" style="cursor:default;color:#fb923c">自訂框 ${MD(c.from)}～${MD(c.to)}　${fmt(c.lo)}–${fmt(c.hi)}</span><button class="btn" data-a="cbdel-${i}" title="刪除這個框">×</button></span>`).join("")}</div>`:""); }
     rb.querySelectorAll("[data-a]").forEach(el=>el.onclick=()=>this.act(el.dataset.a));
     BINDX();
     // 右側：統計
