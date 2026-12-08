@@ -58,6 +58,8 @@ def build_ctx(code, name, items, eps, rev_all, months, now):
             continue
         for a in it.get("ai") or []:
             if a.get("c") == code:
+                if a.get("m") == 0:
+                    break                            # 12/8：只是順帶提到這家公司的文章不餵 AI（避免判斷被別家新聞污染）
                 L.append(f"消息（{'利多' if a['d'] > 0 else '利空' if a['d'] < 0 else '持平'}）：{it['title']}｜{a.get('w', '')}")
                 n += 1
                 break
