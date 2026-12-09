@@ -20,6 +20,7 @@
 | AI 摘要開放、公司簡介、新聞主角標記 m（12/8，順帶提到的新聞不餵 AI） | `docs/topics/news-ai-sum.md` |
 | 台股頁首第二排（SOXX／韓國／日經）、SOXX 夜盤、點開 10 年 K（12/7 已上線） | `docs/topics/global-idx.md` |
 | 持股警示（試算表→Telegram 停損停利漲跌停、12:10 彙整、收盤日報；12/7 上線，只給站長；美股未做） | `docs/topics/hold-alert.md` |
+| 持股日報新聞（台股當天／美股／槓桿 ETF 原股）、盤後籌碼版面圓點粗體（12/9 上線） | `docs/topics/hold-fmt.md` |
 | 畫線「頸線」、自訂頸線、站上／跌破自畫頸線（12/8） | `docs/topics/draw-neck.md` |
 | 美股 AI 摘要即時產生＋公司簡介、我的畫線清除鈕、`us.yml` 會蓋掉族群清單的坑（12/9 上線） | `docs/topics/us-sum-live.md` |
 | 市場情緒頁 CNN 恐懼貪婪（12/5 改版：橫條、歷史上的 CNN 時間線、事件表） | `docs/topics/cnn-fng.md` |
