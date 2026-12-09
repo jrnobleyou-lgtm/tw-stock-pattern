@@ -1534,9 +1534,10 @@ async function loadHold(env) {                                  // 試算表 5 �
   const uh = (vr[3] || [])[0] || [], cu = { code: col(uh, "代號"), name: col(uh, "名稱"), stop: col(uh, "停損價"), add: col(uh, "加碼價"), tp: col(uh, "停利價"), sh: col(uh, "股數"), cost: col(uh, "成本USD") }, us = [];
   for (const x of (vr[3] || []).slice(1)) { const code = String(x[cu.code] || "").trim(); if (!code) continue; us.push({ code, und: usUnd(String(x[cu.name] || "")), name: String(x[cu.name] || ""), sh: hNum(x[cu.sh]) || 0, cost: hNum(x[cu.cost]), stop: hNum(x[cu.stop]), add: hNum(x[cu.add]), tp: hNum(x[cu.tp]) }); }
   const d = { hold, us, mkt: { state: g(2, 1), act: g(2, 4), cash: hNum((app[4] || [])[7]) } };
-  holdNames = {}; for (const x of hold) holdNames[x.code] = x.name;
+  holdNames = {}; holdEx = {}; for (const x of hold) { holdNames[x.code] = x.name; holdEx[x.code] = x.ex; }
   holdCache = { at: Date.now(), d }; return d;
 }
+let holdEx = {};                                                 // 代號→tse／otc（盤後籌碼：上市比加權指數、上櫃比櫃買指數）
 let holdNames = {};                                              // 代號→名稱（日報挑新聞用：標題要提到這家公司才算）
 async function holdQuotesMis(h) {                               // 即時行情（含漲停價 u、跌停價 w），一次查全部持股
   const ex = [...new Set(h.map(x => `${x.ex}_${x.code.toUpperCase()}.tw`))];
@@ -1584,7 +1585,7 @@ function holdEval(h, q) {                                       // 回傳每檔�
   const pl = px && h.cost ? twSell(px, h.sh, h.code) - h.cost : null;
   return { px, stop, tp, ev, chg: px && q.y ? (px / q.y - 1) * 100 : null, pl, plp: pl != null && h.cost ? pl / h.cost * 100 : null, gap: px && stop ? (px / stop - 1) * 100 : null };
 }
-const tgHtml = t => ({ text: String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/⟦l\|([^|]*)\|(.*?)⟧/g, (m, u, ti) => /^https:\/\//.test(u) ? `<a href="${u.replace(/"/g, "&quot;")}">${ti}</a>` : ti), parse_mode: "HTML", disable_web_page_preview: true });   // Telegram 用 HTML 模式：先跳脫，再把 ⟦l|網址|標題⟧ 換成超連結
+const tgHtml = t => ({ text: String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/⟦b\|(.*?)⟧/g, "<b>$1</b>").replace(/⟦l\|([^|]*)\|(.*?)⟧/g, (m, u, ti) => /^https:\/\//.test(u) ? `<a href="${u.replace(/"/g, "&quot;")}">${ti}</a>` : ti), parse_mode: "HTML", disable_web_page_preview: true });   // Telegram 用 HTML 模式：先跳脫，再把 ⟦l|網址|標題⟧ 換成超連結
 async function tgSend(env, text, us) {
   const chat = env.US ? await env.US.get(us ? "hold/chat_us" : "hold/chat") : null;
   const tok = us ? env.TG_TOKEN_US : env.TG_TOKEN; if (!tok || !chat) return false;
@@ -1637,7 +1638,7 @@ async function holdChips(env, codes, inst, iday) {               // 12/8 持股�
       const n = T.p.length, big = T.p[n - 1][14], pb = n >= 2 && T.p[n - 2].length >= 15 ? T.p[n - 2][14] : null;
       o.big = [big, pb == null ? null : Math.round((big - pb) * 100) / 100]; o.hd = n >= 2 && T.h ? T.h[n - 1] - T.h[n - 2] : null; o.hn = T.h ? T.h[n - 1] : null; o.td = T.d[n - 1];
     }
-    if (s.state) o.state = s.state + (s.sub ? "／" + s.sub : ""); if (!s.stale) { if (s.vr != null) o.vr = s.vr; if (typeof s.w5 === "number") { o.w5 = s.w5; if (m5 != null) o.rel = Math.round((s.w5 - m5) * 10) / 10; } }
+    if (s.state) o.state = s.state + (s.sub ? "／" + s.sub : ""); if (!s.stale) { if (s.vr != null) o.vr = s.vr; if (typeof s.w5 === "number") { o.w5 = s.w5; const otc = holdEx[c] === "otc", bars = d && d.index && (d.index[otc ? "OTC" : "TWII"] || {}).bars; if (bars && bars.length > 6 && bars[bars.length - 1][0] === d.asof) { o.rel = Math.round((s.w5 - (bars[bars.length - 1][4] / bars[bars.length - 6][4] - 1) * 100) * 10) / 10; o.rn = otc ? "櫃買指數" : "加權指數"; } } }
     out[c] = o;
   }));
   return out;
@@ -1666,18 +1667,19 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
   lines.push(rich ? (kind === "snap" ? `${HOLD_NAME}盤中快照（收盤後會送正式日報）` : kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `${HOLD_NAME}收盤日報`) : (kind === "snap" ? `🍑 ${HOLD_NAME}盤中快照` : kind === "mid" ? `🍑 ${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `🍑 ${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `🍑 ${HOLD_NAME}收盤日報`));
   if (kind === "ins") {                                           // 持股盤後籌碼：每檔 3 行資料（價量強弱／法人與連買賣天數／集保大戶）＋AI 一句見解，最上面 AI 總評；news 在這裡是 { inst, chips, ai }
     const ins = news || {}, I = ins.inst || {}, C = ins.chips || {}, ai = ins.ai || { by: {}, all: "" };
-    const fm = x => cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US")), sp = x => ((x = +x || 0) >= 0 ? "+" : "") + x.toLocaleString("en-US"), sk = n => n >= 2 ? `（連買${n}天）` : n <= -2 ? `（連賣${-n}天）` : "";
+    const dd = x => rich ? "" : x > 0 ? "🔴" : x < 0 ? "🟢" : "⚪", bd = (t, hot) => !rich && hot ? `⟦b|${t}⟧` : t;      // 12/9 使用者：Telegram 沒有顏色→圓點補紅綠、重點／不尋常的數字用粗體
+    const fm = (x, hot) => rich ? cw(sg(x), (x >= 0 ? "+" : "") + x.toLocaleString("en-US")) : dd(x) + bd((x >= 0 ? "+" : "") + x.toLocaleString("en-US"), hot), sp = x => ((x = +x || 0) >= 0 ? "+" : "") + x.toLocaleString("en-US"), sk = n => bd(n >= 2 ? `（連買${n}天）` : n <= -2 ? `（連賣${-n}天）` : "", Math.abs(n) >= 3);
     if (ai.all) lines.push("", `🤔 ${rich ? "" : "總評："}${ai.all}`); else if (ai.busy) lines.push("", `🤔 AI 見解這次一直忙碌，沒有產生；下面資料先給你。`);
     lines.push("");
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const v = I[h.code], c = C[h.code] || {}, B = rich ? "　" : "　• ";
-      const mk = [c.vr != null ? `量比 ${c.vr}` : "", c.w5 != null ? `5日 ${cw(sg(c.w5), sp(c.w5) + "%")}${c.rel != null ? `（${c.rel >= 0 ? "贏" : "輸"}大盤 ${Math.abs(c.rel)} 點）` : ""}` : ""].filter(Boolean).join("｜");
-      lines.push((rich ? `${nm(h)} 收盤 ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}` : `${dot(e.chg)}${nm(h)} 收盤 ${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`) + (mk ? "｜" + mk : ""));
-      lines.push(B + (v ? `外資 ${fm(v[0])}${sk(c.sf || 0)} 投信 ${fm(v[1])}${sk(c.st || 0)} 自營 ${fm(v[2])}（張）${c.ir != null ? `｜近5日法人占量 ${cw(sg(+c.ir || 0), sp(c.ir) + "%")}` : ""}` : "法人資料未出"));
-      lines.push(B + (c.big ? `千張大戶 ${c.big[0].toFixed(1)}%${c.big[1] != null ? `（週 ${cw(sg(c.big[1]), sp(c.big[1]) + "%")}）` : ""}${c.hd != null ? `｜股東人數 ${c.hn.toLocaleString("en-US")} 人（週 ${cw(sg(-c.hd), sp(c.hd) + " 人")}）` : ""}｜集保 ${String(c.td).slice(5).replace("-", "/")}` : "集保資料：無（ETF 或新股）"));
+      const mk = [c.vr != null ? `量比 ${bd(String(c.vr), c.vr >= 1.5 || c.vr <= 0.6)}` : "", c.w5 != null ? `5日 ${rich ? cw(sg(c.w5), sp(c.w5) + "%") : dd(c.w5) + sp(c.w5) + "%"}${c.rel != null ? `（${bd(`${c.rel >= 0 ? "贏" : "輸"}${c.rn || "大盤"} ${Math.abs(c.rel)} 點`, Math.abs(c.rel) >= 5)}）` : ""}` : ""].filter(Boolean).join("｜");
+      lines.push((rich ? `${nm(h)} 收盤 ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}` : `${dot(e.chg)}${nm(h)} 收盤 ${f2(e.px)} ${e.chg == null ? "" : bd((e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%", Math.abs(e.chg) >= 5)}`) + (mk ? "｜" + mk : ""));
+      lines.push(B + (v ? `外資 ${fm(v[0], Math.abs(c.sf || 0) >= 3)}${sk(c.sf || 0)} 投信 ${fm(v[1], Math.abs(c.st || 0) >= 3)}${sk(c.st || 0)} 自營 ${fm(v[2], false)}（張）${c.ir != null ? `｜近5日法人占量 ${rich ? cw(sg(+c.ir || 0), sp(c.ir) + "%") : dd(+c.ir || 0) + bd(sp(c.ir) + "%", Math.abs(+c.ir || 0) >= 5)}` : ""}` : "法人資料未出"));
+      lines.push(B + (c.big ? `千張大戶 ${c.big[0].toFixed(1)}%${c.big[1] != null ? `（週 ${rich ? cw(sg(c.big[1]), sp(c.big[1]) + "%") : dd(c.big[1]) + bd(sp(c.big[1]) + "%", Math.abs(c.big[1]) >= 1)}）` : ""}${c.hd != null ? `｜股東人數 ${c.hn.toLocaleString("en-US")} 人（週 ${rich ? cw(sg(-c.hd), sp(c.hd) + " 人") : dd(-c.hd) + bd(sp(c.hd) + " 人", c.hn > 0 && Math.abs(c.hd) / c.hn >= 0.01)}）` : ""}｜集保 ${String(c.td).slice(5).replace("-", "/")}` : "集保資料：無（ETF 或新股）"));
       const xs = [];
       if (c.vr != null) xs.push(`量比 ${c.vr}：近 5 日均量是前 20 日均量的 ${c.vr} 倍，${c.vr >= 1.5 ? "量明顯放大" : c.vr >= 0.8 ? "和平常差不多" : "量縮"}。`);
-      if (c.rel != null) xs.push(c.rel === 0 ? "5 日漲跌幅和全市場個股的中位數差不多（贏輸 0 點）。" : `${c.rel > 0 ? "贏" : "輸"}大盤 ${Math.abs(c.rel)} 點：5 日漲跌幅比全市場個股的中位數${c.rel > 0 ? "多" : "少"} ${Math.abs(c.rel)} 個百分點。`);
+      if (c.rel != null) xs.push(c.rel === 0 ? `5 日漲跌幅和${c.rn || "大盤"}差不多（贏輸 0 點）。` : `${c.rel > 0 ? "贏" : "輸"}${c.rn || "大盤"} ${Math.abs(c.rel)} 點：5 日漲跌幅比${c.rn || "大盤"}${c.rel > 0 ? "多" : "少"} ${Math.abs(c.rel)} 個百分點。`);
       const ak = ai.by && ai.by[h.code];
       if (xs.length || ak) lines.push(B + "🤔 小結論：" + (ak ? ak + " " : "") + xs.join(""));
     }
