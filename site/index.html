@@ -270,6 +270,7 @@ html .mhead #mclose{font-size:0;padding:0;width:34px;height:30px;flex:none}html 
 .rangebar span{flex:1;min-width:160px;color:var(--mute)}
 
 
+.ubtn{color:#fff;font-weight:800;font-size:13px;padding:3px 12px;border:1px solid rgba(255,140,105,.95);border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,.3) 0%,rgba(255,255,255,.07) 46%,rgba(255,110,70,.32) 100%),rgba(80,25,10,.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 12px rgba(255,110,70,.6),0 3px 10px rgba(0,0,0,.45);text-shadow:0 1px 2px rgba(0,0,0,.5);white-space:nowrap}.mhead .mrt .ubtn{order:-1}
 .lvt{font-size:.72em;font-weight:800;border-radius:6px;padding:0 5px;margin-right:4px;vertical-align:1px;white-space:nowrap;border:1px solid #f59e0b;color:#f59e0b;background:rgba(245,158,11,.12)}.lvt.inv{border-color:#ef4444;color:#fff;background:rgba(239,68,68,.35)}
 @media(max-width:640px){th,td{padding:7px 6px}.hide-s{display:none}nav{margin-left:0}
   header{padding:8px 10px;gap:4px 8px}header h1{font-size:16px}header>p{display:none}
@@ -1600,7 +1601,7 @@ function curTab(m){const t=m&&m.querySelector('.mtabs [data-mt].on');return t&&t
 function navGo(d){const m=modalEl;const cur=location.hash.replace(/^#s-/,"");const cx=navCtx(decodeURIComponent(cur));if(!cx)return;
   const nx=cx.L[(cx.i+d+cx.L.length)%cx.L.length];window.__keepTab=curTab(m);window.__navRep=true;location.replace("#s-"+nx)}
 document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest("#app tr.row[data-c]");if(!r)return;window.__bvCtx=/^#mix-(bwu|bwd)$/.test(location.hash)?"W":/^#mix-(bvu|bvd)$/.test(location.hash);const L=[];(r.closest("table")||document).querySelectorAll("tr.row[data-c]:not(.tgr)").forEach(x=>{if(!L.includes(x.dataset.c))L.push(x.dataset.c)});window.__navList=L},true);
-addEventListener("hashchange",()=>{if(!/^#s-/.test(location.hash)&&!/^#mix-(bvu|bvd|bwu|bwd)$/.test(location.hash))window.__bvCtx=false});   /* 離開大量K棒篩選頁就不再自動畫大量線 */
+addEventListener("hashchange",()=>{if(!/^#s-/.test(location.hash))window.__fromLev=null;if(!/^#s-/.test(location.hash)&&!/^#mix-(bvu|bvd|bwu|bwd)$/.test(location.hash))window.__bvCtx=false});   /* 離開大量K棒篩選頁就不再自動畫大量線 */
 function mountModal(s, headHTML, opts){
   closeModal();
   document.body.style.overflow="hidden";
@@ -1621,6 +1622,8 @@ function mountModal(s, headHTML, opts){
     el.querySelectorAll("[data-nv]").forEach(b=>b.onclick=()=>navGo(+b.dataset.nv));
     const pl=el.querySelector(".nvb small");if(pl){pl.classList.add("nvp");pl.title="點一下，從清單直接選股票";pl.onclick=e=>{e.stopPropagation();navList(pl,cx)}}}}
   {const t=el.querySelector(".mtabs");if(t&&!el.querySelector(".mrt")){const w=document.createElement("div");w.className="mrt";t.before(w);w.append(t)}}   /* 12/4 小助手打開（沒有上一檔／下一檔）時，分頁鈕也包進同一列，版面和一般打開一致 */
+  if(opts&&opts.ubtn){const rt=el.querySelector(".mrt")||el.querySelector(".mtabs");if(rt)rt.insertAdjacentHTML("afterbegin",opts.ubtn)}
+  el.querySelectorAll("[data-und]").forEach(b=>b.onclick=e=>{e.stopPropagation();const to=b.dataset.und;window.__fromLev=lvU(s)?s.code:null;window.__keepTab=curTab(el);location.hash="#s-"+to});   /* 12/10 原股／回槓桿 ETF：停在同一個分頁 */
   document.body.appendChild(el); modalEl=el;
   if(nt){const sb=el.querySelector('[data-mt="s"]');if(sb){if(sumCanGen(s))sb.style.display="";else sumGet(s.code).then(x=>{if(x&&el.isConnected)sb.style.display=""})}}   /* 11/29 使用者：沒新聞（沒有摘要）就不顯示「AI 摘要」分頁 */
   if(nt&&/^[ncs]$/.test(window.__keepTab||"")){const kt=window.__keepTab;window.__keepTab=null;const bt=el.querySelector(`[data-mt="${kt}"]`);
@@ -1696,7 +1699,7 @@ function openStock(code){
   }
   const head=`<div class="mtitle" title="${`${s.code} ${s.name}・${(s.groups||[s.group]).join("、")}${s.industry?"・"+s.industry:""}`.replace(/"/g,"")}">${fvBtn(s.code)}<b>${s.code} ${lvt(s)}${s.name}</b> ${badge(s.state,s.sub)}${trChip(s)}<span class="mute"> ${glk(s)}・${s.industry}</span><div class="mg">${glk(s)}${s.industry?"・"+s.industry:""}</div></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span>${tags(s.tags)}</div>${valBar(s)?`<div class="pevr">${valBar(s)}</div>`:""}`;
   trk('sk',s.code,s.name);
-  mountModal(s, head, {notes:notesHTML(s),news:D.market!=="US"?/^\d/.test(s.code):true});
+  mountModal(s, head, {notes:notesHTML(s),news:D.market!=="US"?/^\d/.test(s.code):true,ubtn:ubt(s)});
   startLive(chart, D.market==="US"?code:code+(s.market==="TPEX"?".TWO":".TW"), false);
 }
 /* ───────── ETF 專區（11/18 使用者：只做台股；主動／被動區分；不做型態判斷；成分股連結、折溢價、規模之後再說） ───────── */
@@ -2983,6 +2986,10 @@ document.addEventListener("click",e=>{
   const x=document.createElement("div"); x.className="trpop"; x.innerHTML=TR_HELP; document.body.appendChild(x);
   const r=b.getBoundingClientRect(); x.style.top=(scrollY+r.bottom+6)+"px"; x.style.left=Math.max(8,Math.min(scrollX+r.left-10,scrollX+innerWidth-x.offsetWidth-8))+"px";
 },true);
+function lvU(s){const m=D.market==="US"&&/^\d+(?:\.\d+)?倍(?:反向)?([A-Z][A-Z.\-]{0,7})$/.exec(s.name||"");return m&&m[1]!==s.code&&D.stocks[m[1]]?m[1]:""}   /* 12/10 槓桿／反向 ETF 的原股代號（原股在美股清單裡才有） */
+function ubt(s){const u=lvU(s),f=window.__fromLev&&D.stocks[window.__fromLev];
+  if(u)return`<button class="btn ubtn" data-und="${u}" title="直接看原股的 K 線">原股 ${u} ${D.stocks[u].name||""} ▶</button>`;
+  if(f&&lvU(f)===s.code)return`<button class="btn ubtn" data-und="${f.code}" title="回到剛剛的槓桿／反向 ETF">◀ 回 ${f.code} ${f.name}</button>`;return""}
 function lvt(s){const m=D.market==="US"&&/^(\d+(?:\.\d+)?)倍(反向)?[A-Z]/.exec(s.name||"");return m?`<span class="lvt${m[2]?" inv":""}">${m[2]?"⚠️反向":"槓桿"}</span>`:""}
 function fvBtn(c){return `<button type="button" class="fv${favGet().includes(c)?" on":""}" data-fv="${c}" aria-label="加入或取消我的自選" title="加入／取消我的自選"></button>`}
 document.addEventListener("click",e=>{
