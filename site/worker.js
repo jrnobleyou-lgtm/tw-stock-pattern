@@ -1672,10 +1672,14 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const v = I[h.code], c = C[h.code] || {}, B = rich ? "　" : "　• ";
       const mk = [c.vr != null ? `量比 ${c.vr}` : "", c.w5 != null ? `5日 ${cw(sg(c.w5), sp(c.w5) + "%")}${c.rel != null ? `（${c.rel >= 0 ? "贏" : "輸"}大盤 ${Math.abs(c.rel)} 點）` : ""}` : ""].filter(Boolean).join("｜");
-      lines.push((rich ? `${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}` : `${dot(e.chg)}${nm(h)} ${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`) + (mk ? "｜" + mk : ""));
+      lines.push((rich ? `${nm(h)} 收盤 ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}` : `${dot(e.chg)}${nm(h)} 收盤 ${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`) + (mk ? "｜" + mk : ""));
       lines.push(B + (v ? `外資 ${fm(v[0])}${sk(c.sf || 0)} 投信 ${fm(v[1])}${sk(c.st || 0)} 自營 ${fm(v[2])}（張）${c.ir != null ? `｜近5日法人占量 ${cw(sg(+c.ir || 0), sp(c.ir) + "%")}` : ""}` : "法人資料未出"));
-      lines.push(B + (c.big ? `千張大戶 ${c.big[0].toFixed(1)}%${c.big[1] != null ? `（${cw(sg(c.big[1]), sp(c.big[1]))}）` : ""}${c.hd != null ? `｜股東 ${c.hn.toLocaleString("en-US")} 人（${cw(sg(-c.hd), sp(c.hd))}）` : ""}｜集保 ${String(c.td).slice(5).replace("-", "/")}` : "集保資料：無（ETF 或新股）"));
-      if (ai.by && ai.by[h.code]) lines.push(B + "🤔 " + ai.by[h.code]);
+      lines.push(B + (c.big ? `千張大戶 ${c.big[0].toFixed(1)}%${c.big[1] != null ? `（週 ${cw(sg(c.big[1]), sp(c.big[1]) + "%")}）` : ""}${c.hd != null ? `｜股東人數 ${c.hn.toLocaleString("en-US")} 人（週 ${cw(sg(-c.hd), sp(c.hd) + " 人")}）` : ""}｜集保 ${String(c.td).slice(5).replace("-", "/")}` : "集保資料：無（ETF 或新股）"));
+      const xs = [];
+      if (c.vr != null) xs.push(`量比 ${c.vr}：近 5 日均量是前 20 日均量的 ${c.vr} 倍，${c.vr >= 1.5 ? "量明顯放大" : c.vr >= 0.8 ? "和平常差不多" : "量縮"}。`);
+      if (c.rel != null) xs.push(c.rel === 0 ? "5 日漲跌幅和全市場個股的中位數差不多（贏輸 0 點）。" : `${c.rel > 0 ? "贏" : "輸"}大盤 ${Math.abs(c.rel)} 點：5 日漲跌幅比全市場個股的中位數${c.rel > 0 ? "多" : "少"} ${Math.abs(c.rel)} 個百分點。`);
+      const ak = ai.by && ai.by[h.code];
+      if (xs.length || ak) lines.push(B + "🤔 小結論：" + (ak ? ak + " " : "") + xs.join(""));
     }
     lines.push("", `法人買賣超單位為張；千張大戶＝持股 1,000 張以上；AI 總評僅整理資料，不構成投資建議。`, `—— ${HOLD_NAME}（AI 小助手）`);
     return lines.join("\n");
@@ -1691,8 +1695,8 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
       const plp = e.pl != null && h.cost ? e.pl / h.cost * 100 : null;
       const plTxt = e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl))) + (plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`);
       const ucost = h.cost && h.sh ? h.cost / h.sh : null, cbTxt = ucost ? `每股成本 ${f22(ucost)}｜損益平衡價 ${f22(twBE(ucost, h.code, h.sh))}` : "";
-      if (rich) lines.push(`${nm(h)} ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${plTxt}${cbTxt ? "｜" + cbTxt : ""}`);
-      else { lines.push(`${dot(e.chg)}${nm(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); if (cbTxt) lines.push(`　• ${cbTxt}`); }
+      if (rich) lines.push(`${nm(h)} ${kind === "close" ? "收盤 " : ""}${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${plTxt}${cbTxt ? "｜" + cbTxt : ""}`);
+      else { lines.push(`${dot(e.chg)}${nm(h)} ${kind === "close" ? "收盤 " : ""}$${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); if (cbTxt) lines.push(`　• ${cbTxt}`); }
       const n = news && news[h.code], bl = rich ? "　" : "　• ";
       if (n) {
         for (const it of n.items) { const bs = it.d > 0 ? cw("r", "偏多") : it.d < 0 ? cw("g", "偏空") : ""; lines.push(rich ? `　📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧${bs ? " " + bs : ""}` : `${bl}📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧（${it.src}）${bs}`); }
