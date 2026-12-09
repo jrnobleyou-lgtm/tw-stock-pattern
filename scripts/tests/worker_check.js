@@ -4,11 +4,24 @@ const src = fs.readFileSync(path.join(__dirname, "..", "..", "site", "worker.js"
 const ctx = { crypto: globalThis.crypto, TextEncoder, URL, Response, Request, fetch: () => { throw new Error("不可連網"); }, console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-vm.runInContext(src + "\nglobalThis.__F={misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute,usNewsRptHtml};", ctx);
+vm.runInContext(src + "\nglobalThis.__F={misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute,usNewsRptHtml,wdLag,quoteAllow};", ctx);
 const F = ctx.__F;
 let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; }, e => { console.error("失敗：" + name + "\n", e.message); process.exitCode = 1; });
 
 (async () => {
+  await t("資料落後平日數（12/10 警示用）", () => {
+    assert.strictEqual(F.wdLag("2026-12-09", "2026-12-09"), 0);
+    assert.strictEqual(F.wdLag("2026-12-09", "2026-12-10"), 1);
+    assert.strictEqual(F.wdLag("2026-12-11", "2026-12-14"), 1);      // 週五→下週一：只差一個平日
+    assert.strictEqual(F.wdLag("2026-12-10", "2026-12-14"), 2);
+    assert.strictEqual(F.wdLag("2026-12-12", "2026-12-13"), 0);      // 週末不算
+    assert.strictEqual(F.wdLag("壞掉", "2026-12-13"), 0);
+  });
+  await t("報價限流：沒有 Durable Object 時放行", async () => {
+    assert.strictEqual(await F.quoteAllow({}, new Request("https://x.test/api/quote?s=AAA")), true);
+    assert.strictEqual(await F.quoteAllow({ QUOTA: { idFromName: () => 1, get: () => ({ fetch: async () => new Response(JSON.stringify({ ok: false })) }) } }, new Request("https://x.test/")), false);
+    assert.strictEqual(await F.quoteAllow({ QUOTA: { idFromName: () => 1, get: () => ({ fetch: async () => { throw new Error("DO 壞了"); } }) } }, new Request("https://x.test/")), true);
+  });
   await t("證交所頻道", () => {
     assert.strictEqual(F.misChannel("^TWII"), "tse_t00.tw");
     assert.strictEqual(F.misChannel("^TWOII"), "otc_o00.tw");

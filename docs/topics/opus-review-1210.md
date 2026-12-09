@@ -1,0 +1,15 @@
+# 主題：12/10 Opus 整體檢視後的改動（使用者說「全都要做」）
+- 檢視範圍：效能、穩定、結構、資安、體驗、維運；Opus 認為載入速度、拆 index.html、KV 寫入、新聞標題轉純文字都不必動。
+- **1 輸出外露**：美股缺日檢查（`us_gapcheck.py`）會逐檔印代號，12/9 那次 `us.yml`（第 114 次）已由使用者手動刪紀錄。修法＝新增 `scripts/quiet.sh`，`us.yml`／`us_intraday.yml`／`us_recompare.yml` 的美股步驟全包起來（輸出丟掉，只印成功／失敗）。12/3 起 63 次紀錄掃過，只有那 1 次外露。
+- **2 文件代號**：`docs/archive/` 舊文件裡能比對到的美股代號改成「某檔」（只能比對 `data/us_alias.json` 與已知幾檔，冷門的比對不到）。
+- **3 資料落後警示**：Worker `dataLagAlerts`（`wdLag` 算落後平日數）；台股／美股資料日期落後 ≥2 個平日，網頁底部紅字（`/api/alerts`）＋ Telegram（`runSchedule`，每 6 小時最多一次，用 Durable Object 去重，不寫 KV）。連假、休市日會誤報，文案已註明可不理。
+- **4 發布前畫面檢查**：`scripts/ui_quick.js`（約 1 分鐘）接在 `update.yml` 發布前；Playwright 裝不起來時略過不擋發布。完整版 `ui_check.js` 仍手動跑。
+- **5 盤中循環**：`intraday_loop.sh` 現在 `site/index.html`、`site/worker.js` 有更新也先跑固定檢查，沒過沿用上一版。新增 `test_index_syntax.py`（index.html 內嵌程式語法）。
+- **6 防呆 Hook**：`guard_push_main.py` 自動擋平日台灣 08:50–13:50；例外標記 `/tmp/claude-push-main-intraday-ok`（一次有效）。測試 `test_guard_hook.py`（用 `GUARD_NOW` 指定時間）。
+- **7 新股欄位**：`test_new_stock_fields.py`（需先有 `site/data.js`），新股缺少一般股常見欄位且不在 `ALLOWED_MISSING` 就失敗；`update.yml` 發布前跑。
+- **8 管理者路由**：`scripts/tests/worker_auth_check.js`（22 項沒登入一律被擋，美股資料不外露的最後一道保險）；新增 `/api/…` 管理者路由要加進它的 `LOCKED`。
+- **9 Worker CPU**：查 Cloudflare 後台近 7 天 57,785 次請求，沒有超過運算上限的失敗（P50 約 2.6 毫秒、P99 約 33 毫秒），不用動。
+- **10 報價限流**：`/api/quote` 沒命中快取的請求，每個 IP 每分鐘最多 240 次（Durable Object `qlim`；DO 壞了放行；回 429）。
+- **11／12 整理**：`scripts/SCHEDULE.txt`、`merge_bf.py`、`fetch_all.py`、`fetch_hist.py`、`make_hist.py`、`run_backfill.sh`、`us_bot_live_fix.patch` 與三個一次性工作流程（`capred_backfill`、`exdiv_backfill`、`summary_trial`）搬到 `docs/archive/old_files/`。`us_news_preview.py`、`bot_preview.mjs` 文件有寫，保留。
+- **審查後調整**：新股欄位檢查在 `update.yml` 只警告不擋發布（`continue-on-error`；怕為一個選填欄位整天停更），開發時 `unittest` 仍會失敗；盤中例外標記 30 分鐘過期；管理者路由測試只有 Telegram 相關路由允許 404；`quiet.sh` 不包 `cftc_funds`／`sentiment`（非個股）；`us.yml` 試抓 10 年步驟保留量大小輸出。
+- **已知限制**：舊文件的冷門美股代號只能掃已知的；`us_gapcheck.py`／`us_intraday.py`／`us_wm.py` 腳本本身仍會逐檔印，全靠 workflow 外層 `quiet.sh`，單檔手動跑時要自己丟輸出。

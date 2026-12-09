@@ -21,10 +21,10 @@ while [ "$(date +%s)" -lt "$end" ]; do
   git fetch -q origin main 2>/dev/null && git checkout -q origin/main -- site/index.html site/worker.js site/wrangler.jsonc site/.assetsignore $(git ls-tree -r --name-only origin/main scripts | grep '\.py$') 2>/dev/null
   git checkout -q origin/main -- $(git ls-tree -r --name-only origin/main data/rev data/eps_cum.json data/eps_fm.json data/margin_cum.json data/margin_fm.json data/fin_meta.json data/hist_etf data/etf_class.csv data/funds.json data/sentiment.json) 2>/dev/null   # 11/16 月營收／EPS 資料跟著 main（盤中才不會用到舊的、洗掉標籤）
   # 11/26 Opus 架構檢查：程式有更新時先跑固定檢查，沒過就沿用上一版程式（避免有人推了壞規則，盤中循環照樣發布）
-  cur=$(git rev-parse origin/main:scripts 2>/dev/null)
+  cur=$(git rev-parse origin/main:scripts origin/main:site/index.html origin/main:site/worker.js 2>/dev/null | tr '\n' ' ')     # 12/10 Opus 建議：網頁與 Worker 有改也要先檢查
   if [ -n "$cur" ] && [ "$cur" != "$tested" ]; then
     if python3 -m unittest discover -s scripts/tests > /tmp/ut.log 2>&1; then tested=$cur; good=$(git rev-parse origin/main)
-    else tail -8 /tmp/ut.log; echo "::warning::固定檢查失敗，這輪沿用上一版程式"; git checkout -q "${good:-HEAD}" -- scripts || true; fi
+    else tail -8 /tmp/ut.log; echo "::warning::固定檢查失敗，這輪沿用上一版程式"; git checkout -q "${good:-HEAD}" -- scripts site/index.html site/worker.js || true; fi
   fi
   if python3 scripts/intraday.py; then
     fails=0

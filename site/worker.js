@@ -758,6 +758,7 @@ async function runSchedule(env, when) {
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
   try { await recmpDirtySweep(env); } catch (e) { console.log("recmp", e); }
   try { await closeSnapshot(env, when); } catch (e) { console.log("closeSnap", e); }
+  try { if (env.US) for (const x of await dataLagAlerts("https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev", env, when)) if (await hClaim(env, "lag:" + x.slice(0, 14), 6 * 3600)) await tgSend(env, "⚠️ " + x); } catch (e) { console.log("lagAlert", String(e).slice(0, 80)); }   // 12/10 資料日期落後：每 6 小時最多提醒一次（計數放 Durable Object，不寫 KV）
   const t = new Date(Math.round(when / 600000) * 600000), jobs = jobsAt(t); let retryN = 0;
   if (env.US && env.GH_TOKEN) {                       // 11/26 Opus 架構檢查：上一輪觸發失敗的（非新聞）這輪補觸發一次；40 分鐘內才補、補過就刪
     const rt = await env.US.get("cron/retry", "json");
@@ -795,6 +796,20 @@ async function drawList(env, m = "TW", span = false) {
 // ───────── 11/28 網站小機器人（只給登入的管理者；第一版只做台股）─────────
 // 固定按鈕（族群／盤後大綱／焦點個股／個股）完全用網站資料算，不靠 AI；只有「新聞重點」與自由提問才請 Gemini，且只能根據撈到的資料回答。
 const botCache = { TW: { at: 0, d: null }, US: { at: 0, d: null } };
+function wdLag(asof, cutoff) {                              // 12/10：asof 之後到 cutoff（含）之間有幾個平日（週一～五）；日期都用 YYYY-MM-DD
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(asof || "") || !/^\d{4}-\d{2}-\d{2}$/.test(cutoff || "")) return 0;
+  let n = 0; for (let t = Date.parse(asof + "T00:00:00Z") + 864e5, e = Date.parse(cutoff + "T00:00:00Z"); t <= e && n < 60; t += 864e5) { const w = new Date(t).getUTCDay(); if (w >= 1 && w <= 5) n++; }
+  return n;
+}
+async function dataLagAlerts(origin, env, now = Date.now()) {  // 12/10 Opus 建議：收盤更新或美股更新壞了，資料日期會落後；落後 2 個平日以上才提醒（單日休市不吵）
+  const out = [], tw = new Date(now + 8 * 3600e3), hr = tw.getUTCHours(), d1 = n => new Date(tw.getTime() - n * 864e5).toISOString().slice(0, 10);
+  const md = x => x.slice(5).replace("-", "/");
+  try { const d = await botData(origin, env, false); const lag = wdLag(d.asof, hr >= 21 ? d1(0) : d1(1));
+    if (lag >= 2) out.push(`台股資料停在 ${md(d.asof)}，已經落後 ${lag} 個交易日。如果剛好是連假可以不用理；不是的話，請跟 Claude 說「台股收盤更新壞了」。`); } catch (e) { /* 讀不到就不提醒 */ }
+  try { const d = await botData(origin, env, true); const lag = wdLag(d.asof, hr >= 10 ? d1(1) : d1(2));
+    if (lag >= 2) out.push(`美股資料停在 ${md(d.asof)}，已經落後 ${lag} 個交易日。如果剛好是美股休市日可以不用理；不是的話，請跟 Claude 說「美股更新壞了」。`); } catch (e) { /* 讀不到就不提醒 */ }
+  return out;
+}
 async function botData(origin, env, us) {                                   // 台股：公開的 /data.js；美股：KV 裡管理者專區的 data.js（呼叫前已驗證登入）
   const c = botCache[us ? "US" : "TW"];
   if (c.d && Date.now() - c.at < 60000) return c.d;
@@ -1274,6 +1289,10 @@ const BOT_ACTS = new Set(["groups", "g5", "close", "focus", "stock", "news", "re
 const BOT_LIM = { perMin: 20, chatMin: 2, chatDay: 10, chatAll: 300, newsAi: 100 };   // 每人每分鐘 20 次；聊天每人每分鐘 2 次、每天 10 次（使用者 11/28）、全站每天 300 次；新聞 AI 整理（快取沒命中）全站每天 100 次
 const twDay = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
 async function botSha(t) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+async function quoteAllow(env, req) {                       // 沒有 Durable Object（或它壞了）就放行，不能因為限流壞掉讓報價整個停
+  const o = await botDO(env, { op: "qlim", day: new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), h: (await botSha("q:" + (req.headers.get("cf-connecting-ip") || "x"))).slice(0, 16) });
+  return !o || o.ok !== false;
+}
 async function botDO(env, body) {
   if (!env.QUOTA) return null;
   try { const r = await env.QUOTA.get(env.QUOTA.idFromName("main")).fetch("https://quota/", { method: "POST", body: JSON.stringify(body) }); return await r.json(); } catch (e) { return null; }
@@ -1450,6 +1469,13 @@ export class Quota {                                                          //
       r.n++; this.sql.exec("INSERT OR REPLACE INTO ipm(h,mn,n,cmn,cn) VALUES(?,?,?,?,?)", h, r.mn, r.n, r.cmn, r.cn); if (j.mine) { this.inc(day, "admin"); this.inc(day, "me:act:" + act); if (act === "chat") this.inc(day, "mc"); } else this.inc(day, "act:" + act);
       if (Math.random() < 0.02) { this.sql.exec("DELETE FROM ipm WHERE mn<?", mn - 5); this.sql.exec("DELETE FROM cache WHERE exp<?", now); }
       return R({ ok: true, left });
+    }
+    if (j.op === "qlim") {                                        // 12/10 Opus 建議：報價 API（公開）每個 IP 每分鐘最多 240 次「沒命中快取」的請求，避免被連打吃光每天 10 萬次額度
+      const mn = Math.floor(now / 60000), h = "q" + j.h; let r = this.one("SELECT mn,n FROM ipm WHERE h=?", h) || { mn, n: 0 };
+      if (r.mn !== mn) { r.mn = mn; r.n = 0; }
+      if (r.n >= 240) { this.inc(j.day, "blk:quote"); return R({ ok: false }); }
+      this.sql.exec("INSERT OR REPLACE INTO ipm(h,mn,n,cmn,cn) VALUES(?,?,?,?,?)", h, r.mn, r.n + 1, 0, 0);
+      return R({ ok: true });
     }
     if (j.op === "newsMiss") {
       if (j.admin) return R({ ok: true });
@@ -2064,6 +2090,7 @@ export default {
       if (nf) out.push(`新聞自動更新壞掉了（可能是 GitHub 的通行金鑰過期），請跟 Claude 說「新聞排程壞了」。`);
       const dc = await env.US.get("deploy/check");
       if (dc && dc !== "正常") out.push(`網站自動上線的檢查有問題（${dc}），請跟 Claude 說。`);
+      out.push(...(await dataLagAlerts(u.origin, env)));
       return new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (u.pathname === "/admin" || u.pathname === "/us" || u.pathname.startsWith("/us/")) return new Response(null, { status: 301, headers: { location: "/admin/" } });
@@ -2158,6 +2185,7 @@ export default {
     const isUS = !/\.(TW|TWO)$|^\^TWII$|^\^TWOII$/.test(sym);
     const qKey = new Request(u.origin + "/__q/" + encodeURIComponent(sym) + "/" + (u.searchParams.get("ext") === "1" ? "x" : "n"));   // 11/26 Opus 架構檢查：同一檔 3 秒內共用結果，不讓每個請求都打證交所
     try { const hit = await caches.default.match(qKey); if (hit) return hit; } catch (e) { /* 沒快取就照常 */ }
+    if (!(await quoteAllow(env, req))) return new Response(JSON.stringify({ error: "rate" }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": "30" } });   // 12/10 連打擋掉
     const respond = (body, status, cc) => { const r = new Response(body, { status, headers: { "content-type": "application/json", "cache-control": cc } }); if (status === 200) { try { ctx.waitUntil(caches.default.put(qKey, r.clone())); } catch (e) { /* 略過 */ } } return r; };
     const url = `${env.SRC_CHART}${encodeURIComponent(isUS ? sym.replace(/\./g, "-") : sym)}?interval=1m&range=1d&includePrePost=${isUS && u.searchParams.get("ext") === "1" ? "true" : "false"}`;
     let out = { error: "unavailable" }, status = 502;

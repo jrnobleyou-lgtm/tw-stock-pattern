@@ -6,6 +6,11 @@ class TestWorker(unittest.TestCase):
     def test_worker(self):
         r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "worker_check.js")], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+    @unittest.skipUnless(shutil.which("node"), "沒有 node")
+    def test_admin_routes_locked(self):
+        """12/10：每個管理者專用的 API／頁面，沒登入一律被擋（美股資料不外露）"""
+        r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "worker_auth_check.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 if __name__ == "__main__":
     unittest.main()

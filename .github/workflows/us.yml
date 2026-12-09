@@ -37,7 +37,14 @@ jobs:
         run: python3 -m unittest discover -s scripts/tests
       - name: 試抓長歷史（只量大小，不上線）
         if: ${{ inputs.trial == '10y' }}
-        run: bash scripts/quiet.sh env US_TRIAL=1 US_RANGE=${{ inputs.trial }} US_KEEP=4000 python3 scripts/us_fetch.py
+        run: |
+          bash scripts/quiet.sh env US_TRIAL=1 US_RANGE=${{ inputs.trial }} US_KEEP=4000 python3 scripts/us_fetch.py
+          ls -l data/us/hist_trial.csv; wc -l data/us/hist_trial.csv; gzip -k data/us/hist_trial.csv; ls -l data/us/hist_trial.csv.gz
+          python3 - <<'PY'
+          import csv,collections
+          c=collections.Counter(r['code'] for r in csv.DictReader(open('data/us/hist_trial.csv')))
+          print('檔數',len(c),'最多根數',max(c.values()),'中位',sorted(c.values())[len(c)//2])
+          PY
       - name: 抓 行情來源 最新日 K
         if: ${{ inputs.trial == '' }}
         env:
@@ -58,11 +65,11 @@ jobs:
       - name: 抓專業資金期貨部位（CFTC 週報，失敗不影響其他）
         if: ${{ inputs.trial == '' }}
         continue-on-error: true
-        run: bash scripts/quiet.sh python3 scripts/cftc_funds.py
+        run: python3 scripts/cftc_funds.py
       - name: 市場情緒（VIX、CNN 恐懼貪婪，失敗不影響其他）
         if: ${{ inputs.trial == '' }}
         continue-on-error: true
-        run: bash scripts/quiet.sh python3 scripts/sentiment.py
+        run: python3 scripts/sentiment.py
       - name: 分析並產生頁面
         if: ${{ inputs.trial == '' }}
         run: |
