@@ -1694,7 +1694,7 @@ function openStock(code){
     el.addEventListener("click",e=>{ if(e.target===el) goBack(); }); document.body.appendChild(el); modalEl=el;
     return;
   }
-  const head=`<div class="mtitle" title="${`${s.code} ${s.name}・${(s.groups||[s.group]).join("、")}${s.industry?"・"+s.industry:""}`.replace(/"/g,"")}">${fvBtn(s.code)}<b>${s.code} ${s.name}</b> ${badge(s.state,s.sub)}${trChip(s)}<span class="mute"> ${glk(s)}・${s.industry}</span><div class="mg">${glk(s)}${s.industry?"・"+s.industry:""}</div></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span>${tags(s.tags)}</div>${valBar(s)?`<div class="pevr">${valBar(s)}</div>`:""}`;
+  const head=`<div class="mtitle" title="${`${s.code} ${s.name}・${(s.groups||[s.group]).join("、")}${s.industry?"・"+s.industry:""}`.replace(/"/g,"")}">${fvBtn(s.code)}<b>${s.code} ${lvt(s)}${s.name}</b> ${badge(s.state,s.sub)}${trChip(s)}<span class="mute"> ${glk(s)}・${s.industry}</span><div class="mg">${glk(s)}${s.industry?"・"+s.industry:""}</div></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span>${tags(s.tags)}</div>${valBar(s)?`<div class="pevr">${valBar(s)}</div>`:""}`;
   trk('sk',s.code,s.name);
   mountModal(s, head, {notes:notesHTML(s),news:D.market!=="US"?/^\d/.test(s.code):true});
   startLive(chart, D.market==="US"?code:code+(s.market==="TPEX"?".TWO":".TW"), false);
