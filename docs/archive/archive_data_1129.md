@@ -2,7 +2,7 @@
 
 11/29 濃縮時：措辭縮短；拿掉或簡化的細節——`EX` 正規式收大小寫、行情來源 無 `^TWOII`、cookie Path=/ 與 Worker 補 `adm=1`、`draw-list` 鍵只看 span、`/api/targets?c=&close=` 參數、看門狗 09:20–13:40 的說明（已在 HANDOFF 排程節）、11/28 KV 寫入 1217 次實例、美股底包存日期字串、`analyze.py cached()` 涵蓋項目（新聞／重訊／畫線／PE／股數）、
 `site/cache/` 不進版控、ETF `build()` 有 `SITE_URL` 才呼叫與 `etf.json live{date,hms}`、`/api/draw-list?span=1` 對 chan 附 `pts`、`recompare.yml` 的 `LIVE_DIR=live` 與移除畫線補回系統通道、`us_recompare.yml` 的 `US_NO_FETCH=1` 與 `us_sync.py pull-live／push-partial`、
-SNDK 缺日實例與小時線參數 `range=1mo&interval=1h`、台股畫線 `/api/draw?m=TW` 公開可讀。以下為濃縮前全文。
+某檔 缺日實例與小時線參數 `range=1mo&interval=1h`、台股畫線 `/api/draw?m=TW` 公開可讀。以下為濃縮前全文。
 
 ---
 
@@ -48,4 +48,4 @@ SNDK 缺日實例與小時線參數 `range=1mo&interval=1h`、台股畫線 `/api
 
 ## 11/28 畫線永久備份、美股缺日補洞
 - KV `drawarc/<TW|US>/<代號>`＝{畫線 id:{…畫線,first,last,del,delAt}}，只增不減：`drawRoute` PUT 時 `archiveDraws()`，刪除只標 `del`；舊畫線由 cron 一次性補進（旗標 `drawarc/_init`）。管理者 `GET /api/draw-archive` 下載（設定頁「匯出畫線備份」）。台股畫線 `/api/draw?m=TW&c=代號` 公開可讀。
-- `us_fetch.py`：行情來源 日K空白日（SNDK 缺 11/20、23、24、25）用 `range=1mo&interval=1h` 小時線拼；`us.yml` 手動欄位 `repair`＝代號（US_REPAIR）補舊洞。
+- `us_fetch.py`：行情來源 日K空白日（某檔 缺 11/20、23、24、25）用 `range=1mo&interval=1h` 小時線拼；`us.yml` 手動欄位 `repair`＝代號（US_REPAIR）補舊洞。
