@@ -207,6 +207,20 @@ class Prod(unittest.TestCase):
         d2 = U.run_prod(d1, self.now, self.cfg)
         self.assertEqual(d2["new"], 0); self.assertEqual(len(d2["items"]), 2)          # 舊的原樣保留、不重複
 
+    def test_redo_no_change_keeps_everything(self):
+        d1 = U.run_prod(None, self.now, self.cfg)
+        d2 = U.run_prod(d1, self.now, self.cfg, redo=True)
+        self.assertEqual(d2["new"], 0); self.assertEqual(sorted(d["id"] for d in d2["items"]), sorted(d["id"] for d in d1["items"]))
+
+    def test_redo_only_replaces_items_with_new_company(self):
+        d1 = U.run_prod(None, self.now, self.cfg)
+        for d in d1["items"]:
+            if d["main"] == ["MU"] or "MU" in d["main"]:
+                d["main"] = []; d["rel"] = []                   # 假裝當時比對表還沒有這家公司
+        n_old = len(d1["items"])
+        d2 = U.run_prod(d1, self.now, self.cfg, redo=True)
+        self.assertEqual(d2["new"], 1); self.assertEqual(len(d2["items"]), n_old)
+
     def test_old_items_dropped_after_72h(self):
         d1 = U.run_prod(None, self.now, self.cfg)
         d2 = U.run_prod(d1, self.now + 73 * 3600, {**self.cfg, "sources": []})

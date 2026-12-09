@@ -4,6 +4,11 @@ name: us-news
 # 觸發：Worker 排程（jobsAt，目前停用）；也可手動執行
 on:
   workflow_dispatch:
+    inputs:
+      redo:
+        description: '補抓：舊文章重新比對公司（比對表新增公司後用，填 1）'
+        required: false
+        default: ''
 permissions:
   contents: read
   id-token: write
@@ -26,5 +31,6 @@ jobs:
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
           GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}   # 備用，前三把額度不夠才用到
+          US_NEWS_REDO: ${{ github.event.inputs.redo }}
         run: |
           if python3 -u scripts/us_news.py prod > /dev/null 2>&1; then echo "成功"; else echo "失敗"; exit 1; fi
