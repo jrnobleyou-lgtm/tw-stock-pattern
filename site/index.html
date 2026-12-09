@@ -95,6 +95,7 @@ nav a.on{background:rgba(255,255,255,.1);border-color:var(--mute)}
 .fz>*,.fz .btn,.fz a{white-space:nowrap}
 @media(max-width:900px){nav{flex-wrap:wrap;justify-content:center}.hr{justify-content:center}}
 @media(max-width:900px){html.nvA nav{flex-wrap:wrap;gap:5px}html.nvA nav a{padding:5px 6px;font-size:12px;white-space:nowrap}}
+.dcb{border:1px solid #ff6b6b;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),rgba(20,20,30,.55);backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 10px #ff6b6b66,0 3px 6px rgba(0,0,0,.35);border-radius:999px;font-weight:700;color:#fff;padding:5px 12px;cursor:pointer;font-size:13px}.dcb.sm{padding:2px 9px}.dcb:disabled{opacity:.5;cursor:default}   /* 12/9 我的畫線「清除」鈕（毛玻璃紅） */
 @media(max-width:380px){html.nvA nav{gap:3px}html.nvA nav a{padding:5px 5px;font-size:12px}}   /* 11/18 使用者：手機版「我的畫線」別擠到第二列（window.NVA，預設開） */
 @media(max-width:900px){.fz .mute{display:none}header .hr{display:contents}header .fz{flex:0 0 auto;order:1;margin-left:auto}header .sf{order:2;flex:1 1 100%}header #idx{order:3;flex:1 1 100%}header nav{order:4;flex:1 1 100%}header>p{order:5}}
 
@@ -2793,22 +2794,44 @@ async function myDraw(){
   if(!all||!all.TW){ $("#app").innerHTML=`<button class="btn back" onclick="goPrev()">← 返回上一頁</button><h2>我的畫線✏️</h2><p class="note">請先登入管理者專區。</p>`; return }
   const here=D.market==="US"?"US":"TW", order=[here, here==="US"?"TW":"US"];
   let h=`<button class="btn back" onclick="goPrev()">← 返回上一頁</button><h2 style="margin:4px 0 6px">我的畫線✏️</h2><p class="note" style="margin-top:0">管理者畫過型態線的股票，點股票看 K 線圖（另一個市場的會換頁打開）。標「型態已更新！」的：系統已經把你畫的型態往後補完，確認後可以刪掉自己的線。</p>`;
+  const nAll=order.reduce((t,m)=>t+Object.keys(all[m]||{}).length,0);
+  if(nAll) h+=`<div style="margin:8px 0"><button type="button" class="dcb" data-dc="all">🗑 全部清除（台股＋美股，共 ${nAll} 檔）</button> <span id="dcmsg" class="mute"></span></div>`;
   for(const m of order){
     const codes=Object.keys(all[m]||{}), nm=m==="US"?"美股":"台股";
-    h+=`<h3 style="margin:18px 0 6px">${nm}　<span class="mute">${codes.length} 檔</span></h3>`;
+    h+=`<h3 style="margin:18px 0 6px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${nm}　<span class="mute">${codes.length} 檔</span></span>${codes.length?`<button type="button" class="dcb" data-dc="${m}">🗑 清除${nm}全部</button>`:""}</h3>`;
     if(!codes.length){ h+=`<p class="note">還沒有畫線。</p>`; continue }
     const sameMkt=m===here, list=codes.map(c=>({c,s:sameMkt?D.stocks[c]:null,names:all[m][c]})).sort((a,b)=>((b.s?b.s.close*b.s.vol:0)-(a.s?a.s.close*a.s.vol:0))||a.c.localeCompare(b.c));
-    h+=`<div class="tw"><table class="stt"><thead><tr><th class="sn1">股票</th><th class="tg">我畫的型態</th><th class="cc">型態</th><th class="cc">收盤</th><th class="cc c-chg">漲跌%</th></tr></thead><tbody>`;
+    h+=`<div class="tw"><table class="stt"><thead><tr><th class="sn1">股票</th><th class="tg">我畫的型態</th><th class="cc">型態</th><th class="cc">收盤</th><th class="cc c-chg">漲跌%</th><th class="cc">清除</th></tr></thead><tbody>`;
   h=h.replace('<div class="tw">',`<div class="tw cv${window.CHV||2}">`);
     for(const x of list){
       const href=sameMkt?"":(m==="US"?"/admin/#s-":"/#s-")+encodeURIComponent(x.c), s=x.s;
       h+=`<tr class="row" ${sameMkt?`data-c="${x.c}"`:`data-href="${href}"`}><td class="sn1"><b>${x.c}</b> <span class="sn">${s?s.name:""}</span></td><td class="tg">${x.names.map(n=>`<span class="tag" style="color:#f472b6;border-color:#f472b688">✏️${n||"未命名"}</span>`).join("")}${s&&s.drawUpd&&s.drawUpd.length?`<span class="tag hot" title="系統已經把這段型態往後補完，可以點進去確認後刪掉自己畫的線">型態已更新！</span>`:""}</td>`+
-        (s?`<td class="cc ty"><span class="badge b-${CLS[s.state]}">${s.state}</span></td><td class="cc">${s.close}</td><td class="cc" style="color:${chgColor(s.chg)}">${s.chg>0?"+":""}${s.chg}</td>`:`<td class="cc mute" colspan="3">點開看（${nm}頁）</td>`)+`</tr>`;
+        (s?`<td class="cc ty"><span class="badge b-${CLS[s.state]}">${s.state}</span></td><td class="cc">${s.close}</td><td class="cc" style="color:${chgColor(s.chg)}">${s.chg>0?"+":""}${s.chg}</td>`:`<td class="cc mute" colspan="3">點開看（${nm}頁）</td>`)+`<td class="cc"><button type="button" class="dcb sm" data-dc="${m}:${x.c}" title="清除這檔所有畫線">✕</button></td></tr>`;
     }
     h+=`</tbody></table></div>`;
   }
   $("#app").innerHTML=h; bindRows();
   document.querySelectorAll("tr.row[data-href]").forEach(r=>r.onclick=()=>{location.href=r.dataset.href});
+  document.querySelectorAll("button[data-dc]").forEach(b=>b.onclick=e=>{e.stopPropagation();e.preventDefault();drClear(all,order,b.dataset.dc)});
+}
+/* 12/9 使用者：我的畫線可一鍵清除（單檔／台股全部／美股全部／全部）。逐檔送 [] 給 /api/draw（同刪光所有線，含自訂頸線；系統頸線自動恢復；永久備份只標刪除）；失敗就停下並告知已清幾檔 */
+async function drClear(all,order,spec){
+  let pairs=[];
+  if(spec==="all") order.forEach(m=>Object.keys(all[m]||{}).forEach(c=>pairs.push([m,c])));
+  else if(spec==="TW"||spec==="US") Object.keys(all[spec]||{}).forEach(c=>pairs.push([spec,c]));
+  else { const [m,c]=spec.split(":"); pairs.push([m,c]) }
+  if(!pairs.length) return;
+  const lines=pairs.reduce((t,[m,c])=>t+((all[m]||{})[c]||[]).length,0);
+  const what=pairs.length===1?`${pairs[0][1]} 這檔`:`${spec==="all"?"台股＋美股":spec==="US"?"美股":"台股"}共 ${pairs.length} 檔`;
+  if(!confirm(`${what}，共 ${lines} 條畫線，確定全部清除？\n（系統頸線會恢復原樣；刪掉的線仍留在永久備份，可從設定頁匯出）`)) return;
+  document.querySelectorAll("button[data-dc]").forEach(b=>b.disabled=true);
+  const msg=$("#dcmsg"); let ok=0, bad=0;
+  for(const [m,c] of pairs){
+    if(msg) msg.textContent=`清除中 ${ok}／${pairs.length}…`;
+    try{ const r=await fetch(`/api/draw?m=${m}&c=${encodeURIComponent(c)}`,{method:"POST",headers:{"content-type":"application/json"},body:"[]"}); if(r.ok) ok++; else {bad=r.status;break} }catch(_){bad=-1;break}
+  }
+  if(bad){ alert(`已清除 ${ok} 檔，之後停下來了（${bad===403?"登入已過期，請重新登入管理者專區":"儲存失敗，請稍後再試"}）。`) }
+  if(location.hash==="#mydraw") myDraw();
 }
 
 /* ───────── 11/20 專業資金期貨部位（只有美股；資料 funds.json 由 scripts/cftc_funds.py 每天抓 CFTC 週報） ───────── */
