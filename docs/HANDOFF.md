@@ -1,30 +1,30 @@
 # 交接文件（主檔，每次自動載入）
-最後整理 12/10（已完成事項移出，原文 `docs/archive/archive_handoff_1210.md`）。更早的濃縮原文都在 `docs/archive/`：`archive_handoff_1209.md`、`_1203b`、`_1203`、`_1201`、`_1130`、`_1129`、`HANDOFF-2～4.md`。工作規則看 CLAUDE.md。
+最後整理 12/10（兩次；移出的已完成事項與濃縮前主檔全文 `docs/archive/archive_handoff_1210.md`，主題檔濃縮前原文 `archive_topics_1210.md`）。更早：`docs/archive/archive_handoff_*.md`、`HANDOFF-2～4.md`。工作規則看 CLAUDE.md。
 
 ## 碰到哪個主題，先讀對應那一份（不要整包都讀）
 | 要處理 | 先讀 |
 |---|---|
-| Worker API、KV 額度、資料來源、法人／集保、畫線備份、長歷史資料 | `docs/topics/data.md` |
+| Worker API、KV 額度、資料來源、法人／集保、畫線備份、長歷史 | `docs/topics/data.md` |
 | 型態、盤整、DMI、強勢、標籤、趨勢通道 | `docs/topics/patterns.md` |
-| 網頁畫面、K 線視窗、籌碼分頁、按鈕 | `docs/topics/frontend.md` |
-| 新聞、AI、目標價、月營收／EPS／FinMind、新聞小模型 | `docs/topics/news-finance.md` |
+| 網頁畫面、K 線視窗、籌碼分頁、按鈕、導覽 | `docs/topics/frontend.md` |
+| 新聞來源、AI 節流、重訊、目標價、月營收／EPS | `docs/topics/news-finance.md` |
 | 族群試算表、每週同步、美股、ETF | `docs/topics/groups-us-etf.md` |
-| 網站 AI 小助手（嫦伊／嫣紫）、網站使用統計 | `docs/topics/bot.md` |
+| AI 小助手（嫦伊／嫣紫）、網站使用統計 | `docs/topics/bot.md` |
 | 法人買賣超篩選、防呆 Hook、手機不用左右滑 | `docs/topics/chips-filter.md` |
-| 新聞判讀指令（v2～v5.3）、Gemini 金鑰輪替與額度 | `docs/topics/news-label-lab.md` |
-| 大盤融資餘額／維持率（12/3 上線） | `docs/topics/margin-mkt.md` |
-| 美股新聞系統（12/4 已上線；**美股一切不可印進公開紀錄**） | `docs/topics/us-news.md` |
-| MACD剛翻紅篩選、小助手5日強勢族群（12/3 上線） | `docs/topics/macd-strong-groups.md` |
-| 小助手族群／全市場排名、問推薦只給硬數據（12/6；含 Gemini 外洩思考過程的坑） | `docs/topics/bot-rank.md` |
-| 營收／EPS 歷史新高：最新 🌟、過去紅星（12/6） | `docs/topics/stars-eps.md` |
-| AI 摘要開放、公司簡介、新聞主角標記 m（12/8，順帶提到的新聞不餵 AI） | `docs/topics/news-ai-sum.md` |
-| 台股頁首第二排（SOXX／韓國／日經）、SOXX 夜盤、點開 10 年 K（12/7 已上線） | `docs/topics/global-idx.md` |
-| 持股警示（試算表→Telegram 停損停利漲跌停、12:10 彙整、收盤日報；12/7 上線，只給站長；美股未做） | `docs/topics/hold-alert.md` |
-| 持股日報新聞（台股當天／美股／槓桿 ETF 原股）、盤後籌碼版面圓點粗體（12/9 上線） | `docs/topics/hold-fmt.md` |
-| 美股槓桿／反向 ETF（12/9 上線、12/10 驗證；含「原股」鈕、新聞補抓模式、新增 ETF 要登記原股） | `docs/topics/us-lev-etf.md` |
-| 畫線「頸線」、自訂頸線、站上／跌破自畫頸線（12/8） | `docs/topics/draw-neck.md` |
-| 美股 AI 摘要即時產生＋公司簡介、我的畫線清除鈕、`us.yml` 會蓋掉族群清單的坑（12/9 上線） | `docs/topics/us-sum-live.md` |
-| 市場情緒頁 CNN 恐懼貪婪（12/5 改版：橫條、歷史上的 CNN 時間線、事件表） | `docs/topics/cnn-fng.md` |
+| 新聞判讀指令（線上 v5.6）、Gemini 金鑰輪替與額度 | `docs/topics/news-label-lab.md` |
+| 大盤融資餘額／維持率 | `docs/topics/margin-mkt.md` |
+| 美股新聞系統（**美股一切不可印進公開紀錄**） | `docs/topics/us-news.md` |
+| MACD剛翻紅篩選、小助手5日強勢族群 | `docs/topics/macd-strong-groups.md` |
+| 小助手族群／全市場排名、問推薦只給硬數據（含 Gemini 外洩思考的坑） | `docs/topics/bot-rank.md` |
+| 營收／EPS 歷史新高星星 | `docs/topics/stars-eps.md` |
+| AI 摘要開放、公司簡介、新聞主角標記 m | `docs/topics/news-ai-sum.md` |
+| 台股頁首第二排指數、費半夜盤、點開 10 年 K | `docs/topics/global-idx.md` |
+| 持股警示（試算表→Telegram、彙整、收盤日報、盤後籌碼；只給站長） | `docs/topics/hold-alert.md` |
+| 持股日報新聞（台股當天／美股／槓桿原股）、盤後籌碼版面 | `docs/topics/hold-fmt.md` |
+| 美股槓桿／反向 ETF（「原股」鈕、新聞補抓、新增 ETF 要登記原股） | `docs/topics/us-lev-etf.md` |
+| 畫線頸線、自訂頸線、站上／跌破自畫頸線 | `docs/topics/draw-neck.md` |
+| 美股 AI 摘要即時產生、畫線清除鈕、`us.yml` 蓋掉族群清單的坑 | `docs/topics/us-sum-live.md` |
+| 市場情緒頁 CNN 恐懼貪婪 | `docs/topics/cnn-fng.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。 新對話開在 `claude/*` 工作分支，可能含還沒上線的改動：讀碼、推送一律以 `origin/main` 為準。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
