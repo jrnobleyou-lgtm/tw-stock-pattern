@@ -391,18 +391,21 @@ async function githubOidcOk(tok) {
 }
 // 11/18 使用者：法人目標價只有登入後看得到。資料在 KV state/targets_tw.json（news.py 整理），這裡驗證現價（0.3～3 倍）、近 60 天、同家只留最新、≥3 家才給最高／中位數／最低
 // 12/3 美股個股新聞（管理者專區）：資料在 KV state/us_news.json（scripts/us_news.py 寫入），輸出和台股 /api/news 同格式，前端共用同一套畫法
+async function usUndOf(env, c) {                                   // 12/9 持股裡的槓桿／反向 ETF（名稱「N倍XXX」）→ { t: 原股票, inv }，其他回 null（只有管理者路由會呼叫）
+  try { const h = ((await loadHold(env)).us || []).find(x => x.code === c); return h && h.und ? h.und : null; } catch (e) { return null; }
+}
 async function usNewsRoute(req, env, u) {
   const H = { "content-type": "application/json", "cache-control": "no-store" };
   if (!env.US || !(await usAuthed(req, env))) return new Response("{}", { status: 401, headers: H });
   const c = (u.searchParams.get("c") || "").toUpperCase();
-  const raw = await env.US.get("state/us_news.json", "text");
+  const raw = await env.US.get("state/us_news.json", "text"), und = /^[A-Z.\-]{1,8}$/.test(c) ? await usUndOf(env, c) : null, cc = und ? und.t : c, tag = und ? `【原股 ${cc}${und.inv ? "・反向" : ""}】` : "";
   const items = [];
-  if (raw && /^[A-Z.\-]{1,8}$/.test(c)) for (const x of JSON.parse(raw).items || []) {
-    const m = (x.mk || {})[c]; if (!m) continue;
+  if (raw && /^[A-Z.\-]{1,8}$/.test(cc)) for (const x of JSON.parse(raw).items || []) {
+    const m = (x.mk || {})[cc]; if (!m) continue;
     const link = /^https:\/\//.test(x.link || "") ? x.link : ""; if (!link) continue;
-    const j = (x.judge || []).find(k => k.code === c);
+    const j = (x.judge || []).find(k => k.code === cc);
     if (!j || !j.why) continue;   // 12/4 使用者：沒有 AI 判讀摘要的新聞（順帶提到、只有標題或短摘要）不顯示
-    items.push({ t: x.t, title: x.title_zh || x.title, link, src: x.src + (x.official ? "・官方公告" : ""), d: m.d, dup: m.dup, g: m.g, dr: m.dr, w: j ? j.why : "" });
+    items.push({ t: x.t, title: tag + (x.title_zh || x.title), link, src: x.src + (x.official ? "・官方公告" : ""), d: m.d, dup: m.dup, g: m.g, dr: m.dr, w: j ? j.why : "" });
   }
   return new Response(JSON.stringify({ items }), { headers: H });
 }
@@ -429,7 +432,9 @@ function usPackSlice(txt, tk) {                                       // 從 32 
 }
 async function usSumGen(env, c, nm, ip, ind, grp) {
   const ck = "ussum:" + c, hit = await botDO(env, { op: "cget", k: ck }); if (hit && hit.v) { try { return { s: JSON.parse(hit.v) }; } catch (e) { /* 重做 */ } }
-  const L = [`股票：${c}${nm ? " " + nm : ""}`]; let nNews = 0;
+  const und = await usUndOf(env, c), c0 = c; if (und) c = und.t;                // 槓桿／反向 ETF：財報與新聞都用原股票
+  const L = [`股票：${c0}${nm ? " " + nm : ""}`]; let nNews = 0;
+  if (und) L.push(`本檔是${und.inv ? "反向" : ""}槓桿 ETF，追蹤原股票 ${c}；以下財報與消息都是原股票的，請用「原股」當主詞整理，並在 j 欄提醒槓桿${und.inv ? "反向" : ""} ETF 波動被放大、不等於原股${und.inv ? "，原股利多對本檔是利空" : ""}`);
   if (ind) L.push(`產業別：${ind}`); if (grp) L.push(`本股在網站的族群分類：${grp}`);
   const nHead = L.length;
   try {
