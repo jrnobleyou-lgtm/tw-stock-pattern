@@ -622,7 +622,7 @@ def kv_put(data):
     urllib.request.urlopen(urllib.request.Request(kv_url(), data=b, method="PUT", headers={**kv_headers(), "Content-Type": "application/octet-stream"}), timeout=120).read()
 
 
-def run_prod(prev, now=None, cfg=None):
+def run_prod(prev, now=None, cfg=None, redo=False):
     """prev＝KV 上一輪的資料（或 None）。回傳新資料（尚未寫入）。上一輪處理過的文章原樣保留，只抓／翻譯／判讀新文章。"""
     global MATCH
     now = now or int(time.time())
@@ -630,7 +630,14 @@ def run_prod(prev, now=None, cfg=None):
     MATCH = Matcher()
     old = [d for d in ((prev or {}).get("items") or []) if now - d.get("t", 0) <= KEEP_HOURS * 3600]
     known = {d["id"] for d in old} | {a for d in old for a in d.get("seen", [])}
+    if redo:                                                           # 補抓模式（比對表新增公司後用）：舊文章全部重新比對，只有「多對到公司」的才換掉舊的並重判，其餘原樣保留
+        known = set()
     items, stats = collect(cfg, MATCH, now, None, known)
+    if redo:
+        before = {d["id"]: set(d.get("main", [])) | set(d.get("rel", [])) for d in old}
+        items = [x for x in items if x["id"] in before and (set(x["main"]) | set(x["rel"])) - before[x["id"]]]
+        gone = {x["id"] for x in items}
+        old = [d for d in old if d["id"] not in gone]
     ai = AI()
     n_tr, n_tr_all = translate(items, ai)
     d1 = d2 = 0                                                        # 使用者 12/3：不合併，每個來源各留一則，用台股的「首／NG」標記重複
@@ -650,7 +657,7 @@ def run_prod(prev, now=None, cfg=None):
 
 def main_prod():
     try:
-        data = run_prod(kv_get())
+        data = run_prod(kv_get(), redo=os.environ.get("US_NEWS_REDO") == "1")
         kv_put(data)
         print("OK")                                                    # 只印成功或失敗，不印任何美股內容
     except Exception as e:
