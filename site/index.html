@@ -270,7 +270,10 @@ html .mhead #mclose{font-size:0;padding:0;width:34px;height:30px;flex:none}html 
 .rangebar span{flex:1;min-width:160px;color:var(--mute)}
 
 
-.ubtn{color:#fff;font-weight:800;font-size:13px;padding:3px 12px;border:1px solid rgba(255,196,80,.9);border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,.3) 0%,rgba(255,255,255,.07) 46%,rgba(255,176,48,.28) 100%),rgba(70,40,5,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 12px rgba(255,176,48,.55),0 3px 10px rgba(0,0,0,.45);text-shadow:0 1px 2px rgba(0,0,0,.5);white-space:nowrap}.mhead .mrt .ubtn{order:-1}.ubt{cursor:pointer;font-weight:800;color:#ffd36a;border:1px solid rgba(255,196,80,.9);background:rgba(255,176,48,.18)}
+.ubtn{color:#fff;font-weight:800;font-size:13px;padding:3px 12px;border:1px solid rgba(255,196,80,.9);border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,.3) 0%,rgba(255,255,255,.07) 46%,rgba(255,176,48,.28) 100%),rgba(70,40,5,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 12px rgba(255,176,48,.55),0 3px 10px rgba(0,0,0,.45);text-shadow:0 1px 2px rgba(0,0,0,.5);white-space:nowrap}.mhead .mrt .ubtn{order:-1}
+.ubtn[data-uc="v"]{border-color:rgba(190,150,255,.95);background:linear-gradient(180deg,rgba(255,255,255,.3) 0%,rgba(255,255,255,.07) 46%,rgba(150,100,255,.3) 100%),rgba(35,15,75,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 12px rgba(150,100,255,.6),0 3px 10px rgba(0,0,0,.45)}
+.ubtn[data-uc="t"]{border-color:rgba(90,235,215,.95);background:linear-gradient(180deg,rgba(255,255,255,.3) 0%,rgba(255,255,255,.07) 46%,rgba(30,200,180,.3) 100%),rgba(5,50,48,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 12px rgba(30,200,180,.6),0 3px 10px rgba(0,0,0,.45)}
+.ubtn[data-uc="s"]{border-color:rgba(235,240,250,.95);background:linear-gradient(180deg,rgba(255,255,255,.4) 0%,rgba(255,255,255,.1) 46%,rgba(200,210,230,.3) 100%),rgba(40,46,60,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 12px rgba(220,230,255,.5),0 3px 10px rgba(0,0,0,.45)}.ubt{cursor:pointer;font-weight:800;color:#ffd36a;border:1px solid rgba(255,196,80,.9);background:rgba(255,176,48,.18)}
 .lvt{font-size:.72em;font-weight:800;border-radius:6px;padding:0 5px;margin-right:4px;vertical-align:1px;white-space:nowrap;border:1px solid #f59e0b;color:#f59e0b;background:rgba(245,158,11,.12)}.lvt.inv{border-color:#ef4444;color:#fff;background:rgba(239,68,68,.35)}
 @media(max-width:640px){th,td{padding:7px 6px}.hide-s{display:none}nav{margin-left:0}
   header{padding:8px 10px;gap:4px 8px}header h1{font-size:16px}header>p{display:none}
@@ -2988,9 +2991,9 @@ document.addEventListener("click",e=>{
 },true);
 function lvU(s){const m=D.market==="US"&&/^\d+(?:\.\d+)?倍(?:反向)?([A-Z][A-Z.\-]{0,7})$/.exec(s.name||"");return m&&m[1]!==s.code&&D.stocks[m[1]]?m[1]:""}   /* 12/10 槓桿／反向 ETF 的原股代號（原股在美股清單裡才有） */
 function ubt(s){const u=lvU(s),f=window.__fromLev&&D.stocks[window.__fromLev];let a="",b="";
-  if(u){const t=D.stocks[u];a=`<button class="btn ubtn" data-und="${u}" title="直接看原股的 K 線">原股 ${u} ${t.name||""} ▶</button>`;b=`<span class="tag ubt" data-und="${u}" title="直接看原股的 K 線">原股 ${u} ${t.name||""} ▸</span>`}
-  else if(f&&lvU(f)===s.code){a=`<button class="btn ubtn back" data-und="${f.code}" title="回到剛剛的槓桿／反向 ETF">◀ 回 ${f.code} ${f.name}</button>`;b=`<span class="tag ubt" data-und="${f.code}">◀ 回 ${f.code} ${f.name}</span>`}
-  const v=window.__UBV||"C";return{a:v==="B"?"":a,b:v==="A"?"":b}}
+  if(u){const t=D.stocks[u];a=`<button class="btn ubtn" data-uc="${window.__UBC||"a"}" data-und="${u}" title="直接看原股的 K 線">原股 ${u} ${t.name||""} ▶</button>`;b=`<span class="tag ubt" data-und="${u}" title="直接看原股的 K 線">原股 ${u} ${t.name||""} ▸</span>`}
+  else if(f&&lvU(f)===s.code){a=`<button class="btn ubtn back" data-uc="${window.__UBC||"a"}" data-und="${f.code}" title="回到剛剛的槓桿／反向 ETF">◀ 回 ${f.code} ${f.name}</button>`;b=`<span class="tag ubt" data-und="${f.code}">◀ 回 ${f.code} ${f.name}</span>`}
+  const v=window.__UBV||"A";return{a:v==="B"?"":a,b:v==="A"?"":b}}
 function lvt(s){const m=D.market==="US"&&/^(\d+(?:\.\d+)?)倍(反向)?[A-Z]/.exec(s.name||"");return m?`<span class="lvt${m[2]?" inv":""}">${m[2]?"⚠️反向":"槓桿"}</span>`:""}
 function fvBtn(c){return `<button type="button" class="fv${favGet().includes(c)?" on":""}" data-fv="${c}" aria-label="加入或取消我的自選" title="加入／取消我的自選"></button>`}
 document.addEventListener("click",e=>{
