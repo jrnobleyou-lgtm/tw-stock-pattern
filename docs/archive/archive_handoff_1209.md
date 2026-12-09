@@ -1,5 +1,5 @@
 # 交接文件（主檔，每次自動載入）
-最後整理 12/5（12/4 換新聞指令 v5.6、拿掉小模型、ETF 自訂搜尋、ANT 美股新聞；舊小模型說明見 archive）；上次整理 12/3（本次濃縮前原文 `docs/archive/archive_handoff_1203b.md`；更早 `archive_handoff_1203.md`、`_1201`、`_1130`、`_1129`、`_b`、`HANDOFF-2～4.md`）。工作規則看 CLAUDE.md。
+最後整理 12/5（12/4 換新聞指令 v5.6、拿掉小模型、ETF 自訂搜尋、某檔 美股新聞；舊小模型說明見 archive）；上次整理 12/3（本次濃縮前原文 `docs/archive/archive_handoff_1203b.md`；更早 `archive_handoff_1203.md`、`_1201`、`_1130`、`_1129`、`_b`、`HANDOFF-2～4.md`）。工作規則看 CLAUDE.md。
 
 ## 碰到哪個主題，先讀對應那一份（不要整包都讀）
 | 要處理 | 先讀 |

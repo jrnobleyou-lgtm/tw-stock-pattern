@@ -23,14 +23,14 @@ jobs:
           python-version: '3.12'
       - name: 下載美股歷史資料、族群、畫線與目前線上的 data.js
         run: |
-          python3 scripts/us_sync.py pull
-          python3 scripts/us_sync.py pull-live
+          bash scripts/quiet.sh python3 scripts/us_sync.py pull
+          bash scripts/quiet.sh python3 scripts/us_sync.py pull-live
           ls -l data/us/draw.json || echo "沒有美股畫線檔"
       - name: 只重算有畫線的股票（不抓新價）
         run: |
-          US_NO_FETCH=1 python3 scripts/us_fetch.py
-          ONLY_DRAWN=1 LIVE_DIR=live python3 scripts/analyze.py us
+          bash scripts/quiet.sh env US_NO_FETCH=1 python3 scripts/us_fetch.py
+          bash scripts/quiet.sh env ONLY_DRAWN=1 LIVE_DIR=live python3 scripts/analyze.py us
       - name: 補進線上資料並上傳
         run: |
-          python3 scripts/merge_partial.py live us
-          if [ -f live/.merged ]; then python3 scripts/us_sync.py push-partial; else echo "沒有要上傳的"; fi
+          bash scripts/quiet.sh python3 scripts/merge_partial.py live us
+          if [ -f live/.merged ]; then bash scripts/quiet.sh python3 scripts/us_sync.py push-partial; else echo "沒有要上傳的"; fi
