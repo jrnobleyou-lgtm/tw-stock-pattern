@@ -2,7 +2,7 @@
   us_sync.py pull  → 下載 state/hist.csv.gz、state/groups_us.csv 到 data/
   us_sync.py push  → 上傳 site/admin/ 的頁面檔案、歷史資料與狀態
 身分：GitHub Actions 用 OIDC（不需要金鑰）；本機用環境變數 INGEST_KEY。"""
-import base64, csv, datetime, glob, gzip, hashlib, json, os, sys, urllib.request
+import base64, csv, io, datetime, glob, gzip, hashlib, json, os, sys, urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.environ.get("SITE_URL", "https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev").rstrip("/")
@@ -77,6 +77,19 @@ elif sys.argv[1:] == ["pull"]:
     for name in ("groups_us.csv", "groups_us_all.csv"):
         g = get("state/" + name)
         if g: open(os.path.join(ROOT, "data", name), "wb").write(g)
+    try:                                             # 12/9 庫存的槓桿／反向 ETF 清單（Worker 寫入 state/groups_us_lev.csv）：併入全市場清單，推回 KV 前會濾掉（見 push）
+        lv = get("state/groups_us_lev.csv")
+        pa = os.path.join(ROOT, "data", "groups_us_all.csv")
+        if lv and lv.startswith("代號".encode()) and os.path.exists(pa):
+            have = {r["代號"] for r in csv.DictReader(open(pa, encoding="utf-8"))}
+            add_ = [r for r in csv.DictReader(io.StringIO(lv.decode("utf-8"))) if r["代號"] not in have]
+            if add_:
+                with open(pa, "a", newline="", encoding="utf-8") as f:
+                    w = csv.writer(f)
+                    for r in add_: w.writerow([r["代號"], r["名稱"], r["產業別"], r["主族群"], r["把握度"]])
+            print("槓桿／反向 ETF 併入", len(add_), "檔")
+    except Exception as e:
+        print("槓桿清單略過", repr(e)[:60])
     try:                                             # 管理者在美股畫的線（分析時比對系統形態用）
         dl = get("draw-list/US")
         if dl: open(os.path.join(ROOT, "data", "us", "draw.json"), "wb").write(dl)
@@ -130,7 +143,11 @@ elif sys.argv[1:] == ["push"]:
         files[f"state/hist_{k}.csv.gz"] = gzip.compress(b"\n".join([head] + parts[k]) + b"\n")
     for name in ("groups_us.csv", "groups_us_all.csv"):
         pth = os.path.join(ROOT, "data", name)
-        if os.path.exists(pth): add("state/" + name, open(pth, "rb").read())
+        if os.path.exists(pth):
+            raw = open(pth, "rb").read()
+            if name == "groups_us_all.csv":           # 槓桿／反向 ETF 列（把握度＝槓桿）不推回 KV，免得週六同步比對到
+                ls = raw.decode("utf-8").split("\n"); raw = "\n".join(l for l in ls if not l.rstrip("\r").endswith(",槓桿")).encode("utf-8")
+            add("state/" + name, raw)
     man["kline"] = kman
     files["state/manifest.json"] = json.dumps(man).encode()
     us_store.check_cap(files)                       # 超過上限就停，一筆都不寫
