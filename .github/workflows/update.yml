@@ -84,6 +84,19 @@ jobs:
       - name: 發布前檢查產出的資料（股票數、日期不能比線上差；失敗就不發布）
         if: steps.chg.outputs.changed == 'true'
         run: python3 scripts/check_output.py
+      - name: 新股欄位檢查（新股欄位要和一般股一致；失敗就不發布）
+        if: steps.chg.outputs.changed == 'true'
+        run: python3 -m unittest scripts.tests.test_new_stock_fields
+      - name: 安裝畫面檢查工具（裝不起來就略過畫面檢查，不擋發布）
+        id: pw
+        if: steps.chg.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          npm install --no-save --prefix /tmp/pwtool playwright >/dev/null 2>&1
+          NODE_PATH=/tmp/pwtool/node_modules /tmp/pwtool/node_modules/.bin/playwright install --with-deps chromium >/dev/null 2>&1
+      - name: 發布前畫面檢查（篩選鈕、新股／停牌／有形態個股的 K 線與消息；網頁錯誤要 0，失敗就不發布）
+        if: steps.chg.outputs.changed == 'true' && steps.pw.outcome == 'success'
+        run: NODE_PATH=/tmp/pwtool/node_modules node scripts/ui_quick.js
       - name: 盤中循環有在跑嗎（有就不推 deploy，交給盤中循環下一輪）
         id: live
         if: steps.chg.outputs.changed == 'true'
