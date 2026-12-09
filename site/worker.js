@@ -1673,13 +1673,13 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
     lines.push("");
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       const v = I[h.code], c = C[h.code] || {}, B = rich ? "　" : "　• ";
-      const mk = [c.vr != null ? `量比 ${bd(String(c.vr), c.vr >= 1.5 || c.vr <= 0.6)}` : "", c.w5 != null ? `5日 ${rich ? cw(sg(c.w5), sp(c.w5) + "%") : dd(c.w5) + sp(c.w5) + "%"}${c.rel != null ? `（${bd(`${c.rel >= 0 ? "贏" : "輸"}${c.rn || "大盤"} ${Math.abs(c.rel)} 點`, Math.abs(c.rel) >= 5)}）` : ""}` : ""].filter(Boolean).join("｜");
+      const mk = [c.vr != null ? `量比 ${bd(String(c.vr), c.vr >= 1.5 || c.vr <= 0.6)}` : "", c.w5 != null ? `5日 ${rich ? cw(sg(c.w5), sp(c.w5) + "%") : dd(c.w5) + sp(c.w5) + "%"}${c.rel != null ? `（${bd(`${c.rel >= 0 ? "贏" : "輸"}${c.rn || "大盤"} ${Math.abs(c.rel)}%`, Math.abs(c.rel) >= 5)}）` : ""}` : ""].filter(Boolean).join("｜");
       lines.push((rich ? `${nm(h)} 收盤 ${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}` : `${dot(e.chg)}${nm(h)} 收盤 ${f2(e.px)} ${e.chg == null ? "" : bd((e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%", Math.abs(e.chg) >= 5)}`) + (mk ? "｜" + mk : ""));
       lines.push(B + (v ? `外資 ${fm(v[0], Math.abs(c.sf || 0) >= 3)}${sk(c.sf || 0)} 投信 ${fm(v[1], Math.abs(c.st || 0) >= 3)}${sk(c.st || 0)} 自營 ${fm(v[2], false)}（張）${c.ir != null ? `｜近5日法人占量 ${rich ? cw(sg(+c.ir || 0), sp(c.ir) + "%") : dd(+c.ir || 0) + bd(sp(c.ir) + "%", Math.abs(+c.ir || 0) >= 5)}` : ""}` : "法人資料未出"));
       lines.push(B + (c.big ? `千張大戶 ${c.big[0].toFixed(1)}%${c.big[1] != null ? `（週 ${rich ? cw(sg(c.big[1]), sp(c.big[1]) + "%") : dd(c.big[1]) + bd(sp(c.big[1]) + "%", Math.abs(c.big[1]) >= 1)}）` : ""}${c.hd != null ? `｜股東人數 ${c.hn.toLocaleString("en-US")} 人（週 ${rich ? cw(sg(-c.hd), sp(c.hd) + " 人") : dd(-c.hd) + bd(sp(c.hd) + " 人", c.hn > 0 && Math.abs(c.hd) / c.hn >= 0.01)}）` : ""}｜集保 ${String(c.td).slice(5).replace("-", "/")}` : "集保資料：無（ETF 或新股）"));
       const xs = [];
       if (c.vr != null) xs.push(`量比 ${c.vr}：近 5 日均量是前 20 日均量的 ${c.vr} 倍，${c.vr >= 1.5 ? "量明顯放大" : c.vr >= 0.8 ? "和平常差不多" : "量縮"}。`);
-      if (c.rel != null) xs.push(c.rel === 0 ? `5 日漲跌幅和${c.rn || "大盤"}差不多（贏輸 0 點）。` : `${c.rel > 0 ? "贏" : "輸"}${c.rn || "大盤"} ${Math.abs(c.rel)} 點：5 日漲跌幅比${c.rn || "大盤"}${c.rel > 0 ? "多" : "少"} ${Math.abs(c.rel)} 個百分點。`);
+      if (c.rel != null) xs.push(c.rel === 0 ? `5 日漲跌幅和${c.rn || "大盤"}差不多（贏輸 0%）。` : `${c.rel > 0 ? "贏" : "輸"}${c.rn || "大盤"} ${Math.abs(c.rel)}%：5 日漲跌幅比${c.rn || "大盤"}${c.rel > 0 ? "多" : "少"} ${Math.abs(c.rel)}%。`);
       const ak = ai.by && ai.by[h.code];
       if (xs.length || ak) lines.push(B + "🤔 小結論：" + (ak ? ak + " " : "") + xs.join(""));
     }
