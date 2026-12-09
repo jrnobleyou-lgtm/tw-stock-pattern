@@ -38,6 +38,11 @@ class TestGuard(unittest.TestCase):
         open(MARK, "w").close(); open(OVER, "w").close()
         self.assertEqual(run("git push origin HEAD:main", "2026-12-10T10:00"), 0)
 
+    def test_intraday_override_expires(self):
+        open(MARK, "w").close(); open(OVER, "w").close()
+        old = os.path.getmtime(OVER) - 3600; os.utime(OVER, (old, old))                  # 1 小時前建的例外標記已過期
+        self.assertEqual(run("git push origin HEAD:main", "2026-12-10T10:00"), 2)
+
     def test_weekend_and_edges_allowed(self):
         for t in ("2026-12-12T10:00", "2026-12-10T08:49", "2026-12-10T13:50"):
             open(MARK, "w").close()

@@ -20,7 +20,8 @@ const EMPTY_OK = ["/api/draw?m=US&c=AAA"];   // 讀取美股畫線沒登入時�
     let st;
     try { const r = await W.fetch(new Request("https://x.test" + u, { method: m, body: m === "POST" ? "{}" : undefined, headers: { "content-type": "application/json" }, redirect: "manual" }), env, cx); st = r.status; } catch (e) { st = "例外:" + String(e.message).slice(0, 40); }
     n++;
-    if (![401, 403, 303, 301, 404].includes(st)) bad.push(m + " " + u + " → " + st);
+    const hide404 = /^\/api\/(tg|hold-test)/.test(u);   // Telegram 相關路由刻意對外人假裝不存在（回 404）；其他路由被刪掉或改名不能算通過
+    if (![401, 403, 303].includes(st) && !(hide404 && st === 404)) bad.push(m + " " + u + " → " + st);
   }
   if (bad.length) { console.error("失敗：下列路由沒登入卻沒被擋\n" + bad.join("\n")); process.exitCode = 1; } else console.log("管理者路由未登入檢查：" + n + " 項都被擋");
 })();

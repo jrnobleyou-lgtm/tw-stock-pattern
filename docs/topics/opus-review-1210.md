@@ -11,3 +11,5 @@
 - **9 Worker CPU**：查 Cloudflare 後台近 7 天 57,785 次請求，沒有超過運算上限的失敗（P50 約 2.6 毫秒、P99 約 33 毫秒），不用動。
 - **10 報價限流**：`/api/quote` 沒命中快取的請求，每個 IP 每分鐘最多 240 次（Durable Object `qlim`；DO 壞了放行；回 429）。
 - **11／12 整理**：`scripts/SCHEDULE.txt`、`merge_bf.py`、`fetch_all.py`、`fetch_hist.py`、`make_hist.py`、`run_backfill.sh`、`us_bot_live_fix.patch` 與三個一次性工作流程（`capred_backfill`、`exdiv_backfill`、`summary_trial`）搬到 `docs/archive/old_files/`。`us_news_preview.py`、`bot_preview.mjs` 文件有寫，保留。
+- **審查後調整**：新股欄位檢查在 `update.yml` 只警告不擋發布（`continue-on-error`；怕為一個選填欄位整天停更），開發時 `unittest` 仍會失敗；盤中例外標記 30 分鐘過期；管理者路由測試只有 Telegram 相關路由允許 404；`quiet.sh` 不包 `cftc_funds`／`sentiment`（非個股）；`us.yml` 試抓 10 年步驟保留量大小輸出。
+- **已知限制**：舊文件的冷門美股代號只能掃已知的；`us_gapcheck.py`／`us_intraday.py`／`us_wm.py` 腳本本身仍會逐檔印，全靠 workflow 外層 `quiet.sh`，單檔手動跑時要自己丟輸出。
