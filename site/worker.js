@@ -745,7 +745,15 @@ async function closeSnapshot(env, when) {                                    // 
   const text = await botClose(d, env, "https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev");
   await botDO(env, { op: "cput", k: "close:last", v: JSON.stringify({ asof: d.asof, text }), ttl: 5 * 86400 });
 }
+async function levSync(env) {                                    // 12/9 庫存裡的槓桿／反向 ETF（名稱「N倍XXX」）→ KV state/groups_us_lev.csv（us.yml 下載時併入美股清單；不碰使用者的分類檔；內容沒變不寫）
+  const d = await loadHold(env), rows = [];
+  for (const x of d.us || []) if (x.und && /^[A-Z][A-Z.\-]{0,7}$/.test(x.code) && !rows.some(r => r[0] === x.code)) rows.push([x.code, x.name.replace(/[,"\n]/g, ""), "槓桿反向ETF", "槓桿反向ETF", "槓桿"]);
+  if (!rows.length) return;                                       // 讀到空表不動舊清單
+  const csv = "代號,名稱,產業別,主族群,把握度\n" + rows.sort().map(r => r.join(",")).join("\n") + "\n";
+  if ((await env.US.get("state/groups_us_lev.csv", "text")) !== csv) await env.US.put("state/groups_us_lev.csv", csv);
+}
 async function runSchedule(env, when) {
+  try { if (env.US && env.HOLD_SHEET && new Date(when).getUTCMinutes() < 10) await levSync(env); } catch (e) { console.log("levSync", String(e).slice(0, 80)); }
   try { if (env.US) await archiveBackfill(env); } catch (e) {}
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
   try { await recmpDirtySweep(env); } catch (e) { console.log("recmp", e); }
