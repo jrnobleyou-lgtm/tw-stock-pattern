@@ -1935,7 +1935,7 @@ class Chart{
   }
   prefKey(){return "ks:"+(D.market==="US"?"US":"TW")}
   loadPrefs(){try{const o=JSON.parse(localStorage.getItem(this.prefKey())||"null");return o&&typeof o==="object"?o:{}}catch(e){return {}}}
-  savePrefs(){try{const ind={boll:this.ind.boll,dmi:this.ind.dmi,kd:this.ind.kd,macd:this.ind.macd}; localStorage.setItem(this.prefKey(),JSON.stringify({tf:this.tf,geo:+this.geo,sup:+this.sup,pb:+this.pb,rb:+this.rb,bv:+this.bv,adj:this.raw.some(b=>Math.abs(b.f-1)>1e-6)?+this.adjOn:this.loadPrefs().adj,box:+this.boxOn,ma:this.maOn,maOpen:+this.maOpen,ind}))}catch(e){}}
+  savePrefs(){try{const ind=this.mg?(this.loadPrefs().ind||{boll:0,dmi:0,kd:0,macd:0}):{boll:this.ind.boll,dmi:this.ind.dmi,kd:this.ind.kd,macd:this.ind.macd};   /* 12/10 加權、櫃買的指標開關不寫進共用選項（否則自動開的 KD／MACD 會跑到所有個股） */ localStorage.setItem(this.prefKey(),JSON.stringify({tf:this.tf,geo:+this.geo,sup:+this.sup,pb:+this.pb,rb:+this.rb,bv:+this.bv,adj:this.raw.some(b=>Math.abs(b.f-1)>1e-6)?+this.adjOn:this.loadPrefs().adj,box:+this.boxOn,ma:this.maOn,maOpen:+this.maOpen,ind}))}catch(e){}}
   ma2y(){   /* 2 年線（台股 480／美股 504 日）：個股檔只有最近 520 根，更早的收盤與還原係數在 h/<代號>.json（要看 2 年線才載入）；週K／月K不補 */
     const cl=this.bars.map(b=>b.c), H=this.hist;
     if(this.tf!=="D"||!H||!H.c) return sma(cl,MA2Y);
@@ -2017,7 +2017,9 @@ class Chart{
     this.ro.observe(cv);
     this.draw();
   }
-  act(a){const r=this.act0(a); if(/^(tf-|adj$|maall$|ma-|maopen$|boll$|dmi$|kd$|macd$|geo$|sup$|bv$|pb$|rb$|boxon$)/.test(a)) this.savePrefs(); return r}
+  act(a){const r=this.act0(a); if(/^(tf-|adj$|maall$|ma-|maopen$|boll$|dmi$|kd$|macd$|geo$|sup$|bv$|pb$|rb$|boxon$)/.test(a)) this.savePrefs();
+    if(this.mg&&(a==="tf-W"||a==="tf-M")){this.ind.mgb=0;this.ind.kd=1;this.ind.macd=1;this.build()}   /* 12/10 使用者：加權、櫃買按週K／月K時，自動關融資餘額、開 KD 與 MACD（在存選項之後才改，不會變成其他個股的預設） */
+    return r}
   act0(a){
     const N=this.bars.length;
     if(a.startsWith("tf-")) return this.setTF(a.slice(3));
