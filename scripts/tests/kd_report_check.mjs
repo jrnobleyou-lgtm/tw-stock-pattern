@@ -1,0 +1,59 @@
+// 12/10 大盤週／月 KD＋Telegram 版面固定檢查（全用假資料，不連網、不碰美股真實內容）。用法：node scripts/tests/kd_report_check.mjs（由 test_kd_report.py 呼叫）
+import fs from 'fs'; import os from 'os'; import path from 'path';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+const tmp = path.join(os.tmpdir(), 'kd_report_w.mjs');
+fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nconst setKd = a => { holdKdTxt = a; }, setUsKd = a => { usKdTxt = a; };\nexport { kdAgg, kdCalc, kdWord, kdLine, holdReport, usReport, tgHtml, setKd, setUsKd };');
+const m = await import(tmp);
+let fail = 0; const say = (...a) => console.log(...a), bad = (t) => { fail++; say('FAIL', t); };
+// 1) 假的日 K：隨機漫步（固定亂數）
+let seed = 7; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+const bars = []; let px = 1000, day = new Date('2024-01-01T00:00:00Z');
+while (bars.length < 600) { day = new Date(day.getTime() + 86400e3); const w = day.getUTCDay(); if (w === 0 || w === 6) continue; const o = px, c = o * (1 + (rnd() - 0.48) * 0.03), h = Math.max(o, c) * (1 + rnd() * 0.01), l = Math.min(o, c) * (1 - rnd() * 0.01); bars.push({ d: day.toISOString().slice(0, 10), h, l, c }); px = c; }
+// 2) KD 要和網站 K 線視窗的 calcKD 完全一樣
+const html = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8'), a = html.indexOf('function calcKD'), b = html.indexOf('\n}\n', a) + 3;
+const calcKD = new Function(html.slice(a, b) + '\nreturn calcKD;')();
+const W = m.kdAgg(bars, 'W'), M = m.kdAgg(bars, 'M'), ref = calcKD(W), mine = m.kdCalc(W);
+if (!W.length || W.length > bars.length / 4) bad('週 K 數量不對 ' + W.length);
+if (M.length < 25 || M.length > 30) bad('月 K 數量不對 ' + M.length);
+if (W.some((x, i) => x.h < x.l || x.c > x.h + 1e-9 || x.c < x.l - 1e-9)) bad('週 K 的高低收不合理');
+ref.K.forEach((v, i) => { if (Math.abs(v - mine.K[i]) > 1e-9 || Math.abs(ref.D[i] - mine.D[i]) > 1e-9) { if (!fail) bad('KD 和網站 calcKD 不一致 @' + i); } });
+// 3) 白話：高檔鈍化、低檔、K<D
+const up = [], dn = []; for (let i = 0; i < 30; i++) { up.push({ d: '2025-01-01', h: 100 + i * 5 + 1, l: 100 + i * 5 - 1, c: 100 + i * 5 }); dn.push({ d: '2025-01-01', h: 500 - i * 5 + 1, l: 500 - i * 5 - 1, c: 500 - i * 5 }); }
+if (!m.kdWord(up).includes('高檔鈍化')) bad('連漲應為高檔鈍化：' + m.kdWord(up));
+if (!m.kdWord(dn).includes('低檔鈍化')) bad('連跌應為低檔鈍化：' + m.kdWord(dn));
+if (m.kdWord(up.slice(0, 5)) !== '') bad('資料不到 12 根不應顯示');
+// 4) 報表：Telegram 版每檔一個引用框、股名粗體、檔與檔之間有分隔線、KD 在最前面；網頁版不能有 Telegram 標記
+const d = { hold: [{ code: '1111', name: '甲公司', sh: 1000, cost: 100000, stopA: 0, stopB: 0, tpA: 0, tpB: 0, addA: 0 }, { code: '2222', name: '乙公司', sh: 2000, cost: 200000 }, { code: '3333', name: '丙公司', sh: 3000, cost: 300000 }], mkt: { state: '', act: '' } };
+const qs = { 1111: { c: 105, z: 105, y: 100 }, 2222: { c: 95, z: 95, y: 100 }, 3333: { c: 101, z: 101, y: 100 } };
+m.setKd(['📊 大盤 KD（測試）', '　• 加權　週 K1／D2｜月 K3／D4']);
+for (const kind of ['close']) {
+  const tg = m.tgHtml(m.holdReport(d, qs, kind, false, null)).text, web = m.holdReport(d, qs, kind, true, null);
+  const nq = (tg.match(/<blockquote>/g) || []).length, nc = (tg.match(/<\/blockquote>/g) || []).length, ns = (tg.match(/━━━━━━━━━━/g) || []).length;
+  if (nq !== 3 || nc !== 3) bad(kind + ' 引用框數量不對 ' + nq + '/' + nc);
+  if (ns !== 2) bad(kind + ' 分隔線應該 2 條，實際 ' + ns);
+  for (const n of ['甲公司', '乙公司', '丙公司']) if (!tg.includes('<b>' + n + '</b>')) bad(kind + ' 股名未粗體 ' + n);
+  if (tg.indexOf('大盤 KD') < 0 || tg.indexOf('大盤 KD') > tg.indexOf('<blockquote>')) bad(kind + ' KD 沒放在最前面');
+  if (/⟦[bq\/]/.test(tg)) bad(kind + ' Telegram 殘留標記');
+  if (/⟦q|━━━|<blockquote>/.test(web)) bad(kind + ' 網頁版不該有 Telegram 版面');
+  if (!web.includes('大盤 KD')) bad(kind + ' 網頁版也要有 KD 總結');
+  if (process.env.SHOW) say(tg);
+}
+// 4b) 持股盤後籌碼（ins）同樣要有引用框、粗體股名、KD 在最前面
+m.setKd(['📊 大盤 KD（測試）', '　• 加權　週 K1／D2｜月 K3／D4']);
+{ const ins = { inst: { 1111: [100, 0, 0], 2222: [-50, 0, 0], 3333: [0, 0, 0] }, chips: { 1111: { vr: 1.2, w5: 1, rel: 0, rn: '大盤' } }, ai: { by: {}, all: '總評測試' } };
+  const tg = m.tgHtml(m.holdReport(d, qs, 'ins', false, ins)).text, web = m.holdReport(d, qs, 'ins', true, ins);
+  if ((tg.match(/<blockquote>/g) || []).length !== 3) bad('ins 引用框數量不對');
+  if ((tg.match(/━━━━━━━━━━/g) || []).length !== 2) bad('ins 分隔線數量不對');
+  if (!tg.includes('<b>甲公司</b>')) bad('ins 股名未粗體');
+  if (tg.indexOf('大盤 KD') > tg.indexOf('總評')) bad('ins KD 應在 AI 總評之前');
+  if (/⟦q|━━━|<blockquote>/.test(web)) bad('ins 網頁版不該有 Telegram 版面'); }
+// 4c) 美股日報：Telegram 版同樣版面；週月 KD 區塊在最前面
+{ m.setUsKd(['📊 KD（測試）', '　• 費半　週 K1／D2｜月 K3／D4']);
+  const us = [{ code: 'AAA', name: 'Alpha', sh: 10, cost: 1000 }, { code: 'BBB', name: 'Beta', sh: 10, cost: 1000 }], uq = { AAA: { c: 110, prev: 100, t: 1 }, BBB: { c: 90, prev: 100, t: 1 } };
+  const tg = m.tgHtml(m.usReport(us, uq, [], '2026-12-10', null, false, {})).text;
+  if ((tg.match(/<blockquote>/g) || []).length !== 2 || (tg.match(/━━━━━━━━━━/g) || []).length !== 1) bad('美股日報版面不對');
+  if (tg.indexOf('費半') < 0 || tg.indexOf('費半') > tg.indexOf('<blockquote>')) bad('美股 KD 應在最前面');
+  m.setUsKd([]); if (m.usReport(us, uq, [], '2026-12-10', null, false, {}).includes('KD')) bad('美股沒資料時不該有 KD 區塊'); }
+// 5) 沒有 KD 資料時不能留空標題
+m.setKd([]); if (m.holdReport(d, qs, 'close', false, null).includes('大盤 KD')) bad('沒資料時不該有 KD 區塊');
+say(fail ? 'FAILED' : 'OK'); process.exit(fail ? 1 : 0);
