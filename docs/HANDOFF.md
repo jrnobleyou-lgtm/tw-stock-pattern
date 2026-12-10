@@ -27,6 +27,7 @@
 | 12/10 Opus 整體檢視後的改動（輸出外露修正、資料落後警示、報價限流、新增固定檢查）、之後可做的事 | `docs/topics/opus-review-1210.md` |
 | 市場情緒頁 CNN 恐懼貪婪 | `docs/topics/cnn-fng.md` |
 | 手機子頁隱藏指數列、首頁小族群大漲／大跌（門檻、先進製程例外） | `docs/topics/small-groups.md` |
+| 大盤週月 KD（盤後籌碼／收盤日報最前面）、Telegram 日報引用框版面 | `docs/topics/kd-report.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
@@ -63,15 +64,11 @@
 ### 要檢查（新對話先做）
 1. **12/11 週六**：確認集保 `data/tdcc/2026-12-11.json` 進來（`data/inst/` 每天自動多一檔）。
 2. `inst_seen`（法人資料第一次出現時間）累積 3～5 天後，把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40），改前先問使用者。
-3. **12/10 凌晨已上線的 Opus 檢視改動（main `9b4bcf1`，細節 `docs/topics/opus-review-1210.md`）**：新步驟第一次實跑（`update.yml` push 觸發）全部成功。新對話先看：
-   - 下次收盤更新（台灣 15:10 起上櫃、隔天 06:00 起上市）`update.yml` 是否仍成功，「發布前畫面檢查」「新股欄位檢查」兩步有沒有失敗（失敗＝畫面有網頁錯誤，要查，不要略過）。
-   - 資料落後警示（網頁底部紅字＋Telegram）有沒有誤報（連假、休市日會提醒）；若誤報太吵，調 `dataLagAlerts` 的門檻（現為落後 ≥2 個平日）。
-   - 美股 `us.yml`：12/10 08:10 排程與 12/10 午後手動各一次都成功；下次週五 08:10 再看（步驟全包 `quiet.sh`，失敗只看得到「失敗」）。
-   - 防呆 Hook 現在自動擋平日 08:50–13:50 推 main；休市日要推先 `touch /tmp/claude-push-main-intraday-ok`。
+3. **Opus 檢視改動（`9b4bcf1`，`docs/topics/opus-review-1210.md`）**：12/10 已驗證收盤更新與新檢查步驟都實跑成功、美股 `us.yml` 12/10 成功。還要看：資料落後警示有無誤報（網頁底部紅字＋Telegram，門檻 `dataLagAlerts` 落後 ≥2 平日）；平日 08:50–13:50 Hook 自動擋推 main，休市日先 `touch /tmp/claude-push-main-intraday-ok`。
 4. 待使用者回報：盤後籌碼 AI 判斷夠不夠有看法（不夠調 `holdInsight` 提示詞）；美股頁畫頸線、篩選鈕自己驗證；日 K 刪頸線後系統頸線改用他的價位、「還原系統頸線」鈕。
 - **工作教訓**：①本專案公開、**工作分支也公開**；新資料來源網址放機密設定，程式／註解／文件不寫來源名稱（data.md 末段），推任何分支前先搜一次來源名稱與網址。②**交接檔、文件、commit 訊息一律不寫美股代號與名稱**（12/9 被擋兩次）。
 ### 等使用者確認（只講一次，已講過就不再提）
-- **12/10 新上線（細節 `docs/topics/small-groups.md`）**：①手機子頁（族群、篩選、ETF 等）不顯示指數列（`59e0fda`，台股線上已驗證）；②首頁強弱面板「小族群大漲／大跌」（`ea9d16f`，門檻 5%、先進製程 2%，今天行情沒達標所以畫面看不到，正常）。美股頁 12/10 已手動重跑 `us.yml`，**等使用者登入美股專區確認這兩項**。
+- **12/10 新上線，等使用者確認**：①手機子頁隱藏指數列（`59e0fda`）與首頁「小族群大漲／大跌」（`ea9d16f`，門檻 5%、先進製程 2%，今天沒達標看不到是正常）：美股頁已重跑 `us.yml`，等他登入看（`docs/topics/small-groups.md`）。②大盤週月 KD＋Telegram 日報引用框版面（`48adf0f`，`docs/topics/kd-report.md`）：他自己看盤後籌碼；美股費半／納指 KD 週二～六 08:00 首次實跑，沒段落就查 `usKdLoad`。
 - 美股管理者專區（我登不進，靠使用者看）：星星說明、排名、推薦回答、CNN、MACD剛翻紅、5日強勢族群、💖、搜尋框、新頁首、10 年週月K、指數頁首、盤後 6 卡、嫣紫、手機版不用左右滑。
 - 台股小助手「問推薦」AI 開場白；「自選集保大戶」手機實測。
 - 台股設定頁：網站使用統計、「2026-11 月統計」鈕、比對紀錄、靛藍回上一頁鈕；族群表平均漲幅；限流用無痕視窗連點 25 次。
