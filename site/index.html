@@ -1920,7 +1920,7 @@ class Chart{
     this.tf="D"; this.geo=P.geo!=null?!!P.geo:true; this.sup=P.sup!=null?!!P.sup:true; this.pb=!!P.pb; this.rb=!!P.rb; this.bv=!!window.__bvCtx||!!P.bv; this.adjOn=window.ADJDEF!==false&&(P.adj!=null?!!P.adj:true)&&this.raw.some(b=>Math.abs(b.f-1)>1e-6);   /* 11/16 使用者同意：有除權息還原資料的股票，打開 K 線預設用還原價（按鈕可切回原始價） */
     this.maOn={5:1,10:1,20:1,60:1,120:0,250:0,[MA2Y]:0,...(P.ma||{})}; this.maOpen=P.maOpen!=null?!!P.maOpen:true;
     this.ind={boll:0,dmi:0,kd:0,macd:0,mgb:0,mgk:0,...(P.ind||{}),...(s.defInd||{})};
-    this.mg=s.group==="台股大盤"; if(this.mg){this.ind.mgb=1; loadMgn().then(()=>{this.cache={};this.draw()})}   /* 12/2 使用者：打開加權、櫃買預設開融資餘額 */
+    this.mg=s.group==="台股大盤"; if(this.mg){this.ind.mgb=1;this.ind.kd=1;this.ind.macd=1; loadMgn().then(()=>{this.cache={};this.draw()})}   /* 12/2 使用者：打開加權、櫃買預設開融資餘額；12/10 再加 KD、MACD */
     if(/^scr-kd(lo|hi)$/.test(baseRaw||"")) this.ind.kd=1;
     if(/^scr-dmi(b|up|soon|pre)$/.test(baseRaw||"")) this.ind.dmi=1;
     if(/^scr-dmi(b|up|soon|pre)$/.test(baseRaw||"")) this.ind.kd=1;   /* 11/15 使用者：從任何 DMI 篩選點進來都同時開 DMI 和 KD */      /* 從「KD低檔／高檔鈍化」篩選點進來的個股，預設開 KD */
@@ -1935,7 +1935,7 @@ class Chart{
   }
   prefKey(){return "ks:"+(D.market==="US"?"US":"TW")}
   loadPrefs(){try{const o=JSON.parse(localStorage.getItem(this.prefKey())||"null");return o&&typeof o==="object"?o:{}}catch(e){return {}}}
-  savePrefs(){try{const ind=this.mg?(this.loadPrefs().ind||{boll:0,dmi:0,kd:0,macd:0}):{boll:this.ind.boll,dmi:this.ind.dmi,kd:this.ind.kd,macd:this.ind.macd};   /* 12/10 加權、櫃買的指標開關不寫進共用選項（否則自動開的 KD／MACD 會跑到所有個股） */ localStorage.setItem(this.prefKey(),JSON.stringify({tf:this.tf,geo:+this.geo,sup:+this.sup,pb:+this.pb,rb:+this.rb,bv:+this.bv,adj:this.raw.some(b=>Math.abs(b.f-1)>1e-6)?+this.adjOn:this.loadPrefs().adj,box:+this.boxOn,ma:this.maOn,maOpen:+this.maOpen,ind}))}catch(e){}}
+  savePrefs(){try{const ind=(this.mg||this.s.idx)?(this.loadPrefs().ind||{boll:0,dmi:0,kd:0,macd:0}):{boll:this.ind.boll,dmi:this.ind.dmi,kd:this.ind.kd,macd:this.ind.macd};   /* 12/10 加權、櫃買的指標開關不寫進共用選項（否則自動開的 KD／MACD 會跑到所有個股） */ localStorage.setItem(this.prefKey(),JSON.stringify({tf:this.tf,geo:+this.geo,sup:+this.sup,pb:+this.pb,rb:+this.rb,bv:+this.bv,adj:this.raw.some(b=>Math.abs(b.f-1)>1e-6)?+this.adjOn:this.loadPrefs().adj,box:+this.boxOn,ma:this.maOn,maOpen:+this.maOpen,ind}))}catch(e){}}
   ma2y(){   /* 2 年線（台股 480／美股 504 日）：個股檔只有最近 520 根，更早的收盤與還原係數在 h/<代號>.json（要看 2 年線才載入）；週K／月K不補 */
     const cl=this.bars.map(b=>b.c), H=this.hist;
     if(this.tf!=="D"||!H||!H.c) return sma(cl,MA2Y);
@@ -2018,7 +2018,9 @@ class Chart{
     this.draw();
   }
   act(a){const r=this.act0(a); if(/^(tf-|adj$|maall$|ma-|maopen$|boll$|dmi$|kd$|macd$|geo$|sup$|bv$|pb$|rb$|boxon$)/.test(a)) this.savePrefs();
-    if(this.mg&&(a==="tf-W"||a==="tf-M")){this.ind.mgb=0;this.ind.kd=1;this.ind.macd=1;this.build()}   /* 12/10 使用者：加權、櫃買按週K／月K時，自動關融資餘額、開 KD 與 MACD（在存選項之後才改，不會變成其他個股的預設） */
+    if((this.mg||this.s.idx)&&/^tf-[DWM]$/.test(a)){   /* 12/10 使用者：指數圖按週K／月K自動開 KD 與 MACD（加權、櫃買再關融資餘額）；加權、櫃買切回日K＝回到預設（融資餘額＋KD＋MACD 全開）。在存選項之後才改，不會變成其他個股的預設 */
+      if(a==="tf-D"){if(this.mg){this.ind.mgb=1;this.ind.kd=1;this.ind.macd=1;this.build()}}
+      else{if(this.mg)this.ind.mgb=0;this.ind.kd=1;this.ind.macd=1;this.build()}}
     return r}
   act0(a){
     const N=this.bars.length;
@@ -2693,7 +2695,7 @@ class Chart{
         const K=this.get("kd");yy=v=>bot-(v/100)*SH;
         const segs=kdRuns(K.K,1), seg=segs.find(g=>cur>=g.a&&cur<=g.b);
         head=[["KD(9,3,3)","#9a93ad"],[`K ${f2(K.K[cur])}`,"#facc15"],[`D ${f2(K.D[cur])}`,"#38bdf8"]];
-        if(seg) head.push([`${seg.t==="hi"?"高檔鈍化":"低檔鈍化"} ${cur-seg.a+1}天`,seg.t==="hi"?"#ef4444":"#22c55e"]);
+        if(seg) head.push([`${seg.t==="hi"?"高檔鈍化":"低檔鈍化"} ${cur-seg.a+1}${this.tf==="W"?"週":this.tf==="M"?"個月":"天"}`,seg.t==="hi"?"#ef4444":"#22c55e"]);
         let lastLab=-1e9;
         for(const g of segs){                                   // 鈍化區段：K 線與 80／20 線之間填色
           const A=Math.max(g.a,vs),Z=Math.min(g.b,ve-1); if(Z<A) continue;
@@ -2703,7 +2705,7 @@ class Chart{
           body+=`<path d="${d}" fill="${g.t==="hi"?"#9b1c1c":"#1f7a34"}" fill-opacity=".9"/>`;   // 深紅／深綠實色
           const hi=g.t==="hi",n=g.b-g.a+1,tx=Math.min(Math.max((x(A)+x(Z))/2,pl+300),W-pr-40);   // 標在 KD 標題列（不壓到 K、D 線）；避開左邊的 KD 數值   // 每段鈍化都標字（11/14 使用者要求）
           if(tx-lastLab<110) continue; lastLab=tx;                 // 跟前一個字太近就不標字（色塊照畫）
-          body+=`<text x="${tx}" y="${top-5}" text-anchor="middle" style="fill:${hi?"#ef4444":"#2DEB73"};font-size:11px;font-weight:700;paint-order:stroke;stroke:#000;stroke-width:3px">${hi?"高檔鈍化":"低檔鈍化"} ${n}天</text>`;
+          body+=`<text x="${tx}" y="${top-5}" text-anchor="middle" style="fill:${hi?"#ef4444":"#2DEB73"};font-size:11px;font-weight:700;paint-order:stroke;stroke:#000;stroke-width:3px">${hi?"高檔鈍化":"低檔鈍化"} ${n}${this.tf==="W"?"週":this.tf==="M"?"個月":"天"}</text>`;
         }
         for(const lv of [20,80])body+=`<line x1="${pl}" x2="${W-pr}" y1="${yy(lv)}" y2="${yy(lv)}" stroke="#2e2a3d" stroke-dasharray="3 3"/><text x="${W-pr+4}" y="${yy(lv)+4}">${lv}</text>`;
         body+=path(K.K,"#facc15")+path(K.D,"#38bdf8"); dots=[[K.K,"#facc15"],[K.D,"#38bdf8"]];
@@ -3404,7 +3406,7 @@ const LV=(()=>{
     I("crow","K線反轉","三隻烏鴉","黑三兵、三烏鴉","bear","上漲後連續三根綠K（黑K），收盤一天比一天低。代表賣壓連續出籠。",
       ["連 3 根綠K，每根實體 1% 以上","收盤一天比一天低","出現在上漲之後"],["只看最新三根 K 棒"],"如果很快又漲回第一根綠K 開盤價，訊號失效。","cdld"),
     I("kd","指標","KD 鈍化","KD高檔鈍化、KD低檔鈍化、鈍化","neu","KD 是看「最近收盤在高點還是低點附近」的指標（0～100）。K 值一直待在 80 上面叫高檔鈍化，代表很強；一直在 20 下面叫低檔鈍化，代表很弱。",
-      ["K 值超過 80＝高檔鈍化開始，跌回 80 以下就結束","K 值低於 20＝低檔鈍化，同理","一般說法是連 3 天以上才叫鈍化；本站一碰到 80（或 20）就開始算，圖上會寫第幾天"],["K 線圖的 KD 副圖會塗深紅／深綠並寫「高檔鈍化 N天」","「3日急漲」＋KD高檔鈍化＝標「短線過熱勿追」"],"鈍化可以持續很久，不代表馬上反轉。","kdlo",[["kdhi","KD高檔鈍化"]]),
+      ["K 值超過 80＝高檔鈍化開始，跌回 80 以下就結束","K 值低於 20＝低檔鈍化，同理","一般說法是連 3 天以上才叫鈍化；本站一碰到 80（或 20）就開始算，圖上會寫第幾天（週K寫第幾週、月K寫第幾個月）"],["K 線圖的 KD 副圖會塗深紅／深綠並寫「高檔鈍化 N天」","「3日急漲」＋KD高檔鈍化＝標「短線過熱勿追」"],"鈍化可以持續很久，不代表馬上反轉。","kdlo",[["kdhi","KD高檔鈍化"]]),
     I("dmi","指標","DMI 趨勢指標","DMI、+DI、-DI、ADX、翻多","neu","DMI 有三條線：+DI 是多方力量、-DI 是空方力量、ADX 是趨勢有多強。+DI 在上面代表多方佔優勢，ADX 越高代表趨勢越明顯。",
       ["+DI 往上穿過 -DI＝翻多","ADX 25 以上而且往上＝趨勢正在變強","ADX 低於 20＝趨勢弱，容易有假訊號"],
       ["DMI即將翻多：+DI 還在 -DI 下面、相距 5 以內、+DI 往上、-DI 往下，而且近 10 天還沒漲超過 10%","DMI剛翻多：最近 2 天 +DI 穿過 -DI，+DI 在 20 以上","DMI多頭趨勢：+DI 比 -DI 高 5 以上、ADX 25 以上往上、股價突破前段高點"],"回測兩年：「即將翻多」「剛翻多」只適合當觀察名單；「多頭趨勢」表現比較好。","dmisoon",[["dmiup","DMI剛翻多"],["dmib","DMI多頭趨勢"]])

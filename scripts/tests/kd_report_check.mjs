@@ -27,7 +27,7 @@ const d = { hold: [{ code: '1111', name: '甲公司', sh: 1000, cost: 100000, st
 const qs = { 1111: { c: 105, z: 105, y: 100 }, 2222: { c: 95, z: 95, y: 100 }, 3333: { c: 101, z: 101, y: 100 } };
 m.setKd(['📊 大盤 KD（測試）', '　• 加權　週 K1／D2｜月 K3／D4']);
 const barOf = (txt, name) => (txt.split('\n').find(l => l.includes(name)) || '').replace(/^<blockquote>/, '').split(' ')[0];
-for (const up of ['🟧', '🟥']) {
+for (const up of ['🟥', '🟧']) {
   m.setBar(up);
   const tg = m.tgHtml(m.holdReport(d, qs, 'close', false, null)).text, web = m.holdReport(d, qs, 'close', true, null);
   if (barOf(tg, '甲公司') !== up || barOf(tg, '丙公司') !== up) bad('close 漲的色塊不對 ' + up);
@@ -39,23 +39,23 @@ for (const up of ['🟧', '🟥']) {
   if (/⟦[bq\/]/.test(tg)) bad('close Telegram 殘留標記');
   if (/━━━|🟧|🟥|🟩|<blockquote>/.test(web)) bad('網頁版不該有 Telegram 版面');
   if (!web.includes('大盤 KD')) bad('網頁版也要有 KD 總結');
-  if (process.env.SHOW && up === '🟧') say(tg);
+  if (process.env.SHOW && up === '🟥') say(tg);
 }
-m.setBar('🟧');
+m.setBar('🟥');
 // 4b) 持股盤後籌碼（ins）同樣要有引用框、粗體股名、KD 在最前面
 m.setKd(['📊 大盤 KD（測試）', '　• 加權　週 K1／D2｜月 K3／D4']);
 { const ins = { inst: { 1111: [100, 0, 0], 2222: [-50, 0, 0], 3333: [0, 0, 0] }, chips: { 1111: { vr: 1.2, w5: 1, rel: 0, rn: '大盤' } }, ai: { by: {}, all: '總評測試' } };
   const tg = m.tgHtml(m.holdReport(d, qs, 'ins', false, ins)).text, web = m.holdReport(d, qs, 'ins', true, ins);
-  if (barOf(tg, '甲公司') !== '🟧' || barOf(tg, '乙公司') !== '🟩') bad('ins 色塊不對');
+  if (barOf(tg, '甲公司') !== '🟥' || barOf(tg, '乙公司') !== '🟩') bad('ins 色塊不對');
   if ((tg.match(/━━━━━━━━━━/g) || []).length !== 2) bad('ins 分隔線數量不對');
   if (!tg.includes('<b>甲公司</b>')) bad('ins 股名未粗體');
   if (tg.indexOf('大盤 KD') > tg.indexOf('總評')) bad('ins KD 應在 AI 總評之前');
-  if (/━━━|🟧|🟩|<blockquote>/.test(web)) bad('ins 網頁版不該有 Telegram 版面'); }
+  if (/━━━|🟧|🟥|🟩|<blockquote>/.test(web)) bad('ins 網頁版不該有 Telegram 版面'); }
 // 4c) 美股日報：Telegram 版同樣版面；週月 KD 區塊在最前面
 { m.setUsKd(['📊 KD（測試）', '　• 費半　週 K1／D2｜月 K3／D4']);
   const us = [{ code: 'AAA', name: 'Alpha', sh: 10, cost: 1000 }, { code: 'BBB', name: 'Beta', sh: 10, cost: 1000 }], uq = { AAA: { c: 110, prev: 100, t: 1 }, BBB: { c: 90, prev: 100, t: 1 } };
   const tg = m.tgHtml(m.usReport(us, uq, [], '2026-12-10', null, false, {})).text;
-  if (barOf(tg, 'Alpha') !== '🟧' || barOf(tg, 'Beta') !== '🟩' || (tg.match(/━━━━━━━━━━/g) || []).length !== 1) bad('美股日報版面不對');
+  if (barOf(tg, 'Alpha') !== '🟥' || barOf(tg, 'Beta') !== '🟩' || (tg.match(/━━━━━━━━━━/g) || []).length !== 1) bad('美股日報版面不對');
   if (tg.indexOf('費半') < 0 || tg.indexOf('費半') > tg.indexOf('Alpha')) bad('美股 KD 應在最前面');
   m.setUsKd([]); if (m.usReport(us, uq, [], '2026-12-10', null, false, {}).includes('KD')) bad('美股沒資料時不該有 KD 區塊'); }
 // 4d) 訊息很長要分段時：每段不超過 Telegram 字數上限、股票沒有遺漏、每個股票行仍帶色塊

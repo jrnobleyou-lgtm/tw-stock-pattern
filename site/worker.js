@@ -1745,7 +1745,7 @@ async function usKdLoad(env) {                                 // 美股：費�
   const [a, b] = await Promise.all([one("費半", ["^SOX", "SOXX"]), one("納指", ["^IXIC", "QQQ"])]);
   if (a || b) usKdTxt = ["📊 KD（週、月 K 還沒收完，是進行中的值）", a, b].filter(Boolean);
 }
-let holdBarUp = "🟧";                                           // 12/10 使用者：Telegram 引用框內每行最左邊加一格漲跌色塊（引用框本身的顏色由 Telegram 依機器人配，改不了）；漲用 holdBarUp、跌用 🟩、平盤 ⬜
+let holdBarUp = "🟥";                                           // 12/10 使用者：Telegram 引用框內每行最左邊加一格漲跌色塊（引用框本身的顏色由 Telegram 依機器人配，改不了）；漲用 holdBarUp、跌用 🟩、平盤 ⬜
 const holdBar = chg => chg == null || chg === 0 ? "⬜" : chg > 0 ? holdBarUp : "🟩";
 const HOLD_SEP = "━━━━━━━━━━";                                    // 12/10 使用者：Telegram 每檔股票一個引用框＋分隔線，股名粗體
 const EVE = { limitUp: "🚀", limitDn: "💥", stop: "⛔", near: "⚠️", tp: "🎯", add: "➕" };      // Telegram 用的提醒符號（網頁日報不加）
