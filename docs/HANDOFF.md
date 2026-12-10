@@ -26,6 +26,7 @@
 | 美股 AI 摘要即時產生、畫線清除鈕、`us.yml` 蓋掉族群清單的坑 | `docs/topics/us-sum-live.md` |
 | 12/10 Opus 整體檢視後的改動（輸出外露修正、資料落後警示、報價限流、新增固定檢查）、之後可做的事 | `docs/topics/opus-review-1210.md` |
 | 市場情緒頁 CNN 恐懼貪婪 | `docs/topics/cnn-fng.md` |
+| 手機子頁隱藏指數列、首頁小族群大漲／大跌（門檻、先進製程例外） | `docs/topics/small-groups.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
