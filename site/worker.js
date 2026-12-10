@@ -1623,8 +1623,12 @@ const tgHtml = t => ({ text: String(t).replace(/&/g, "&amp;").replace(/</g, "&lt
 async function tgSend(env, text, us) {
   const chat = env.US ? await env.US.get(us ? "hold/chat_us" : "hold/chat") : null;
   const tok = us ? env.TG_TOKEN_US : env.TG_TOKEN; if (!tok || !chat) return false;
-  const parts = []; let cur = "";                                // Telegram 一則最多約 4096 字，超過就依行分段
-  for (const ln of text.split("\n")) { if ((cur + "\n" + ln).length > 3600 && cur) { parts.push(cur); cur = ln; } else cur = cur ? cur + "\n" + ln : ln; }
+  const parts = []; let cur = "", inQ = false;                   // Telegram 一則最多約 4096 字，超過就依行分段
+  for (const ln of text.split("\n")) {
+    if ((cur + "\n" + ln).length > 3600 && cur && ln !== "⟦/q⟧" && !cur.endsWith("⟦q⟧")) { parts.push(inQ ? cur + "\n⟦/q⟧" : cur); cur = inQ ? "⟦q⟧\n" + ln : ln; }      // 12/10：切在引用框中間時，上一段補關框、下一段重開框，否則 Telegram 回 400（HTML 沒配對）
+    else cur = cur ? cur + "\n" + ln : ln;
+    if (ln === "⟦q⟧") inQ = true; else if (ln === "⟦/q⟧") inQ = false;
+  }
   if (cur) parts.push(cur);
   for (const t of parts) {                                       // 每段失敗重試一次（429 先等一下）；仍失敗就回 false，呼叫端會放掉旗標、下一輪補送，並留一筆失敗記錄（10 分鐘最多寫一次）
     let ok = false, code = 0;

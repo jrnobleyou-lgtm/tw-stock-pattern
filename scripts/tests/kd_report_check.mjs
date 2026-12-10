@@ -2,7 +2,7 @@
 import fs from 'fs'; import os from 'os'; import path from 'path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
 const tmp = path.join(os.tmpdir(), 'kd_report_w.mjs');
-fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nconst setKd = a => { holdKdTxt = a; }, setUsKd = a => { usKdTxt = a; };\nexport { kdAgg, kdCalc, kdWord, kdLine, holdReport, usReport, tgHtml, setKd, setUsKd };');
+fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nconst setKd = a => { holdKdTxt = a; }, setUsKd = a => { usKdTxt = a; };\nexport { tgSend, kdAgg, kdCalc, kdWord, kdLine, holdReport, usReport, tgHtml, setKd, setUsKd };');
 const m = await import(tmp);
 let fail = 0; const say = (...a) => console.log(...a), bad = (t) => { fail++; say('FAIL', t); };
 // 1) 假的日 K：隨機漫步（固定亂數）
@@ -54,6 +54,15 @@ m.setKd(['📊 大盤 KD（測試）', '　• 加權　週 K1／D2｜月 K3／D
   if ((tg.match(/<blockquote>/g) || []).length !== 2 || (tg.match(/━━━━━━━━━━/g) || []).length !== 1) bad('美股日報版面不對');
   if (tg.indexOf('費半') < 0 || tg.indexOf('費半') > tg.indexOf('<blockquote>')) bad('美股 KD 應在最前面');
   m.setUsKd([]); if (m.usReport(us, uq, [], '2026-12-10', null, false, {}).includes('KD')) bad('美股沒資料時不該有 KD 區塊'); }
+// 4d) 訊息很長要分段時，引用框不能被切斷（切斷會讓 Telegram 回 400、整份沒送到——12/10 實際發生過）
+{ const sent = []; globalThis.fetch = async (url, o) => { sent.push(JSON.parse(o.body).text); return { ok: true, status: 200 }; };
+  const env = { US: { get: async () => '1', put: async () => {} }, TG_TOKEN: 'x' };
+  const bigD = { hold: [], mkt: { state: '', act: '' } }, bigQ = {};
+  for (let i = 0; i < 40; i++) { const c = String(1000 + i); bigD.hold.push({ code: c, name: '公司' + i, sh: 1000, cost: 100000 }); bigQ[c] = { c: 100 + i, z: 100 + i, y: 100 }; }
+  const txt = m.holdReport(bigD, bigQ, 'close', false, null); await m.tgSend(env, txt);
+  if (sent.length < 2) bad('測試資料不夠長，沒有分段 ' + sent.length);
+  for (const [i, x] of sent.entries()) { const o = (x.match(/<blockquote>/g) || []).length, c = (x.match(/<\/blockquote>/g) || []).length; if (o !== c) bad('第 ' + (i + 1) + ' 段引用框沒配對 ' + o + '/' + c); if (/<blockquote><\/blockquote>/.test(x)) bad('第 ' + (i + 1) + ' 段有空引用框'); const pl = x.replace(/<[^>]*>/g, '').length; if (pl > 4000) bad('分段太長（Telegram 算去掉標籤後的字數）' + pl); }
+  const names = sent.join('\n').match(/<b>公司\d+<\/b>/g) || []; if (names.length !== 40) bad('分段後少了股票 ' + names.length); }
 // 5) 沒有 KD 資料時不能留空標題
 m.setKd([]); if (m.holdReport(d, qs, 'close', false, null).includes('大盤 KD')) bad('沒資料時不該有 KD 區塊');
 say(fail ? 'FAILED' : 'OK'); process.exit(fail ? 1 : 0);
