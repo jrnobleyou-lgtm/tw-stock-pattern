@@ -288,7 +288,7 @@ html .mhead #mclose{font-size:0;padding:0;width:34px;height:30px;flex:none}html 
 /* 回到頂端（右下）／到底部（右上，頁首正下方）：固定在畫面上，隨捲動跟著走；K 線視窗打開時被蓋在下面 */
 .ttb{position:fixed;right:14px;z-index:40;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s;font:700 14px/1 inherit;user-select:none;-webkit-tap-highlight-color:transparent}
 .ttb.show{opacity:1;pointer-events:auto}
-#ttTop{bottom:calc(122px + env(safe-area-inset-bottom))}   /* 12/10 使用者：回頂端鈕被小助手頭像（右下、高約 108px）擋住，改放頭像頭上 */
+#ttTop{bottom:calc(162px + env(safe-area-inset-bottom))}   /* 12/10 使用者：回頂端鈕被小助手頭像與名牌（右下，頭像約 108px，名牌再往上約 38px）擋住，改放名牌上方 */
 .tt1 .ttb{width:46px;height:46px;border-radius:50%;background:#7c3aed;color:#fff;border:0;box-shadow:0 4px 14px rgba(0,0,0,.45);font-size:20px}
 .tt2 .ttb{padding:9px 14px;border-radius:999px;background:rgba(20,12,48,.88);color:#e9e4ff;border:1px solid #8b5cf6;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .tt3 .ttb{width:40px;height:40px;border-radius:10px;background:rgba(9,5,26,.6);color:#c4b5fd;border:1px solid rgba(196,181,253,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:18px}
