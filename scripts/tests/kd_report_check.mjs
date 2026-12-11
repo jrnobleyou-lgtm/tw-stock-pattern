@@ -74,6 +74,8 @@ m.setKd(['📊 大盤 KD（測試）', '　• 加權　週 K1／D2｜月 K3／D
   const q = tg.slice(tg.indexOf('<blockquote>'), tg.indexOf('</blockquote>')); if (q.includes('小結論')) bad('小結論應在引用框外'); if (!tg.includes('小結論')) bad('少了小結論');
   if ((q.match(/🟥|🟩|⬜/g) || []).length !== 1) bad('框內色塊應只有第一行');
 }
+{ const ins = { inst: { 1111: [100, 5, 7] }, chips: { 1111: { vr: 1.2, w5: -20, rel: -12, rn: '加權指數', ri: -8, td: '2026-12-04' } }, ai: { by: {}, all: '' } };   // 比大盤差距大（粗體）也要獨立一行
+  const tg = m.holdReport(d, qs, 'ins', false, ins); if (/5日[^\n]*｜⟦b\|比/.test(tg)) bad('比大盤那段（粗體）沒有獨立一行'); }
 // 5) 沒有 KD 資料時不能留空標題
 m.setKd([]); if (m.holdReport(d, qs, 'close', false, null).includes('大盤 KD')) bad('沒資料時不該有 KD 區塊');
 say(fail ? 'FAILED' : 'OK'); process.exit(fail ? 1 : 0);

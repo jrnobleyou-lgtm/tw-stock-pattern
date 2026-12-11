@@ -1786,7 +1786,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
       const xl = (xs.length || ak) ? "🤔 小結論：" + (ak ? ak + " " : "") + xs.join("") : "";
       if (rich) { if (xl) lines.push(B + xl); }
       else {                                                  // 12/11 使用者：Telegram 版每行不要在奇怪的地方折行（5日、自營（張））→照意思拆成短行；色塊只放第一行；小結論放在框外讓字變大
-        const [hd, i2, c2] = lines.splice(q0), hp = hd.split("｜"), out = [hp[0]], mA = hp.slice(1).filter(x => !x.startsWith("比")), mB = hp.slice(1).filter(x => x.startsWith("比"));
+        const [hd, i2, c2] = lines.splice(q0), hp = hd.split("｜"), out = [hp[0]], mA = hp.slice(1).filter(x => !/^(⟦b\|)?比/.test(x)), mB = hp.slice(1).filter(x => /^(⟦b\|)?比/.test(x));
         if (mA.length) out.push(B + mA.join("｜")); for (const x of mB) out.push(B + x);
         const ip = i2.slice(B.length).split(/ (?=自營 )/); out.push(B + ip[0]);
         if (ip[1]) { const ap = ip[1].split("｜"); out.push(B + ap[0]); for (const x of ap.slice(1)) out.push(B + x); }
