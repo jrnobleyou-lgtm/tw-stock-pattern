@@ -89,6 +89,12 @@ nav a.on{background:rgba(255,255,255,.1);border-color:var(--mute)}
   header #idx{order:3;flex:0 0 auto}header #idx,header .fz{margin-top:-8px}
   @media(min-width:1200px){header #ttl{margin-bottom:-24px}html.hdrtall header #ttl{margin-bottom:0}header #idx:empty{display:none}header:has(#idx:empty) .fz{order:0;flex:0 0 auto;margin-top:0}header:has(#idx:empty) nav{margin-top:-16px}}   /* 美股沒有指數列：設定＋字體併到第一排，不單獨佔一列 */
   header .fz{order:4;flex:1 1 0;justify-content:flex-end;margin-left:0}
+  @media(min-width:1200px){   /* 12/11 使用者：設定／字體／全市場型態比對／切換鈕整組往上貼到搜尋列下面（不留空白），指數列對準整個畫面正中間（台股、美股一樣）；位置由 fitHdr 量好寫進 --fzr／--fzt；美股沒指數列時不套用 */
+    header:not(:has(#idx:empty)) .fz{position:absolute;right:var(--fzr,16px);top:var(--fzt,62px);margin:0;flex:0 0 auto}
+    header:not(:has(#idx:empty)) .hr::after{display:none}
+    header:not(:has(#idx:empty)) #idx{margin-left:auto;margin-right:auto}
+    header:not(:has(#idx:empty)) #idx.us{margin-top:-2px}
+  }
   header.ixwrap .hr::after{display:none}header.ixwrap #idx.us{margin-left:auto;margin-right:auto}   /* 12/11 使用者：美股指數列太寬、設定／字體掉到下一排時，左邊的空白會把指數列推到最右邊；這時改成置中（fitHdr 判斷、加 ixwrap；沒掉下去就完全不變） */
   header nav{order:5}header>p{order:6}
 }
@@ -573,7 +579,7 @@ const $ = s => document.querySelector(s);
 const AM=D.asofM||{};
 /* 13:30 收盤後的那幾輪＝收盤價，別再寫「盤中」（官方日資料隔天早上才會換上） */
 /* 11/23 使用者：盤中資料日期那行變長會蓋到指數列→放不下時（電腦版）標題多空一行，讓指數列落到下面 */
-function fitHdr(){const r=document.documentElement,x=$("#xl"),i=$("#idx"),sf=document.querySelector("header .sf");{const hd=document.querySelector("header"),f=hd&&hd.querySelector(".fz");if(hd){const on=!!(i&&f&&i.classList.contains("us")&&innerWidth>=901&&f.getBoundingClientRect().top>i.getBoundingClientRect().top+10);hd.classList.toggle("ixwrap",on)}}if(sf){sf.style.marginLeft="";if(innerWidth>=1200){const h=document.querySelector("header h1"),t=$("#ttl");if(h&&t){const g=t.getBoundingClientRect().right-h.getBoundingClientRect().right;if(g>20){const z=parseFloat(document.querySelector("header").style.zoom)||1;sf.style.marginLeft=-(g/z)+"px"}   /* A＋放大時頁首有 zoom，量到的是放大後的距離，要除回去 */}}}   /* 11/23 使用者：標題右邊到搜尋框之間的空位也讓搜尋框佔滿 */
+function fitHdr(){const r=document.documentElement,x=$("#xl"),i=$("#idx"),sf=document.querySelector("header .sf");{const hd=document.querySelector("header"),w=$("#work");if(hd&&sf&&w&&innerWidth>=1200){const z=parseFloat(hd.style.zoom)||1,hr=hd.getBoundingClientRect(),wr=w.getBoundingClientRect(),sr=sf.getBoundingClientRect();if(wr.width){hd.style.setProperty("--fzr",((hr.right-wr.right)/z)+"px");hd.style.setProperty("--fzt",((sr.bottom-hr.top)/z+2)+"px")}}}{const hd=document.querySelector("header"),f=hd&&hd.querySelector(".fz");if(hd){const on=!!(i&&f&&i.classList.contains("us")&&innerWidth>=901&&f.getBoundingClientRect().top>i.getBoundingClientRect().top+10);hd.classList.toggle("ixwrap",on)}}if(sf){sf.style.marginLeft="";if(innerWidth>=1200){const h=document.querySelector("header h1"),t=$("#ttl");if(h&&t){const g=t.getBoundingClientRect().right-h.getBoundingClientRect().right;if(g>20){const z=parseFloat(document.querySelector("header").style.zoom)||1;sf.style.marginLeft=-(g/z)+"px"}   /* A＋放大時頁首有 zoom，量到的是放大後的距離，要除回去 */}}}   /* 11/23 使用者：標題右邊到搜尋框之間的空位也讓搜尋框佔滿 */
   if(!x||!i||!i.firstChild||innerWidth<1200)return r.classList.remove("hdrtall");r.classList.remove("hdrtall");if(x.getBoundingClientRect().right>i.getBoundingClientRect().left-8)r.classList.add("hdrtall")}
 addEventListener("resize",()=>fitHdr());
 function liveTxt(){const d=D.live.date.slice(5),h=D.live.hms;return h>="13:30"?`型態依 ${d} 收盤價計算（官方資料隔日更新）`:`型態依 ${d} ${h} 盤中價格計算（每 10 分更新）`}
