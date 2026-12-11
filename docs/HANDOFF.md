@@ -28,6 +28,7 @@
 | 市場情緒頁 CNN 恐懼貪婪 | `docs/topics/cnn-fng.md` |
 | 手機子頁隱藏指數列、首頁小族群大漲／大跌（門檻、先進製程例外） | `docs/topics/small-groups.md` |
 | 大盤週月 KD（盤後籌碼／收盤日報最前面）、Telegram 日報引用框版面 | `docs/topics/kd-report.md` |
+| 新聞重複修正（utm 追蹤參數）、美股頁首順序／置中、美股摘要公司簡介、**台股新聞修正待推 main** | `docs/topics/dup-news-1211.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
@@ -62,6 +63,7 @@
 - 「長榮」＝長榮航 2618。Worker `GH_TOKEN` 不換細部金鑰。Cloudflare 絕不付費（KV 每天寫 1000 次）。`SIGNAL_LIFE` 維持 20。毛玻璃按鈕色已選琥珀金。GPT 畫圖 zip 檔名與角色常對不上，看畫面對。**FinMind 對本雲端一律 402，不要再打**。
 ## 待辦（舊原文 `docs/archive/archive_handoff_1210.md`、`_1209`、`_1207`、`_1201`）
 ### 要檢查（新對話先做）
+-1. **12/11 先做（詳見 `docs/topics/dup-news-1211.md`）**：①把工作分支 `claude/gifted-cannon-g82zm9` 的提交 `51f1140`（台股新聞去追蹤參數去重）cherry-pick 推上 main（交易日 13:50 後、先單獨 touch 標記）並驗證下一輪 `news.yml`；②查 `us.yml` 12/11 11:00 那次成功與否（只看狀態）；③請使用者看美股頁首順序／置中（傳全螢幕截圖）／摘要簡介／新聞不重複。
 0. **12/11 要看（12/10 晚換對話前交代）**：①13:40 台股收盤日報（Telegram）版面正常、沒新的 KV `hold/fail`（Cloudflare API 讀 KV namespace `a9956db1f402402cb08454fc7ae6ef03` 的 `hold/fail`，看 `t` 時間有沒有比 13:40 新）。
    - ②08:00 美股嫣紫日報最前面有沒有「費半、納指 週月 KD」（沒有＝查 `usKdLoad`；美股內容不印進紀錄，請使用者回報）。③週五 08:10 `us.yml` 成功。④使用者回報後再處理新需求。
 1. **12/11 週六**：確認集保 `data/tdcc/2026-12-11.json` 進來（`data/inst/` 每天自動多一檔）。
