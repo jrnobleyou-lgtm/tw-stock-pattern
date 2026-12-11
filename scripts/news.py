@@ -11,7 +11,7 @@
 AI：Gemini 免費 API（GEMINI_API_KEY），每輪向 Google 取型號清單，自動挑最新正式版 flash-lite、再 flash（新型號第一次用前先跑 8 篇自我檢查；抓不到清單退回寫死預設；全部被停用就寄信）；先 flash-lite、再 flash（11/16 實測：flash 偏樂觀；GitHub Models 已被 GitHub 停掉，Groq／Cloudflare 免費模型品質也不夠，都不用）。兩個都用完就當輪不判，等額度回來再補。
 2026-11-16 依 Fable 審查修正：編碼錯誤、AI 回傳格式防呆、股票比對（名稱／代號須出現在文中、撞名清單）、
 篇號用 A1…、限流等待、全文上限 6000 字、文章時間、先濾掉沒提到上市櫃的文章、每批存檔、同標題去重。"""
-import urllib.error, concurrent.futures as cf, csv, email.utils, hashlib, html, json, os, re, subprocess, sys, time
+import urllib.parse, urllib.error, concurrent.futures as cf, csv, email.utils, hashlib, html, json, os, re, subprocess, sys, time
 import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 from datetime import datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -284,6 +284,29 @@ def good(txt):
 
 
 # ───────── 股票清單與比對 ─────────
+def canon(link):
+    """12/11 使用者發現同一篇新聞被存很多份：連結後面的 utm_ 追蹤參數每次抓都不一樣，整條連結算 key 就當成新文章。
+    算 key 前去掉 utm_*／fbclid／gclid 追蹤參數與 # 後面（文章編號等其他參數保留）。"""
+    u = urllib.parse.urlsplit((link or "").strip())
+    q = [kv for kv in urllib.parse.parse_qsl(u.query, keep_blank_values=True) if not re.match(r"(utm_|fbclid$|gclid$|mc_[a-z]+$)", kv[0], re.I)]
+    return urllib.parse.urlunsplit((u.scheme, u.netloc, u.path, urllib.parse.urlencode(q), ""))
+
+
+def link_key(link):
+    return hashlib.md5(canon(link).encode()).hexdigest()[:16]
+
+
+def dedupe_items(items):
+    """舊資料自我修復：同一篇（連結去追蹤參數後相同）只留第一份，順序不變。"""
+    keep, seen_k = [], set()
+    for x in items:
+        k = link_key(x.get("link") or x.get("k") or "")
+        if k in seen_k:
+            continue
+        seen_k.add(k); keep.append(x)
+    return keep
+
+
 def norm(n):
     return re.sub(r"\*|-KY|-創|\s", "", n or "")
 
@@ -817,6 +840,10 @@ def main(out):
     now = int(time.time())
     seen, tries, items, meta = load("seen.json", {}), load("tries.json", {}), load("items.json", []), load("meta.json", {})
     seen = {k: v for k, v in seen.items() if v > now - (KEEP_DAYS + 5) * 86400}
+    items = dedupe_items(items)
+    for x in items:                                                  # 已判讀的文章用「去追蹤參數」的 key 也記進 seen
+        if x.get("link"):
+            seen.setdefault(link_key(x["link"]), x.get("t") or now)
     names, codes = stocks_map()
     DELISTED.clear()
     DELISTED.update(delisted_from_twse() | delisted_from_titles(items, codes))
@@ -921,9 +948,11 @@ def main(out):
     for a in arts:
         if not a["link"].startswith("https://"):
             continue
-        k = hashlib.md5(a["link"].encode()).hexdigest()[:16]
-        if k in seen:
-            seen[k] = max(seen[k], now - KEEP_DAYS * 86400)   # 列表上還看得到的文章延長紀錄，避免到期後重判
+        k = link_key(a["link"])
+        k_old = hashlib.md5(a["link"].encode()).hexdigest()[:16]     # 12/11 以前的紀錄用整條連結算的，兩種都認，免得舊文章全部重判
+        hit = k if k in seen else (k_old if k_old in seen else None)
+        if hit:
+            seen[k] = max(seen[hit], now - KEEP_DAYS * 86400)   # 列表上還看得到的文章延長紀錄，避免到期後重判
             continue
         if all(k != x["k"] for x in new):
             a["k"] = k
