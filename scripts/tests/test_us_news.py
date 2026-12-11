@@ -239,3 +239,22 @@ class Mark(unittest.TestCase):
         self.assertEqual(m["1"]["d"], 1); self.assertEqual(m["1"]["g"], 1); self.assertNotIn("dup", m["1"])
         self.assertEqual(m["2"]["d"], 0); self.assertEqual(m["2"]["dup"], 1); self.assertEqual(m["2"]["g"], 1)
         self.assertEqual(m["3"]["d"], 0); self.assertIsNone(m["4"]["d"])
+
+
+class Dedup1211(unittest.TestCase):
+    """12/11 使用者：同一篇新聞被存很多份（連結的 utm_ 追蹤參數每次不同 → id 不同）。全部用假資料。"""
+    def test_tracking_params_do_not_change_id(self):
+        a = "https://x.test/news?a=111-222&utm_source=AAA&utm_medium="
+        b = "https://x.test/news?a=111-222&utm_source=BBB&utm_medium="
+        self.assertEqual(U.make_id(a), U.make_id(b))
+        self.assertNotEqual(U.make_id(a), U.make_id("https://x.test/news?a=999-222&utm_source=AAA"))   # 文章編號不同＝不同篇
+
+    def test_dedupe_old_keeps_judged_copy(self):
+        mk = lambda i, link, why: {"id": i, "link": link, "src": "S", "title": "T", "t": 100, "judge": [{"why": why}] if why else []}
+        old = [mk("1", "https://x.test/n?a=1&utm_source=A", ""), mk("2", "https://x.test/n?a=1&utm_source=B", "有判讀"), {**mk("3", "https://x.test/n?a=2", ""), "title": "另一篇"}]
+        out = U.dedupe_old(old)
+        self.assertEqual([d["id"] for d in out], ["2", "3"])
+
+    def test_dedupe_same_title_same_time(self):
+        mk = lambda i, link: {"id": i, "link": link, "src": "S", "title": "同標題", "t": 5, "judge": []}
+        self.assertEqual(len(U.dedupe_old([mk("1", "https://a.test/1"), mk("2", "https://a.test/2")])), 1)
