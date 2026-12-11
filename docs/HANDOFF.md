@@ -28,8 +28,8 @@
 | 市場情緒頁 CNN 恐懼貪婪 | `docs/topics/cnn-fng.md` |
 | 手機子頁隱藏指數列、首頁小族群大漲／大跌（門檻、先進製程例外） | `docs/topics/small-groups.md` |
 | 大盤週月 KD（盤後籌碼／收盤日報最前面）、Telegram 日報引用框版面 | `docs/topics/kd-report.md` |
-| 新聞重複修正（utm 追蹤參數）、美股頁首順序／置中、美股摘要公司簡介、**台股新聞修正待推 main** | `docs/topics/dup-news-1211.md` |
-| 12/11 Telegram 日報新版面（週K收線標題、短行、色塊只第一行）、頁首設定組貼上＋指數置中、「也發到 Telegram」鈕 | `docs/topics/hdr-tg-1211.md` |
+| 新聞重複修正（utm 追蹤參數）、美股頁首順序／置中、美股摘要公司簡介、台股新聞修正已上 main | `docs/topics/dup-news-1211.md` |
+| 12/11 Telegram 日報新版面（週K收線標題、短行、色塊只第一行）、頁首設定組貼上＋指數置中、「也發到 Telegram」鈕、AI 個股看法消失的修正 | `docs/topics/hdr-tg-1211.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
@@ -65,7 +65,7 @@
 ## 待辦（舊原文 `docs/archive/archive_handoff_1210.md`、`_1209`、`_1207`、`_1201`）
 ### 要檢查（新對話先做）
 -1. **12/11 晚已做完（詳見 `docs/topics/hdr-tg-1211.md`、`dup-news-1211.md`）**：台股新聞去重、Telegram 日報新版面（週K收線標題、盤後籌碼短行）、頁首設定組貼上＋指數置中、「也發到 Telegram」鈕改新版，全已上 main 並經使用者看過（頁首台股／Telegram 新版 OK）。
-0. **還要看**：①使用者登入看**真實美股頁**頁首（比對鈕有沒有碰到指數，我只模擬過）；②Telegram 新版小結論裡 AI 見解沒出現（只有量比那段）——問使用者最上面有沒有「AI 總評／一直忙碌」，若是 Gemini 忙碌屬正常，否則查 `holdInsight`；③下個交易日（週一）下午正式盤後籌碼用新版；④查 `news-data` `items.json` 約 1.4 萬篇（12/11 實測 14164 已正常）。
+0. **還要看（換對話後先做）**：①使用者登入看**真實美股頁**頁首（比對鈕有沒有碰到指數，我只模擬過；有問題請他截圖）；②下個交易日（週一 12/14）下午正式盤後籌碼與收盤日報（Telegram）用新版、個股 AI 看法有出現（`hdr-tg-1211.md`）；③`news.yml` 運作正常、`news-data` `items.json` 約 1.4 萬篇（12/11 實測 14164）。
 1. **12/11 週六**：確認集保 `data/tdcc/2026-12-11.json` 進來（`data/inst/` 每天自動多一檔）。
 2. `inst_seen`（法人資料第一次出現時間）累積 3～5 天後，把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40），改前先問使用者。
 3. **Opus 檢視改動（`9b4bcf1`，`docs/topics/opus-review-1210.md`）**：12/10 已驗證收盤更新與新檢查步驟都實跑成功、美股 `us.yml` 12/10 成功。還要看：資料落後警示有無誤報（網頁底部紅字＋Telegram，門檻 `dataLagAlerts` 落後 ≥2 平日）；平日 08:50–13:50 Hook 自動擋推 main，休市日先 `touch /tmp/claude-push-main-intraday-ok`。
