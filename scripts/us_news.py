@@ -267,8 +267,32 @@ def level_of(it, src):
     return "title"
 
 
+def canon(link):
+    """12/11 使用者發現同一篇新聞被存了好幾份：MoneyDJ 連結後面的 utm_ 追蹤參數每次抓都不一樣，整條連結拿去算 id 就變成「新文章」。
+    算 id 前先去掉 utm_*／fbclid／gclid 這類追蹤參數與 # 後面的部分（其他參數，例如文章編號 a=…，一律保留）。"""
+    u = urllib.parse.urlsplit(link.strip())
+    q = [kv for kv in urllib.parse.parse_qsl(u.query, keep_blank_values=True) if not re.match(r"(utm_|fbclid$|gclid$|mc_[a-z]+$)", kv[0], re.I)]
+    return urllib.parse.urlunsplit((u.scheme, u.netloc, u.path, urllib.parse.urlencode(q), ""))
+
+
 def make_id(link):
-    return hashlib.md5(link.encode()).hexdigest()[:12]
+    return hashlib.md5(canon(link).encode()).hexdigest()[:12]
+
+
+def dedupe_old(items):
+    """舊資料自我修復：同一篇（連結去掉追蹤參數後相同，或同來源＋同標題＋同發布時間）只留一份，優先留有 AI 判讀理由的；順序不變。"""
+    keep, byk, byt = [], {}, {}
+    for d in items:
+        k1 = make_id(d.get("link") or d.get("id") or "")
+        k2 = (d.get("src"), d.get("title"), d.get("t"))
+        i = byk.get(k1, byt.get(k2))
+        if i is None:
+            byk[k1] = byt[k2] = len(keep); keep.append(d); continue
+        cur = keep[i]
+        has = lambda x: any(j.get("why") for j in x.get("judge", []))
+        if has(d) and not has(cur):
+            keep[i] = d
+    return keep
 
 
 # ───────── AI 呼叫（沿用台股的金鑰輪替與型號挑選）─────────
@@ -463,7 +487,7 @@ MATCH = None
 
 # ───────── 主流程 ─────────
 def collect(cfg, matcher, now, only=None, known=()):
-    items, stats = [], {}
+    items, stats, this_run = [], {}, set()
     max_age = cfg.get("default_age_hours", 48) * 3600
     for src in cfg["sources"]:
         if not src.get("enabled") or (only and src["id"] not in only):
@@ -483,7 +507,7 @@ def collect(cfg, matcher, now, only=None, known=()):
                 continue
             if it["t"] and now - it["t"] > max_age:
                 st["stale"] += 1; continue
-            if make_id(it["link"]) in known:                                 # 正式版：上一輪已處理過的文章不重抓內文、不重判
+            if make_id(it["link"]) in known or make_id(it["link"]) in this_run:                                 # 正式版：上一輪已處理過的文章不重抓內文、不重判
                 st["known"] = st.get("known", 0) + 1; continue
             why = skipped(it, src)
             if why:
@@ -511,7 +535,7 @@ def collect(cfg, matcher, now, only=None, known=()):
             x = {"id": make_id(it["link"]), "src": src["name"], "sid": src["id"], "role": src["role"], "priority": src["priority"], "lang": src.get("lang", "en"),
                  "title": it["title"], "link": it["link"], "t": it["t"] or now, "level": lv, "main": main, "rel": rel, "desc": (it.get("desc") or "")[:600],
                  "official": src["role"] == "official", "market_wide": bool(src.get("market_wide")), "_text": text}
-            items.append(x)
+            items.append(x); this_run.add(x["id"])
             st["kept"] += 1; st["levels"][lv] += 1
     return items, stats
 
@@ -629,7 +653,8 @@ def run_prod(prev, now=None, cfg=None, redo=False):
     cfg = cfg or load_cfg()
     MATCH = Matcher()
     old = [d for d in ((prev or {}).get("items") or []) if now - d.get("t", 0) <= KEEP_HOURS * 3600]
-    known = {d["id"] for d in old} | {a for d in old for a in d.get("seen", [])}
+    old = dedupe_old(old)                                               # 12/11 舊資料裡已存在的重複先清掉
+    known = {d["id"] for d in old} | {a for d in old for a in d.get("seen", [])} | {make_id(d["link"]) for d in old if d.get("link")}
     if redo:                                                           # 補抓模式（比對表新增公司後用）：舊文章全部重新比對，只有「多對到公司」的才換掉舊的並重判，其餘原樣保留
         known = set()
     items, stats = collect(cfg, MATCH, now, None, known)
