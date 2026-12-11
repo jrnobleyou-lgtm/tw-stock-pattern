@@ -1691,7 +1691,7 @@ async function holdInsight(env, rows, chips, inst, news) {              // 一�
   const drop = { len: 0, bad: 0, en: 0 };                                    // 被檢查丟掉的原因統計（只記數量，診斷用）
   const ok = (t, lim) => { if (!t) return false; if (t.length > lim) { drop.len++; return false; } if (BOT_BAD.test(t)) { drop.bad++; return false; } if (/[a-z]{3,}|[*#`\[\]{}<>⟦⟧]|https?|內容太長/.test(t)) { drop.en++; return false; } return true; };   // 英文只擋小寫單字，大寫縮寫（AI、ETF、CPO）放行
   const SYN = [[/支撐/g, "承接"], [/壓力/g, "賣壓"], [/止跌/g, "跌勢趨緩"], [/落底/g, "探底"], [/反轉/g, "轉向"], [/可望|有望/g, "有機會"], [/建議/g, "提醒"]];   // 12/11：AI 常寫這些字被擋，先換成意思相近、不像買賣建議的說法（看好、買進、推薦、目標價等真正像建議的字不換，整句照丟）
-  for (const ln0 of String(raw).split("\n")) { const ln = SYN.reduce((t, [re, w]) => t.replace(re, w), ln0), m = ln.trim().match(/^(\d{4,6}[A-Z]?)(?:\s*[^｜|\d]{0,12})?\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/);   // 代號後面若 AI 多寫了股名也接受 if (m && ok(m[2], 130)) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""), 160)) out.all = g[1]; }
+  for (const ln0 of String(raw).split("\n")) { const ln = SYN.reduce((t, [re, w]) => t.replace(re, w), ln0), m = ln.trim().match(/^(\d{4,6}[A-Z]?)(?:\s*[^｜|\d]{0,12})?\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/);   /* 代號後面若 AI 多寫了股名也接受 */ if (m && ok(m[2], 130)) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""), 160)) out.all = g[1]; }
   out.dbg = { rawChars: String(raw).length, kept: Object.keys(out.by).length, all: !!out.all, drop };
   return out;
 }
