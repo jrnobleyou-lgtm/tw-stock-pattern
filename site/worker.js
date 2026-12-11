@@ -1686,11 +1686,12 @@ async function holdInsight(env, rows, chips, inst, news) {              // 一�
     const v = inst && inst[h.code], c = (chips && chips[h.code]) || {};
     return `${h.code} ${h.name}｜今日 ${e.chg == null ? "—" : pctS(e.chg)}｜法人 ${v ? `外資 ${sp(v[0])}${c.sf ? `（${c.sf > 0 ? "連買" : "連賣"}${Math.abs(c.sf)}天）` : ""} 投信 ${sp(v[1])}${c.st ? `（${c.st > 0 ? "連買" : "連賣"}${Math.abs(c.st)}天）` : ""} 自營 ${sp(v[2])}（張）` : "—"}｜大戶比例週變化 ${c.big && c.big[1] != null ? sp(c.big[1]) + " 點" : "—"}｜近5日法人占量 ${c.ir == null ? "—" : c.ir + "%"}｜量比 ${c.vr == null ? "—" : c.vr}｜5日相對大盤 ${c.rel == null ? "—" : sp(c.rel) + " 點"}｜型態 ${c.state || "—"}｜持股損益 ${e.pl != null && h.cost ? pctS(e.pl / h.cost * 100) : "—"}｜新聞 ${((news && news[h.code] ? news[h.code].items : []).map(x => x.title).join("；")) || "無"}`;
   }).join("\n");
-  const sys = "你是資深台股籌碼分析師，替持股者寫盤後看法。對每一檔寫一段 60 字以內『你自己的判斷』：先下結論（籌碼偏多、偏空、中性觀望、或分歧），再說最關鍵的理由（哪個數字最重要、法人與大戶方向是否一致、和型態與新聞是互相印證還是矛盾），最後提醒明天要留意什麼（例如投信是否續賣、量能是否跟上、股價是否靠近關鍵價位）。不要逐項複述數字，要講數字背後的意思；可以直接說出風險；不給買進賣出的指令、不預測目標價或漲跌幅、不補資料裡沒有的數字。輸出格式：每檔一行『代號｜看法』，最後一行『總評｜整體持股的籌碼判斷，兩句內，同樣要有結論與要留意的地方』。不要輸出任何其他文字。";
+  const sys = "你是資深台股籌碼分析師，替持股者寫盤後看法。對每一檔寫一段 60 字以內『你自己的判斷』：先下結論（籌碼偏多、偏空、中性觀望、或分歧），再說最關鍵的理由（哪個數字最重要、法人與大戶方向是否一致、和型態與新聞是互相印證還是矛盾），最後提醒明天要留意什麼（例如投信是否續賣、量能是否跟上、股價是否靠近關鍵價位）。不要逐項複述數字，要講數字背後的意思；可以直接說出風險；不給買進賣出的指令、不預測目標價或漲跌幅、不補資料裡沒有的數字。輸出格式：每檔一行『代號｜看法』，最後一行『總評｜整體持股的籌碼判斷，兩句內，同樣要有結論與要留意的地方』。不要輸出任何其他文字；代號後面直接接「｜」，不要寫股名。避免使用「支撐、壓力、止跌、可望、建議」這些字，可改說「承接、賣壓、跌勢趨緩、有機會、提醒」。";
   const raw = await botGemini(env, sys, lines, { max: 4000, ms: 25000 }), out = { by: {}, all: "" };
   const drop = { len: 0, bad: 0, en: 0 };                                    // 被檢查丟掉的原因統計（只記數量，診斷用）
   const ok = (t, lim) => { if (!t) return false; if (t.length > lim) { drop.len++; return false; } if (BOT_BAD.test(t)) { drop.bad++; return false; } if (/[a-z]{3,}|[*#`\[\]{}<>⟦⟧]|https?|內容太長/.test(t)) { drop.en++; return false; } return true; };   // 英文只擋小寫單字，大寫縮寫（AI、ETF、CPO）放行
-  for (const ln of String(raw).split("\n")) { const m = ln.trim().match(/^(\d{4,6}[A-Z]?)\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/); if (m && ok(m[2], 130)) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""), 160)) out.all = g[1]; }
+  const SYN = [[/支撐/g, "承接"], [/壓力/g, "賣壓"], [/止跌/g, "跌勢趨緩"], [/落底/g, "探底"], [/反轉/g, "轉向"], [/可望|有望/g, "有機會"], [/建議/g, "提醒"]];   // 12/11：AI 常寫這些字被擋，先換成意思相近、不像買賣建議的說法（看好、買進、推薦、目標價等真正像建議的字不換，整句照丟）
+  for (const ln0 of String(raw).split("\n")) { const ln = SYN.reduce((t, [re, w]) => t.replace(re, w), ln0), m = ln.trim().match(/^(\d{4,6}[A-Z]?)(?:\s*[^｜|\d]{0,12})?\s*[｜|]\s*(.+)$/), g = ln.trim().match(/^總評\s*[｜|]\s*(.+)$/);   // 代號後面若 AI 多寫了股名也接受 if (m && ok(m[2], 130)) out.by[m[1]] = m[2]; else if (g && ok(g[1].replace(/\s+/g, ""), 160)) out.all = g[1]; }
   out.dbg = { rawChars: String(raw).length, kept: Object.keys(out.by).length, all: !!out.all, drop };
   return out;
 }
