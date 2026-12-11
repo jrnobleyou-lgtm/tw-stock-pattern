@@ -7,6 +7,10 @@ on:
         description: '填 10y＝只試抓十年歷史量大小不上線；填 wm＝只跑個股週月K（不論星期幾）'
         required: false
         default: ''
+      sumforce:
+        description: '填 1＝今天已做過 AI 摘要也強制重做（例如剛改了摘要提示詞要補公司簡介）'
+        required: false
+        default: ''
       repair:
         description: '補日K空白日：填代號（逗號分隔，例 SNDK），該檔重抓 1 個月並用小時線補空白日'
         required: false
@@ -83,6 +87,7 @@ jobs:
         continue-on-error: true
         env:
           GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          US_SUM_FORCE: ${{ inputs.sumforce }}
         run: |
           if python3 -u scripts/us_summary.py > /dev/null 2>&1; then echo "成功"; else echo "失敗"; exit 1; fi
       - name: 個股 10 年週K／月K（每週六台灣時間跑一次，或手動填 wm；失敗不影響其他）
