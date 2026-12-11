@@ -34,7 +34,7 @@ for (const up of ['🟥', '🟧']) {
   if (barOf(tg, '乙公司') !== '🟩') bad('close 跌的應為綠色塊');
   const ns = (tg.match(/━━━━━━━━━━/g) || []).length; if (ns !== 2) bad('close 分隔線應該 2 條，實際 ' + ns);
   for (const n of ['甲公司', '乙公司', '丙公司']) { if (!tg.includes('<b>' + n + '</b>')) bad('close 股名未粗體 ' + n); }
-  const blk = tg.split('\n').filter(l => /^(<blockquote>)?(🟧|🟥|🟩|⬜) /.test(l)); if ((tg.match(/<blockquote>/g) || []).length !== 3 || (tg.match(/<\/blockquote>/g) || []).length !== 3) bad('close 引用框數量不對'); if (blk.length < 9) bad('close 每行最左邊應有色塊，實際 ' + blk.length);
+  const blk = tg.split('\n').filter(l => /^(<blockquote>)?(🟧|🟥|🟩|⬜) /.test(l)); if ((tg.match(/<blockquote>/g) || []).length !== 3 || (tg.match(/<\/blockquote>/g) || []).length !== 3) bad('close 引用框數量不對'); if (blk.length !== 3) bad('close 色塊只該在每檔第一行，實際 ' + blk.length);
   if (tg.indexOf('大盤 KD') < 0 || tg.indexOf('大盤 KD') > tg.indexOf('<b>甲公司</b>') && tg.indexOf('大盤 KD') > tg.indexOf('<b>丙公司</b>')) bad('close KD 沒放在最前面');
   if (/⟦[bq\/]/.test(tg)) bad('close Telegram 殘留標記');
   if (/━━━|🟧|🟥|🟩|<blockquote>/.test(web)) bad('網頁版不該有 Telegram 版面');
@@ -67,6 +67,13 @@ m.setKd(['📊 大盤 KD（測試）', '　• 加權　週 K1／D2｜月 K3／D
   if (sent.length < 2) bad('測試資料不夠長，沒有分段 ' + sent.length);
   for (const [i, x] of sent.entries()) { const pl = x.replace(/<[^>]*>/g, '').length; if (pl > 4000) bad('分段太長 ' + pl); const o = (x.match(/<blockquote>/g) || []).length, cq = (x.match(/<\/blockquote>/g) || []).length; if (o !== cq) bad('第 ' + (i + 1) + ' 段引用框沒配對 ' + o + '/' + cq); if (/<blockquote><\/blockquote>/.test(x)) bad('第 ' + (i + 1) + ' 段有空引用框'); }
   const names = sent.join('\n').match(/<b>公司\d+<\/b>/g) || []; if (names.length !== 40) bad('分段後少了股票 ' + names.length); }
+// 4e) 12/11：KD 標題依日期（週五收盤後週K已收線；月底才寫月K收線）＋盤後籌碼 Telegram 版斷行、小結論在框外
+{ const ins = { inst: { 1111: [100, 5, 7] }, chips: { 1111: { vr: 1.2, w5: 1, rel: 3, rn: '加權指數', ri: -2, sf: 3, st: 0, ir: 2, big: [60, 0.1], hd: -5, hn: 1000, td: '2026-12-04' } }, ai: { by: { 1111: '看法' }, all: '總評' } };
+  const tg = m.tgHtml(m.holdReport(d, qs, 'ins', false, ins)).text, lines = tg.split('\n');
+  const i1 = lines.findIndex(l => l.includes('自營')); if (i1 < 0 || !/^　• 自營/.test(lines[i1].replace(/^<blockquote>/, '')) || !lines[i1].includes('（張）')) bad('自營要獨立一行且帶（張）');
+  const q = tg.slice(tg.indexOf('<blockquote>'), tg.indexOf('</blockquote>')); if (q.includes('小結論')) bad('小結論應在引用框外'); if (!tg.includes('小結論')) bad('少了小結論');
+  if ((q.match(/🟥|🟩|⬜/g) || []).length !== 1) bad('框內色塊應只有第一行');
+}
 // 5) 沒有 KD 資料時不能留空標題
 m.setKd([]); if (m.holdReport(d, qs, 'close', false, null).includes('大盤 KD')) bad('沒資料時不該有 KD 區塊');
 say(fail ? 'FAILED' : 'OK'); process.exit(fail ? 1 : 0);
