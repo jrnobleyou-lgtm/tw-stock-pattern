@@ -654,7 +654,7 @@ function calcMgn(bars,code){
 }
 const liveIdx={};   // 即時行情：{TWII:{...},OTC:{...}}
 /* 11/24 美股頁首：指數＋期貨（同台股置頂區）。日K 來自 idx.json（點開才載入的 10 年圖也用它），即時價每 30 秒向 /api/quote 取（行情來源，期貨近乎 24 小時） */
-const US_COLS=[[["SPX","^GSPC","標普500"],["ES","ES=F","標普期貨"]],[["IXIC","^IXIC","那斯達克"],["NQ","NQ=F","那指期貨"]],[["DJI","^DJI","道瓊"],["YM","YM=F","道瓊期貨"]],[["SOX","^SOX","費城半導體"],["SOXX","SOXX","費半ETF SOXX"]]],US_IDX=US_COLS.flat();   /* 11/24 使用者：三大指數＋費半各一欄，對應的期貨／SOXX 放在下方 */
+const US_COLS=[[["SPX","^GSPC","標普500"],["ES","ES=F","標普期貨"]],[["DJI","^DJI","道瓊"],["YM","YM=F","道瓊期貨"]],[["IXIC","^IXIC","那斯達克"],["NQ","NQ=F","那指期貨"]],[["SOX","^SOX","費城半導體"],["SOXX","SOXX","費半ETF SOXX"]]],US_IDX=US_COLS.flat();   /* 12/11 使用者：道瓊與那指對調（期貨跟著指數）。11/24 使用者：三大指數＋費半各一欄，對應的期貨／SOXX 放在下方 */
 const usQ={},usX={};   /* usX：SOXX 盤前／盤後（11/24 使用者選 C：漲跌幅右邊小框，框色跟漲跌） */
 /* 12/7 SOXX 盤前／盤後框＋夜盤框（台美共用）。時間一律顯示台灣時間；夜盤只在登入（adm=1）後才有，資料來自 /api/ovn（夜盤即時成交價）。夜盤沒資料顯示「夜盤 —」，不拿盤後價冒充。 */
 function twHM(t){const d=new Date((t+8*3600)*1000),n=new Date(Date.now()+8*3600e3),p=v=>String(v).padStart(2,"0"),hm=p(d.getUTCHours())+":"+p(d.getUTCMinutes());return d.getUTCDate()===n.getUTCDate()&&d.getUTCMonth()===n.getUTCMonth()?hm:(d.getUTCMonth()+1)+"/"+d.getUTCDate()+" "+hm}
