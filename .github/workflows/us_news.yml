@@ -34,4 +34,6 @@ jobs:
           US_NEWS_REDO: ${{ github.event.inputs.redo }}
         run: |
           # 全部輸出先存暫存檔，只把程式最後印的 OK／FAIL stage=… 那一行（只有步驟名、錯誤類型、HTTP 代碼，無美股內容）顯示出來
-          if python3 -u scripts/us_news.py prod > /tmp/usn.out 2>&1; then echo "成功"; else echo "失敗"; grep -E '^FAIL stage=[a-z_]+ type=[A-Za-z]+ http=[0-9-]+$' /tmp/usn.out | tail -1; exit 1; fi
+          # 失敗先等 30 秒自動再跑一次（12/12 加）；兩次都失敗才算失敗
+          python3 -u scripts/us_news.py prod > /tmp/usn.out 2>&1 || { sleep 30; python3 -u scripts/us_news.py prod > /tmp/usn.out 2>&1; }
+          if grep -qx OK /tmp/usn.out; then echo "成功"; else echo "失敗"; grep -E '^FAIL stage=[a-z_]+ type=[A-Za-z]+ http=[0-9-]+$' /tmp/usn.out | tail -1; exit 1; fi
