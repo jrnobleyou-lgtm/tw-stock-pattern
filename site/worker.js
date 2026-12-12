@@ -752,7 +752,15 @@ async function levSync(env) {                                    // 12/9 庫存�
   const csv = "代號,名稱,產業別,主族群,把握度\n" + rows.sort().map(r => r.join(",")).join("\n") + "\n";
   if ((await env.US.get("state/groups_us_lev.csv", "text")) !== csv) await env.US.put("state/groups_us_lev.csv", csv);
 }
+async function usNewsFailAlert(env, when) {                      // 12/12 美股新聞連續 2 次失敗才通知（單次失敗下一輪會補回來，不吵）；訊息只有執行編號，沒有美股內容；每個失敗編號只提醒一次
+  if (!env.GH_TOKEN) return;
+  const r = await ghApi(env, "/actions/workflows/us_news.yml/runs?per_page=2"); if (!r.ok) return;
+  const runs = ((await r.json()).workflow_runs || []).filter(x => x.status === "completed");
+  if (runs.length < 2 || !runs.every(x => x.conclusion === "failure") || Date.parse(runs[0].created_at) < when - 3 * 3600e3) return;
+  if (await hClaim(env, "usnewsfail:" + runs[0].id, 24 * 3600)) await tgSend(env, `⚠️ 美股新聞連續 2 次失敗（最近一次執行編號 ${runs[0].id}）。到 GitHub Actions 的 us-news 看日誌最後一行 FAIL stage=… 就知道哪一步壞了。`);
+}
 async function runSchedule(env, when) {
+  try { if (env.US) await usNewsFailAlert(env, when); } catch (e) { console.log("usnewsFail", String(e).slice(0, 80)); }
   try { if (env.US && env.HOLD_SHEET && new Date(when).getUTCMinutes() < 10) await levSync(env); } catch (e) { console.log("levSync", String(e).slice(0, 80)); }
   try { if (env.US) await archiveBackfill(env); } catch (e) {}
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
