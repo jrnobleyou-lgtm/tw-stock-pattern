@@ -632,9 +632,28 @@ def kv_url():
     return os.environ.get("SITE_URL", "https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev").rstrip("/") + "/api/us-ingest?key=" + KV_KEY
 
 
+TRANSIENT = (429, 500, 502, 503, 504, 520, 522, 524)
+
+
+def kv_retry(fn, tries=3, wait=5):
+    """KV 讀寫遇到暫時性錯誤（逾時、連線中斷、Worker／Cloudflare 5xx、429）就重試；其他錯誤（401、404 等）直接丟出。12/12 單次失敗後加。"""
+    for i in range(tries):
+        try:
+            return fn()
+        except urllib.error.HTTPError as e:
+            if e.code not in TRANSIENT or i == tries - 1:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+            if i == tries - 1:
+                raise
+        time.sleep(wait * (i + 1))
+
+
 def kv_get():
-    try:
+    def go():
         return json.loads(urllib.request.urlopen(urllib.request.Request(kv_url(), headers=kv_headers()), timeout=60).read())
+    try:
+        return kv_retry(go)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
@@ -643,7 +662,7 @@ def kv_get():
 
 def kv_put(data):
     b = json.dumps(data, ensure_ascii=False).encode()
-    urllib.request.urlopen(urllib.request.Request(kv_url(), data=b, method="PUT", headers={**kv_headers(), "Content-Type": "application/octet-stream"}), timeout=120).read()
+    kv_retry(lambda: urllib.request.urlopen(urllib.request.Request(kv_url(), data=b, method="PUT", headers={**kv_headers(), "Content-Type": "application/octet-stream"}), timeout=120).read())
 
 
 def run_prod(prev, now=None, cfg=None, redo=False):
@@ -681,12 +700,17 @@ def run_prod(prev, now=None, cfg=None, redo=False):
 
 
 def main_prod():
+    stage = "kv_get"
     try:
-        data = run_prod(kv_get(), redo=os.environ.get("US_NEWS_REDO") == "1")
+        prev = kv_get()
+        stage = "run"
+        data = run_prod(prev, redo=os.environ.get("US_NEWS_REDO") == "1")
+        stage = "kv_put"
         kv_put(data)
         print("OK")                                                    # 只印成功或失敗，不印任何美股內容
     except Exception as e:
-        print("FAIL", type(e).__name__)
+        # 只印「哪一步、錯誤類型、HTTP 代碼」，絕不印例外訊息（可能含來源網址或標題）
+        print("FAIL stage=%s type=%s http=%s" % (stage, type(e).__name__, getattr(e, "code", "-")))
         sys.exit(1)
 
 
