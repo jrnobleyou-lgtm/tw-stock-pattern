@@ -22,6 +22,9 @@ description: 每週六 15:15 同步台美股族群與台股關注清單（關注
 用 `get_values` 讀台股試算表的「關注股票_台股!A1:B500」，原封不動存成 `wl.json`（二維陣列），執行 `python3 scripts/apply_watchlist.py wl.json`（直接寫 Cloudflare KV `state/watchlist_tw`；少於 20 檔會自己拒絕、不動舊清單）。**不要把關注清單寫進專案檔案或 commit。** 回報裡寫程式印出的「新增／移除」。讀不到就略過並回報。
 （美股「關注股票_美股」不處理。）
 
+## 2c. 同步美股 ETF 專區清單（12/13；存 Cloudflare KV，美股資料不外露）
+用 `get_values` 讀美股試算表的「ETF清單_美股!A1:E300」，原封不動存成 `etf.json`（二維陣列，欄位：代號、名稱、分類），執行 `python3 scripts/apply_etf_us.py etf.json`（寫 KV `state/etf_us.csv`；少於 30 檔會拒絕、不動舊清單）。回報只寫「新增／移除幾檔」，**不要把代號寫進回報、commit 或任何檔案**。有新增或移除時，下一次 `us.yml`（步驟 2 已會觸發）就會更新專區。
+
 ## 3. 確認上線
 約 10 分鐘後確認 https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/data.js 的族群有沒有更新、`us.yml` 有沒有成功。
 

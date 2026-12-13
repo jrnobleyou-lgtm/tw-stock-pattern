@@ -10,7 +10,7 @@ const LOCKED = [
   ["/api/us-news?c=AAA", "GET"], ["/api/us-sum?c=AAA", "GET"], ["/api/targets?m=US", "GET"], ["/api/alerts", "GET"], ["/api/ovn", "GET"],
   ["/api/gidx?k=SOXX", "GET"], ["/api/draw?m=US&c=AAA", "POST"], ["/api/draw-archive", "GET"], ["/api/fav?m=US", "GET"], ["/api/fav?m=US", "POST"],
   ["/api/recompare?m=US", "POST"], ["/api/tg-status", "GET"], ["/api/tg-setup", "POST"], ["/api/hold-test", "GET"], ["/api/hold-test-us", "GET"], ["/api/tg-us-setup", "POST"],
-  ["/admin/", "GET"], ["/admin/settings", "GET"], ["/admin/data.js", "GET"], ["/admin/s/AAA.json", "GET"], ["/admin/f/AAA.json", "GET"],
+  ["/admin/", "GET"], ["/admin/settings", "GET"], ["/admin/data.js", "GET"], ["/admin/etf.json", "GET"], ["/admin/etfk.json", "GET"], ["/admin/oas.json", "GET"], ["/admin/s/AAA.json", "GET"], ["/admin/f/AAA.json", "GET"],
 ];
 let n = 0, bad = [];
 const EMPTY_OK = ["/api/draw?m=US&c=AAA"];   // 讀取美股畫線沒登入時回空陣列（不洩漏內容）

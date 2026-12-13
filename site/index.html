@@ -847,7 +847,55 @@ function loadMacro(){
       const extra=x.s==="TWD=X"?(d>0?"（台幣貶）":d<0?"（台幣升）":""):"";
       return `<div class="mkc"><div class="mute">${x.name}${x.s==="CL=F"?"（美元／桶）":x.s==="GC=F"?"（美元／盎司）":x.s==="TSM"?"（美元）":""}<span class="mkd">${tm?"截至 "+(US?"美東 ":"")+tm:""}</span></div><div class="mkv">${fx(x.price)}${unit}</div><div class="${cls}">${d>0?"▲":d<0?"▼":""}${fx(Math.abs(d))}${unit}（${d>0?"+":""}${r.toFixed(2)}%）${extra}</div></div>`;
     }).join("");
+    if(US) oasAppend(el);
   }).catch(()=>{});
+}
+/* 12/13 高收益債 OAS 利差卡（只有美股管理者頁；資料 oas.json 由 scripts/hyoas.py 每天抓，只放 KV、不進公開 GitHub） */
+function oasAppend(el){
+  fetch("oas.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(O=>{
+    if(!O||!O.rows||O.rows.length<30||!document.body.contains(el)) return;
+    const R=O.rows, n=R.length, cur=R[n-1][1], pv=R[n-2]?R[n-2][1]:cur, vs=R.map(r=>r[1]), mx=Math.max(...vs), mn=Math.min(...vs), pc=Math.round(vs.filter(v=>v<=cur).length/vs.length*100);
+    const lv=cur>=5?["壓力大",'#f87171']:cur>3.5?["⚠️ 超標，要注意",'#fbbf24']:["正常",'#e5e7eb'], chg=cur-pv;   /* 使用者 12/13：350 bp＝信用風險防線，超過就要注意 */
+    const sm=document.getElementById("oassum"); if(sm){sm.innerHTML=`高收益債 OAS <b style="color:${cur>=5?'#f87171':cur>3.5?'#fbbf24':'#e5e7eb'}">${cur.toFixed(2)}%</b>${cur>3.5?" ⚠️":""}`; sm.title="高收益債利差，350 bp（3.5%）是信用風險防線"}
+    let run=0;for(let j=n-1;j>=0&&R[j][1]>3.5;j--)run++;   /* 目前已連續超標幾個交易日 */
+    const mxd=R[vs.indexOf(mx)][0], mnd=R[vs.indexOf(mn)][0];
+    SPK.length=0;
+    const html=sentCard(`高收益債 OAS 利差 <button class="btn fhist" id="oashist" type="button">📅 歷史上的 OAS</button>`,cur.toFixed(2)+"%",lv[1],`<small>${lv[0]}${run?`・連續超標 ${run} 天`:""}・較前日 ${(chg>0?"+":"")+chg.toFixed(2)}・資料 ${R[n-1][0].slice(5)}</small>`,
+      sparkSvg(vs,{lines:[{v:3.5},{v:5}],color:lv[1],dates:R.map(r=>r[0])}),
+      `<span>近 3 年走勢（虛線＝3.5% 防線、5%）</span><span>最高 ${mx.toFixed(2)}（${mxd.slice(2)}）　最低 ${mn.toFixed(2)}（${mnd.slice(2)}）　目前高過 ${pc}% 的日子</span>`,
+      `垃圾債（高收益債）比公債多付的利息，越高代表市場越怕企業倒帳、越不敢冒險；常在股市大跌前後先放大。信用風險防線是 350 bp（3.5%）：低於＝正常，超過就是超標、要注意；高於 5%＝壓力大。現在 ${cur.toFixed(2)}%，高過近 3 年 ${pc}% 的日子。資料為 ICE 指數利差，晚約 1 個交易日，僅供站長內部參考。`,
+      "垃圾債利差（OAS）：高收益債比公債多付的利息。數字越大，市場越怕企業還不出錢。");
+    const box=document.createElement("div"); box.className="oasw"; box.style.cssText="flex:1 1 100%"; box.innerHTML=html; el.appendChild(box);
+    box.querySelectorAll(".fch[data-sp]").forEach(sentHover);
+    const hb=box.querySelector("#oashist"); if(hb) hb.onclick=e=>{e.stopPropagation();oasHist(R)};
+  }).catch(()=>{});
+}
+/* 12/13 使用者：「歷史上的 OAS」＝跟「歷史上的 CNN」一樣，3 年走勢圖＋大事件編號點＋清單（事件沿用 CNN_EV；只寫發生什麼，不寫之後漲跌；350 bp＝信用風險防線） */
+function oasHist(L){
+  const M=new Map(L), n=L.length, RN=v=>v>=5?"壓力大":v>3.5?"超標":"正常", cc=v=>v>=5?'#f87171':v>3.5?'#fbbf24':'#e5e7eb';
+  const at=d=>{if(M.has(d))return [d,M.get(d)];let r=null;for(const x of L){if(x[0]<=d)r=x;else break}return r};
+  const evs=CNN_EV.filter(e=>e[0]>=L[0][0]).map((e,i)=>{const a=at(e[0]);return a?{i:i+1,d:e[0],g:e[1],t:e[2],sc:a[1]}:null}).filter(Boolean);
+  const vs=L.map(r=>r[1]), lo=Math.floor(Math.min(...vs,3)*2)/2, hi=Math.ceil(Math.max(...vs,5.5)*2)/2, W=640, H=210;
+  const x=i=>6+i/(n-1)*(W-12), y=v=>8+(1-(v-lo)/(hi-lo))*(H-26), idx=d=>{let k=0;for(let j=0;j<n;j++){if(L[j][0]<=d)k=j;else break}return k};
+  const zones=[[lo,3.5,'#e5e7eb'],[3.5,5,'#fbbf24'],[5,hi,'#f87171']].filter(z=>z[1]>z[0]).map(z=>`<rect x="6" y="${y(z[1])}" width="${W-12}" height="${y(z[0])-y(z[1])}" fill="${z[2]}" opacity=".08"/>`).join("");
+  const gl=[3.5,5].filter(v=>v>lo&&v<hi).map(v=>`<line x1="6" x2="${W-6}" y1="${y(v)}" y2="${y(v)}" stroke="#8b86b8" stroke-dasharray="4 4" opacity=".7"/><text x="8" y="${y(v)-3}" fill="#9ca3af" font-size="10">${v}%${v===3.5?"（350 bp 防線）":""}</text>`).join("");
+  const yrs=[...new Set(L.map(r=>r[0].slice(0,4)))].map(Y=>{const k=L.findIndex(r=>r[0].startsWith(Y));return k>0?`<line x1="${x(k)}" x2="${x(k)}" y1="8" y2="${H-18}" stroke="#8b86b8" stroke-dasharray="3 4" opacity=".5"/><text x="${x(k)+3}" y="${H-5}" fill="#9ca3af" font-size="11">${Y}</text>`:`<text x="6" y="${H-5}" fill="#9ca3af" font-size="11">${Y}</text>`}).join("");
+  const path=L.map((r,j)=>(j?"L":"M")+x(j).toFixed(1)+" "+y(r[1]).toFixed(1)).join("");
+  let bands="";{let st=-1;for(let j=0;j<=n;j++){const over=j<n&&L[j][1]>3.5;if(over&&st<0)st=j;if(!over&&st>=0){const x0=Math.max(6,x(st)-1.5),x1=Math.min(W-6,x(j-1)+1.5);bands+=`<rect x="${x0.toFixed(1)}" y="8" width="${Math.max(3,x1-x0).toFixed(1)}" height="${H-26}" fill="#f87171" opacity=".26"/>`;st=-1}}}   /* 超標期間（利差 > 3.5%）淺色底，沒有事件的也看得到 */
+  const dots=evs.map(e=>{const j=idx(e.d);return `<circle cx="${x(j)}" cy="${y(e.sc)}" r="8" fill="#0f1020" stroke="${cc(e.sc)}" stroke-width="2"/><text x="${x(j)}" y="${y(e.sc)+3.5}" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${e.i}</text>`}).join("");
+  const chart=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${zones}${bands}${yrs}${gl}<path d="${path}" fill="none" stroke="#fbbf24" stroke-width="1.6"/>${dots}</svg>`;
+  const tag=g=>g==="台"?"台股":g==="全"?"全球":"美股";
+  const body=`<div class="cql">${evs.map(e=>`<div class="cqr"><span class="cqn" style="border-color:${cc(e.sc)}">${e.i}</span><span class="cqd">${e.d}</span><span class="cqb">${tag(e.g)}</span><span class="cqt">${e.t}</span><b class="cqs" style="color:${cc(e.sc)}">${e.sc.toFixed(2)}%<small>${RN(e.sc)}</small></b></div>`).join("")}</div>`;
+  const o=document.createElement("div"); o.id="chm"; o.innerHTML=`<div class="cqp"><div class="cqstk"><div class="cqh"><b>📅 歷史上的高收益債 OAS 利差</b><button type="button" class="btn cqx" aria-label="關閉">✕</button></div><div class="cqro" id="cqro">點或滑過圖上任一天，看當天利差</div>${chart}</div><div class="cqnote">${L[0][0]} 起每日利差（資料來源只提供近 3 年，更早的事件看不到）。350 bp（3.5%）是信用風險防線，超過就要注意；高於 5% 為壓力大。圖上<b>紅色直條</b>＝利差在 3.5% 之上的期間（沒有事件的也標出來）。事件只描述發生什麼，不代表之後漲跌。事件列的是「同一天的利差」（資料晚約 1 個交易日，事件日若不是交易日取前一個交易日）。</div>${body}<div class="cqnote">資料為 ICE 指數利差，僅供站長內部參考，非投資建議。</div></div>`;
+  const close=()=>{o.remove();document.removeEventListener("keydown",kd,true)}, kd=e=>{if(e.key==="Escape"){close();e.stopImmediatePropagation()}};
+  {const sv=o.querySelector(".cqstk svg"), ro=o.querySelector("#cqro"), ln=document.createElementNS("http://www.w3.org/2000/svg","line"), pt=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    ln.setAttribute("y1",8);ln.setAttribute("y2",H-18);ln.setAttribute("stroke","#fff");ln.setAttribute("opacity",".6");pt.setAttribute("r",4);pt.setAttribute("fill","#fff");ln.style.display=pt.style.display="none";sv.appendChild(ln);sv.appendChild(pt);
+    const mv=e=>{const r=sv.getBoundingClientRect(), k=Math.max(0,Math.min(n-1,Math.round(((e.clientX-r.left)/r.width*W-6)/(W-12)*(n-1)))), v=L[k];
+      ln.setAttribute("x1",x(k));ln.setAttribute("x2",x(k));pt.setAttribute("cx",x(k));pt.setAttribute("cy",y(v[1]));ln.style.display=pt.style.display="";
+      const ev=evs.filter(q=>q.d===v[0]).map(q=>"　"+q.i+"號："+q.t).join("");
+      ro.innerHTML=`<b>${v[0]}</b>　<b style="color:${cc(v[1])}">${v[1].toFixed(2)}%　${RN(v[1])}</b>${ev?`<span class="cqev">${ev}</span>`:""}`};
+    sv.style.touchAction="pan-y";sv.addEventListener("pointermove",mv);sv.addEventListener("pointerdown",mv);}
+  o.addEventListener("click",e=>{if(e.target===o||e.target.closest(".cqx"))close()}); document.addEventListener("keydown",kd,true); document.body.appendChild(o);
 }
 function grpColState(){try{return localStorage.getItem("grpcol")==="1"}catch(_){return false}}      /* 強弱族群收合狀態，預設展開 */
 function toggleGrp(){const el=document.querySelector(".swgrp"); if(!el) return; const c=el.classList.toggle("mkcol"); try{localStorage.setItem("grpcol",c?"1":"0")}catch(_){} grpBtnText()}
@@ -943,7 +991,7 @@ function swPanel(){
   const smBox=(list,up)=>list.length?`<div class="swsmw"><div class="swsmh ${up?"c-strong":"c-weak"}">${up?"小族群大漲":"小族群大跌"}<span class="mute">（不足 5 檔、平均${up?"漲":"跌"}幅 ≥ ${SMT}%；先進製程 ≥ 2%）</span></div>${list.map(smItem).join("")}</div>`:"";
   const col=(title,cls,list,isS,isRel)=>`<div class="swc"><h3 class="${cls}">${title}${isRel?'<span class="mute" style="font-weight:400;font-size:12px">（沒有族群'+(isS?'達 6 成上漲且平均漲幅 ≥ +2%':'達 6 成下跌')+'，列相對'+(isS?'最強':'最弱')+' 3 個）</span>':""}</h3>${V===2?`<div class="swchips">${list.map(r=>item(r,cls,isS)).join("")}</div>`:list.map(r=>item(r,cls,isS)).join("")}${smBox(isS?smUp:smDn,isS)}</div>`;
   setTimeout(fitSw,0);
-  return `<div id="swwrap"><div class="swp${mkColState()?" mkcol":""}"><div class="swh swhead">盤後一眼看懂<button class="btn mkbtn" onclick="toggleMk()"></button></div><div class="swbody">`+mktCards()+`<div class="mkr" id="macro" style="margin-top:10px"></div></div></div><div class="swp swgrp${grpColState()?" mkcol":""}"><div class="swh swhead">強弱族群<span class="mute"> ${D.live?D.live.date+" "+D.live.hms+(D.market!=="US"&&D.live.hms>="13:30"?" 收盤":" 盤中"):D.asof}・強勢看平均漲幅（6 成上漲、中位數 > 0、平均 ≥ +2%）、弱勢看中位數，至少 5 檔、成交值太小的不算</span><button class="btn mkbtn grpbtn" onclick="toggleGrp()"></button></div><div class="swbody"><div class="swg">`+col("強勢族群","c-strong",strong,true,sRel)+col("弱勢族群","c-weak",weak,false,wRel)+(resist?`<div class="swc"><h3 class="c-strong">相對抗跌族群<span class="mute" style="font-weight:400;font-size:12px">（${US_?"成交值前 100 大個股":"全市場個股"}中位數 ${mk.toFixed(2)}%${(()=>{if(D.market==="US")return "";const t=twiiChg();return t!=null?`，加權 ${t.toFixed(2)}%`:""})()}）</span></h3>${resist.length?resist.map(r=>item(r,"c-strong",2)).join(""):'<div class="mute" style="padding:6px 0">今天沒有明顯抗跌的族群</div>'}<div class="mute" style="font-size:12px;margin-top:6px">有跌但跌不到市場一半的族群。抗跌不代表之後會漲，也可能只是還沒補跌。</div></div>`:"")+`</div></div></div></div>`;
+  return `<div id="swwrap"><div class="swp${mkColState()?" mkcol":""}"><div class="swh swhead">盤後一眼看懂<span id="oassum" class="mute" style="margin-left:10px;font-size:13px;font-weight:600"></span><button class="btn mkbtn" onclick="toggleMk()"></button></div><div class="swbody">`+mktCards()+`<div class="mkr" id="macro" style="margin-top:10px"></div></div></div><div class="swp swgrp${grpColState()?" mkcol":""}"><div class="swh swhead">強弱族群<span class="mute"> ${D.live?D.live.date+" "+D.live.hms+(D.market!=="US"&&D.live.hms>="13:30"?" 收盤":" 盤中"):D.asof}・強勢看平均漲幅（6 成上漲、中位數 > 0、平均 ≥ +2%）、弱勢看中位數，至少 5 檔、成交值太小的不算</span><button class="btn mkbtn grpbtn" onclick="toggleGrp()"></button></div><div class="swbody"><div class="swg">`+col("強勢族群","c-strong",strong,true,sRel)+col("弱勢族群","c-weak",weak,false,wRel)+(resist?`<div class="swc"><h3 class="c-strong">相對抗跌族群<span class="mute" style="font-weight:400;font-size:12px">（${US_?"成交值前 100 大個股":"全市場個股"}中位數 ${mk.toFixed(2)}%${(()=>{if(D.market==="US")return "";const t=twiiChg();return t!=null?`，加權 ${t.toFixed(2)}%`:""})()}）</span></h3>${resist.length?resist.map(r=>item(r,"c-strong",2)).join(""):'<div class="mute" style="padding:6px 0">今天沒有明顯抗跌的族群</div>'}<div class="mute" style="font-size:12px;margin-top:6px">有跌但跌不到市場一半的族群。抗跌不代表之後會漲，也可能只是還沒補跌。</div></div>`:"")+`</div></div></div></div>`;
 }
 
 /* 11/19 使用者：首頁族群表自己選排序（不再固定幫他排）。def＝原本順序（轉強＋型態好比例高的在前，樣本少的最後） */
@@ -1184,7 +1232,7 @@ async function finder(q){
   if(tokens.length) h+=sortBar();
   if(!tokens.length) h+=`<p class="note">輸入股票代號或名稱（可一次輸入多檔，用空格分開），會把它排在第一個並顯示目前型態，再帶出同族群的公司。</p>`;
   const seen=new Set(), miss=[], etfSeen=new Set();
-  const ER=(D.market==="US")?null:(await etfLoad().catch(()=>null)), eRows=(ER&&ER.rows)||[];   // 12/4 使用者：ETF 也要搜得到（ETF 不在 D.stocks，另外查 etf.json；美股頁沒有 ETF）
+  const ER=(await etfLoad().catch(()=>null)), eRows=(ER&&ER.rows)||[];   // 12/4 使用者：ETF 也要搜得到（ETF 不在 D.stocks，另外查 etf.json；美股頁沒有 ETF）
   for(const tk of tokens){
     const found=findStocks(tk).filter(s=>!seen.has(s.code));
     const tl=tk.trim().toLowerCase(), eh=eRows.filter(r=>!etfSeen.has(r.code)&&(r.code.toLowerCase()===tl||(tl.length>=2&&(r.name||"").toLowerCase().includes(tl)))).slice(0,8);
@@ -1717,6 +1765,7 @@ function openStock(code){
   startLive(chart, D.market==="US"?code:code+(s.market==="TPEX"?".TWO":".TW"), false);
 }
 /* ───────── ETF 專區（11/18 使用者：只做台股；主動／被動區分；不做型態判斷；成分股連結、折溢價、規模之後再說） ───────── */
+const ETF_CATS_US=["大盤","半導體","科技","全球／新興","產業類股","高股息","債券","商品／黃金","其他"];
 const ETF_CATS=["市值型","高股息","主題","海外","債券","台股（一般）","期貨／商品","其他"];
 function etfLoad(){if(window.__ETF&&window.__ETFT&&Date.now()-window.__ETFT>120000) window.__ETF=null;   /* 11/26 盤中每 2 分鐘重讀（ETF 專區盤中更新） */
   return window.__ETF||(window.__ETFT=Date.now(),window.__ETF=fetch("etf.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{if(j){j.rows=j.list.map(a=>({etf:1,code:a[0],name:a[1],market:a[2],kind:a[3],cls:a[4],close:a[5],chg:a[6],pc:a[7],vol:a[8],date:a[9],state:"",tags:[],geo:[]}))}return j}))}
@@ -1725,6 +1774,7 @@ async function etfPage(key){
   $("#app").innerHTML='<div class="mute" style="padding:30px;text-align:center">載入中…</div>';
   const E=await etfLoad(); if(baseRaw!=="etf"&&!(baseRaw||"").startsWith("etf-"))return;
   if(!E){$("#app").innerHTML='<p class="note">ETF 資料暫時讀不到，請稍後再試。</p>';return}
+  if(D.market==="US") return etfPageUS(E,key);
   const [kk,cc]=(key||"").replace(/^-/,"").split("."), kind=["active","passive"].includes(kk)?kk:"all", cls=cc||"";
   const KN={active:"主動",passive:"被動"}, lev=cls==="槓桿"||cls==="反向";
   let list=E.rows.filter(r=>(kind==="all"||r.kind===KN[kind])&&(cls?r.cls===cls:(r.cls!=="槓桿"&&r.cls!=="反向")));   /* 槓桿／反向預設不顯示（使用者 11/18） */
@@ -1745,18 +1795,39 @@ async function etfPage(key){
   document.querySelectorAll("tr.row[data-e]").forEach(r=>r.onclick=()=>{location.hash="e-"+r.dataset.e});
   document.querySelectorAll("[data-etf]").forEach(b=>b.onclick=()=>{location.hash=b.dataset.etf.slice(1)});
 }
+/* 12/13 美股 ETF 專區：只日 K、不做型態、不進個股統計與族群；分類篩選＋自訂搜尋（代號或名稱） */
+function etfPageUS(E,key){
+  const cls=(key||"").replace(/^-/,"").split(".")[1]||"", q=(window.__etfq||"").trim().toLowerCase();
+  const cats=(E.cats&&E.cats.length?E.cats:ETF_CATS_US).filter(c=>E.rows.some(r=>r.cls===c)), hs=c=>`#etf${c?"-all."+c:""}`;
+  let list=E.rows.filter(r=>(!cls||r.cls===cls)&&(!q||r.code.toLowerCase().includes(q)||(r.name||"").toLowerCase().includes(q)));
+  sortList(list);
+  const dd=(E.date||"").slice(5).replace("-","/");
+  let h=`<h2 style="margin:4px 0 6px">美股 ETF 專區　<span class="c-good">${list.length}</span> 檔<small class="mute" style="font-size:13px;margin-left:8px">${dd} 收盤</small></h2>
+    <p class="note" style="margin-top:0">主流美股 ETF（大盤、半導體、全球股市、產業、債券、商品…）。<b>不做型態判斷</b>（ETF 跟著指數與成分股走），只提供日 K 與漲跌。K 線價格<b>未做配息還原</b>，配息日會出現向下的跳空缺口，不代表下跌。清單可在試算表增減。</p>
+    <form id="etfsf" class="sf" autocomplete="off" style="margin:6px 0;display:flex;gap:6px;max-width:560px"><input id="etfq" style="flex:1;min-width:0" type="search" value="${(window.__etfq||"").replace(/"/g,"&quot;")}" placeholder="搜尋 ETF：代號或名稱，例如 SOXX、半導體、納斯達克"><button class="btn" type="submit">搜尋</button></form>
+    <div class="filters"><button class="btn ${!cls?"on":""}" data-etf="#etf">全部<small>${E.rows.length}</small></button>${cats.map(c=>`<button class="btn ${cls===c?"on":""}" data-etf="${cls===c?"#etf":hs(c)}">${c}<small>${E.rows.filter(r=>r.cls===c).length}</small></button>`).join("")}</div>`;
+  h+=sortBar()+`<div class="tw cv${window.CHV||2}"><table class="stt"><thead><tr><th class="sn1">ETF</th><th class="chg2">股價<br>漲跌幅</th><th class="cc">分類</th><th class="cc">成交值</th></tr></thead><tbody>`
+    +list.map(s=>`<tr class="row" data-e="${s.code}"><td class="sn1"><b>${s.code}</b> <span class="sn">${s.name}</span><span class="tvm">成交值 ${turnover(s)}</span></td>${chgCell(s)}<td class="cc">${s.cls}</td><td class="cc">${turnover(s)}</td></tr>`).join("")+`</tbody></table></div>`;
+  if(!list.length) h+=`<p class="note">沒有符合的 ETF。</p>`;
+  $("#app").innerHTML=h;
+  document.querySelectorAll("tr.row[data-e]").forEach(r=>r.onclick=()=>{location.hash="e-"+r.dataset.e});
+  document.querySelectorAll("[data-etf]").forEach(b=>b.onclick=()=>{location.hash=b.dataset.etf.slice(1)});
+  $("#etfsf").onsubmit=e=>{e.preventDefault();window.__etfq=$("#etfq").value;const y=scrollY;baseRaw=null;route();scrollTo(0,y);const i=$("#etfq");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}};
+  $("#etfq").addEventListener("input",e=>{clearTimeout(window.__etft);window.__etft=setTimeout(()=>$("#etfsf").requestSubmit(),400)});
+}
 async function openEtf(code){
   const E=await etfLoad(), r=E&&E.rows.find(x=>x.code===code); if(!r) return;
   closeModal(); document.body.style.overflow="hidden";
   const el=document.createElement("div"); el.className="modal"; el.innerHTML='<div class="mpanel"><div class="mute" style="padding:30px;text-align:center">載入中…</div></div>';
   el.addEventListener("click",e=>{ if(e.target===el) goBack(); }); document.body.appendChild(el); modalEl=el;
-  const j=await fetch("s/"+code+".json").then(x=>x.ok?x.json():null).catch(()=>null);
+  const j=D.market==="US"?await fetch("etfk.json",{cache:"no-store"}).then(x=>x.ok?x.json():null).then(K=>K&&K[code]?{bars:K[code]}:null).catch(()=>null)
+    :await fetch("s/"+code+".json").then(x=>x.ok?x.json():null).catch(()=>null);
   if(location.hash!=="#e-"+code) return;
   if(!j||!j.bars||!j.bars.length){el.querySelector(".mpanel").innerHTML='<div class="mute" style="padding:30px;text-align:center">這檔 ETF 的 K 線暫時讀不到。<br><button class="btn" onclick="goBack()">關閉</button></div>';return}
   const s={code:r.code,name:r.name,group:"ETF",industry:r.cls,bars:j.bars,geo:[],tags:[],defInd:{},etf:1,market:r.market};
-  mountModal(s,`<div class="mtitle"><b>${r.code} ${r.name}</b> <span class="badge b-${r.kind==="主動"?"good":"range"}">${r.kind}式</span><span class="mute"> ETF・${r.cls}</span></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span></div>`,
+  mountModal(s,`<div class="mtitle"><b>${r.code} ${r.name}</b> ${r.kind?`<span class="badge b-${r.kind==="主動"?"good":"range"}">${r.kind}式</span>`:""}<span class="mute"> ETF・${r.cls}</span></div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span></div>`,
     {notes:`<p>ETF 不做型態判斷。K 線價格未做配息還原（配息日會有向下缺口）。</p>`});
-  startLive(chart, code+(r.market==="TPEX"?".TWO":".TW"), false);
+  startLive(chart, D.market==="US"?code:code+(r.market==="TPEX"?".TWO":".TW"), false);
 }
 /* ───────── 聯絡我們／免責聲明（11/18 使用者：正式語氣；專用信箱；信箱用程式組字避免被爬蟲直接抓走） ───────── */
 function aboutPage(){
@@ -2942,7 +3013,7 @@ function sentHTML(S){
       `SKEW 衡量市場上有多少人在買「標普 500 大跌」的保險（選擇權）。約 125 以下偏低、125～140 普通、140～150 偏高、150 以上很高，越高代表越多人擔心突然暴跌。它和 VIX 不同：VIX 看「抖多大」，SKEW 看「有沒有人在防暴跌」，兩者可以背離。`)}
   return `<div class="fpg" style="margin-top:22px"><h2>市場情緒 <button class="btn fi" id="shelp" type="button" aria-label="說明">ⓘ</button></h2><div class="src">資料日：${S.asof.slice(5).replace("-","/")}（美股收盤；每天更新）。VIX 等來自 行情來源，恐懼貪婪來自 CNN。</div><div class="fhelp" id="shelpbox" hidden>${fesc(SENT_HELP).replace(/\n/g,"<br>")}</div><div class="fgrid sgrid">${h}</div><div class="src">僅供參考，非投資建議。</div></div>`}
 /* 12/5 使用者：「歷史上的 CNN」＝2020-07 起 CNN 恐懼貪婪每日分數＋大事件時間線（分數是 CNN 美股指標，台股事件也標「同一天的 CNN 美股分數」；事件說明只寫發生什麼，不寫之後漲跌） */
-const CNN_EV=[["2020-10-28","美","歐美疫情反彈、美國大選前夕，美股單日大跌"],["2021-01-27","美","GameStop 軋空風暴"],["2021-05-12","台","台灣本土疫情擴大，加權指數大跌"],["2021-11-26","美","Omicron 變種病毒消息，美股大跌"],["2022-02-24","美","俄羅斯入侵烏克蘭"],["2022-06-13","美","通膨數據超預期，標普 500 較高點跌逾 20%（進入熊市）"],["2022-10-12","美","2022 年熊市低點（標普 500 收盤）"],["2022-11-10","美","10 月 CPI 低於預期，美股單日大漲"],["2023-03-10","美","矽谷銀行倒閉"],["2023-10-27","美","美債殖利率逼近 5%，標普 500 修正低點"],["2024-08-05","全","日圓套利交易平倉，日股與全球股市大跌（台股加權單日大跌）"],["2025-01-27","美","DeepSeek 消息衝擊 AI 類股"],["2025-04-04","美","川普關稅政策衝擊，美股連日大跌"],["2025-04-07","台","關稅衝擊，台股加權指數單日大跌"],["2025-04-08","美","關稅行情的低點附近"],["2025-04-09","美","關稅暫緩 90 天，美股單日大漲"],["2025-11-20","美","輝達財報利多出盡、盤中劇烈反轉，加上聯準會轉鷹與 VIX 飆升，科技股與加密貨幣同步重挫"],["2026-03-30","美","伊朗戰爭擴大，油價暴漲、通膨憂慮升高，市場降息預期大減，標普 500 本季為 2022 年以來最差單季"],["2026-05-01","美","蘋果等重量級財報優於預期，油價降溫、美債殖利率回落，標普 500 與那斯達克再創收盤新高"],["2026-10-23","美","布蘭特原油漲破每桶 116 美元、創四年多新高，通膨壓力再起，美股連續走低"],["2026-11-24","美","AI 與晶片股回吐前一日漲幅（費半跌近 8%），市場擔憂聯準會 12 月升息與新關稅，那斯達克重挫"]];
+const CNN_EV=[["2020-10-28","美","歐美疫情反彈、美國大選前夕，美股單日大跌"],["2021-01-27","美","GameStop 軋空風暴"],["2021-05-12","台","台灣本土疫情擴大，加權指數大跌"],["2021-11-26","美","Omicron 變種病毒消息，美股大跌"],["2022-02-24","美","俄羅斯入侵烏克蘭"],["2022-06-13","美","通膨數據超預期，標普 500 較高點跌逾 20%（進入熊市）"],["2022-10-12","美","2022 年熊市低點（標普 500 收盤）"],["2022-11-10","美","10 月 CPI 低於預期，美股單日大漲"],["2023-03-10","美","矽谷銀行倒閉"],["2023-10-27","美","美債殖利率逼近 5%，標普 500 修正低點"],["2024-08-02","美","美國 7 月非農就業僅增 11.4 萬人、失業率升至 4.3%，觸發衰退訊號"],["2024-08-05","全","日圓套利交易平倉，日股與全球股市大跌（台股加權單日大跌）"],["2025-01-27","美","DeepSeek 消息衝擊 AI 類股"],["2025-04-03","美","川普於 4/2 收盤後宣布對等關稅（解放日），美股重挫"],["2025-04-04","美","中國宣布對美國加徵 34% 報復關稅，美股連日大跌（關稅在 4/2 收盤後宣布）"],["2025-04-07","台","關稅衝擊，台股加權指數單日大跌"],["2025-04-08","美","關稅行情的低點附近"],["2025-04-09","美","關稅暫緩 90 天，美股單日大漲"],["2025-05-12","美","美中日內瓦談判，雙方同意互降關稅 90 天"],["2025-11-20","美","輝達財報利多出盡、盤中劇烈反轉，加上聯準會轉鷹與 VIX 飆升，科技股與加密貨幣同步重挫"],["2026-03-30","美","伊朗戰爭擴大，油價暴漲、通膨憂慮升高，市場降息預期大減，標普 500 本季為 2022 年以來最差單季"],["2026-05-01","美","蘋果等重量級財報優於預期，油價降溫、美債殖利率回落，標普 500 與那斯達克再創收盤新高"],["2026-10-23","美","布蘭特原油漲破每桶 116 美元、創四年多新高，通膨壓力再起，美股連續走低"],["2026-11-05","美","AI 與晶片股崩跌，那斯達克 100 單日跌 6.36%、費半約 12%"],["2026-11-20","美","AI 類股崩跌，那斯達克單日跌約 5.3%、標普 500 進入修正"],["2026-11-24","美","AI 與晶片股回吐前一日漲幅（費半跌近 8%），市場擔憂聯準會 12 月升息與新關稅，那斯達克重挫"],["2026-12-04","美","AI 類股重挫：傳出輝達可能趕不上季報申報期限，加上報導 OpenAI 營收低於內部目標，甲骨文、超微、博通同步大跌"],["2026-12-10","美","聯準會前一天（12/9）升息，加上 AI 資金疑慮，道瓊跌 1,586 點、標普 500 跌 2.9%"]];
 function cnnHist(S){
   const C=S&&S.cnn, L0=(C&&C.long)||[], L=L0.filter(r=>r[0]>="2021-01-01"); if(L0.length<300){alert("歷史資料還沒累積好，請稍後再試。");return}
   const M=new Map(L), RN=sc=>sc<25?"極度恐懼":sc<45?"恐懼":sc<55?"中性":sc<75?"貪婪":"極度貪婪", cc=sc=>sc<25?'#f87171':sc<45?'#fbbf24':sc<55?'#e5e7eb':sc<75?'#7FDBFF':'#4ade80';
@@ -3178,7 +3249,7 @@ if(D.market==="US"){                 // 美股版：同一套頁面，換標題�
 if(D.market!=="US"&&/(?:^|;\s*)adm=1/.test(document.cookie)){$("#n-mkt").textContent="美股"}
 /* 11/17 使用者：手機版「美股／台股」鈕移到「設定」左邊（上班模式那一列），電腦版維持在導覽列 */
 {const m=$("#n-mkt"),fz=document.querySelector("header .fz"),row=document.createElement("div"),mq=matchMedia("(max-width:900px)");row.id="mktrow";row.appendChild(m);fz.appendChild(row);const pl=()=>{if(mq.matches)fz.insertBefore(m,row);else row.appendChild(m)};pl();mq.addEventListener&&mq.addEventListener("change",pl);{let lab=null;m.addEventListener("click",()=>{lab=m.textContent;m.textContent="切換中…"});addEventListener("pageshow",()=>{if(lab){m.textContent=lab;lab=null}})}}   /* 11/22 使用者：「美股／台股」鈕電腦版放 A＋下方、手機版放 A＋右邊（不多一行） */
-if(D.market==="US") $("#n-etf").style.display="none";   /* ETF 專區只有台股 */
+/* 12/13 美股也有 ETF 專區（清單由試算表「ETF清單_美股」管理） */
 if(D.market==="US"||/(?:^|;\s*)adm=1/.test(document.cookie)) $("#n-set").style.display="";
 if(/(?:^|;\s*)adm=1/.test(document.cookie)){   /* 11/21 使用者：全市場型態比對按鈕（管理者）：叫 GitHub 立刻重算一輪，把畫線和系統形態比對 */
   const cb=$("#cmpb"),mq6=matchMedia("(max-width:640px)"),pl6=()=>{const h=document.querySelector("header");if(mq6.matches)h.appendChild(cb);else document.querySelector("header .fz").insertBefore(cb,$("#n-set"))};

@@ -25,6 +25,7 @@ env:
   SRC_CHART: ${{ secrets.SRC_CHART }}
   SRC_SPARK: ${{ secrets.SRC_SPARK }}
   SRC_RSS: ${{ secrets.SRC_RSS }}
+  SRC_HYOAS: ${{ secrets.SRC_HYOAS }}
 
 jobs:
   build:
@@ -79,6 +80,14 @@ jobs:
         run: |
           bash scripts/quiet.sh python3 scripts/analyze.py us
           bash scripts/quiet.sh python3 scripts/make_us_page.py
+      - name: 美股 ETF 專區資料（12/13；失敗不影響其他，KV 沿用上次的）
+        if: ${{ inputs.trial == '' }}
+        continue-on-error: true
+        run: bash scripts/quiet.sh python3 scripts/us_etf.py build
+      - name: 高收益債 OAS 利差（12/13；只放管理者頁，失敗不影響其他）
+        if: ${{ inputs.trial == '' }}
+        continue-on-error: true
+        run: bash scripts/quiet.sh python3 scripts/hyoas.py
       - name: 上傳到 Cloudflare（需要密碼才看得到）
         if: ${{ inputs.trial == '' }}
         run: bash scripts/quiet.sh python3 scripts/us_sync.py push

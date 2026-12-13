@@ -77,6 +77,13 @@ elif sys.argv[1:] == ["pull"]:
     for name in ("groups_us.csv", "groups_us_all.csv"):
         g = get("state/" + name)
         if g: open(os.path.join(ROOT, "data", name), "wb").write(g)
+    try:                                             # 12/13 美股 ETF 專區清單（試算表「ETF清單_美股」，apply_etf_us.py 寫入 KV）
+        eb = get("state/etf_us.csv")
+        if eb and eb.startswith("代號".encode()):
+            open(os.path.join(ROOT, "data", "etf_us.csv"), "wb").write(eb)
+        print("ETF 清單", bool(eb))
+    except Exception as e:
+        print("ETF 清單略過", repr(e)[:60])
     try:                                             # 12/9 庫存的槓桿／反向 ETF 清單（Worker 寫入 state/groups_us_lev.csv）：併入全市場清單，推回 KV 前會濾掉（見 push）
         lv = get("state/groups_us_lev.csv")
         pa = os.path.join(ROOT, "data", "groups_us_all.csv")
@@ -120,6 +127,10 @@ elif sys.argv[1:] == ["push"]:
     ip_ = os.path.join(ROOT, "site", "us", "idx.json")        # 11/24 美股指數與期貨 10 年日K（us_wm.py idx 產生；沒有就略過）
     if os.path.exists(ip_):
         add("site/idx.json", open(ip_, "rb").read())
+    for nm_ in ("etf.json", "etfk.json", "oas.json"):         # 12/13 ETF 專區清單與 K 線（us_etf.py）、高收益債利差（hyoas.py）；沒有就略過，KV 沿用上次的
+        pp_ = os.path.join(ROOT, "site", "us", nm_)
+        if os.path.exists(pp_):
+            add("site/" + nm_, open(pp_, "rb").read())
     rp_ = os.path.join(ROOT, "site", "us", "recmp.json")      # 11/21 全市場比對結果（analyze.py 產生）
     if os.path.exists(rp_):
         add("site/recmp.json", open(rp_, "rb").read())

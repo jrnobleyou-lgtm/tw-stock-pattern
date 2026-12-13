@@ -57,3 +57,6 @@ scripts/research/news_ft/runs/
 results.json
 relabel*.json
 scripts/research/news_ft/gold_*.json
+
+# 美股 ETF 專區清單（12/13，不公開）
+data/etf_us.csv
