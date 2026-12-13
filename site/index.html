@@ -1483,6 +1483,7 @@ async function loadChip(s,np){
     const spark=(ys,col,fmt)=>{if(ys.length<4)return `<div class="mute" style="font-size:12px;padding:6px 0">已累積 ${ys.length} 週，滿 4 週才畫走勢圖</div>`;const W=640,H=150,P=8,mn=Math.min(...ys),mxv=Math.max(...ys),r=(mxv-mn)||1;const x=i=>P+i*(W-2*P)/Math.max(1,ys.length-1),y=v=>H-14-(v-mn)/r*(H-34);
       const d=ys.map((v,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(v).toFixed(1)).join("");
       return `<svg class="chipsv" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}L${x(ys.length-1)},${H-14}L${x(0)},${H-14}Z" fill="${col}" opacity=".18"/><path d="${d}" fill="none" stroke="${col}" stroke-width="2.2"/>${ys.map((v,i)=>ys.length<=30?`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="2.6" fill="${col}"/>`:"").join("")}<text x="${P}" y="12" fill="#9aa5c0" font-size="11">${fmt(mxv)}</text><text x="${P}" y="${H-2}" fill="#9aa5c0" font-size="11">${fmt(mn)}</text></svg>`};
+    const stkTag=a=>{let n=0,g=0;for(let i=a.length-1;i>0;i--){const d=Math.round((a[i]-a[i-1])*100)/100,sg=Math.sign(d);if(!sg||(g&&sg!==g))break;g=sg;n++}return n>=2?`（連 ${n} 週${g>0?"增加":"減碼"}）`:""};   /* 12/13 使用者：大戶連續幾週增加／減碼（連續 2 週以上才標） */
     const draw=()=>{
       const sw=`<div class="chipn">${[["pyr","級距分布（金字塔）"],["trend","持股比例走勢"],["hold","股東人數"]].map(([k,t])=>`<button class="btn ${mode===k?"on":""}" data-cm="${k}">${t}</button>`).join("")}</div>`;
       let body="";
@@ -1495,7 +1496,7 @@ async function loadChip(s,np){
         const bs=BIG.map(([l,t])=>`<option value="${l}" ${l===TH?"selected":""}>${t}</option>`).join("");
         const B=TD.map((_,k)=>big(k)), Sx=TD.map((_,k)=>small(k));
         body=`<div class="chipsel">大戶：<select data-th>${bs}</select>　散戶：30 張以下</div>
-          <div class="chipg"><div><small>大戶持股比例</small><b class="up">${pc(B[L-1])}</b>${spark(B,"#ff6b6b",v=>v.toFixed(1)+"%")}</div><div><small>散戶持股比例</small><b class="dn">${pc(Sx[L-1])}</b>${spark(Sx,"#4ade80",v=>v.toFixed(1)+"%")}</div></div>
+          <div class="chipg"><div><small>大戶持股比例${stkTag(B)}</small><b class="up">${pc(B[L-1])}</b>${spark(B,"#ff6b6b",v=>v.toFixed(1)+"%")}</div><div><small>散戶持股比例</small><b class="dn">${pc(Sx[L-1])}</b>${spark(Sx,"#4ade80",v=>v.toFixed(1)+"%")}</div></div>
           <table class="ct"><tr><th>日期</th><th>大戶</th><th>週變動</th><th>散戶</th><th>收盤價</th></tr>${TD.map((d,k)=>k).reverse().slice(0,26).map(k=>{const dv=k?B[k]-B[k-1]:null,pr=bars(TD[k]);return `<tr><td>${TD[k].slice(5).replace("-","/")}</td><td>${pc(B[k])}</td><td>${dv==null||Math.abs(dv)<0.005?"—":arw(dv,Math.abs(dv).toFixed(2)+"%")}</td><td>${pc(Sx[k])}</td><td>${pr==null?"—":pr}</td></tr>`}).join("")}</table>`;
       }else{
         body=`<div class="chipg one"><div><small>股東總人數</small><b>${fm(hs[L-1])} 人</b>${spark(hs,"#8ab4ff",v=>fm(v))}</div></div>
@@ -1574,7 +1575,7 @@ function notesHTML(s){
   let h="";
   if(s.box) h+=`<p>盤整區間：${s.box.s} ～ ${s.box.e}<br>上緣 ${s.box.hi}　下緣 ${s.box.lo}<br>${s.ev?`事件：${s.ev.date} ${evText(s.ev)}`:"價格仍在區間內"}</p>`;
   else if(s.state) h+=`<p>目前沒有符合規則的盤整區間。</p>`;
-  if(s.geo&&s.geo.length) h+=`<p>形態（系統判斷）：`+s.geo.map(g=>`${dn(g.kind)}（${({confirmed:"剛成立",near:"接近頸線",forming:"已成形，待突破",hist:"成立超過 10 天，只標在圖上",inchan:"目前在通道內"+(g.pos!=null?"，位置 "+Math.round(g.pos*100)+"%（0%＝下緣、100%＝上緣）":""),break:(g.side>0?"收盤突破上緣":"收盤跌破下緣")+g.day+"天"+(g.acc?"，加速"+(g.side>0?"上漲":"下跌"):"")})[g.status]}${g.neck?"，頸線 "+g.neck:""}${g.stop?"，停損參考 "+g.stop:""}${g.volup?"，量增":""}）`).join("、")+`</p>`;
+  if(s.geo&&s.geo.length) h+=`<p>形態（系統判斷）：`+s.geo.map(g=>`${dn(g.kind)}（${({confirmed:"剛成立",near:"接近頸線",forming:"已成形，待突破",hist:"成立超過 10 天，只標在圖上",inchan:"目前在通道內"+(g.pos!=null?"，位置 "+Math.round(g.pos*100)+"%（0%＝下緣、100%＝上緣）":""),break:(g.side>0?"收盤突破上緣":"收盤跌破下緣")+g.day+"天"+(g.acc?"，加速"+(g.side>0?"上漲":"下跌"):"")})[g.status]}${g.neck?"，頸線 "+g.neck:""}${g.volup?"，量增":""}）`).join("、")+`</p>`;
   if(s.rebound) h+=`<p>止跌反彈：自高點跌 ${s.rebound.drop}%，谷底 ${fmt(s.rebound.low)}，已反彈 ${s.rebound.bounce}%，分數 ${s.rebound.score}。</p>`;
   return h;
 }
@@ -2435,8 +2436,6 @@ class Chart{
             o+=`<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${ZC}" stroke-width="2" ${gm.status==="confirmed"?"":'stroke-dasharray="4 3"'}/>`+
                `<path d="M${x1},${y1}L${x1+hl*Math.cos(a1)},${y1+hl*Math.sin(a1)}L${x1+hl*Math.cos(a2)},${y1+hl*Math.sin(a2)}Z" fill="${ZC}"/>`}
         }
-        if(gm.rect&&gm.stop){const sp=ad&&gm.stopA!=null?gm.stopA:gm.stop,a0=idxOf(B,gm.rect[0]);
-          if(a0>=0){o+=`<line x1="${x(Math.max(vs,a0))}" x2="${W-pr}" y1="${y(sp)}" y2="${y(sp)}" stroke="#fb7185" stroke-opacity=".6" stroke-dasharray="3 3"/>`;labels.push([`停損 ${sp}`,x(Math.max(vs,a0))+20,y(sp),{color:"#fb7185",prefer:gm.dir==="bear"?["up","right"]:["down","right"]}])}}
         (gm.lines||[]).forEach(L=>{const [d0,p0,d1,p1]=[L[0],ad&&L[4]!=null?L[4]:L[1],L[2],ad&&L[5]!=null?L[5]:L[3]];if(d0){const WV=window.WLV??5,ln=`x1="${x(idxOf(B,d0))}" y1="${y(p0)}" x2="${x(idxOf(B,d1))}" y2="${y(p1)}"`;
           if(WV===5) o+=`<line ${ln} stroke="#000" stroke-width="6.4" stroke-opacity=".6"/><line ${ln} stroke="#D6DBE3" stroke-width="3" stroke-opacity=".6"/>`;
           else o+=`<line ${ln} stroke="${LC}" stroke-width="1.4" stroke-opacity=".9"/>`}});
@@ -3593,10 +3592,10 @@ for(const [t,a] of CH){if(US&&(a==="tdccfav"||a==="news"||a==="rev"||a==="mops"|
       else{
         const r=await fetch("/tdcc_big.json",{cache:"no-store"}); if(!r.ok) throw 0; const B=await r.json(); const f2=d=>d.slice(5).replace("-","/");
         const up=[],dn=[],eq=[]; let none=0;
-        for(const c of fav){ const s=D.stocks[c]; if(!s) continue; const v=B.s[c]; if(!v){none++;continue} const df=Math.round((v[1]-v[0])*100)/100; (df>0?up:df<0?dn:eq).push({s,a:v[0],b:v[1],df}) }
+        for(const c of fav){ const s=D.stocks[c]; if(!s) continue; const v=B.s[c]; if(!v){none++;continue} const df=Math.round((v[1]-v[0])*100)/100; (df>0?up:df<0?dn:eq).push({s,a:v[0],b:v[1],df,st:v[2]||0}) }
         const sec=(ic,nm,arr,cl)=>{ const W=t=>cl?"⟦"+cl+"|"+t+"⟧":t; const o=[ic+" "+nm+"（"+arr.length+" 檔）"]; if(!arr.length){o.push("　（沒有）");return o}
           const gm=new Map(); for(const x of arr){const g=gkey(x.s)||"其他"; (gm.get(g)||gm.set(g,[]).get(g)).push(x)}
-          for(const [g,a] of [...gm.entries()].sort((x,y)=>y[1].length-x[1].length||(x[0]<y[0]?-1:1))){ o.push(g); a.sort((x,y)=>Math.abs(y.df)-Math.abs(x.df)); for(const x of a) o.push(x.s.code+" "+x.s.name+"　"+x.a.toFixed(2)+"%→"+W(x.b.toFixed(2)+"%（"+(x.df>0?"▲":"▼")+Math.abs(x.df).toFixed(2)+"%）")) }
+          for(const [g,a] of [...gm.entries()].sort((x,y)=>y[1].length-x[1].length||(x[0]<y[0]?-1:1))){ o.push(g); a.sort((x,y)=>Math.abs(y.df)-Math.abs(x.df)); for(const x of a) o.push(x.s.code+" "+x.s.name+"　"+x.a.toFixed(2)+"%→"+W(x.b.toFixed(2)+"%（"+(x.df>0?"▲":"▼")+Math.abs(x.df).toFixed(2)+"%"+(Math.abs(x.st)>=2?"，連 "+Math.abs(x.st)+" 週"+(x.st>0?"增加":"減碼"):"")+"）")) }
           return o };
         const L=["👥【自選集保大戶】持股 1,000 張以上占集保庫存比例","資料日期："+f2(B.d[1])+" 對 "+f2(B.d[0])+"（集保每週五結算，週六公布；只列你的自選💖 "+(up.length+dn.length+eq.length)+" 檔）",""];
         L.push(...sec("📈","大戶增加",up,"r"),"",...sec("📉","大戶減少",dn,"g"),"",...sec("➖","持平",eq,""));

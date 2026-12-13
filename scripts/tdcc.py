@@ -63,18 +63,33 @@ def save(date, data):
 SITE_BIG = os.path.join(ROOT, "site", "tdcc_big.json")
 
 
+def big_streak(vals):
+    """千張大戶比例由舊到新的週資料 → 連續同方向的週數（12/13 使用者要求）。正＝連續增加、負＝連續減少；
+    最後一週持平（差 <0.005）、只有 0～1 週資料＝0；中間遇到持平或方向改變就中斷。"""
+    n, sgn = 0, 0
+    for i in range(len(vals) - 1, 0, -1):
+        d = round(vals[i] - vals[i - 1], 2)
+        s = (d > 0) - (d < 0)
+        if s == 0 or (sgn and s != sgn):
+            break
+        sgn = s
+        n += 1
+    return n * sgn
+
+
 def write_big():
     """12/5 使用者：小助手「自選集保大戶」用。最近兩週「持股 1,000 張以上（第 15 級）」占集保庫存比例%。
-    輸出 site/tdcc_big.json：{"d":[上週,本週],"s":{代號:[上週%,本週%]}}（只放兩週都有資料的股票；前端直接讀，不用逐檔讀 f/）。"""
-    fs = sorted(glob.glob(os.path.join(DIR, "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].json")))[-2:]
+    輸出 site/tdcc_big.json：{"d":[上週,本週],"s":{代號:[上週%,本週%,連續週數]}}（只放兩週都有資料的股票；前端直接讀，不用逐檔讀 f/）。
+    連續週數（12/13）：正＝千張大戶連續增加幾週、負＝連續減少幾週（看全部已存的週，見 big_streak）。"""
+    fs = sorted(glob.glob(os.path.join(DIR, "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].json")))[-52:]
     if len(fs) < 2:
         return 0
     ws = [json.load(open(p)) for p in fs]
 
     def big(a):
         return round(a[29] * 100.0 / (sum(a[1::2]) or 1), 2)
-    out = {c: [big(ws[0][c]), big(ws[1][c])] for c in ws[1] if c in ws[0]}
-    res = {"d": [os.path.basename(p)[:10] for p in fs], "s": out}
+    out = {c: [big(ws[-2][c]), big(ws[-1][c]), big_streak([big(w[c]) for w in ws if c in w])] for c in ws[-1] if c in ws[-2]}
+    res = {"d": [os.path.basename(p)[:10] for p in fs[-2:]], "s": out}
     with open(SITE_BIG + ".tmp", "w") as f:
         json.dump(res, f, separators=(",", ":"))
     os.replace(SITE_BIG + ".tmp", SITE_BIG)
