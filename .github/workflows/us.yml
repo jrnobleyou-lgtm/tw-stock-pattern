@@ -87,7 +87,7 @@ jobs:
       - name: 高收益債 OAS 利差（12/13；只放管理者頁，失敗不影響其他）
         if: ${{ inputs.trial == '' }}
         continue-on-error: true
-        run: bash scripts/quiet.sh python3 scripts/hyoas.py
+        run: python3 scripts/hyoas.py
       - name: 上傳到 Cloudflare（需要密碼才看得到）
         if: ${{ inputs.trial == '' }}
         run: bash scripts/quiet.sh python3 scripts/us_sync.py push
