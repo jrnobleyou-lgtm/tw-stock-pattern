@@ -31,7 +31,7 @@
 | 新聞重複修正（utm 追蹤參數）、美股頁首順序／置中、美股摘要公司簡介、台股新聞修正已上 main | `docs/topics/dup-news-1211.md` |
 | 12/11 Telegram 日報新版面（週K收線標題、短行、色塊只第一行）、頁首設定組貼上＋指數置中、「也發到 Telegram」鈕、AI 個股看法消失的修正 | `docs/topics/hdr-tg-1211.md` |
 | 12/13 使用者同意、還沒做完的四件事（停損線待推、美股 ETF 專區、高收益債 OAS 卡、集保連續週數；CDS 不做） | `docs/topics/plan-1213.md` |
-| 五國資金輪動（管理者專區；五國前 100 名成交值占比、哪國先啟動、台股候選族群；12/14 已推 main、每晚 22:27 排程已建，待驗收第一次實跑與管理者頁導覽） | `docs/topics/rotation.md` |
+| 五國聰明錢儀表板＝原五國資金輪動（管理者專區；五國前 100 名成交值占比、哪國先啟動、台股候選族群；12/14 已推 main、每晚 22:27 排程已建，待驗收第一次實跑與管理者頁導覽） | `docs/topics/rotation.md` |
 | 美股 ETF 專區（試算表清單→KV→每天 us.yml）、高收益債 OAS 卡與「歷史上的 OAS」（12/13 已推 main，待重跑 us.yml 驗收） | `docs/topics/us-etf-oas.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
