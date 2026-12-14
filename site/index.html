@@ -566,7 +566,7 @@ html.hc header{padding:0 10px;height:34px;overflow:hidden;align-items:center}htm
 <header>
   <div id="ttl"><h1 id="home-link" style="cursor:pointer" title="回首頁">每日股票型態確認</h1>
   <div class="arow"><span class="mute" id="asof"></span><div class="tl" id="tl"><button class="btn" id="xl" type="button" aria-haspopup="true" aria-expanded="false">🧰 小工具 ▾</button><div class="tlm" id="tlm" hidden><a href="https://timber-quiet-heart-sapphire.grok.me/" target="_blank" rel="noopener noreferrer">🔗 停利停損試算器 ↗<small>算停利、停損價位</small></a><a href="https://taiex-four-schools.vercel.app/" target="_blank" rel="noopener noreferrer">🔗 台股玄學預測回預測 ↗<small>四種玄學回預測走勢</small></a></div></div></div></div><button class="btn" id="work" title="切換成低調的上班背景">上班模式</button>
-  <div class="hr"><form id="sf" class="sf" autocomplete="off"><input id="sq" type="search" enterkeyhint="search" placeholder="自訂搜尋：台積電 2330 聯亞…"><button class="btn" type="submit">搜尋</button></form><div id="idx"></div><div id="idx2"></div><nav><a href="#" id="n-home">族群統計</a><a href="#scr" id="n-scr">型態篩選</a><a href="#mix" id="n-mix">綜合篩選</a><a href="#etf" id="n-etf">ETF專區</a><a href="#funds" id="n-funds">專業機構多空比及市場情緒</a><a href="/rotation.html" id="n-rot" style="display:none">五國資金輪動</a><a href="#mydraw" id="n-draw" style="display:none">我的畫線✏️</a><a href="#myfav" id="n-fav">我的自選💖</a><a href="/admin/" id="n-mkt">管理者專區</a></nav><div class="fz"><button class="btn" id="hbk" onclick="goPrev()">← 返回上一頁</button><button class="btn" id="cmpb" type="button" style="display:none" title="畫了線不用等下一次排程：按一下，立刻重算全市場，並把你畫的線和系統的形態比對">🔍 全市場型態比對</button><a href="/admin/settings" id="n-set" style="display:none">設定</a><span class="mute">字體</span><button class="btn" id="fzm" title="縮小字體">A−</button><button class="btn" id="fzp" title="放大字體">A＋</button></div></div>
+  <div class="hr"><form id="sf" class="sf" autocomplete="off"><input id="sq" type="search" enterkeyhint="search" placeholder="自訂搜尋：台積電 2330 聯亞…"><button class="btn" type="submit">搜尋</button></form><div id="idx"></div><div id="idx2"></div><nav><a href="#" id="n-home">族群統計</a><a href="#scr" id="n-scr">型態篩選</a><a href="#mix" id="n-mix">綜合篩選</a><a href="#etf" id="n-etf">ETF專區</a><a href="#funds" id="n-funds">專業機構多空比及市場情緒</a><a href="/rotation.html" id="n-rot" style="display:none">五國聰明錢儀表板</a><a href="#mydraw" id="n-draw" style="display:none">我的畫線✏️</a><a href="#myfav" id="n-fav">我的自選💖</a><a href="/admin/" id="n-mkt">管理者專區</a></nav><div class="fz"><button class="btn" id="hbk" onclick="goPrev()">← 返回上一頁</button><button class="btn" id="cmpb" type="button" style="display:none" title="畫了線不用等下一次排程：按一下，立刻重算全市場，並把你畫的線和系統的形態比對">🔍 全市場型態比對</button><a href="/admin/settings" id="n-set" style="display:none">設定</a><span class="mute">字體</span><button class="btn" id="fzm" title="縮小字體">A−</button><button class="btn" id="fzp" title="放大字體">A＋</button></div></div>
   <p class="mute" style="flex-basis:100%;margin:0;font-size:13px">每日收盤後自動更新，依族群統計台股有多少檔轉強、弱轉強、型態好、盤整、走弱，並在 K 線圖上標出盤整區間與突破訊號。</p>
 <button id="hcb" type="button" aria-label="收合或展開置頂欄">︿ 收合</button>
 </header>
@@ -3155,19 +3155,19 @@ if(FAVADM) fetch("/api/fav?m="+FAVM,{cache:"no-store"}).then(r=>r.ok?r.json():nu
   document.querySelectorAll(".fv").forEach(x=>x.classList.toggle("on",j.list.includes(x.dataset.fv)));
   if(baseRaw==="myfav"){const y=scrollY;myFav();scrollTo(0,y)}
 }).catch(()=>{});
-/* 12/14 五國資金輪動（只有美股管理者頁；資料 rot.json 由 scripts/rotation.py 每天算好存 KV，不進公開 GitHub）。
+/* 12/14 五國聰明錢儀表板（只有美股管理者頁；資料 rot.json 由 scripts/rotation.py 每天算好存 KV，不進公開 GitHub）。
    各族群占該國全市場成交值（前 100 名主族群）；「啟動」＝占比比前 5 日均值明顯變高；候選＝他國已啟動、台股還沒啟動但台股有對應個股。試算，未回測。 */
 async function rotPage(){
   const A=$("#app"); A.innerHTML='<div class="mute" style="padding:30px;text-align:center">載入中…</div>';
   let R=null; try{const r=await fetch("rot.json",{cache:"no-store"}); if(r.ok) R=await r.json()}catch(_){}
   if(baseRaw!=="rot") return;
-  if(!R||!R.cands){A.innerHTML='<p class="note">五國資金輪動資料還沒有，請稍後再試。</p>';return}
+  if(!R||!R.cands){A.innerHTML='<p class="note">五國聰明錢儀表板資料還沒有，請稍後再試。</p>';return}
   const N={TW:"台",US:"美",JP:"日",KR:"韓",CN:"陸"}, CO={TW:"#f2cc60",US:"#58a6ff",JP:"#ff7b72",KR:"#3fb950",CN:"#d2a8ff"}, md=d=>(d||"").slice(5).replace("-","/"), f1=x=>x==null?"—":x.toFixed(1);
   const chip=(c,txt,col)=>`<span style="display:inline-block;padding:1px 8px;border-radius:10px;background:rgba(121,192,255,.12);color:${col||CO[c]};font-size:12px;margin:2px 4px 2px 0">${txt}</span>`;
   const ord=x=>x.order.map(o=>chip(o.c,`${N[o.c]} ${md(o.d)} 啟動 ${o.f}→${o.t}%`)).join("")+(x.order.some(o=>o.c==="TW")?"":chip("TW",`台 未啟動（現 ${x.tw}%）`));
   const card=(x,w)=>`<div style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:12px;margin:0 10px 10px 0;display:inline-block;vertical-align:top;width:${w||"calc(50% - 14px)"};min-width:280px;box-sizing:border-box"><div style="font-size:16px;font-weight:700">${x.s}</div><div style="margin-top:4px">${ord(x)}</div></div>`;
   const top=R.cands[0];
-  let h=`<h2 style="margin:4px 0 6px">五國資金輪動 <span style="font-size:12px;padding:1px 8px;border-radius:10px;background:#3b2e0a;color:#f2cc60;border:1px solid #6b5313;vertical-align:middle">試算候選・未回測・資料累積中</span></h2>
+  let h=`<h2 style="margin:4px 0 6px">五國聰明錢儀表板 <span style="font-size:12px;padding:1px 8px;border-radius:10px;background:#3b2e0a;color:#f2cc60;border:1px solid #6b5313;vertical-align:middle">試算候選・未回測・資料累積中</span></h2>
     <p class="note" style="margin-top:0">各族群占該國全市場成交值的比例（前 100 名個股、主族群）。「啟動」＝占比比前 5 日平均明顯變高。<b>候選</b>＝他國已啟動、台股還沒啟動、但台股有對應個股；不是預測，天數少時容易被單日行情干擾。資料日：${Object.keys(N).map(c=>`${N[c]} ${md((R.asof||{})[c])}`).join("、")}。</p>`;
   const ATX={no1:a=>`🥇 候選第一名換成「${a.s}」`,new:a=>`🆕 新候選：${a.s}`,follow:a=>`✅ 台股跟上：${a.s}（${a.lag?`落後 ${a.lag} 天`:"同一天"}）`,start:a=>`🚀 ${N[a.c]}股「${a.s}」新啟動`};
   h+=`<div style="margin:14px 0 8px;border-left:3px solid #f2cc60;padding-left:8px;color:#f2cc60">🔔 重點提醒${(R.alerts||[]).length?`（${md((R.alerts[0]||{}).d)}）`:""}</div><div style="background:#161b22;border:1px solid #6b5313;border-radius:10px;padding:8px 12px;margin-bottom:6px">${(R.alerts||[]).length?R.alerts.map(a=>`<div style="padding:2px 0;${a.t==="follow"?"":"color:#ff5c5c;font-weight:700"}">${(ATX[a.t]||(()=>""))(a)}</div>`).join(""):'<span class="mute">今天沒有新變化（有新候選、第一名換人、台股跟上、他國新啟動時會列在這裡）</span>'}</div>`;
@@ -3317,7 +3317,7 @@ if(D.market!=="US"&&/(?:^|;\s*)adm=1/.test(document.cookie)){$("#n-mkt").textCon
 {const m=$("#n-mkt"),fz=document.querySelector("header .fz"),row=document.createElement("div"),mq=matchMedia("(max-width:900px)");row.id="mktrow";row.appendChild(m);fz.appendChild(row);const pl=()=>{if(mq.matches)fz.insertBefore(m,row);else row.appendChild(m)};pl();mq.addEventListener&&mq.addEventListener("change",pl);{let lab=null;m.addEventListener("click",()=>{lab=m.textContent;m.textContent="切換中…"});addEventListener("pageshow",()=>{if(lab){m.textContent=lab;lab=null}})}}   /* 11/22 使用者：「美股／台股」鈕電腦版放 A＋下方、手機版放 A＋右邊（不多一行） */
 /* 12/13 美股也有 ETF 專區（清單由試算表「ETF清單_美股」管理） */
 if(D.market==="US"||/(?:^|;\s*)adm=1/.test(document.cookie)) $("#n-set").style.display="";
-if(D.market==="US") $("#n-rot").style.display="";
+if(D.market==="US"||/(?:^|;\s*)adm=1/.test(document.cookie)) $("#n-rot").style.display="";   /* 12/14 使用者：台股頁也放入口，只有登入過管理者（adm=1）才看得到 */
 if(/(?:^|;\s*)adm=1/.test(document.cookie)){   /* 11/21 使用者：全市場型態比對按鈕（管理者）：叫 GitHub 立刻重算一輪，把畫線和系統形態比對 */
   const cb=$("#cmpb"),mq6=matchMedia("(max-width:640px)"),pl6=()=>{const h=document.querySelector("header");if(mq6.matches)h.appendChild(cb);else document.querySelector("header .fz").insertBefore(cb,$("#n-set"))};
   cb.style.display="";pl6();mq6.addEventListener&&mq6.addEventListener("change",pl6);
