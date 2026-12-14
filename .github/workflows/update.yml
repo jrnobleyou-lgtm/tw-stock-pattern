@@ -10,7 +10,7 @@ on:
         default: 'false'
   push:
     branches: [main]
-    paths: ['site/index.html', 'scripts/fetch_turnover.py', 'scripts/fetch_tx.py', 'data/index_*.json', 'site/worker.js', 'site/wrangler.jsonc', 'site/.assetsignore', 'site/*.png', 'site/*.jpg', 'scripts/**', 'data/groups_tw_all.csv', 'data/hist_etf/**', 'data/rev/**', 'data/inst/**', 'data/eps_*.json', 'data/margin_*.json', 'data/fin_meta.json', '.github/workflows/update.yml']
+    paths: ['site/index.html', 'site/rotation.html', 'scripts/fetch_turnover.py', 'scripts/fetch_tx.py', 'data/index_*.json', 'site/worker.js', 'site/wrangler.jsonc', 'site/.assetsignore', 'site/*.png', 'site/*.jpg', 'scripts/**', 'data/groups_tw_all.csv', 'data/hist_etf/**', 'data/rev/**', 'data/inst/**', 'data/eps_*.json', 'data/margin_*.json', 'data/fin_meta.json', '.github/workflows/update.yml']
 env:
   SRC_CHART: ${{ secrets.SRC_CHART }}
   SRC_SPARK: ${{ secrets.SRC_SPARK }}
