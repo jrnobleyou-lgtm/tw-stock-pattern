@@ -129,6 +129,24 @@ def build(hist, prev=None):
     return res
 
 
+def read_kv(AG, acc):
+    """讀 KV 上一次的結果。key 不存在＝第一次（回傳 None）；其他錯誤重試 3 次，仍失敗就停止（不能拿空歷史覆蓋）。"""
+    import time
+    for i in range(4):
+        old = AG.cf("GET", f"/accounts/{acc}" + AG.kv_key("site/rot.json"))
+        if old.startswith(b"{"):
+            try:
+                j = json.loads(old)
+            except Exception:
+                j = None
+            if j and "hist" in j:
+                return j
+            if j and any(e.get("code") == 10009 for e in j.get("errors", [])):
+                return None                      # key not found：第一次建立
+        time.sleep(5 * (i + 1))
+    sys.exit("讀不到 KV 上的舊資料（非「不存在」），為避免覆蓋歷史，停止")
+
+
 def main():
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
     if not a:
@@ -142,12 +160,8 @@ def main():
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import apply_groups as AG
         acc = AG.account()
-        old = AG.cf("GET", f"/accounts/{acc}" + AG.kv_key("site/rot.json"))
-        try:
-            prev = json.loads(old) if old.startswith(b"{") else None
-            hist = (prev or {}).get("hist", {})
-        except Exception:
-            hist, prev = {}, None
+        prev = read_kv(AG, acc)
+        hist = (prev or {}).get("hist", {})
     elif os.path.exists(local):
         prev = json.load(open(local, encoding="utf-8")); hist = prev.get("hist", {})
     hist = merge(hist, new)
