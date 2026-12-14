@@ -566,7 +566,7 @@ html.hc header{padding:0 10px;height:34px;overflow:hidden;align-items:center}htm
 <header>
   <div id="ttl"><h1 id="home-link" style="cursor:pointer" title="回首頁">每日股票型態確認</h1>
   <div class="arow"><span class="mute" id="asof"></span><div class="tl" id="tl"><button class="btn" id="xl" type="button" aria-haspopup="true" aria-expanded="false">🧰 小工具 ▾</button><div class="tlm" id="tlm" hidden><a href="https://timber-quiet-heart-sapphire.grok.me/" target="_blank" rel="noopener noreferrer">🔗 停利停損試算器 ↗<small>算停利、停損價位</small></a><a href="https://taiex-four-schools.vercel.app/" target="_blank" rel="noopener noreferrer">🔗 台股玄學預測回預測 ↗<small>四種玄學回預測走勢</small></a></div></div></div></div><button class="btn" id="work" title="切換成低調的上班背景">上班模式</button>
-  <div class="hr"><form id="sf" class="sf" autocomplete="off"><input id="sq" type="search" enterkeyhint="search" placeholder="自訂搜尋：台積電 2330 聯亞…"><button class="btn" type="submit">搜尋</button></form><div id="idx"></div><div id="idx2"></div><nav><a href="#" id="n-home">族群統計</a><a href="#scr" id="n-scr">型態篩選</a><a href="#mix" id="n-mix">綜合篩選</a><a href="#etf" id="n-etf">ETF專區</a><a href="#funds" id="n-funds">專業機構多空比及市場情緒</a><a href="#mydraw" id="n-draw" style="display:none">我的畫線✏️</a><a href="#myfav" id="n-fav">我的自選💖</a><a href="/admin/" id="n-mkt">管理者專區</a></nav><div class="fz"><button class="btn" id="hbk" onclick="goPrev()">← 返回上一頁</button><button class="btn" id="cmpb" type="button" style="display:none" title="畫了線不用等下一次排程：按一下，立刻重算全市場，並把你畫的線和系統的形態比對">🔍 全市場型態比對</button><a href="/admin/settings" id="n-set" style="display:none">設定</a><span class="mute">字體</span><button class="btn" id="fzm" title="縮小字體">A−</button><button class="btn" id="fzp" title="放大字體">A＋</button></div></div>
+  <div class="hr"><form id="sf" class="sf" autocomplete="off"><input id="sq" type="search" enterkeyhint="search" placeholder="自訂搜尋：台積電 2330 聯亞…"><button class="btn" type="submit">搜尋</button></form><div id="idx"></div><div id="idx2"></div><nav><a href="#" id="n-home">族群統計</a><a href="#scr" id="n-scr">型態篩選</a><a href="#mix" id="n-mix">綜合篩選</a><a href="#etf" id="n-etf">ETF專區</a><a href="#funds" id="n-funds">專業機構多空比及市場情緒</a><a href="#rot" id="n-rot" style="display:none">五國資金輪動</a><a href="#mydraw" id="n-draw" style="display:none">我的畫線✏️</a><a href="#myfav" id="n-fav">我的自選💖</a><a href="/admin/" id="n-mkt">管理者專區</a></nav><div class="fz"><button class="btn" id="hbk" onclick="goPrev()">← 返回上一頁</button><button class="btn" id="cmpb" type="button" style="display:none" title="畫了線不用等下一次排程：按一下，立刻重算全市場，並把你畫的線和系統的形態比對">🔍 全市場型態比對</button><a href="/admin/settings" id="n-set" style="display:none">設定</a><span class="mute">字體</span><button class="btn" id="fzm" title="縮小字體">A−</button><button class="btn" id="fzp" title="放大字體">A＋</button></div></div>
   <p class="mute" style="flex-basis:100%;margin:0;font-size:13px">每日收盤後自動更新，依族群統計台股有多少檔轉強、弱轉強、型態好、盤整、走弱，並在 K 線圖上標出盤整區間與突破訊號。</p>
 <button id="hcb" type="button" aria-label="收合或展開置頂欄">︿ 收合</button>
 </header>
@@ -3155,17 +3155,51 @@ if(FAVADM) fetch("/api/fav?m="+FAVM,{cache:"no-store"}).then(r=>r.ok?r.json():nu
   document.querySelectorAll(".fv").forEach(x=>x.classList.toggle("on",j.list.includes(x.dataset.fv)));
   if(baseRaw==="myfav"){const y=scrollY;myFav();scrollTo(0,y)}
 }).catch(()=>{});
+/* 12/14 五國資金輪動（只有美股管理者頁；資料 rot.json 由 scripts/rotation.py 每天算好存 KV，不進公開 GitHub）。
+   各族群占該國全市場成交值（前 100 名主族群）；「啟動」＝占比比前 5 日均值明顯變高；候選＝他國已啟動、台股還沒啟動但台股有對應個股。試算，未回測。 */
+async function rotPage(){
+  const A=$("#app"); A.innerHTML='<div class="mute" style="padding:30px;text-align:center">載入中…</div>';
+  let R=null; try{const r=await fetch("rot.json",{cache:"no-store"}); if(r.ok) R=await r.json()}catch(_){}
+  if(baseRaw!=="rot") return;
+  if(!R||!R.cands){A.innerHTML='<p class="note">五國資金輪動資料還沒有，請稍後再試。</p>';return}
+  const N={TW:"台",US:"美",JP:"日",KR:"韓",CN:"陸"}, CO={TW:"#f2cc60",US:"#58a6ff",JP:"#ff7b72",KR:"#3fb950",CN:"#d2a8ff"}, md=d=>(d||"").slice(5).replace("-","/"), f1=x=>x==null?"—":x.toFixed(1);
+  const chip=(c,txt,col)=>`<span style="display:inline-block;padding:1px 8px;border-radius:10px;background:rgba(121,192,255,.12);color:${col||CO[c]};font-size:12px;margin:2px 4px 2px 0">${txt}</span>`;
+  const ord=x=>x.order.map(o=>chip(o.c,`${N[o.c]} ${md(o.d)} 啟動 ${o.f}→${o.t}%`)).join("")+(x.order.some(o=>o.c==="TW")?"":chip("TW",`台 未啟動（現 ${x.tw}%）`));
+  const card=(x,w)=>`<div style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:12px;margin:0 10px 10px 0;display:inline-block;vertical-align:top;width:${w||"calc(50% - 14px)"};min-width:280px;box-sizing:border-box"><div style="font-size:16px;font-weight:700">${x.s}</div><div style="margin-top:4px">${ord(x)}</div></div>`;
+  const top=R.cands[0];
+  let h=`<h2 style="margin:4px 0 6px">五國資金輪動 <span style="font-size:12px;padding:1px 8px;border-radius:10px;background:#3b2e0a;color:#f2cc60;border:1px solid #6b5313;vertical-align:middle">試算候選・未回測・資料累積中</span></h2>
+    <p class="note" style="margin-top:0">各族群占該國全市場成交值的比例（前 100 名個股、主族群）。「啟動」＝占比比前 5 日平均明顯變高。<b>候選</b>＝他國已啟動、台股還沒啟動、但台股有對應個股；不是預測，天數少時容易被單日行情干擾。資料日：${Object.keys(N).map(c=>`${N[c]} ${md((R.asof||{})[c])}`).join("、")}。</p>`;
+  const ATX={no1:a=>`🥇 候選第一名換成「${a.s}」`,new:a=>`🆕 新候選：${a.s}`,follow:a=>`✅ 台股跟上：${a.s}（${a.lag?`落後 ${a.lag} 天`:"同一天"}）`,start:a=>`🚀 ${N[a.c]}股「${a.s}」新啟動`};
+  h+=`<div style="margin:14px 0 8px;border-left:3px solid #f2cc60;padding-left:8px;color:#f2cc60">🔔 重點提醒${(R.alerts||[]).length?`（${md((R.alerts[0]||{}).d)}）`:""}</div><div style="background:#161b22;border:1px solid #6b5313;border-radius:10px;padding:8px 12px;margin-bottom:6px">${(R.alerts||[]).length?R.alerts.map(a=>`<div style="padding:2px 0;${a.t==="follow"?"":"color:#ff5c5c;font-weight:700"}">${(ATX[a.t]||(()=>""))(a)}</div>`).join(""):'<span class="mute">今天沒有新變化（有新候選、第一名換人、台股跟上、他國新啟動時會列在這裡）</span>'}</div>`;
+  h+=`<div style="margin:14px 0 8px;border-left:3px solid #79c0ff;padding-left:8px;color:#79c0ff">今日一眼看懂</div>`;
+  /* 候選第一名：毛玻璃（顏色 12/14 做 3 款給使用者挑；gk 選定後固定） */
+  const gk="amber", GL={amber:["245,176,50","60,40,5"],ice:["56,189,248","10,40,70"],green:["52,211,153","5,50,35"]}, [gr,gb]=GL[gk];
+  const glass=`border:1px solid rgba(${gr},.75);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(${gr},.26) 100%),rgba(${gb},.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(${gr},.22),0 0 18px rgba(${gr},.5),0 6px 18px rgba(0,0,0,.5);border-radius:14px`;
+  const gchip=(c,txt)=>`<span style="display:inline-block;padding:2px 10px;border-radius:10px;background:rgba(0,0,0,.42);border:1px solid rgba(${gr},.55);color:#fff;font-size:14px;font-weight:700;margin:3px 6px 3px 0"><span style="color:${CO[c]}">●</span> ${txt}</span>`;
+  const gord=x=>x.order.map(o=>gchip(o.c,`${N[o.c]} ${md(o.d)} 啟動 ${o.f}→${o.t}%`)).join("")+gchip("TW",`台 未啟動（現 ${x.tw}%）`);
+  h+=top?`<div style="${glass};padding:16px 18px;margin-bottom:10px;color:#fff"><div style="font-size:14px;font-weight:800;letter-spacing:2px;color:#ffd77a;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 8px rgba(${gr},.8)">NO.1　最可能先啟動</div><div style="font-size:28px;font-weight:900;margin-top:2px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 10px rgba(${gr},.7)">🔎 ${top.s}</div><div style="font-size:15px;font-weight:700;margin-top:4px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9)">${N[top.order[0].c]}股 ${md(top.order[0].d)} 先啟動，台股還沒跟上（現 ${top.tw}%）</div><div style="margin-top:6px">${gord(top)}</div></div>`:`<p class="note">目前沒有符合條件的候選族群。</p>`;
+  if(R.confirmed.length) h+=`<div style="margin:14px 0 8px;border-left:3px solid #79c0ff;padding-left:8px;color:#79c0ff">已確認（台股已跟上，看誰先動）</div>`+R.confirmed.map(x=>card(x)).join("")+`<div class="mute" style="font-size:12px">落後 0 天＝同一天啟動，不能說誰帶動誰；美股收盤晚於亞洲，同日不算同時。</div>`;
+  if(R.cands.length>1) h+=`<div style="margin:14px 0 8px;border-left:3px solid #79c0ff;padding-left:8px;color:#79c0ff">其他候選</div>`+R.cands.slice(1).map(x=>card(x)).join("");
+  /* 熱度表：最近 2 日均值 − 前 3 日均值（百分點） */
+  const mx=s=>Math.max(...Object.values(R.share[s]).map(a=>a.length?a[a.length-1]:0)), rows=[...new Set([...R.cands,...R.confirmed].map(x=>x.s).concat(Object.keys(R.share).sort((a,b)=>mx(b)-mx(a))))].slice(0,16);
+  const dl=(a)=>{if(!a||a.length<3)return null;const n=a.length,l=a.slice(-2),b=a.slice(Math.max(0,n-5),n-2),m=x=>x.reduce((p,q)=>p+q,0)/x.length;return [m(b),m(l)]};
+  h+=`<div style="margin:14px 0 8px;border-left:3px solid #79c0ff;padding-left:8px;color:#79c0ff">熱度表：最近 2 天均值 − 前 3 天均值（百分點；下方小字＝最新占比）</div><div class="tw"><table class="stt"><thead><tr><th class="sn1">族群</th>${Object.keys(N).map(c=>`<th class="cc">${N[c]}</th>`).join("")}</tr></thead><tbody>`;
+  h+=rows.map(s=>`<tr><td class="sn1"><b>${s}</b></td>${Object.keys(N).map(c=>{const a=(R.share[s]||{})[c],q=dl(a);if(!q)return '<td class="cc mute">—</td>';const d=q[1]-q[0],al=Math.min(Math.abs(d)/3,1),bg=d>=0?`rgba(63,185,80,${al*.8})`:`rgba(248,81,73,${al*.8})`;return `<td class="cc"><span style="padding:2px 8px;border-radius:4px;background:${bg}">${d>=0?"+":""}${d.toFixed(1)}</span><div class="mute" style="font-size:11px">${f1(q[1])}%</div></td>`}).join("")}</tr>`).join("")+`</tbody></table></div>`;
+  h+=`<p class="note">${(R.flag||[]).length?`⚠️ ${R.flag.map(c=>N[c]).join("、")} 沒有全市場總成交值，分母改用名單合計，不能和其他國家直接比。`:""}日、陸、台的最新一天匯率是盤中值。族群標註來自另一邊的整理，日、韓、陸可能有出入。每天晚上約 23:30 更新（韓國資料晚一個交易日）。</p>`;
+  A.innerHTML=h;
+}
 /* ───────── 路由 ───────── */
 let baseRaw=null;                 // 目前底層頁面的 hash（列表頁）
 function renderBase(h){
   baseRaw=h;
-  $("#n-home").classList.toggle("on", !h.startsWith("scr")&&!h.startsWith("mix")&&h!=="mydraw"&&h!=="myfav"&&h!=="learn"&&h!=="etf"&&!h.startsWith("etf-")&&h!=="funds");
+  $("#n-home").classList.toggle("on", !h.startsWith("scr")&&!h.startsWith("mix")&&h!=="mydraw"&&h!=="myfav"&&h!=="learn"&&h!=="etf"&&!h.startsWith("etf-")&&h!=="funds"&&h!=="rot");
   $("#n-scr").classList.toggle("on", h.startsWith("scr")||h==="learn");
   $("#n-mix").classList.toggle("on", h.startsWith("mix"));
   $("#n-draw").classList.toggle("on", h==="mydraw");
   $("#n-fav").classList.toggle("on", h==="myfav");
   $("#n-etf").classList.toggle("on", h==="etf"||h.startsWith("etf-"));
   $("#n-funds").classList.toggle("on", h==="funds");
+  $("#n-rot").classList.toggle("on", h==="rot");
   { const lb=h==="learn"; document.documentElement.classList.toggle("lrn",lb); ["lz1","lz2"].forEach((c,i)=>document.documentElement.classList.toggle(c,lb&&(window.LZV||2)===i+1)); ["lb1","lb2","lb3"].forEach((c,i)=>document.documentElement.classList.toggle(c,lb&&(window.LBG||1)===i+1)); const de=document.documentElement; const ltp=window.LTP||"B"; de.classList.toggle("ltA",lb&&ltp==="A"); de.classList.toggle("ltB",lb&&ltp==="B"); const lcv=window.LCV||"X"; de.classList.toggle("lcX",lb&&lcv==="X"); de.classList.toggle("lcY",lb&&lcv==="Y"); if(!lb){const d=document.getElementById("ldock");if(d)d.classList.remove("on")} de.classList.toggle("lmb2",lb&&window.LMB===2) }
   if(h.startsWith("g-")) group((D.groups[+h.slice(2)]||{}).name);
   else if(h.startsWith("find-")) finder(h.slice(5));
@@ -3176,6 +3210,7 @@ function renderBase(h){
   else if(h==="myfav") myFav();
   else if(h==="etf"||h.startsWith("etf-")) etfPage(h.slice(4));
   else if(h==="funds") fundsPage();
+  else if(h==="rot"&&D.market==="US") rotPage();
   else if(h==="learn") learnPage();
   else if(h==="about") aboutPage();
   else home();
@@ -3183,7 +3218,7 @@ function renderBase(h){
 function goBack(){
   const h = decodeURIComponent(location.hash.slice(1));
   if(h.startsWith("s-")||h.startsWith("i-")||h.startsWith("e-")){ if(navStack.length>1&&navStack[navStack.length-2]===(baseRaw||"")) history.back(); else {window.__navRep=true;location.replace("#"+(baseRaw||""))} }
-  else if(h.startsWith("g-") || h.startsWith("scr-") || h.startsWith("mix") || h.startsWith("find-") || h.startsWith("st-") || h==="mydraw" || h==="myfav" || h==="learn" || h==="etf" || h.startsWith("etf-") || h==="funds" || h==="about") location.hash = "";
+  else if(h.startsWith("g-") || h.startsWith("scr-") || h.startsWith("mix") || h.startsWith("find-") || h.startsWith("st-") || h==="mydraw" || h==="myfav" || h==="learn" || h==="etf" || h.startsWith("etf-") || h==="funds" || h==="rot" || h==="about") location.hash = "";
 }
 document.addEventListener("keydown",e=>{
   if(e.key!=="Escape") return;
@@ -3282,6 +3317,7 @@ if(D.market!=="US"&&/(?:^|;\s*)adm=1/.test(document.cookie)){$("#n-mkt").textCon
 {const m=$("#n-mkt"),fz=document.querySelector("header .fz"),row=document.createElement("div"),mq=matchMedia("(max-width:900px)");row.id="mktrow";row.appendChild(m);fz.appendChild(row);const pl=()=>{if(mq.matches)fz.insertBefore(m,row);else row.appendChild(m)};pl();mq.addEventListener&&mq.addEventListener("change",pl);{let lab=null;m.addEventListener("click",()=>{lab=m.textContent;m.textContent="切換中…"});addEventListener("pageshow",()=>{if(lab){m.textContent=lab;lab=null}})}}   /* 11/22 使用者：「美股／台股」鈕電腦版放 A＋下方、手機版放 A＋右邊（不多一行） */
 /* 12/13 美股也有 ETF 專區（清單由試算表「ETF清單_美股」管理） */
 if(D.market==="US"||/(?:^|;\s*)adm=1/.test(document.cookie)) $("#n-set").style.display="";
+if(D.market==="US") $("#n-rot").style.display="";
 if(/(?:^|;\s*)adm=1/.test(document.cookie)){   /* 11/21 使用者：全市場型態比對按鈕（管理者）：叫 GitHub 立刻重算一輪，把畫線和系統形態比對 */
   const cb=$("#cmpb"),mq6=matchMedia("(max-width:640px)"),pl6=()=>{const h=document.querySelector("header");if(mq6.matches)h.appendChild(cb);else document.querySelector("header .fz").insertBefore(cb,$("#n-set"))};
   cb.style.display="";pl6();mq6.addEventListener&&mq6.addEventListener("change",pl6);
