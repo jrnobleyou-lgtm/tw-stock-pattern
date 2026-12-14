@@ -24,11 +24,40 @@ main{padding:10px 20px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)
 .note{color:#8b86b8;font-size:12px;margin:2px 0;text-align:center}
 .msg{padding:40px;text-align:center}.msg a{color:#79c0ff}
 @media(max-width:1000px){.ht th:first-child{width:92px}.sn{font-size:12px;padding:0 2px}.ht{min-width:430px}.al{font-size:16px}.big{font-size:30px}.top,.low{grid-template-columns:minmax(0,1fr)}.five{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:8px}.tw{overflow-x:auto}}
+
+/* Dream gradient palette; layout and rendering logic unchanged. */
+body{font-family:"Noto Sans TC","Noto Sans CJK TC",system-ui,sans-serif}
+.box,.cn,.c25{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.box,.cn{box-shadow:0 5px 18px var(--shadow),inset 0 1px 0 var(--shine)}
+.top>.box{background:var(--alert);border-color:var(--alert-border)}
+.top>.box .bt{color:var(--alert-title)}
+.low>.box{background:var(--heat);border-color:var(--heat-border)}
+.low>.box .bt{color:var(--heat-title)}
+.side>.box:first-child{background:var(--trend);border-color:var(--trend-border)}
+.side>.box:first-child .bt{color:var(--trend-title)}
+.side>.box:nth-child(2){background:var(--confirm);border-color:var(--confirm-border)}
+.side>.box:nth-child(2) .bt{color:var(--confirm-title)}
+.c25{background:var(--rank);border-radius:10px;padding:6px 8px;border:1px solid var(--rank-border)}
+.rk{border-bottom-color:var(--line)}.rk .mu{color:var(--muted)}.rk .n,.k2{color:var(--rank-title)}
+.mu,.note{color:var(--muted)}.tr{border-color:var(--line)}
+.cn:nth-child(1){background:var(--tw)}.cn:nth-child(2){background:var(--us)}.cn:nth-child(3){background:var(--jp)}.cn:nth-child(4){background:var(--kr)}.cn:nth-child(5){background:var(--cn)}
+header{border-color:var(--line)}header a,.msg a{color:var(--link)}.fz button{background:var(--rank);border-color:var(--rank-border);color:inherit}
+
+:root{--shadow:#100c2335;--shine:#ffffff24;--line:#ffffff26;--muted:#e3ddef;--link:#ffc8e7;--alert:linear-gradient(145deg,#935c834f,#4c345744);--alert-border:#efabd66b;--alert-title:#ffbfde;--heat:linear-gradient(145deg,#6695c04d,#35476b3b);--heat-border:#a3caff62;--heat-title:#b4d7ff;--trend:linear-gradient(145deg,#a28bd54d,#574f883b);--trend-border:#c7b1ff66;--trend-title:#dbceff;--confirm:linear-gradient(145deg,#bd8b594a,#704e5a40);--confirm-border:#f4c59666;--confirm-title:#ffdbb9;--rank:#c28fc62b;--rank-border:#e4bdd85e;--rank-title:#ffe1a2;--tw:#c9a05e32;--us:#7ba9e83b;--jp:#e899b03b;--kr:#a19dd73b;--cn:#bc90e039}
+body{background:radial-gradient(ellipse at 5% 0%,#795168 0%,transparent 52%),radial-gradient(ellipse at 99% 0%,#3b6385 0%,transparent 54%),radial-gradient(ellipse at 95% 100%,#305a64 0%,transparent 52%),linear-gradient(135deg,#352c47,#202a43 55%,#243a4a) fixed;color:#faf0fc}
+.al.hl{color:#ffb5d4}.cell i{color:#e7e8f7}.up{color:#78e49a}.dn{color:#ff9298}
+
+
+/* I2: independent translucent tints. No change to the gold glass. */
+.box,.cn,.c25{-webkit-backdrop-filter:blur(15px) saturate(1.12);backdrop-filter:blur(15px) saturate(1.12)}
+.cn{border:1px solid #ffffff30;box-shadow:inset 0 1px 0 #ffffff20,0 5px 18px #100c2326}
+.cell{box-shadow:inset 0 0 0 1px #ffffff19;color:#fff}.cell i{color:#f2edf6}
+
 </style></head><body>
 <header><h1>五國聰明錢儀表板</h1><span class="tag">試算候選・未回測</span><span class="mu" id="asof"></span><span class="fz"><button id="fm">A-</button><button id="fp">A+</button></span><a href="/admin/">← 回美股</a></header>
 <main id="app"><div class="msg mu">載入中…</div></main>
 <script>
-(function(){const M=document.getElementById("app"),K="rotFz";let z=+(localStorage.getItem(K)||0);z=Math.max(-3,Math.min(3,z|0));
+(function(){const M=document.getElementById("app"),K="rotFz";let z=0;try{z=+(localStorage.getItem(K)||0)}catch(_){};z=Math.max(-3,Math.min(3,z|0));
 const ap=()=>{M.style.zoom=(1+z*0.1).toFixed(2);document.getElementById("fm").disabled=z<=-3;document.getElementById("fp").disabled=z>=3;try{localStorage.setItem(K,z)}catch(_){}};
 document.getElementById("fm").onclick=()=>{if(z>-3){z--;ap()}};document.getElementById("fp").onclick=()=>{if(z<3){z++;ap()}};ap()})();
 (async function(){
@@ -53,7 +82,7 @@ let h=`<div class="top"><div class="lc">`+(tp?`<div class="glass"><div class="k"
 h+=`<div class="five">${C.map(c=>`<div class="cn" style="border-top:3px solid ${CO[c]}"><div class="ch"><b style="color:${CO[c]}">${N[c]}</b><span class="mu">${md(R.asof[c])}</span></div>${top3(c).map(x=>`<div class="hr"><span>${x.s}</span><span class="${x.q.d>=0?"up":"dn"}">${sg(x.q.d)}</span><span class="mu">${x.q.now.toFixed(1)}%</span></div>`).join("")||'<div class="mu">—</div>'}</div>`).join("")}</div>`;
 const pick=[...new Set([...R.cands,...R.confirmed].map(x=>x.s))];
 const rows=[...new Set(pick.concat(Object.keys(sh).sort((a,b)=>Math.max(...C.map(c=>last(sh[b][c])))-Math.max(...C.map(c=>last(sh[a][c]))))))].slice(0,12);
-const heat=`<div class="tw"><table class="ht"><tr><th></th>${C.map(c=>`<th style="color:${CO[c]}">${N[c]}</th>`).join("")}</tr>${rows.map(s=>`<tr><td class="sn">${s}</td>${C.map(c=>{const q=dl((sh[s]||{})[c]);if(!q)return"<td></td>";const a=Math.min(Math.abs(q.d)/3,1),bg=q.d>=0?`rgba(63,185,80,${a*.85})`:`rgba(248,81,73,${a*.85})`;return `<td><div class="cell" style="background:${bg}"><b>${sg(q.d)}</b><i>${q.now.toFixed(1)}%</i></div></td>`}).join("")}</tr>`).join("")}</table></div>`;
+const heat=`<div class="tw"><table class="ht"><tr><th></th>${C.map(c=>`<th style="color:${CO[c]}">${N[c]}</th>`).join("")}</tr>${rows.map(s=>`<tr><td class="sn">${s}</td>${C.map(c=>{const q=dl((sh[s]||{})[c]);if(!q)return"<td></td>";const a=Math.min(Math.abs(q.d)/3,1),lo=q.d>=0?[36,84,64]:[101,54,66],hi=q.d>=0?[39,116,66]:[161,61,72],bg=Math.abs(q.d)<0.05?"rgba(174,165,200,.15)":`rgb(${lo.map((v,i)=>Math.round(v+(hi[i]-v)*a)).join(",")})`;return `<td><div class="cell" style="background:${bg}"><b>${sg(q.d)}</b><i>${q.now.toFixed(1)}%</i></div></td>`}).join("")}</tr>`).join("")}</table></div>`;
 const tr=pick.slice(0,4).map(s=>`<div class="tr"><b>${s}</b>${C.map(c=>{const a=(sh[s]||{})[c];return a&&Math.max(...a)>0.3?`<span style="color:${CO[c]}">${N[c]} ${spark(a,CO[c],84,28)}</span>`:""}).join("")}</div>`).join("");
 const conf=R.confirmed.map(x=>`<div class="hl2"><b>${x.s}</b><span class="mu">${x.order.map(o=>N[o.c]+md(o.d)).join(" → ")}</span></div>`).join("");
 h+=`<div class="low"><div class="box"><div class="bt">熱度圖：最近 2 天均值 − 前 3 天均值（百分點；下方小字＝最新占比）</div>${heat}</div><div class="side"><div class="box"><div class="bt">近 5 天占比趨勢</div>${tr||'<span class="mu">—</span>'}</div>${R.confirmed.length?`<div class="box"><div class="bt">已確認（台股已跟上）</div>${conf}<div class="note" style="font-size:13px">落後 0 天＝同一天，不能說誰帶動誰</div></div>`:""}</div></div>`;
