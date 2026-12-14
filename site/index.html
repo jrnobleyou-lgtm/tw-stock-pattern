@@ -557,6 +557,9 @@ html.hc header{padding:0 10px;height:34px;overflow:hidden;align-items:center}htm
 .ngb{display:inline-block;background:#cf8a2e;color:#fff;font-weight:800;font-size:.72em;line-height:1;padding:3px 5px;border-radius:5px;vertical-align:middle;letter-spacing:.02em}
 .ngf{display:inline-block;background:#3f8f6b;color:#fff;font-weight:800;font-size:.72em;line-height:1;padding:3px 5px;border-radius:5px;vertical-align:middle}
 .swsmw{margin-top:10px;padding-top:8px;border-top:1px dashed rgba(167,139,250,.45)}.swsmh{font-weight:800;font-size:13px;margin-bottom:4px}.swsmh .mute{font-weight:400;font-size:11px;margin-left:4px}.swsm{opacity:.92}.swtag{display:inline-block;font-size:10px;font-weight:700;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:0 6px;margin-right:5px;color:#c4b5fd}
+/* 12/14 使用者：手機版 K 線視窗——關閉鈕搬到左上角（版本 B：放大）、其他列按鈕放大（大） */
+@media(max-width:900px){html .mhead #mclose{order:-1;width:42px;height:40px}html .mhead #mclose::before{font-size:22px}
+.mhead .mtabs .btn{min-height:34px;font-size:14px}.cgrid:not(.small) .btn{min-height:42px;font-size:15px}.chips .btn{min-height:38px;font-size:14px}.cgrid.small .btn{min-height:38px;font-size:14px}}
 </style>
 </head>
 <body>
@@ -2416,7 +2419,7 @@ class Chart{
       o+=`<text x="${best.x+(op.bg?4:0)}" y="${best.y+fs+(op.bg?1:0)}" style="fill:${op.color||"#ece8f5"};${op.weight?"font-weight:"+op.weight:""};font-size:${fs}px">${text}</text>`;
     };
     for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;o+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#2e2a3d"/><text x="${W-pr+4}" y="${y(v)+4}">${fmt(v)}</text>`}
-    const labels=[],rbk=[],neckJobs=[];                       // rb：右邊圖外的文字（名稱＋價格），最後一起排版，不重疊
+    const labels=[],rbk=[],neckJobs=[],bvJobs=[];                       // rb：右邊圖外的文字（名稱＋價格），最後一起排版，不重疊
     const shade=(a,b,col,label)=>{
       const A=Math.max(vs,Math.min(a,b)),Z=Math.min(ve-1,Math.max(a,b)); if(Z<A) return;
       o+=`<rect x="${pl+(A-vs)*cw}" y="${pt}" width="${(Z-A+1)*cw}" height="${priceBot-pt}" fill="${col}" fill-opacity=".12" stroke="${col}" stroke-opacity=".7" stroke-dasharray="4 3"/>`;
@@ -2545,7 +2548,7 @@ class Chart{
           const yy=y(v); if(!(yy>pt&&yy<priceBot)) continue;
           o+=`<line x1="${x0}" x2="${x1}" y1="${yy}" y2="${yy}" stroke="${col}" stroke-width="${w}" stroke-dasharray="${da}" opacity=".95"/>`;
           rbk.push({t1:nm,t2:fmt(v),yy,top:yy-12,c:col})}
-        if(bi>=vs)o+=`<text x="${x0-8}" y="${Math.max(pt+12,yh+12)}" text-anchor="end" fill="#ff8c28" font-size="12" font-weight="700">◀ ${B[bi].s.slice(5)} 週大量K棒</text>`}}
+        if(bi>=vs)bvJobs.push([`${B[bi].s.slice(5)} 週大量K棒`,x(bi),yh,"#ff8c28",yl])}}
     if(this.bv&&this.tf==="D"){      // 11/23 大量K棒：按鈕「大量高低」開關；從「站上日大量高中值／跌破日大量低中值」點進來預設開。三條線橫跨整張圖、淡紫色區間從大量K棒往右
       let bi=this.s.bvd?B.findIndex(b=>b.d===this.s.bvd):D.market==="US"?-1:bigBarIdx(B,BV_D);
       if(bi<0&&this.s.bvd&&D.market!=="US")bi=bigBarIdx(B,BV_D);
@@ -2556,7 +2559,7 @@ class Chart{
           const yy=y(v); if(!(yy>pt&&yy<priceBot)) continue;
           o+=`<line x1="${x0}" x2="${x1}" y1="${yy}" y2="${yy}" stroke="${col}" stroke-width="${w}" stroke-dasharray="${da}" opacity=".95"/>`;
           rbk.push({t1:nm,t2:fmt(v),yy,top:yy-12,c:col})}
-        if(bi>=vs)o+=`<text x="${x0-8}" y="${Math.max(pt+12,yh+12)}" text-anchor="end" fill="#f5c542" font-size="12" font-weight="700">◀ ${B[bi].d.slice(5)} 大量K棒</text>`}}
+        if(bi>=vs)bvJobs.push([`${B[bi].d.slice(5)} 大量K棒`,x(bi),yh,"#f5c542",yl])}}
     // 回檔%（按鈕開關，預設關）：目前畫面最高點 → 最高點之後的最低點＝最大回檔幾 %；同時標出最新收盤目前回檔幾 %
     if(this.pb&&ve-vs>=2){
       let hI=vs; for(let i=vs;i<ve;i++) if(B[i].h>=B[hI].h) hI=i;
@@ -2685,6 +2688,34 @@ class Chart{
         o+=`<line x1="${lx}" y1="${side==="up"?r.y+r.h:r.y}" x2="${lx}" y2="${ay}" stroke="#fff" stroke-width="1.3" stroke-opacity=".95"/>`}
       o+=`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="3" fill="#ffffff" fill-opacity=".93"/><text x="${r.x+4}" y="${r.y+fs+1}" style="fill:${col};font-weight:700;font-size:${fs}px;text-shadow:none">${text}</text>`;
       occ.push(r); labOcc.push(r);
+    }
+    /* 12/14 使用者：大量K棒的文字不能蓋到任何文字或K棒，拉的線也不能碰到任何K棒（含影線）和其他文字 → 找空白處（可以很遠）放深色小標籤，線連到那根K棒最高價上方（或最低價下方）3px；做法同「目前」箭頭 */
+    if(bvJobs.length){
+      const mkCr=m=>vis.map((b,k)=>{const xk=x(vs+k);return[{x:xk-cw*.5-m,y:Math.min(y(b.o),y(b.c))-m,w:cw+2*m,h:Math.abs(y(b.o)-y(b.c))+2*m},{x:xk-2.5-m,y:y(b.h)-m,w:5+2*m,h:y(b.l)-y(b.h)+2*m}]}).flat();
+      const crWide=mkCr(3),crNorm=vis.map((b,k)=>{const xk=x(vs+k);return[{x:xk-cw*.35-1.5,y:Math.min(y(b.o),y(b.c))-1.5,w:cw*.7+3,h:Math.abs(y(b.o)-y(b.c))+3},{x:xk-2.2,y:y(b.h)-1.5,w:4.4,h:y(b.l)-y(b.h)+3}]}).flat();
+      const seg2=(x1,y1,x2,y2,r)=>{let t0=0,t1=1;const dx=x2-x1,dy=y2-y1;
+        for(const [pp,qq] of [[-dx,x1-r.x],[dx,r.x+r.w-x1],[-dy,y1-r.y],[dy,r.y+r.h-y1]]){
+          if(pp===0){if(qq<0)return false}else{const t=qq/pp;if(pp<0){if(t>t1)return false;if(t>t0)t0=t}else{if(t<t0)return false;if(t<t1)t1=t}}}
+        return true};
+      for(const [text,ax,yh2,col,yl2] of bvJobs){
+        const fs=12,wd=textW(text,fs)+12,ht=fs+8; let best=null;
+        for(const cr2 of [crWide,crNorm]){          // 先要求離K棒（含影線）3px 以上，找不到再放寬到 1.5px
+        for(let gx=pl+4;gx<=W-pr-wd-4;gx+=10)for(let gy=pt+4;gy<=priceBot-ht-4;gy+=8){
+          const r={x:gx,y:gy,w:wd,h:ht}; if(hit(r)) continue;
+          const cx=gx+wd/2,cy=gy+ht/2,fromTop=cy<(yh2+yl2)/2,tx=ax,ty=fromTop?yh2-3:yl2+3,L0=Math.hypot(tx-cx,ty-cy),ux=(tx-cx)/L0,uy=(ty-cy)/L0;
+          let sx=cx,sy=cy; while(sx>=gx-3&&sx<=gx+wd+3&&sy>=gy-3&&sy<=gy+ht+3){sx+=ux;sy+=uy}
+          if((tx-sx)*ux+(ty-sy)*uy<8) continue;
+          if(cr2.some(q=>seg2(sx,sy,tx,ty,q))||labOcc.some(q=>seg2(sx,sy,tx,ty,{x:q.x-2,y:q.y-2,w:q.w+4,h:q.h+4}))) continue;
+          const cost=Math.hypot(tx-sx,ty-sy)+(fromTop?0:60);
+          if(!best||cost<best.cost) best={cost,r,sx,sy,tx,ty};
+        }
+        if(best) break}
+        if(!best) continue;
+        const {r,sx,sy,tx,ty}=best;
+        o+=`<line x1="${sx}" y1="${sy}" x2="${tx}" y2="${ty}" stroke="#000" stroke-width="3.6" stroke-opacity=".7"/><line x1="${sx}" y1="${sy}" x2="${tx}" y2="${ty}" stroke="${col}" stroke-width="1.4"/><circle cx="${tx}" cy="${ty}" r="2.6" fill="${col}"/>`
+          +`<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="4" fill="#0b0b14" fill-opacity=".92" stroke="${col}" stroke-width="1"/><text x="${r.x+r.w/2}" y="${r.y+fs+2}" text-anchor="middle" fill="${col}" font-size="${fs}" font-weight="700">${text}</text>`;
+        occ.push(r); labOcc.push(r);
+      }
     }
     if(arrowJob){            // 「目前」文字＋開口箭頭（↖ 型）：箭頭線不能碰到任何 K 棒（含影線）和其他文字；空白處可以很遠
       const [text,ax,ay,col,xc]=arrowJob,fs=11; let TL=String(text).split("\n"),wd=Math.max(...TL.map(t=>textW(t,fs))),ht=TL.length*(fs+1)+3;
