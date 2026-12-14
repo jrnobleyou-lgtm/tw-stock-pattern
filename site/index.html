@@ -3185,7 +3185,7 @@ async function rotPage(){
   const dl=(a)=>{if(!a||a.length<3)return null;const n=a.length,l=a.slice(-2),b=a.slice(Math.max(0,n-5),n-2),m=x=>x.reduce((p,q)=>p+q,0)/x.length;return [m(b),m(l)]};
   h+=`<div style="margin:14px 0 8px;border-left:3px solid #79c0ff;padding-left:8px;color:#79c0ff">熱度表：最近 2 天均值 − 前 3 天均值（百分點；下方小字＝最新占比）</div><div class="tw"><table class="stt"><thead><tr><th class="sn1">族群</th>${Object.keys(N).map(c=>`<th class="cc">${N[c]}</th>`).join("")}</tr></thead><tbody>`;
   h+=rows.map(s=>`<tr><td class="sn1"><b>${s}</b></td>${Object.keys(N).map(c=>{const a=(R.share[s]||{})[c],q=dl(a);if(!q)return '<td class="cc mute">—</td>';const d=q[1]-q[0],al=Math.min(Math.abs(d)/3,1),bg=d>=0?`rgba(63,185,80,${al*.8})`:`rgba(248,81,73,${al*.8})`;return `<td class="cc"><span style="padding:2px 8px;border-radius:4px;background:${bg}">${d>=0?"+":""}${d.toFixed(1)}</span><div class="mute" style="font-size:11px">${f1(q[1])}%</div></td>`}).join("")}</tr>`).join("")+`</tbody></table></div>`;
-  h+=`<p class="note">${(R.flag||[]).length?`⚠️ ${R.flag.map(c=>N[c]).join("、")} 沒有全市場總成交值，分母改用名單合計，不能和其他國家直接比。`:""}日、陸、台的最新一天匯率是盤中值。族群標註來自另一邊的整理，日、韓、陸可能有出入。每天晚上約 23:30 更新（韓國資料晚一個交易日）。</p>`;
+  h+=`<p class="note">${(R.flag||[]).length?`⚠️ ${R.flag.map(c=>N[c]).join("、")} 沒有全市場總成交值，分母改用名單合計，不能和其他國家直接比。`:""}日、陸、台的最新一天匯率是盤中值。族群標註來自另一邊的整理，日、韓、陸可能有出入。每天晚上約 22:30 更新（韓國資料晚一個交易日）。</p>`;
   A.innerHTML=h;
 }
 /* ───────── 路由 ───────── */
