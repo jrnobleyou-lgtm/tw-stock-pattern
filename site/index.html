@@ -34,8 +34,14 @@ html.work body::before{background:linear-gradient(rgba(5,3,14,.35),rgba(5,3,14,.
 .fz .btn{padding:2px 10px}
 /* 11/21 使用者選定 S1：天空藍透明毛玻璃（只有管理者看得到）；手機版放在資料日期那排右邊（見 @media 640） */
 #cmpb{border:1px solid rgba(56,189,248,.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(56,189,248,.26) 100%),rgba(10,40,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(56,189,248,.22),0 0 12px rgba(56,189,248,.45),0 4px 14px rgba(0,0,0,.5);font-weight:700;text-shadow:0 0 8px rgba(56,189,248,.7);font-size:13px;padding:3px 12px;margin-right:6px}
-.txht button{border:1px solid rgba(251,191,36,.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(251,191,36,.26) 100%),rgba(20,24,40,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(251,191,36,.22),0 0 10px rgba(251,191,36,.4),0 4px 12px rgba(0,0,0,.5);font-weight:700;color:#fff;text-shadow:0 0 8px rgba(251,191,36,.7);border-radius:10px;padding:3px 12px;opacity:.6}
-.txht button.on{opacity:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -8px 14px rgba(251,191,36,.4),0 0 16px rgba(251,191,36,.75),0 4px 12px rgba(0,0,0,.5)}
+.txht button{border:1.5px solid rgba(251,191,36,.9);background:linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.10) 42%,rgba(251,191,36,.42) 100%),rgba(60,40,5,.55);-webkit-backdrop-filter:blur(16px) saturate(1.8);backdrop-filter:blur(16px) saturate(1.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -9px 15px rgba(251,191,36,.35),0 0 14px rgba(251,191,36,.6),0 4px 12px rgba(0,0,0,.55);font-weight:800;color:#fff;text-shadow:0 0 9px rgba(251,191,36,.95),0 1px 2px rgba(0,0,0,.6);border-radius:10px;padding:3px 12px;filter:saturate(.75) brightness(.85)}
+.txht button.on{filter:none;background:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,236,170,.25) 40%,rgba(251,191,36,.75) 100%),rgba(120,80,0,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -10px 16px rgba(251,191,36,.6),0 0 22px rgba(251,191,36,.95),0 4px 12px rgba(0,0,0,.55)}
+.txhrow{flex:0 0 100%;order:3;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;margin-top:2px}
+.txhrow .txht{margin:0!important;display:inline-flex;gap:4px;flex:none}
+.txhrow .txht button{padding:3px 10px;font-size:13px}
+.txhrow #livetag{font-size:11.5px;padding:1px 8px;margin:0;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;border-radius:10px}
+@media(min-width:901px){.txhrow{display:contents}.txhrow .txht{order:0;margin-left:6px!important}.txhrow #livetag{order:0;margin-left:4px}.mhead:has(.txhrow) .mtitle{flex:0 1 auto}.mhead:has(.txhrow) #tourk{margin-left:auto}}   /* 電腦版：分頁鈕與夜盤狀態併入標題同一行 */
+@media(max-width:480px){.txhrow .txht{gap:3px}.txhrow .txht button{padding:2px 7px;font-size:12px}.txhrow #livetag{font-size:11px;padding:1px 6px}}
 #cmpb:disabled{opacity:.55;cursor:default}
 /* 11/22 我的自選💖：愛心鈕、族群毛玻璃框（FVV 愛心樣式、FGV 族群框顏色，原型階段可切換） */
 .fv{background:none;border:0;padding:0 5px 0 0;margin:0;cursor:pointer;font-size:15px;line-height:1;vertical-align:middle;-webkit-tap-highlight-color:transparent}
@@ -103,7 +109,7 @@ nav a.on{background:rgba(255,255,255,.1);border-color:var(--mute)}
 @media(min-width:901px) and (max-width:1199px){header .fz{flex:1 1 auto}}   /* 11/23 窄一點的電腦螢幕：設定／字體放不下時整組換到下一行，不要被擠成直排 */
 .fz>*,.fz .btn,.fz a{white-space:nowrap}
 @media(max-width:900px){nav{flex-wrap:wrap;justify-content:center}.hr{justify-content:center}}
-@media(max-width:900px){html.nvA nav{flex-wrap:wrap;gap:5px}html.nvA nav a{padding:5px 6px;font-size:12px;white-space:nowrap}}
+@media(max-width:900px){html.nvA nav{flex-wrap:wrap;gap:5px}html.nvA nav a{padding:5px 6px;text-align:left;white-space:normal;font-size:12px;white-space:nowrap}}
 .dcb{border:1px solid #ff6b6b;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%),rgba(20,20,30,.55);backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 10px #ff6b6b66,0 3px 6px rgba(0,0,0,.35);border-radius:999px;font-weight:700;color:#fff;padding:5px 12px;cursor:pointer;font-size:13px}.dcb.sm{padding:2px 9px}.dcb:disabled{opacity:.5;cursor:default}   /* 12/9 我的畫線「清除」鈕（毛玻璃紅） */
 @media(max-width:380px){html.nvA nav{gap:3px}html.nvA nav a{padding:5px 5px;font-size:12px}}   /* 11/18 使用者：手機版「我的畫線」別擠到第二列（window.NVA，預設開） */
 @media(max-width:900px){.fz .mute{display:none}header .hr{display:contents}header .fz{flex:0 0 auto;order:1;margin-left:auto}header .sf{order:2;flex:1 1 100%}header #idx{order:3;flex:1 1 100%}header nav{order:4;flex:1 1 100%}header>p{order:5}}
@@ -1847,9 +1853,16 @@ function aboutPage(){
 function txhSetup(){
   const el=modalEl; if(!el) return;
   const ch=el.querySelector("#chart"), tt=el.querySelector(".mtitle"); if(!ch||!tt) return;
-  const tabs=document.createElement("span"); tabs.className="chip2 txht"; tabs.style.marginLeft="6px";
+  const tabs=document.createElement("span"); tabs.className="chip2 txht";
   tabs.innerHTML='<button class="btn on" data-th="k">K線</button><button class="btn" data-th="s">電金強弱（小時）</button>';
-  tt.appendChild(tabs);
+  {const hd=el.querySelector(".mhead"),lt=el.querySelector("#livetag"),mt=el.querySelector(".mtags");
+   if(hd&&lt&&mt){const row=document.createElement("div");row.className="txhrow";row.appendChild(tabs);row.appendChild(lt);hd.insertBefore(row,mt);mt.style.display="none";
+     let full="",mine="";   /* 窄螢幕（<=360px）縮成「夜盤｜+58」，點一下展開完整時間 */
+     const fmt=()=>{if(!full)return;const m=full.match(/^(\S+)\s+(\S+)(?:\s+價差\s*([+-]?\d+))?/);const sh=innerWidth<=360&&!lt.dataset.open&&m;const nt=sh?(m[1]+(m[3]!=null?"｜"+(m[3][0]==="-"||m[3][0]==="+"?m[3]:"+"+m[3]):"")):full;mine=nt;if(lt.textContent!==nt)lt.textContent=nt;lt.title=full};
+     new MutationObserver(()=>{if(lt.textContent===mine)return;full=lt.textContent;fmt()}).observe(lt,{childList:true,characterData:true,subtree:true});
+     lt.style.cursor="pointer";lt.onclick=()=>{if(innerWidth<=360){lt.dataset.open=lt.dataset.open?"":"1";fmt()}};
+     if(lt.textContent){full=lt.textContent;fmt()}}
+   else tt.appendChild(tabs)}
   const sp=document.createElement("div"); sp.id="txhp"; sp.style.cssText="display:none;flex:1;min-height:0;overflow:auto;padding:6px 4px"; ch.after(sp);
   let T=null;
   const draw=()=>{
@@ -1867,23 +1880,59 @@ function txhSetup(){
     const smax=Math.max(0.001,...hv,...sv)*1.1, smin=Math.min(-0.001,...lv,...sv)*1.1, Y2=x=>IT+(smax-x)/(smax-smin)*IH;
     const U="var(--up)", Dn="var(--down)", step=f=>{let d="";for(let i=i0;i<n;i++){if(f[i]==null)continue;const x0=PL+(i-i0)*cw,y=Y2(f[i]);d+=(d?`L${x0},${y}`:`M${x0},${y}`)+`L${x0+cw},${y}`}return d};
     let g=`<text x="${PL}" y="12" fill="#cfd8dc" font-size="12" font-weight="700">台指期 小時線</text>`;
+    for(let k=0;k<4;k++){const yy=Y1(pmin+(pmax-pmin)*k/3);g+=`<line x1="${PL}" x2="${W-PR}" y1="${yy}" y2="${yy}" stroke="#2e2a3d"/>`}   /* 小時線背景價位水平線（與日K同色，對齊右側價格刻度） */
     for(let i=i0;i<n;i++){const b=T.tx[i],c=b[3]>=b[0]?U:Dn,x=X(i);g+=`<line x1="${x}" x2="${x}" y1="${Y1(b[1])}" y2="${Y1(b[2])}" stroke="${c}"/><rect x="${x-cw*.35}" y="${Math.min(Y1(b[0]),Y1(b[3]))}" width="${cw*.7}" height="${Math.max(1,Math.abs(Y1(b[0])-Y1(b[3])))}" fill="${c}"/>`}
     for(let k=0;k<4;k++){const x=pmin+(pmax-pmin)*k/3;g+=`<text x="${W-PR+4}" y="${Y1(x)+4}" fill="#9aa" font-size="10">${Math.round(x)}</text>`}
     let last="",lx=-99;for(let i=i0;i<n;i++){const d=T.t[i].slice(0,4);if(d!==last){last=d;if(X(i)-lx<34)continue;lx=X(i);g+=`<line x1="${X(i)-cw/2}" x2="${X(i)-cw/2}" y1="16" y2="${IT+IH}" stroke="#ffffff10"/><text x="${X(i)-cw/2+2}" y="${IT+IH+14}" fill="#9aa" font-size="10">${d.slice(0,2)}/${d.slice(2)}</text>`}}
-    g+=`<text x="${PL}" y="${IT-8}" fill="#cfd8dc" font-size="12" font-weight="700">電金強弱（電子期÷金融期）</text><line x1="${PL}" x2="${W-PR}" y1="${Y2(0)}" y2="${Y2(0)}" stroke="#ffffff66" stroke-dasharray="3 4"/>`;
+    for(let k=0;k<=4;k++){const yy=Y2(smin+(smax-smin)*k/4);g+=`<line x1="${PL}" x2="${W-PR}" y1="${yy}" y2="${yy}" stroke="#2e2a3d"/>`}   /* 背景水平參考線：與 K 線圖相同的細淡實線（#2e2a3d），均勻 5 條 */
+    g+=`<text x="${PL}" y="${IT-8}" fill="#cfd8dc" font-size="12" font-weight="700">${sm?"電金強弱":"電金強弱（電子期÷金融期）"}</text><text x="${W-PR}" y="${IT-8}" text-anchor="end" font-size="10"><tspan fill="${U}">▲零軸上＝電子相對偏強</tspan><tspan fill="#9aa">　</tspan><tspan fill="${Dn}">▼零軸下＝金融相對偏強</tspan></text><line x1="${PL}" x2="${W-PR}" y1="${Y2(0)}" y2="${Y2(0)}" stroke="#ffffff66" stroke-dasharray="3 4"/><text x="${W-PR+4}" y="${Math.abs(Y2(v[n-1]??0)-Y2(0))<14?((v[n-1]??0)>=0?Y2(0)+15:Y2(0)-5):Y2(0)+4}" fill="#9aa" font-size="10">0.00</text>`;
     for(let i=i0;i<n;i++){if(v[i]==null)continue;const y0=Y2(0),y=Y2(v[i]);g+=`<rect x="${X(i)-cw*.38}" y="${Math.min(y0,y)}" width="${cw*.76}" height="${Math.max(1,Math.abs(y-y0))}" fill="${v[i]>=0?U:Dn}" opacity=".85"/>`}
     g+=`<path d="${step(hi)}" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5 3"/><path d="${step(lo)}" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5 3"/>`;
     const lv0=v[n-1], h0=hi[n-1], l0=lo[n-1], pos=h0>l0?(lv0-l0)/(h0-l0):.5, d5=n>6&&v[n-6]!=null?lv0-v[n-6]:0;
     const st=lv0>0&&pos>=.6?["電子明顯強於金融",U]:lv0<0&&pos<=.4?["金融明顯強於電子",Dn]:lv0>0?["電子略強、強度普通",U]:lv0<0?["金融略強、強度普通",Dn]:["兩邊差不多","#9aa"];
-    g+=`<text x="${W-PR+4}" y="${Y2(lv0)+4}" fill="${lv0>=0?U:Dn}" font-size="11" font-weight="700">${lv0.toFixed(2)}</text>`;
-    sp.innerHTML=`<svg viewBox="0 0 ${W} ${IT+IH+22}" width="${W}" style="display:block">${g}</svg>
-<div class="note" style="margin:8px 4px"><b style="color:${st[1]}">目前判讀：${st[0]}</b>（強弱值 ${lv0.toFixed(2)}，在最近 50 小時高低通道裡由低到高的 ${Math.round(pos*100)}% 位置；近 5 小時${d5>0.02?"往電子方向走強":d5<-0.02?"往金融方向走強":"變化不大"}）<span class="mute">　資料到 ${T.t[n-1].slice(0,2)}/${T.t[n-1].slice(2,4)} ${T.t[n-1].slice(5)}:00</span></div>
-<div class="note" style="margin:6px 4px;line-height:1.7"><b>怎麼看這張圖（判斷說明）</b><br>
-・<b>這是什麼</b>：電子期貨 ÷ 金融期貨的比值，和最近 50 小時的平均比較。<span style="color:${U}">紅柱（零軸上）＝這陣子電子比金融強</span>，<span style="color:${Dn}">綠柱（零軸下）＝金融比電子強</span>；柱子越高，差距越大。黃虛線＝最近 50 小時最高、藍虛線＝最低。<br>
-・<b>偏多的看法</b>：紅柱連續、而且貼近或突破黃虛線＝資金集中在電子（台指期權重最大的族群），大盤通常有支撐；紅柱縮短但還在零軸上＝電子動能變弱。<br>
-・<b>偏空的看法</b>：綠柱放大、貼近藍虛線＝資金轉去金融防守，電子偏弱，指數容易走不動或回檔；綠柱縮短、翻紅＝電子重新走強，可觀察是否止跌。<br>
-・<b>搭配台指期</b>：指數創高但強弱值沒跟著創高（背離）要小心；指數跌但強弱值翻紅，常是電子先止穩。<br>
-・<b>限制</b>：這是看大盤傾向的輔助，不是買賣訊號。電子期、金融期成交量小，沒成交的小時沿用上一筆價格，曲線會有階梯；算法是本站自訂（取比值對數減 50 小時均值，再乘 10），和看盤軟體的「強弱指標」數字不同；資料從 12/2 起累積。</div>`;
+    g+=`<circle cx="${X(n-1)}" cy="${Y2(lv0)}" r="3.5" fill="${lv0>=0?U:Dn}" stroke="#fff" stroke-width="1.2"/><text x="${W-PR+4}" y="${Y2(lv0)+4}" fill="${lv0>=0?U:Dn}" font-size="11" font-weight="700">${lv0.toFixed(2)}</text>`;
+    sp.innerHTML=`<div class="legendv" id="txhi" style="min-height:34px;margin:2px 4px 4px"></div><svg viewBox="0 0 ${W} ${IT+IH+22}" width="${W}" style="display:block;touch-action:pan-y;cursor:crosshair">${g}<line id="txhg" y1="16" y2="${IT+IH}" stroke="#fbbf24" stroke-opacity=".8" style="display:none"/></svg>`;
+    const rg=Math.max(1e-9,h0-l0), near=Math.abs(lv0)<rg*.12, lvl=near?"接近零軸":(lv0>0&&pos>=.6)||(lv0<0&&pos<=.4)?"明顯":"普通";
+    const dir=d5>0.02?["↗ 電子轉強",U]:d5<-0.02?["↘ 金融轉強",Dn]:["→ 變化不大","#9aa"];
+    const R=t=>`<b style="color:${U}">${t}</b>`,G=t=>`<b style="color:${Dn}">${t}</b>`,Y=t=>`<b style="color:#fbbf24">${t}</b>`;
+    const obs=lv0<0?[G("金融相對電子偏強")+(d5<-0.02?"，"+Y("動能仍在擴大"):"，動能放緩"),G("綠柱放大")+"＝弱勢加劇；"+R("縮短翻紅")+"＝相對動能改善"]:lv0>0?[R("電子相對金融偏強")+(d5>0.02?"，"+Y("動能仍在擴大"):"，動能放緩"),R("紅柱放大")+"＝優勢擴大；"+G("縮短翻綠")+"＝相對動能轉弱"]:["兩邊差不多","等待哪一邊先拉開差距"];
+    const tw=new Date(Date.now()+8*36e5), td=String(tw.getUTCMonth()+1).padStart(2,"0")+String(tw.getUTCDate()).padStart(2,"0"), wd=tw.getUTCDay();
+    const lagWd=(()=>{const ly=tw.getUTCFullYear(),lm=+T.t[n-1].slice(0,2)-1,ld=+T.t[n-1].slice(2,4),L=Date.UTC(tw.getUTCMonth()<lm?ly-1:ly,lm,ld),Tn=Date.UTC(tw.getUTCFullYear(),tw.getUTCMonth(),tw.getUTCDate());let c=0;for(let t=L+864e5;t<=Tn;t+=864e5){const w=new Date(t).getUTCDay();if(w>=1&&w<=5&&!(t===Tn&&tw.getUTCHours()<18))c++}return c})();
+    const lastH=+T.t[n-1].slice(5,7), stale=lagWd>=1||(wd>=1&&wd<=5&&T.t[n-1].slice(0,4)===td&&lastH<13&&tw.getUTCHours()>=18);
+    const lt=T.t[n-1], ltx=lt.slice(0,2)+"/"+lt.slice(2,4)+" "+lt.slice(5)+":00";
+    const cell=(k,val,c)=>`<div style="background:#ffffff0a;border:1px solid #ffffff1a;border-radius:10px;padding:4px 6px;text-align:center;flex:1 1 0"><div class="mute" style="font-size:12px">${k}</div><div style="font-size:${sm?16:18}px;font-weight:800;color:${c};white-space:nowrap">${val}</div></div>`;
+    const pc=Math.round(pos*100);
+    const card=`<div style="border:1px solid rgba(251,191,36,.45);border-radius:14px;padding:8px 12px;margin:2px 4px 6px;background:linear-gradient(180deg,rgba(251,191,36,.10),rgba(255,255,255,.02))">
+<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px"><b style="color:#fbbf24">⚡ 電金強弱｜最新判讀</b><span class="mute">${stale?"":"資料時間 "}${stale?`<span style="color:#fbbf24">⚠️ 資料延遲：只到 ${ltx}（期交所收盤後約 16:00～18:00 才有當天資料；連假、休市日屬正常）</span>`:ltx}</span></div>
+<div style="display:grid;grid-template-columns:${sm?"1fr":"1.15fr 1fr"};gap:${sm?6:16}px;margin-top:4px;align-items:center">
+<div><div style="font-size:${sm?18:20}px;font-weight:800;color:${st[1]};margin:2px 0 6px">${lv0>0?"電子略強，金融相對偏弱":lv0<0?"金融略強，電子相對偏弱":"電子、金融差不多"}${lvl==="明顯"?"（明顯）":""}</div>
+<div style="display:flex;gap:6px">${cell("強弱值",lv0.toFixed(2),lv0>=0?U:Dn)}${cell("強弱位階",lvl,"#e5e7eb")}${cell("近 5 小時趨勢",dir[0],dir[1])}</div></div>
+<div><div class="mute" style="font-size:11px">近 50 小時區間位置：<b style="color:#e5e7eb">${pc<25?"偏向區間下緣":pc<=75?"位於區間中段":"偏向區間上緣"}</b>（藍＝最低、黃＝最高；不等於多空強度）</div>
+<div style="height:10px;border-radius:5px;background:linear-gradient(90deg,#38bdf8,#ffffff22,#fbbf24);position:relative;margin-top:20px"><i style="position:absolute;left:calc(${pc}% - 6px);top:-3px;width:12px;height:16px;border-radius:6px;background:#fff;box-shadow:0 0 6px #000"></i><b style="position:absolute;left:clamp(0px,calc(${pc}% - 18px),calc(100% - 36px));top:-20px;font-size:12px;color:#fff;width:36px;text-align:center">${pc}%</b></div>
+<div style="margin-top:6px;font-size:12px;line-height:1.5">👀 <b>盤勢觀察</b>　目前：${obs[0]}。<br>後續：${obs[1]}。</div></div></div></div>`;
+    const mb=(hs,c)=>`<svg width="52" height="40" viewBox="0 0 44 34" style="flex:none"><line x1="0" x2="44" y1="17" y2="17" stroke="#ffffff55" stroke-dasharray="2 2"/>${hs.map((h,i)=>`<rect x="${4+i*10}" y="${h>0?17-h:17}" width="7" height="${Math.abs(h)}" fill="${c}"/>`).join("")}</svg>`;
+    const sw=(g,t,d,tc)=>`<div style="display:flex;gap:8px;align-items:center;min-width:0">${g}<span><b style="color:${tc||"inherit"}">${t}</b><br><span class="mute">${d}</span></span></div>`;
+    const ln=c=>`<svg width="44" height="34" viewBox="0 0 44 34" style="flex:none"><line x1="2" x2="42" y1="17" y2="17" stroke="${c}" stroke-width="2" stroke-dasharray="5 3"/></svg>`;
+    const lg=`<div style="margin:8px 4px;padding:10px 12px;border:1px solid #ffffff1a;border-radius:12px;font-size:12px"><b style="font-size:13px">📖 柱狀圖怎麼看？</b><div style="display:grid;grid-template-columns:repeat(${sm?2:4},1fr);gap:10px;margin-top:8px">${sw(mb([4,8,13,16],U),"電子轉強","相對優勢擴大",U)}${sw(mb([16,13,8,4],U),"電子轉弱","相對優勢縮小",U)}${sw(mb([-4,-8,-13,-16],Dn),"金融轉強","電子相對弱勢擴大",Dn)}${sw(mb([-16,-13,-8,-4],Dn),"電子回穩","電子相對弱勢改善",Dn)}</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px">${sw(ln("#fbbf24"),"近 50 小時最高值","黃虛線","#fbbf24")}${sw(ln("#38bdf8"),"近 50 小時最低值","藍虛線","#38bdf8")}</div><div class="mute" style="margin-top:10px;line-height:1.6">柱體長度＝電金比值相對近期均值的偏離程度，不代表實際資金流向；零軸上為電子相對偏強、零軸下為金融相對偏強。</div></div>`;
+    const adv=`<details style="margin:6px 4px;border:1px solid #ffffff1a;border-radius:12px;padding:8px 10px;font-size:12px"><summary style="cursor:pointer;font-weight:700">進階說明：搭配台指期的判讀、指標原理與限制</summary>
+<table style="width:100%;table-layout:fixed;border-collapse:collapse;margin:8px 0;font-size:13px;text-align:left"><colgroup><col style="width:25%"><col style="width:30%"><col style="width:45%"></colgroup><tr class="mute"><th style="text-align:left;padding:5px 6px;text-align:left;white-space:normal">台指期</th><th style="text-align:left;padding:5px 6px;text-align:left;white-space:normal">電金強弱</th><th style="text-align:left;padding:5px 6px;text-align:left;white-space:normal">盤勢判讀</th></tr>
+<tr><td style="padding:5px 6px;text-align:left;white-space:normal;color:${U};font-weight:700">🔴 上漲</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:${U};font-weight:700">紅柱放大</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:${U};font-weight:700">電子相對動能增強</td></tr>
+<tr><td style="padding:5px 6px;text-align:left;white-space:normal;color:${U};font-weight:700">🔴 上漲</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:${Dn};font-weight:700">綠柱放大</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:#fbbf24;font-weight:700">指數與電子動能不同步</td></tr>
+<tr><td style="padding:5px 6px;text-align:left;white-space:normal;color:${Dn};font-weight:700">🟢 下跌</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:${Dn};font-weight:700">綠柱放大</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:${Dn};font-weight:700">電子相對弱勢擴大</td></tr>
+<tr><td style="padding:5px 6px;text-align:left;white-space:normal;color:${Dn};font-weight:700">🟢 下跌</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:${U};font-weight:700">強弱值翻紅</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:${U};font-weight:700">留意電子回穩</td></tr>
+<tr><td style="padding:5px 6px;text-align:left;white-space:normal;font-weight:700">不拘</td><td style="padding:5px 6px;text-align:left;white-space:normal;font-weight:700">接近零軸</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:#e5e7eb;font-weight:700">相對強弱值接近近期均衡水準，可觀察後續方向</td></tr>
+<tr><td style="padding:5px 6px;text-align:left;white-space:normal;color:inherit;font-weight:700">創波段新高</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:inherit;font-weight:700">強弱值未創高</td><td style="padding:5px 6px;text-align:left;white-space:normal;color:#fbbf24;font-weight:700">⚠️ 留意動能背離</td></tr></table>
+<div style="line-height:1.7"><b>指標原理</b>：電子期貨 ÷ 金融期貨的比值，取對數後減去最近 50 小時平均，再乘 10；紅柱＝電子相對金融強，綠柱＝金融相對電子強。這是相對價格指標，不等於實際資金流向。<br>
+<b>限制</b>：電子期、金融期成交量小，沒成交的小時沿用上一筆價格，曲線會有階梯；算法是本站自訂，和看盤軟體的「強弱指標」數字不同；資料從 12/2 起累積。<br>
+<b>小樣本回測（約 420 小時）</b>：與同一小時的台指期漲跌有關，但對未來 4 小時漲跌沒有預測力，只當現況觀察，不是買賣訊號。</div></details>`;
+    sp.innerHTML=card+sp.innerHTML+lg+adv;
+
+    {const svg=sp.querySelector("svg"),gl=sp.querySelector("#txhg"),box=sp.querySelector("#txhi"),f2=x=>x==null?"—":x.toFixed(2);
+     const show1=i=>{const b=T.tx[i],c=b[3]>=b[0]?U:Dn,t=T.t[i],pp=hi[i]>lo[i]&&v[i]!=null?Math.round((v[i]-lo[i])/(hi[i]-lo[i])*100):null;
+       gl.setAttribute("x1",X(i));gl.setAttribute("x2",X(i));gl.style.display="";
+       box.innerHTML=`<span><b>游標時間 ${t.slice(0,2)}/${t.slice(2,4)} ${t.slice(5)}:00</b></span><span style="color:${c}">開 ${b[0]}　高 ${b[1]}　低 ${b[2]}　收 ${b[3]}</span><span>電子期 ${T.te[i]||"—"}</span><span>金融期 ${T.tf[i]||"—"}</span><span style="color:${v[i]==null?"#9aa":v[i]>=0?U:Dn}">強弱值 ${f2(v[i])}${pp==null?"":"（通道 "+pp+"%）"}</span>`};
+     const mv=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,i=Math.max(i0,Math.min(n-1,i0+Math.floor((x-PL)/cw)));show1(i)};
+     svg.addEventListener("pointermove",mv);svg.addEventListener("pointerdown",mv);show1(n-1);gl.style.display="none"}
   };
   tabs.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{
     const s2=b.dataset.th==="s"; tabs.querySelectorAll("[data-th]").forEach(x=>x.classList.toggle("on",x===b));
