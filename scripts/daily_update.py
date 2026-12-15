@@ -122,4 +122,5 @@ with open(pp, "w", newline="", encoding="utf-8") as f:
 os.system(f'{sys.executable} {os.path.join(ROOT, "scripts", "fetch_index.py")}')
 os.system(f'{sys.executable} {os.path.join(ROOT, "scripts", "fetch_turnover.py")}')
 os.system(f'{sys.executable} {os.path.join(ROOT, "scripts", "fetch_tx.py")}')
+os.system(f'{sys.executable} {os.path.join(ROOT, "scripts", "fetch_txh.py")}')   # 12/15 台指期／電子期／金融期小時 K（增量；失敗不影響其他）
 print("完成：新增", len(new_rows), "列")

@@ -34,6 +34,8 @@ html.work body::before{background:linear-gradient(rgba(5,3,14,.35),rgba(5,3,14,.
 .fz .btn{padding:2px 10px}
 /* 11/21 使用者選定 S1：天空藍透明毛玻璃（只有管理者看得到）；手機版放在資料日期那排右邊（見 @media 640） */
 #cmpb{border:1px solid rgba(56,189,248,.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(56,189,248,.26) 100%),rgba(10,40,70,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(56,189,248,.22),0 0 12px rgba(56,189,248,.45),0 4px 14px rgba(0,0,0,.5);font-weight:700;text-shadow:0 0 8px rgba(56,189,248,.7);font-size:13px;padding:3px 12px;margin-right:6px}
+.txht button{border:1px solid rgba(251,191,36,.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(251,191,36,.26) 100%),rgba(20,24,40,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(251,191,36,.22),0 0 10px rgba(251,191,36,.4),0 4px 12px rgba(0,0,0,.5);font-weight:700;color:#fff;text-shadow:0 0 8px rgba(251,191,36,.7);border-radius:10px;padding:3px 12px;opacity:.6}
+.txht button.on{opacity:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -8px 14px rgba(251,191,36,.4),0 0 16px rgba(251,191,36,.75),0 4px 12px rgba(0,0,0,.5)}
 #cmpb:disabled{opacity:.55;cursor:default}
 /* 11/22 我的自選💖：愛心鈕、族群毛玻璃框（FVV 愛心樣式、FGV 族群框顏色，原型階段可切換） */
 .fv{background:none;border:0;padding:0 5px 0 0;margin:0;cursor:pointer;font-size:15px;line-height:1;vertical-align:middle;-webkit-tap-highlight-color:transparent}
@@ -1840,6 +1842,58 @@ function aboutPage(){
   <div class="note"><h4>二、資料與新聞說明</h4><p>價格資料來自公開市場資訊，除特別標示外未做除權息還原；ETF 之 K 線未做配息還原；本益比、股價淨值比、殖利率為收盤後公布之固定數值，盤中不隨價格變動。</p><p>個股新聞僅列示標題、發布時間、媒體名稱及連結原文，內文著作權屬原媒體所有，本站不儲存或公開新聞內文。新聞旁之「上修／持平／下修」及一行理由，為程式自動判讀之參考，可能有誤，請以原文為準。付費或需登入之文章不在本站蒐錄範圍。</p></div>
   <div class="note"><h4>三、聯絡我們</h4><p>如為著作權人或媒體，欲要求移除連結、更正內容，或有其他意見與合作事宜，請來信：<a id="abm" href="mailto:${m}">${m}</a></p><p>來信請說明身分、相關頁面或內容，我們將於確認後儘速處理。</p></div></div>`;
 }
+/* 12/15 台指期視窗加「電金強弱（小時）」分頁（使用者 12/15 要求）：電子期÷金融期的比值（取對數）減去最近 50 小時均值（×10），柱狀＋50 小時高低通道；
+   資料 site/txh.json（scripts/fetch_txh.py 每天累積，台指期／電子期／金融期 1 小時 K，沒成交的小時沿用上一筆）。算法是自訂的，不等於看盤軟體裡的同名指標。 */
+function txhSetup(){
+  const el=modalEl; if(!el) return;
+  const ch=el.querySelector("#chart"), tt=el.querySelector(".mtitle"); if(!ch||!tt) return;
+  const tabs=document.createElement("span"); tabs.className="chip2 txht"; tabs.style.marginLeft="6px";
+  tabs.innerHTML='<button class="btn on" data-th="k">K線</button><button class="btn" data-th="s">電金強弱（小時）</button>';
+  tt.appendChild(tabs);
+  const sp=document.createElement("div"); sp.id="txhp"; sp.style.cssText="display:none;flex:1;min-height:0;overflow:auto;padding:6px 4px"; ch.after(sp);
+  let T=null;
+  const draw=()=>{
+    if(!T||!T.t||T.t.length<60){sp.innerHTML='<p class="mute" style="padding:20px">小時資料還不夠，過幾天會累積起來。</p>';return}
+    const N=50, n=T.t.length, W=Math.max(320,sp.clientWidth-8), PL=6, PR=52, sm=W<600;
+    const lr=T.te.map((e,i)=>e&&T.tf[i]?Math.log(e/T.tf[i]):null);
+    const ma=lr.map((_,i)=>{const w=lr.slice(Math.max(0,i-N+1),i+1).filter(x=>x!=null);return w.length>=10?w.reduce((a,b)=>a+b,0)/w.length:null});
+    const v=lr.map((x,i)=>x==null||ma[i]==null?null:(x-ma[i])*10);
+    const roll=f=>v.map((_,i)=>{const w=v.slice(Math.max(0,i-N+1),i+1).filter(x=>x!=null);return w.length?f(...w):null});
+    const hi=roll(Math.max), lo=roll(Math.min);
+    const show=Math.min(n,Math.floor((W-PL-PR)/(sm?5:7))), i0=n-show, cw=(W-PL-PR)/show, X=i=>PL+(i-i0+.5)*cw;
+    const px=T.tx.slice(i0), pmax=Math.max(...px.map(b=>b[1])), pmin=Math.min(...px.map(b=>b[2]));
+    const PH=sm?190:250, IT=PH+34, IH=sm?170:210, Y1=x=>16+(pmax-x)/(pmax-pmin||1)*(PH-26);
+    const sv=v.slice(i0).filter(x=>x!=null), hv=hi.slice(i0).filter(x=>x!=null), lv=lo.slice(i0).filter(x=>x!=null);
+    const smax=Math.max(0.001,...hv,...sv)*1.1, smin=Math.min(-0.001,...lv,...sv)*1.1, Y2=x=>IT+(smax-x)/(smax-smin)*IH;
+    const U="var(--up)", Dn="var(--down)", step=f=>{let d="";for(let i=i0;i<n;i++){if(f[i]==null)continue;const x0=PL+(i-i0)*cw,y=Y2(f[i]);d+=(d?`L${x0},${y}`:`M${x0},${y}`)+`L${x0+cw},${y}`}return d};
+    let g=`<text x="${PL}" y="12" fill="#cfd8dc" font-size="12" font-weight="700">台指期 小時線</text>`;
+    for(let i=i0;i<n;i++){const b=T.tx[i],c=b[3]>=b[0]?U:Dn,x=X(i);g+=`<line x1="${x}" x2="${x}" y1="${Y1(b[1])}" y2="${Y1(b[2])}" stroke="${c}"/><rect x="${x-cw*.35}" y="${Math.min(Y1(b[0]),Y1(b[3]))}" width="${cw*.7}" height="${Math.max(1,Math.abs(Y1(b[0])-Y1(b[3])))}" fill="${c}"/>`}
+    for(let k=0;k<4;k++){const x=pmin+(pmax-pmin)*k/3;g+=`<text x="${W-PR+4}" y="${Y1(x)+4}" fill="#9aa" font-size="10">${Math.round(x)}</text>`}
+    let last="",lx=-99;for(let i=i0;i<n;i++){const d=T.t[i].slice(0,4);if(d!==last){last=d;if(X(i)-lx<34)continue;lx=X(i);g+=`<line x1="${X(i)-cw/2}" x2="${X(i)-cw/2}" y1="16" y2="${IT+IH}" stroke="#ffffff10"/><text x="${X(i)-cw/2+2}" y="${IT+IH+14}" fill="#9aa" font-size="10">${d.slice(0,2)}/${d.slice(2)}</text>`}}
+    g+=`<text x="${PL}" y="${IT-8}" fill="#cfd8dc" font-size="12" font-weight="700">電金強弱（電子期÷金融期）</text><line x1="${PL}" x2="${W-PR}" y1="${Y2(0)}" y2="${Y2(0)}" stroke="#ffffff66" stroke-dasharray="3 4"/>`;
+    for(let i=i0;i<n;i++){if(v[i]==null)continue;const y0=Y2(0),y=Y2(v[i]);g+=`<rect x="${X(i)-cw*.38}" y="${Math.min(y0,y)}" width="${cw*.76}" height="${Math.max(1,Math.abs(y-y0))}" fill="${v[i]>=0?U:Dn}" opacity=".85"/>`}
+    g+=`<path d="${step(hi)}" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5 3"/><path d="${step(lo)}" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+    const lv0=v[n-1], h0=hi[n-1], l0=lo[n-1], pos=h0>l0?(lv0-l0)/(h0-l0):.5, d5=n>6&&v[n-6]!=null?lv0-v[n-6]:0;
+    const st=lv0>0&&pos>=.6?["電子明顯強於金融",U]:lv0<0&&pos<=.4?["金融明顯強於電子",Dn]:lv0>0?["電子略強、強度普通",U]:lv0<0?["金融略強、強度普通",Dn]:["兩邊差不多","#9aa"];
+    g+=`<text x="${W-PR+4}" y="${Y2(lv0)+4}" fill="${lv0>=0?U:Dn}" font-size="11" font-weight="700">${lv0.toFixed(2)}</text>`;
+    sp.innerHTML=`<svg viewBox="0 0 ${W} ${IT+IH+22}" width="${W}" style="display:block">${g}</svg>
+<div class="note" style="margin:8px 4px"><b style="color:${st[1]}">目前判讀：${st[0]}</b>（強弱值 ${lv0.toFixed(2)}，在最近 50 小時高低通道裡由低到高的 ${Math.round(pos*100)}% 位置；近 5 小時${d5>0.02?"往電子方向走強":d5<-0.02?"往金融方向走強":"變化不大"}）<span class="mute">　資料到 ${T.t[n-1].slice(0,2)}/${T.t[n-1].slice(2,4)} ${T.t[n-1].slice(5)}:00</span></div>
+<div class="note" style="margin:6px 4px;line-height:1.7"><b>怎麼看這張圖（判斷說明）</b><br>
+・<b>這是什麼</b>：電子期貨 ÷ 金融期貨的比值，和最近 50 小時的平均比較。<span style="color:${U}">紅柱（零軸上）＝這陣子電子比金融強</span>，<span style="color:${Dn}">綠柱（零軸下）＝金融比電子強</span>；柱子越高，差距越大。黃虛線＝最近 50 小時最高、藍虛線＝最低。<br>
+・<b>偏多的看法</b>：紅柱連續、而且貼近或突破黃虛線＝資金集中在電子（台指期權重最大的族群），大盤通常有支撐；紅柱縮短但還在零軸上＝電子動能變弱。<br>
+・<b>偏空的看法</b>：綠柱放大、貼近藍虛線＝資金轉去金融防守，電子偏弱，指數容易走不動或回檔；綠柱縮短、翻紅＝電子重新走強，可觀察是否止跌。<br>
+・<b>搭配台指期</b>：指數創高但強弱值沒跟著創高（背離）要小心；指數跌但強弱值翻紅，常是電子先止穩。<br>
+・<b>限制</b>：這是看大盤傾向的輔助，不是買賣訊號。電子期、金融期成交量小，沒成交的小時沿用上一筆價格，曲線會有階梯；算法是本站自訂（取比值對數減 50 小時均值，再乘 10），和看盤軟體的「強弱指標」數字不同；資料從 12/2 起累積。</div>`;
+  };
+  tabs.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{
+    const s2=b.dataset.th==="s"; tabs.querySelectorAll("[data-th]").forEach(x=>x.classList.toggle("on",x===b));
+    ch.style.display=s2?"none":""; sp.style.display=s2?"block":"none";
+    if(!s2){window.dispatchEvent(new Event("resize"));return}
+    if(T){draw();return}
+    sp.innerHTML='<p class="mute" style="padding:20px">載入中…</p>';
+    fetch("txh.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{T=j;if(el.isConnected)draw()}).catch(()=>{sp.innerHTML='<p class="mute" style="padding:20px">讀不到小時資料，請稍後再試。</p>'});
+  });
+}
 function openIndex(key){
   if(D.market==="US"){   /* 11/24 美股指數／期貨：10 年日K 在 idx.json（點開才載入），週／月K 由前端整合 */
     const go=U=>{const ix=U&&U[key]; if(!ix) return; if(!location.hash.endsWith("i-"+key)) return;
@@ -1863,6 +1917,7 @@ function openIndex(key){
     const sw=`<span class="chip2" style="margin-left:6px">${[["TX","全盤"],["TXD","日盤"],["TXN","夜盤"]].map(([k,t])=>`<button class="btn ${key===k?"on":""}" onclick="location.hash='i-${k}'">${t}</button>`).join("")}</span>`;
     mountModal(s,`<div class="mtitle"><b>台指期</b> <span class="mute"> 大台近月</span>${sw}</div><div class="mtags"><span class="tag hot" id="livetag" style="display:none"></span></div>`,
       {notes:`<p>台指期（大台 TX）近月連續日 K，資料來自公開市場資訊。全盤＝前一晚 15:00 夜盤＋當天日盤（夜盤算在下一個交易日）；日盤＝08:45–13:45；夜盤＝15:00–隔天 05:00。從首頁點標籤會依目前時段打開日盤或夜盤。結算日當天日盤仍是舊月份，15:00 夜盤起換到下個月，所以換月那天前後會有價差跳動。成交量單位為口。</p>`});
+    txhSetup();
     startLiveTX(chart,key==="TXD"?"day":key==="TXN"?"night":"all"); return;
   }
   const s={code:key,name:ix.name,group:"台股大盤",industry:"",bars:ix.bars,geo:[],tags:[],defInd:ix.defInd||{}};
