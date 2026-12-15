@@ -1864,15 +1864,15 @@ function txhSetup(){
      if(lt.textContent){full=lt.textContent;fmt()}}
    else tt.appendChild(tabs)}
   const sp=document.createElement("div"); sp.id="txhp"; sp.style.cssText="display:none;flex:1;min-height:0;overflow:auto;padding:0 4px 6px"; ch.after(sp);
-  let T=null, TB=null, view={show:0,end:0}, sel=null, C=null, raf=0;
+  let T=null, TB=null, view={show:0,end:0}, sel=null, C=null, raf=0, liveAt=undefined;   /* liveAt：undefined＝還沒載入；null＝沒有任何成功上傳；數字＝最後成功上傳時間（ms，含「休市沒資料」的心跳） */
   /* 12/15 即時補棒：期交所每筆成交檔隔天才有，夜盤與隔天日盤先用 /api/txh-live（Worker 每分鐘取樣）接在正式資料後面，畫成淡色；正式檔一出現就以正式為準 */
-  const liveLoad=()=>{if(!TB||!TB.t||!el.isConnected)return;fetch("/api/txh-live",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.rows||!TB)return;
+  const liveLoad=()=>{if(!TB||!TB.t||!el.isConnected)return;fetch("/api/txh-live",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.rows||!TB)return;liveAt=j.at||null;
     const gy=+String(TB.gen).slice(0,4),gm=+String(TB.gen).slice(5,7),ord=t=>{const mm=+t.slice(0,2);return((mm>gm?gy-1:gy)*10000+mm*100+ +t.slice(2,4))*100+ +t.slice(5,7)};
     const n0=TB.t.length,last=ord(TB.t[n0-1]),rows=j.rows.filter(r=>r.o!=null&&+r.k.slice(0,8)*100+ +r.k.slice(9)>last).sort((a,b)=>a.k<b.k?-1:1);
     const M={...TB,t:TB.t.slice(),tx:TB.tx.slice(),te:TB.te.slice(),tf:TB.tf.slice(),nOff:n0};
     for(const r of rows){M.t.push(r.k.slice(4,8)+" "+r.k.slice(9));M.tx.push([r.o,r.h,r.l,r.c]);M.te.push(r.e!=null?r.e:M.te[M.te.length-1]);M.tf.push(r.f!=null?r.f:M.tf[M.tf.length-1])}
-    if(rows.length){T=M;if(el.isConnected&&sp.style.display!=="none")draw()}}).catch(()=>{})};
-  setInterval(()=>{if(el.isConnected&&sp.style.display!=="none")liveLoad()},60000);
+    if(rows.length)T=M;if(el.isConnected&&sp.style.display!=="none")draw()}).catch(()=>{})};
+  setInterval(()=>{if(el.isConnected&&sp.style.display!=="none")liveLoad()},120000);
   const draw=()=>{
     if(!T||!T.t||T.t.length<60){sp.innerHTML='<p class="mute" style="padding:20px">小時資料還不夠，過幾天會累積起來。</p>';return}
     const N=50, n=T.t.length, NO=T.nOff||n, W0=Math.max(320,sp.clientWidth-8), W=W0-(W0>=900?90:0), PL=6, PR=64, sm=W0<600;   /* 電腦版圖右邊留 90px 空白，滑鼠移到空白處可捲動整頁，不會誤縮放小時線 */
@@ -1913,7 +1913,11 @@ function txhSetup(){
     const lt=T.t[n-1], ltx=lt.slice(0,2)+"/"+lt.slice(2,4)+" "+lt.slice(5)+":00"+(NO<n?"（即時，進行中）":"");
     const cell=(k,val,c)=>`<div style="background:#ffffff0a;border:1px solid #ffffff1a;border-radius:10px;padding:4px 6px;text-align:center;flex:1 1 0"><div class="mute" style="font-size:14px">${k}</div><div style="font-size:${sm?16:22}px;font-weight:800;color:${c};white-space:nowrap">${val}</div></div>`;
     const pc=Math.round(pos*100);
-    const dtl=`<div class="mute" style="font-size:13px;text-align:right;margin:2px 0 0">${stale?"":"資料時間 "}${stale?`<span style="color:#fbbf24">⚠️ 資料延遲：只到 ${ltx}（期交所收盤後約 16:00～18:00 才有當天資料；連假、休市日屬正常）</span>`:ltx}</div>`;
+    const lw=(()=>{if(liveAt===undefined)return"";const mn=tw.getUTCHours()*60+tw.getUTCMinutes(),wd2=tw.getUTCDay(),d0=Date.UTC(tw.getUTCFullYear(),tw.getUTCMonth(),tw.getUTCDate())-8*36e5;
+      const st=wd2>=1&&wd2<=5&&mn>=525&&mn<=835?d0+525*6e4:wd2>=1&&wd2<=5&&mn>=895?d0+895*6e4:wd2>=2&&wd2<=6&&mn<=315?d0-864e5+895*6e4:null;   /* 與 Worker txWin 同一套：應該有即時資料的時段 */
+      if(st==null||Date.now()-Math.max(liveAt||0,st)<=30*6e4)return"";const t=liveAt?new Date(liveAt+8*36e5).toISOString().slice(11,16):"";
+      return`<div style="color:#fbbf24;font-size:13px;text-align:right;margin:2px 0 0">⚠️ 即時資料中斷${t?"，最後更新 "+t:"（今天還沒有收到）"}；淡色 K 棒可能不是最新</div>`})();
+    const dtl=`<div class="mute" style="font-size:13px;text-align:right;margin:2px 0 0">${stale?"":"資料時間 "}${stale?`<span style="color:#fbbf24">⚠️ 資料延遲：只到 ${ltx}（期交所收盤後約 16:00～18:00 才有當天資料；連假、休市日屬正常）</span>`:ltx}</div>${lw}`;
     const card=`<div style="border:1px solid rgba(251,191,36,.45);border-radius:14px;padding:8px 12px;margin:0 4px 6px;background:linear-gradient(180deg,rgba(251,191,36,.10),rgba(255,255,255,.02))">
 <div style="display:grid;grid-template-columns:${sm?"1fr":"1.15fr 1fr"};gap:${sm?6:16}px;margin-top:0;align-items:center">
 <div><div style="display:flex;align-items:center;gap:${sm?8:12}px;flex-wrap:wrap;margin:0 0 6px"><b style="color:#fbbf24;font-size:14px;white-space:nowrap">⚡ 電金強弱｜最新判讀</b><span style="font-size:${sm?19:25}px;font-weight:800;color:${st[1]}">${lv0>0?(lvl==="明顯"?"電子明顯偏強，金融相對偏弱":"電子略強，金融相對偏弱"):lv0<0?(lvl==="明顯"?"金融明顯偏強，電子相對偏弱":"金融略強，電子相對偏弱"):"電子、金融差不多"}</span></div>

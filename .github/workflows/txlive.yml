@@ -1,0 +1,21 @@
+name: txlive
+on:
+  # 12/15 電金強弱即時補棒：由 Worker 排程（日盤 08:45–13:55、夜盤 14:55–隔天 05:15）每 10 分鐘叫一次；GitHub 自己的排程不可靠，所以不設
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write                 # 帶 GitHub 身分憑證給 /api/txh-ingest
+concurrency:
+  group: txlive
+  cancel-in-progress: true        # 新的一輪來了就取消舊的（一分鐘走勢一次給整段，不會掉資料）
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 抓一分鐘走勢、合成小時棒、上傳
+        run: python3 scripts/txlive.py

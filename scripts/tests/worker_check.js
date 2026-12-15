@@ -52,7 +52,7 @@ let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; },
     assert.ok(F.usNewsRptHtml({ ai: { ok: false, err: "額度" }, daily: d.daily }, Date.parse("2026-12-05T06:00:00Z")).includes("⚠️ 額度"));
   });
   await t("排程時間（UTC → 台灣）", () => {
-    const J = s => F.jobsAt(new Date(s)).sort().join(",");
+    const J = s => F.jobsAt(new Date(s)).filter(x => x !== "txlive.yml").sort().join(",");   // txlive.yml（電金強弱即時補棒，每 10 分鐘）另有 test_txlive.py 檢查，這裡排除以免每個時間點都要列
     assert.strictEqual(J("2026-11-16T00:50:00Z"), "intraday.yml");                    // 週一台灣 08:50
     assert.strictEqual(J("2026-11-16T07:10:00Z"), "update.yml,us_news.yml");                      // 週一台灣 15:10 上櫃收盤
     assert.strictEqual(J("2026-11-16T22:00:00Z"), "news.yml,update.yml");             // 週二台灣 06:00 上市收盤＋新聞

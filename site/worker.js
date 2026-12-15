@@ -148,45 +148,50 @@ function txPick(list) {
 }
 
 
-// ── 12/15 電金強弱小時線「即時補棒」（使用者要求）：期交所每筆成交檔隔天才公布，所以圖缺「當晚夜盤＋隔天日盤」到約 15:10。
-// 做法：Worker 每分鐘取樣大台／電子期／金融期，依「報價自己的成交時間」歸到台灣時間的整點，存 Durable Object（不吃 KV 額度）；
-// 大台高低用整段累計高低補準；電子／金融照正式檔口徑＝該小時最後成交價（沒成交就不寫，前端沿用上一筆）。
-function txBucket(cdate, ctime, nowMs) {                                // 報價日期時間（台灣時間）→ "YYYYMMDD HH"；時間過頭（跨午夜）就退一天
-  const t = String(ctime || "").padStart(6, "0"); if (!/^\d{6}$/.test(t)) return null;
-  const tw = new Date(nowMs + 8 * 3600e3); let d = tw.getUTCFullYear() * 10000 + (tw.getUTCMonth() + 1) * 100 + tw.getUTCDate();
-  const nowSec = tw.getUTCHours() * 3600 + tw.getUTCMinutes() * 60 + tw.getUTCSeconds(), qSec = +t.slice(0, 2) * 3600 + +t.slice(2, 4) * 60 + +t.slice(4, 6);
-  if (qSec > nowSec + 300) { const y = new Date(Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate() - 1)); d = y.getUTCFullYear() * 10000 + (y.getUTCMonth() + 1) * 100 + y.getUTCDate(); }
-  return { k: d + " " + t.slice(0, 2), age: Math.max(0, nowSec - qSec + (qSec > nowSec + 300 ? 86400 : 0)) };
+// ── 12/15 電金強弱小時線「即時補棒」：期交所每筆成交檔隔天才公布，圖缺「當晚夜盤＋隔天日盤到約 15:10」。
+// Worker 在 Cloudflare 機房連不上期交所行情（HTTP 520），所以改由 GitHub Actions（txlive.yml，Worker 排程每 10 分鐘叫一次）抓「一分鐘走勢」
+// 合成整點 K 棒，帶 GitHub 身分憑證 POST 到 /api/txh-ingest，存 Durable Object（不吃 KV 額度）。一分鐘走勢一次給整段，所以晚跑或漏跑都不會掉資料。
+async function githubOidcTx(tok) {                                       // 只認 main 分支的 txlive.yml
+  try {
+    const [h, p, sig] = tok.split("."); const head = JSON.parse(new TextDecoder().decode(b64u(h))), c = JSON.parse(new TextDecoder().decode(b64u(p)));
+    if (c.iss !== "https://token.actions.githubusercontent.com" || c.aud !== "tw-stock-txh" || c.exp * 1000 < Date.now()) return false;          // 專用對象名稱：這張憑證不能拿去過美股／關注清單的驗證
+    if (c.repository !== "jrnobleyou-lgtm/tw-stock-pattern" || c.ref !== "refs/heads/main" || c.workflow_ref !== "jrnobleyou-lgtm/tw-stock-pattern/.github/workflows/txlive.yml@refs/heads/main") return false;
+    if (!jwks || Date.now() - jwksAt > 3600e3) { jwks = (await (await fetch("https://token.actions.githubusercontent.com/.well-known/jwks")).json()).keys; jwksAt = Date.now(); }
+    const jwk = jwks.find(k => k.kid === head.kid); if (!jwk) return false;
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), enc.encode(h + "." + p));
+  } catch (e) { return false; }
 }
-function txMergeBar(row, m, p, hi, lo) {                                 // 純函式（有固定檢查）：row＝該小時已有的 {o,h,l,c}（或 null）；m＝上一次的整段累計 {ch,cl}；回傳 {row, m}
-  const r = row ? { ...row } : { o: p, h: p, l: p, c: p };
-  r.c = p; if (p > r.h) r.h = p; if (p < r.l) r.l = p;
-  const mm = m ? { ...m } : { ch: null, cl: null };
-  if (hi != null && lo != null) {
-    const reset = mm.ch == null || hi < mm.ch || lo > mm.cl;               // 累計高低變小＝換了新時段（日盤↔夜盤）
-    if (!reset) { if (hi > mm.ch && hi > r.h) r.h = hi; if (lo < mm.cl && lo < r.l) r.l = lo; }
-    mm.ch = hi; mm.cl = lo;
+function txRowsOk(rows) {                                                // 純函式（有固定檢查）：只留格式正確、價格合理的小時棒
+  const out = [], n = x => typeof x === "number" && isFinite(x) && x > 0 && x < 1e6 ? x : null;
+  for (const r of (Array.isArray(rows) ? rows : []).slice(0, 400)) {
+    const k = String(r && r.k || ""); if (!/^\d{8} \d{2}$/.test(k) || +k.slice(9) > 23) continue;
+    const o = n(r.o), h = n(r.h), l = n(r.l), c = n(r.c);
+    const tx = o && h && l && c && h >= Math.max(o, c) && l <= Math.min(o, c);
+    out.push({ k, o: tx ? o : null, h: tx ? h : null, l: tx ? l : null, c: tx ? c : null, e: n(r.e), f: n(r.f) });
   }
-  return { row: r, m: mm };
+  return out;
 }
-async function txSample(env, when) {
-  const tw = new Date(when + 8 * 3600e3), wd = tw.getUTCDay(), hm = tw.getUTCHours() * 60 + tw.getUTCMinutes();
-  const dayWin = wd >= 1 && wd <= 5 && hm >= 525 && hm <= 835;            // 日盤 08:45–13:55
-  const nightWin = (wd >= 1 && wd <= 5 && hm >= 895) || (wd >= 2 && wd <= 6 && hm <= 305);   // 夜盤 14:55 起到隔天 05:05
-  if (!dayWin && !nightWin) return;
-  const mt = dayWin ? 0 : 1;
-  const [a, b, c] = await Promise.all([taifexList(mt, "TXF"), taifexList(mt, "EXF"), taifexList(mt, "FXF")]);
-  const pickM = (list, cid) => list && list.find(q => new RegExp("^" + cid + "[A-L]\\d-[FM]$").test(q.SymbolID));
-  const num2 = x => { const n = parseFloat(String(x == null ? "" : x).replace(/,/g, "")); return isFinite(n) && n > 0 ? n : null; };
-  const items = [], now = Date.now();
-  const q0 = pickM(a, "TXF"), p0 = q0 && num2(q0.CLastPrice), bk0 = q0 && txBucket(q0.CDate, q0.CTime, now);
-  if (!q0 || !p0 || !bk0 || bk0.age > 900) return;                          // 大台 15 分鐘內沒成交＝沒開盤（休市日、收盤後），不寫
-  items.push({ id: "tx", k: bk0.k, p: p0, hi: num2(q0.CHighPrice), lo: num2(q0.CLowPrice) });
-  for (const [id, list, cid] of [["e", b, "EXF"], ["f", c, "FXF"]]) {
-    const q = pickM(list, cid), p = q && num2(q.CLastPrice), bk = q && txBucket(q.CDate, q.CTime, now);
-    if (q && p && bk && bk.age < 86400 * 2) items.push({ id, k: bk.k, p });   // 用「它自己最後成交時間」歸小時
-  }
-  await botDO(env, { op: "txs", items });
+function txWin(when) {                                                 // 純函式：現在若在「應該有即時資料」的時段，回傳該時段開始時間（ms），否則 null（與 jobsAt 的 txlive 視窗一致）
+  const tw = new Date(when + 8 * 3600e3), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes(), wd = tw.getUTCDay();
+  const d0 = Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate()) - 8 * 3600e3;
+  if (wd >= 1 && wd <= 5 && mn >= 525 && mn <= 835) return d0 + 525 * 60000;
+  if (wd >= 1 && wd <= 5 && mn >= 895) return d0 + 895 * 60000;
+  if (wd >= 2 && wd <= 6 && mn <= 315) return d0 - 86400000 + 895 * 60000;
+  return null;
+}
+async function txWatch(env, when) {                                      // 每 5 分鐘看一次：時段內連續 30 分鐘沒有成功的上傳（含「休市沒資料」的心跳）→ Telegram 通知站長一次；恢復再通知一次
+  const mn = new Date(when + 8 * 3600e3).getUTCMinutes(); if (mn % 5 !== 0) return;
+  const st = txWin(when);
+  if (st == null) { if (await hPeek(env, "txwarn")) await hUnclaim(env, "txwarn"); return; }       // 時段結束：旗標靜默清掉，不發「恢復」
+  const o = await botDO(env, { op: "txat" }); if (!o) return;
+  const last = Math.max(o.at || 0, st), stale = when - last > 30 * 60000;
+  if (stale) {
+    if (await hClaim(env, "txwarn", 43200)) {
+      const t = o.at ? new Date(o.at + 8 * 3600e3).toISOString().slice(11, 16) : "（今天還沒有）";
+      if (!(await tgSend(env, `⚠️ 電金強弱即時資料已超過 30 分鐘沒更新（最後成功：台灣 ${t}）。\n圖上淡色 K 棒可能不是最新；隔天期交所正式資料出來後會自動補齊。\n可能原因：GitHub 的 txlive 工作沒跑起來，或期交所行情暫時連不上。`))) await hUnclaim(env, "txwarn");
+    }
+  } else if (await hPeek(env, "txwarn")) { await hUnclaim(env, "txwarn"); await tgSend(env, "✅ 電金強弱即時資料已恢復更新。"); }
 }
 // ════════ 美股（需要密碼）：資料放在 Cloudflare KV（綁定名稱 US），不經過公開的 GitHub ════════
 // KV 內容：site/<路徑>＝美股頁面檔案；auth＝{salt,hash,iter}（PBKDF2-SHA256）；meta＝更新狀態；state/*＝每日更新用的歷史資料
@@ -711,6 +716,8 @@ function jobsAt(t) {                                       // t 為 UTC 時間�
   if (d === 6 && hm === 1260) jobs.push("weekly-adjust.yml");                       // 台灣 週日 05:00 除權息檢查
   if ((hm >= 1320 || hm <= 930) && hm % ((hm >= 1320 ? d <= 4 : wk) ? 30 : 60) === 0) jobs.push("news.yml");   // 台灣 06:00–23:30 個股新聞：平日每 30 分、週末每小時
   if (hm % 30 === 10) jobs.push("us_news.yml");                                    // 12/4 美股新聞：每天 24 小時每 30 分一次（使用者選 A；只處理新文章、單檔寫 KV，約每天 48 次寫入）
+  { const tw = (hm + 480) % 1440, dd = (d + (hm + 480 >= 1440 ? 1 : 0)) % 7;                      // 12/15 電金強弱即時補棒：日盤 08:45–13:55、夜盤 14:55–隔天 05:15（台灣時間，休市日抓不到資料就不寫）每 10 分鐘叫一次
+    if (hm % 10 === 0 && ((dd >= 1 && dd <= 5 && tw >= 525 && tw <= 835) || (dd >= 1 && dd <= 5 && tw >= 895) || (dd >= 2 && dd <= 6 && tw <= 315))) jobs.push("txlive.yml"); }
   if (wk && hm === 660) jobs.push("summary.yml");                                  // 11/29 台灣 19:00 個股 AI 摘要（只算平日；結果存 news-data sum.json）
   if (hm === 1020 || hm === 1170) jobs.push("news.yml");                           // 11/21 使用者：台灣 01:00、03:30 各補一輪新聞（夜間 RSS 只留最新 20 篇，避免漏）
   return jobs;
@@ -821,7 +828,7 @@ async function runSchedule(env, when) {
       headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-cron", "content-type": "application/json" },
       body: JSON.stringify({ ref: "main" }) });
     res.push(`${wf} ${r.status}`);
-    if (r.status !== 204 && wf !== "news.yml") failed.push(wf);
+    if (r.status !== 204 && wf !== "news.yml" && wf !== "txlive.yml") failed.push(wf);   // txlive 每 10 分鐘會再叫，不用補觸發
     if (wf === "news.yml" && env.US) {                                  // 11/17 Fable：新聞觸發失敗（金鑰到期等）要讓設定頁標紅；平時只讀不寫，省 KV 額度
       const prev = await env.US.get("cron/newsfail");
       if (r.status !== 204) await env.US.put("cron/newsfail", JSON.stringify({ at: new Date(when).toISOString(), status: r.status }));
@@ -829,7 +836,7 @@ async function runSchedule(env, when) {
     }
   }
   if (env.US && failed.length && retryN < 3) await env.US.put("cron/retry", JSON.stringify({ wfs: failed, at: new Date(when).toISOString(), n: retryN }));   // 補觸發最多 3 次（金鑰失效時不要無限重試）
-  if (env.US && jobs.some(j => j !== "news.yml")) await env.US.put("cron/last", JSON.stringify({ at: new Date(when).toISOString(), res }));   // 新聞每 30 分觸發，不蓋掉收盤更新的紀錄
+  if (env.US && jobs.some(j => j !== "news.yml" && j !== "txlive.yml" && j !== "us_news.yml")) await env.US.put("cron/last", JSON.stringify({ at: new Date(when).toISOString(), res }));   // 新聞每 30 分觸發，不蓋掉收盤更新的紀錄
 }
 
 // ── 管理者畫線清單（台股，公開）：分析程式用來以管理者的判斷取代系統的形態
@@ -1493,7 +1500,7 @@ export class Quota {                                                          //
   constructor(state) {
     this.sql = state.storage.sql;
     for (const q of ["CREATE TABLE IF NOT EXISTS stat(day TEXT, k TEXT, n INTEGER DEFAULT 0, PRIMARY KEY(day,k))", "CREATE TABLE IF NOT EXISTS ipd(day TEXT, h TEXT, chat INTEGER DEFAULT 0, PRIMARY KEY(day,h))",
-      "CREATE TABLE IF NOT EXISTS ipm(h TEXT PRIMARY KEY, mn INTEGER, n INTEGER, cmn INTEGER, cn INTEGER)", "CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY, v TEXT, exp INTEGER)", "CREATE TABLE IF NOT EXISTS uvd(day TEXT, h TEXT, PRIMARY KEY(day,h))", "CREATE TABLE IF NOT EXISTS skn(c TEXT PRIMARY KEY, n TEXT)", "CREATE TABLE IF NOT EXISTS txb(k TEXT PRIMARY KEY, o REAL, h REAL, l REAL, c REAL, e REAL, f REAL, ts INTEGER)", "CREATE TABLE IF NOT EXISTS txm(id INTEGER PRIMARY KEY, ch REAL, cl REAL)"]) this.sql.exec(q);
+      "CREATE TABLE IF NOT EXISTS ipm(h TEXT PRIMARY KEY, mn INTEGER, n INTEGER, cmn INTEGER, cn INTEGER)", "CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY, v TEXT, exp INTEGER)", "CREATE TABLE IF NOT EXISTS uvd(day TEXT, h TEXT, PRIMARY KEY(day,h))", "CREATE TABLE IF NOT EXISTS skn(c TEXT PRIMARY KEY, n TEXT)", "DROP TABLE IF EXISTS txm", "CREATE TABLE IF NOT EXISTS txb(k TEXT PRIMARY KEY, o REAL, h REAL, l REAL, c REAL, e REAL, f REAL, ts INTEGER)"]) this.sql.exec(q);
   }
   inc(day, k, n = 1) { this.sql.exec("INSERT INTO stat(day,k,n) VALUES(?,?,?) ON CONFLICT(day,k) DO UPDATE SET n=n+?", day, k, n, n); }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
@@ -1538,20 +1545,16 @@ export class Quota {                                                          //
       if (n >= (j.lim || 150)) { this.inc(j.day, "blk:" + (sk === "sum:ai" ? "sumai" : "ussumai")); return R({ ok: false }); }
       this.inc(j.day, sk); return R({ ok: true });
     }
-    if (j.op === "txs") {                                                      // 12/15 電金強弱即時補棒：每分鐘一次取樣（DO 單執行緒，不會互蓋）
-      for (const it of (j.items || []).slice(0, 5)) {
-        const k = String(it.k || ""); if (!/^\d{8} \d{2}$/.test(k) || !(it.p > 0)) continue;
-        const row = this.one("SELECT o,h,l,c,e,f FROM txb WHERE k=?", k);
-        if (it.id === "tx") {
-          const m0 = this.one("SELECT ch,cl FROM txm WHERE id=1"), r = txMergeBar(row && row.o != null ? row : null, m0 || null, it.p, it.hi, it.lo);
-          this.sql.exec("INSERT INTO txb(k,o,h,l,c,ts) VALUES(?,?,?,?,?,?) ON CONFLICT(k) DO UPDATE SET o=?,h=?,l=?,c=?,ts=?", k, r.row.o, r.row.h, r.row.l, r.row.c, now, r.row.o, r.row.h, r.row.l, r.row.c, now);
-          this.sql.exec("INSERT OR REPLACE INTO txm(id,ch,cl) VALUES(1,?,?)", r.m.ch, r.m.cl);
-        } else if (it.id === "e" || it.id === "f") this.sql.exec(`INSERT INTO txb(k,${it.id},ts) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET ${it.id}=?,ts=?`, k, it.p, now, it.p, now);
+    if (j.op === "txput") {                                                    // 12/15 電金強弱即時補棒：GitHub 每 10 分鐘整批覆寫（同一小時以最新為準）
+      for (const r of (j.rows || []).slice(0, 400)) {
+        this.sql.exec("INSERT INTO txb(k,o,h,l,c,e,f,ts) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(k) DO UPDATE SET o=COALESCE(?,o),h=COALESCE(?,h),l=COALESCE(?,l),c=COALESCE(?,c),e=COALESCE(?,e),f=COALESCE(?,f),ts=?", r.k, r.o, r.h, r.l, r.c, r.e, r.f, now, r.o, r.h, r.l, r.c, r.e, r.f, now);   // 某一輪抓失敗（欄位為空）不會把已有的好資料蓋掉
       }
-      if (Math.random() < 0.05) this.sql.exec("DELETE FROM txb WHERE ts<?", now - 4 * 86400e3);
+      this.sql.exec("DELETE FROM txb WHERE ts<?", now - 4 * 86400e3);
+      this.sql.exec("INSERT OR REPLACE INTO cache(k,v,exp) VALUES('txin',?,?)", String(now), now + 7 * 86400e3);
       return R({ ok: true });
     }
-    if (j.op === "txget") return R({ rows: this.sql.exec("SELECT k,o,h,l,c,e,f FROM txb ORDER BY k").toArray() });
+    if (j.op === "txat") return R({ at: Number((this.one("SELECT v FROM cache WHERE k='txin'") || {}).v) || null });
+    if (j.op === "txget") return R({ rows: this.sql.exec("SELECT k,o,h,l,c,e,f FROM txb ORDER BY k").toArray(), at: Number((this.one("SELECT v FROM cache WHERE k='txin'") || {}).v) || null });
     if (j.op === "note") { this.inc(j.day, String(j.k).slice(0, 30)); return R({ ok: true }); }
     if (j.op === "cget") { const r = this.one("SELECT v,exp FROM cache WHERE k=?", j.k); return R({ v: r && r.exp > now ? r.v : null }); }
     if (j.op === "cput") { this.sql.exec("INSERT OR REPLACE INTO cache(k,v,exp) VALUES(?,?,?)", j.k, String(j.v).slice(0, 20000), now + (j.ttl || 600) * 1000); return R({ ok: true }); }
@@ -2167,7 +2170,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), holdUsTwice(env, ev.scheduledTime), txSample(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
@@ -2271,11 +2274,18 @@ export default {
       return r;
     }
     if (u.pathname === "/api/us-ingest") return usIngest(req, env, u);
+    if (u.pathname === "/api/txh-ingest" && req.method === "POST") {         // 只給 txlive.yml（main）的 GitHub 身分憑證
+      const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      if (!bearer || !(await githubOidcTx(bearer))) return new Response("forbidden", { status: 403 });
+      let b; try { b = await req.json(); } catch (e) { return new Response("bad", { status: 400 }); }
+      const rows = txRowsOk(b && b.rows);                                      // 沒資料（休市）也算一次心跳：只代表「抓取程式有正常跑」
+      const o = await botDO(env, { op: "txput", rows }); return new Response(JSON.stringify({ ok: !!o, n: rows.length }), { status: o ? 200 : 502, headers: { "content-type": "application/json" } });
+    }
     if (u.pathname === "/api/txh-live") {                                   // 電金強弱小時線即時補棒（公開、只有台指期／電子期／金融期）
       const ck = new Request("https://cache.local/api/txh-live"), cache = caches.default;
       const hit = await cache.match(ck); if (hit) return hit;
       const o = await botDO(env, { op: "txget" });
-      const resp = new Response(JSON.stringify({ rows: (o && o.rows) || [] }), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=30" } });
+      const resp = new Response(JSON.stringify({ rows: (o && o.rows) || [], at: (o && o.at) || null }), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=30" } });
       ctx.waitUntil(cache.put(ck, resp.clone())); return resp;
     }
     if (u.pathname === "/api/tx") {
