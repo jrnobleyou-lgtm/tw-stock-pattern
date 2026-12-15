@@ -1803,7 +1803,12 @@ async function holdKdLoad(env) {                               // 台股：加�
     if (a || b) { const lb = (((ix.TWII || {}).bars || []).filter(x => x[4] > 0).slice(-1)[0] || [])[0], tw = new Date(Date.now() + 8 * 3600e3), td = tw.toISOString().slice(0, 10), ok = ![0, 6].includes(tw.getUTCDay()) && tw.getUTCHours() * 60 + tw.getUTCMinutes() >= 13 * 60 + 30;
       holdKdTxt = [kdTitle("📊 大盤 KD", ok ? td : (lb || td)), a, b].filter(Boolean); }
   } catch (e) { /* 讀不到就不顯示這段 */ }
-  await holdTxhLoad(env);
+  await holdTxhLoad(env); await holdG5Load(env);
+}
+let holdG5Txt = [];                                            // 12/16 使用者：小助手「近 5 日強勢族群」每天加發在 Telegram 收盤日報最後（和小助手 g5 同一支 botStrong5，去掉第一行資料日期）
+async function holdG5Load(env) {
+  holdG5Txt = [];
+  try { const d = await botData("https://assets.local", env, false); if (d && d.groups) holdG5Txt = botPlain(botStrong5(d)).split("\n").slice(1); } catch (e) { /* 讀不到就不顯示這段 */ }
 }
 let holdTxhTxt = [], holdTxhRemind = "";                       // 12/15 電金強弱翻色提醒「試跑」：收盤日報加一小段（只算不推播）；試跑滿 14 天由小助手（Telegram）提醒使用者回 Claude 對話看成果
 async function holdTxhLoad(env) {
@@ -1818,8 +1823,14 @@ async function holdTxhLoad(env) {
     if (td >= j.remind) { holdTxhRemind = `‼️ 電金強弱翻色提醒「試跑」已滿 ${j.trial_days} 天（起日 ${j.start.slice(5).replace("-", "/")}）。\n請回 Claude 對話跟我說：「電金強弱試跑結果」。我會整理這兩週的成績（翻色後 4／8／16 小時台指表現、假訊號多不多），再問你要不要開即時通知。`; holdTxhTxt.unshift(holdTxhRemind.split("\n")[0] + " 請回 Claude 對話說「電金強弱試跑結果」"); }
   } catch (e) { /* 讀不到就不顯示這段 */ }
 }
+let usG5Txt = [];                                              // 12/16 使用者：近 5 日強勢族群也每天加發在美股 Telegram 收盤日報（KV 的美股資料，只進私人 Telegram，不寫任何紀錄）
+async function usG5Load(env) {
+  usG5Txt = [];
+  try { const d = await botData("", env, true); if (d && d.groups) usG5Txt = botPlain(botStrong5(d)).split("\n").slice(1); } catch (e) { /* 讀不到就不顯示這段 */ }
+}
 async function usKdLoad(env) {                                 // 美股：費半、納指的週 K、月 K（向報價來源取 10 年週線與月線，失敗就略過）
   usKdTxt = [];
+  await usG5Load(env);
   if (!env.SRC_CHART) return;
   const get = async (sym, iv) => {
     try {
@@ -1910,6 +1921,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
       if (!rich) { lines[q1] = holdBar(e.chg) + " " + lines[q1]; lines.splice(q1, 0, "⟦q⟧"); lines.push("⟦/q⟧"); }
     }
   }
+  if (kind === "close" && !rich && holdG5Txt.length) lines.push("", ...holdG5Txt);
   if (d.mkt.state || d.mkt.act) lines.push("", `${rich ? "" : "🏦 "}櫃買狀態：${d.mkt.state || "—"}　建議：${d.mkt.act || "—"}`);
   lines.push("", `—— ${HOLD_NAME}（AI 小助手）`);
   return lines.join("\n");
@@ -1982,6 +1994,7 @@ function usReport(us, qs, events, day, fx, rich, news) {
     for (const it of (news && news[h.code]) || []) lines.push(`　📰 ${it.via ? `（${it.inv ? "⚠️反向，" : ""}原股 ${it.via} 的新聞）` : ""}${it.dir > 0 ? "🔴偏多｜" : it.dir < 0 ? "🟢偏空｜" : ""}⟦l|${it.link}|${it.title}⟧${it.src ? "（" + it.src + "）" : ""}`);
     if (!rich) { lines[q0] = holdBar(e.chg) + " " + lines[q0]; lines.splice(q0, 0, "⟦q⟧"); lines.push("⟦/q⟧"); }
   }
+  if (!rich && usG5Txt.length) lines.push("", ...usG5Txt);
   lines.push("", `—— ${US_NAME}（AI 小助手）`);
   return lines.join("\n");
 }

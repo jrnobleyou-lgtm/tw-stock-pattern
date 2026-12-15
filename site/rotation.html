@@ -3,12 +3,12 @@
 <title>五國聰明錢儀表板</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(1200px 700px at 20% 0,#241552,#0c0820 70%) fixed;color:#e6e6f0;font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:14px}
+body{margin:0;min-height:100vh;background:radial-gradient(1200px 700px at 20% 0,#241552,#0c0820 70%);color:#e6e6f0;font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;font-size:14px}
 header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid #2a2450}
 h1{margin:0;font-size:22px}.tag{font-size:12px;padding:1px 9px;border-radius:10px;background:#3b2e0a;color:#f2cc60;border:1px solid #6b5313}.mu{color:#8b86b8;font-size:12px}
 header a{color:#79c0ff;text-decoration:none;font-size:13px}
 .box{background:rgba(16,12,40,.75);border:1px solid #2f2860;border-radius:12px;padding:10px 12px}.bt{color:#79c0ff;font-weight:700;margin-bottom:6px;text-align:center}.top .bt{font-size:17px}.box,.glass,.cn{text-align:center}
-.glass{border:1px solid rgba(245,176,50,.75);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(245,176,50,.26) 100%),rgba(60,40,5,.55);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(245,176,50,.22),0 0 18px rgba(245,176,50,.5),0 6px 18px rgba(0,0,0,.5);border-radius:14px;padding:12px 16px;color:#fff}
+.glass{border:1px solid rgba(245,176,50,.75);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(245,176,50,.26) 100%),rgba(60,40,5,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(245,176,50,.22),0 0 18px rgba(245,176,50,.5),0 6px 18px rgba(0,0,0,.5);border-radius:14px;padding:12px 16px;color:#fff}
 .glass .k{color:#ffd77a;font-weight:800;letter-spacing:2px;font-size:18px;text-shadow:0 1px 3px rgba(0,0,0,.9)}.big{font-size:38px;font-weight:900;margin:2px 0;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 10px rgba(245,176,50,.7)}.sub{font-size:19px;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.9)}
 .chip{display:inline-block;padding:2px 10px;border-radius:10px;background:rgba(0,0,0,.42);border:1px solid rgba(245,176,50,.55);font-size:16px;font-weight:700;margin:6px 6px 0 0}
 main{padding:10px 20px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}.box{min-width:0}
@@ -27,7 +27,7 @@ main{padding:10px 20px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)
 
 /* Dream gradient palette; layout and rendering logic unchanged. */
 body{font-family:"Noto Sans TC","Noto Sans CJK TC",system-ui,sans-serif}
-.box,.cn,.c25{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.box,.cn,.c25{}
 .box,.cn{box-shadow:0 5px 18px var(--shadow),inset 0 1px 0 var(--shine)}
 .top>.box{background:var(--alert);border-color:var(--alert-border)}
 .top>.box .bt{color:var(--alert-title)}
@@ -44,12 +44,12 @@ body{font-family:"Noto Sans TC","Noto Sans CJK TC",system-ui,sans-serif}
 header{border-color:var(--line)}header a,.msg a{color:var(--link)}.fz button{background:var(--rank);border-color:var(--rank-border);color:inherit}
 
 :root{--shadow:#100c2335;--shine:#ffffff24;--line:#ffffff26;--muted:#e3ddef;--link:#ffc8e7;--alert:linear-gradient(145deg,#935c834f,#4c345744);--alert-border:#efabd66b;--alert-title:#ffbfde;--heat:linear-gradient(145deg,#6695c04d,#35476b3b);--heat-border:#a3caff62;--heat-title:#b4d7ff;--trend:linear-gradient(145deg,#a28bd54d,#574f883b);--trend-border:#c7b1ff66;--trend-title:#dbceff;--confirm:linear-gradient(145deg,#bd8b594a,#704e5a40);--confirm-border:#f4c59666;--confirm-title:#ffdbb9;--rank:#c28fc62b;--rank-border:#e4bdd85e;--rank-title:#ffe1a2;--tw:#c9a05e32;--us:#7ba9e83b;--jp:#e899b03b;--kr:#a19dd73b;--cn:#bc90e039}
-body{background:radial-gradient(ellipse at 5% 0%,#795168 0%,transparent 52%),radial-gradient(ellipse at 99% 0%,#3b6385 0%,transparent 54%),radial-gradient(ellipse at 95% 100%,#305a64 0%,transparent 52%),linear-gradient(135deg,#352c47,#202a43 55%,#243a4a) fixed;color:#faf0fc}
-.al.hl{color:#ffb5d4}.cell i{color:#e7e8f7}.up{color:#78e49a}.dn{color:#ff9298}
+body{background:radial-gradient(ellipse at 5% 0%,#795168 0%,transparent 52%),radial-gradient(ellipse at 99% 0%,#3b6385 0%,transparent 54%),radial-gradient(ellipse at 95% 100%,#305a64 0%,transparent 52%),linear-gradient(135deg,#352c47,#202a43 55%,#243a4a);color:#faf0fc}
+.al.hl{color:#ffb5d4}.cell i{color:#e7e8f7}.up{color:#ff9298}.dn{color:#78e49a}
 
 
 /* I2: independent translucent tints. No change to the gold glass. */
-.box,.cn,.c25{-webkit-backdrop-filter:blur(15px) saturate(1.12);backdrop-filter:blur(15px) saturate(1.12)}
+.box,.cn,.c25{}
 .cn{border:1px solid #ffffff30;box-shadow:inset 0 1px 0 #ffffff20,0 5px 18px #100c2326}
 .cell{box-shadow:inset 0 0 0 1px #ffffff19;color:#fff}.cell i{color:#f2edf6}
 
@@ -77,13 +77,13 @@ const sg=v=>(v>=0?"+":"")+v.toFixed(1);
 const ATX={no1:a=>`🥇 候選第一名換成「${a.s}」`,new:a=>`🆕 新候選：${a.s}`,follow:a=>`✅ 台股跟上：${a.s}（${a.lag?`落後 ${a.lag} 天`:"同一天"}）`,start:a=>`🚀 ${N[a.c]}股「${a.s}」新啟動`};
 const tp=R.cands[0], al=R.alerts||[];
 const chip=(c,t)=>`<span class="chip"><span style="color:${CO[c]}">●</span> ${t}</span>`;
-const c25=R.cands.slice(1,5).map((x,i)=>`<div class="rk"><span class="n">NO.${i+2}</span><span class="nm">${x.s}</span><span class="mu">${N[x.order[0].c]}股 ${md(x.order[0].d)} 啟動 ${x.order[0].f}→${x.order[0].t}%；台 未啟動（現 ${x.tw}%）</span></div>`).join("");
-let h=`<div class="top"><div class="lc">`+(tp?`<div class="glass"><div class="k">NO.1　最可能先啟動</div><div class="big">🔎 ${tp.s}</div><div class="sub">${N[tp.order[0].c]}股 ${md(tp.order[0].d)} 先啟動，台股還沒跟上（現 ${tp.tw}%）</div><div>${tp.order.map(o=>chip(o.c,`${N[o.c]} ${md(o.d)} 啟動 ${o.f}→${o.t}%`)).join("")}${chip("TW",`台 未啟動（現 ${tp.tw}%）`)}</div><div class="c25"><div class="k2">候選第 2～5 名</div>${c25||'<span class="mu">沒有其他候選</span>'}</div></div>`:`<div class="box mu">目前沒有符合條件的候選族群。</div>`)
+const c25=R.cands.slice(1,5).map((x,i)=>`<div class="rk"><span class="n">NO.${i+2}</span><span class="nm">${x.s}</span><span class="mu">${N[x.order[0].c]}股 ${md(x.order[0].d)} 啟動 占 ${x.order[0].f}→${x.order[0].t}%；台 未啟動（現占 ${x.tw}%）</span></div>`).join("");
+let h=`<div class="top"><div class="lc">`+(tp?`<div class="glass"><div class="k">NO.1　最可能先啟動</div><div class="big">🔎 ${tp.s}</div><div class="sub">${N[tp.order[0].c]}股 ${md(tp.order[0].d)} 先啟動，台股還沒跟上（現占 ${tp.tw}%）</div><div>${tp.order.map(o=>chip(o.c,`${N[o.c]} ${md(o.d)} 啟動 占 ${o.f}→${o.t}%`)).join("")}${chip("TW",`台 未啟動（現占 ${tp.tw}%）`)}</div><div class="c25"><div class="k2">候選第 2～5 名</div>${c25||'<span class="mu">沒有其他候選</span>'}</div></div>`:`<div class="box mu">目前沒有符合條件的候選族群。</div>`)
  +`</div><div class="box"><div class="bt">🔔 重點提醒${al.length?`（${md(al[0].d)}）`:""}</div>${al.length?al.map(a=>`<div class="al ${a.t==="follow"?"":"hl"}">${(ATX[a.t]||(()=>""))(a)}</div>`).join(""):'<span class="mu">今天沒有新變化</span>'}</div></div>`;
-h+=`<div class="five">${C.map(c=>`<div class="cn" style="border-top:3px solid ${CO[c]}"><div class="ch"><b style="color:${CO[c]}">${N[c]}</b><span class="mu">${md(R.asof[c])}</span></div>${top3(c).map(x=>`<div class="hr"><span>${x.s}</span><span class="${x.q.d>=0?"up":"dn"}">${sg(x.q.d)}</span><span class="mu">${x.q.now.toFixed(1)}%</span></div>`).join("")||'<div class="mu">—</div>'}</div>`).join("")}</div>`;
+h+=`<div class="five">${C.map(c=>`<div class="cn" style="border-top:3px solid ${CO[c]}"><div class="ch"><b style="color:${CO[c]}">${N[c]}</b><span class="mu">${md(R.asof[c])}</span></div>${top3(c).map(x=>`<div class="hr"><span>${x.s}</span><span class="${x.q.d>=0?"up":"dn"}">${sg(x.q.d)}</span><span class="mu">占 ${x.q.now.toFixed(1)}%</span></div>`).join("")||'<div class="mu">—</div>'}</div>`).join("")}</div>`;
 const pick=[...new Set([...R.cands,...R.confirmed].map(x=>x.s))];
 const rows=[...new Set(pick.concat(Object.keys(sh).sort((a,b)=>Math.max(...C.map(c=>last(sh[b][c])))-Math.max(...C.map(c=>last(sh[a][c]))))))].slice(0,12);
-const heat=`<div class="tw"><table class="ht"><tr><th></th>${C.map(c=>`<th style="color:${CO[c]}">${N[c]}</th>`).join("")}</tr>${rows.map(s=>`<tr><td class="sn">${s}</td>${C.map(c=>{const q=dl((sh[s]||{})[c]);if(!q)return"<td></td>";const a=Math.min(Math.abs(q.d)/3,1),lo=q.d>=0?[101,54,66]:[36,84,64],hi=q.d>=0?[161,61,72]:[39,116,66],bg=Math.abs(q.d)<0.05?"rgba(174,165,200,.15)":`rgb(${lo.map((v,i)=>Math.round(v+(hi[i]-v)*a)).join(",")})`;return `<td><div class="cell" style="background:${bg}"><b>${sg(q.d)}</b><i>${q.now.toFixed(1)}%</i></div></td>`}).join("")}</tr>`).join("")}</table></div>`;
+const heat=`<div class="tw"><table class="ht"><tr><th></th>${C.map(c=>`<th style="color:${CO[c]}">${N[c]}</th>`).join("")}</tr>${rows.map(s=>`<tr><td class="sn">${s}</td>${C.map(c=>{const q=dl((sh[s]||{})[c]);if(!q)return"<td></td>";const a=Math.min(Math.abs(q.d)/3,1),lo=q.d>=0?[101,54,66]:[36,84,64],hi=q.d>=0?[161,61,72]:[39,116,66],bg=Math.abs(q.d)<0.05?"rgba(174,165,200,.15)":`rgb(${lo.map((v,i)=>Math.round(v+(hi[i]-v)*a)).join(",")})`;return `<td><div class="cell" style="background:${bg}"><b>${sg(q.d)}</b><i>占 ${q.now.toFixed(1)}%</i></div></td>`}).join("")}</tr>`).join("")}</table></div>`;
 const tr=pick.slice(0,4).map(s=>`<div class="tr"><b>${s}</b>${C.map(c=>{const a=(sh[s]||{})[c];return a&&Math.max(...a)>0.3?`<span style="color:${CO[c]}">${N[c]} ${spark(a,CO[c],84,28)}</span>`:""}).join("")}</div>`).join("");
 const conf=R.confirmed.map(x=>`<div class="hl2"><b>${x.s}</b><span class="mu">${x.order.map(o=>N[o.c]+md(o.d)).join(" → ")}</span></div>`).join("");
 h+=`<div class="low"><div class="box"><div class="bt">熱度圖：最近 2 天均值 − 前 3 天均值（百分點；下方小字＝最新占比）</div>${heat}</div><div class="side"><div class="box"><div class="bt">近 5 天占比趨勢</div>${tr||'<span class="mu">—</span>'}</div>${R.confirmed.length?`<div class="box"><div class="bt">已確認（台股已跟上）</div>${conf}<div class="note" style="font-size:13px">落後 0 天＝同一天，不能說誰帶動誰</div></div>`:""}</div></div>`;
