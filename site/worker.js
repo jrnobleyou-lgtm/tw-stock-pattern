@@ -1877,6 +1877,13 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
         lines.push(...out); lines[q0] = holdBar(e.chg) + " " + lines[q0]; lines.splice(q0, 0, "⟦q⟧"); lines.push("⟦/q⟧"); if (xl) lines.push(xl);
       }
     }
+    {                                                         // 12/16 使用者：最後總結整理「外資連買／連賣 2 天以上」的持股，括弧寫天數，投信也連買賣（2 天以上）就一起寫
+      const sm = [[1, "外資連買", "🔴", "r"], [-1, "外資連賣", "🟢", "g"]].map(([sg0, ttl, dot0, cl]) => {
+        const hit = rows.map(({ h }) => ({ h, c: C[h.code] || {} })).filter(x => Math.sign(x.c.sf || 0) === sg0 && Math.abs(x.c.sf || 0) >= 2).sort((a, b) => Math.abs(b.c.sf) - Math.abs(a.c.sf));
+        return hit.length ? [`${rich ? "" : dot0 + " "}${ttl} 2 天以上：`, ...hit.map(({ h, c }) => { const t = Math.abs(c.st || 0) >= 2 ? `｜投信連${c.st > 0 ? "買" : "賣"} ${Math.abs(c.st)} 天` : ""; return `${rich ? "　" : "　• "}${nm(h)}（${Math.abs(c.sf)} 天${t}）`; })] : [];
+      }).flat();
+      lines.push("", rich ? "外資連買／連賣總結" : "📌 外資連買／連賣總結", ...(sm.length ? sm : ["（持股裡沒有外資連買或連賣 2 天以上的）"]));
+    }
     lines.push("", `法人買賣超單位為張；千張大戶＝持股 1,000 張以上；AI 總評僅整理資料，不構成投資建議。`, `—— ${HOLD_NAME}（AI 小助手）`);
     return lines.join("\n");
   }
