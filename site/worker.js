@@ -1745,6 +1745,20 @@ async function holdKdLoad(env) {                               // 台股：加�
     if (a || b) { const lb = (((ix.TWII || {}).bars || []).filter(x => x[4] > 0).slice(-1)[0] || [])[0], tw = new Date(Date.now() + 8 * 3600e3), td = tw.toISOString().slice(0, 10), ok = ![0, 6].includes(tw.getUTCDay()) && tw.getUTCHours() * 60 + tw.getUTCMinutes() >= 13 * 60 + 30;
       holdKdTxt = [kdTitle("📊 大盤 KD", ok ? td : (lb || td)), a, b].filter(Boolean); }
   } catch (e) { /* 讀不到就不顯示這段 */ }
+  await holdTxhLoad(env);
+}
+let holdTxhTxt = [], holdTxhRemind = "";                       // 12/15 電金強弱翻色提醒「試跑」：收盤日報加一小段（只算不推播）；試跑滿 14 天由小助手（Telegram）提醒使用者回 Claude 對話看成果
+async function holdTxhLoad(env) {
+  holdTxhTxt = []; holdTxhRemind = "";
+  try {
+    const r = env.ASSETS ? await env.ASSETS.fetch(new Request("https://assets.local/txh_signals.json")) : null;
+    if (!r || !r.ok) return;
+    const j = await r.json(), td = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), day = Math.round((Date.parse(td) - Date.parse(j.start)) / 86400e3);
+    if (!(day >= 1) || j.done) return;                           // 試跑起日隔天起才顯示；使用者看過成績、我標 done 後就不再顯示
+    const ev = (j.events || []).filter(e => e.day === j.last_day && e.would_send), md = t => t.slice(5, 10).replace("-", "/") + " " + t.slice(11, 13) + "點", nm = e => (e.type === "weak" ? "即將翻" : "已翻") + e.to + (e.type === "weak" ? "（" + (e.to === "綠" ? "電子" : "金融") + "動能轉弱）" : "");
+    holdTxhTxt = [`🔔 電金強弱試跑（第 ${day}／${j.trial_days} 天，只試算、沒有實際推播）`, ev.length ? `　最新交易日（${j.last_day.slice(5).replace("-", "/")}，含前一晚夜盤）若有盤中版會通知：` : "　最新交易日沒有符合的訊號", ...ev.map(e => `　• ${md(e.t)}那根 ${nm(e)}，強弱值 ${e.v > 0 ? "+" : ""}${e.v.toFixed(2)}`)];
+    if (td >= j.remind) { holdTxhRemind = `‼️ 電金強弱翻色提醒「試跑」已滿 ${j.trial_days} 天（起日 ${j.start.slice(5).replace("-", "/")}）。\n請回 Claude 對話跟我說：「電金強弱試跑結果」。我會整理這兩週的成績（翻色後 4／8／16 小時台指表現、假訊號多不多），再問你要不要開即時通知。`; holdTxhTxt.unshift(holdTxhRemind.split("\n")[0] + " 請回 Claude 對話說「電金強弱試跑結果」"); }
+  } catch (e) { /* 讀不到就不顯示這段 */ }
 }
 async function usKdLoad(env) {                                 // 美股：費半、納指的週 K、月 K（向報價來源取 10 年週線與月線，失敗就略過）
   usKdTxt = [];
@@ -1774,7 +1788,8 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
   let pl = 0, mv = 0;
   for (const { h, e } of rows) { if (e.px) mv += e.px * h.sh; if (e.pl != null) pl += e.pl; }
   lines.push(rich ? (kind === "snap" ? `${HOLD_NAME}盤中快照（收盤後會送正式日報）` : kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `${HOLD_NAME}收盤日報`) : (kind === "snap" ? `🍑 ${HOLD_NAME}盤中快照` : kind === "mid" ? `🍑 ${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `🍑 ${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `🍑 ${HOLD_NAME}收盤日報`));
-  if ((kind === "ins" || kind === "close") && holdKdTxt.length) lines.push("", ...holdKdTxt);       // 12/10 使用者：大盤（加權、櫃買）週月 KD 放在最前面總結
+  if ((kind === "ins" || kind === "close") && holdKdTxt.length) lines.push("", ...holdKdTxt);
+  if (kind === "close" && !rich && holdTxhTxt.length) lines.push("", ...holdTxhTxt);       // 12/15 電金強弱翻色試跑（只有 Telegram 收盤日報）       // 12/10 使用者：大盤（加權、櫃買）週月 KD 放在最前面總結
   if (kind === "ins") {                                           // 持股盤後籌碼：每檔 3 行資料（價量強弱／法人與連買賣天數／集保大戶）＋AI 一句見解，最上面 AI 總評；news 在這裡是 { inst, chips, ai }
     const ins = news || {}, I = ins.inst || {}, C = ins.chips || {}, ai = ins.ai || { by: {}, all: "" };
     const dd = x => rich ? "" : x > 0 ? "🔴" : x < 0 ? "🟢" : "⚪", bd = (t, hot) => !rich && hot ? `⟦b|${t}⟧` : t;      // 12/9 使用者：Telegram 沒有顏色→圓點補紅綠、重點／不尋常的數字用粗體
@@ -2020,7 +2035,7 @@ async function holdTick(env, when) {
   if (mn >= 730 && mn < 760) { const key = `hold:${day}:s1210`; if (await hClaim(env, key, 86400) && !(await tgSend(env, holdReport(d, qs, "mid")))) await hUnclaim(env, key); }
   if (mn >= 820 && mn <= 885 && holdCloseDone !== day) {            // 收盤日報：13:40–14:45 都可以補發（原本只有 5 分鐘）
     const key = `hold:${day}:s1340`;
-    if (await hClaim(env, key, 86400)) { const nw = await holdNews(hq.map(x => x.code), true).catch(() => null); await holdKdLoad(env); if (await tgSend(env, holdReport(d, qs, "close", false, nw))) holdCloseDone = day; else await hUnclaim(env, key); } else holdCloseDone = day;
+    if (await hClaim(env, key, 86400)) { const nw = await holdNews(hq.map(x => x.code), true).catch(() => null); await holdKdLoad(env); if (await tgSend(env, holdReport(d, qs, "close", false, nw))) { holdCloseDone = day; if (holdTxhRemind && await hClaim(env, "txh:remind", 86400 * 30)) await tgSend(env, holdTxhRemind); } else await hUnclaim(env, key); } else holdCloseDone = day;
   }
 }
 

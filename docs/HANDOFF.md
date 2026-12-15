@@ -31,8 +31,8 @@
 | 新聞重複修正（utm 追蹤參數）、美股頁首順序／置中、美股摘要公司簡介、台股新聞修正已上 main | `docs/topics/dup-news-1211.md` |
 | 12/11 Telegram 日報新版面（週K收線標題、短行、色塊只第一行）、頁首設定組貼上＋指數置中、「也發到 Telegram」鈕、AI 個股看法消失的修正 | `docs/topics/hdr-tg-1211.md` |
 | 12/13 使用者同意、還沒做完的四件事（停損線待推、美股 ETF 專區、高收益債 OAS 卡、集保連續週數；CDS 不做） | `docs/topics/plan-1213.md` |
-| 台指期視窗「電金強弱（小時）」分頁（12/15 使用者要求；電子期÷金融期、自訂算法、每天累積小時K） | `docs/topics/txh-strength.md` |
 | 五國聰明錢儀表板＝原五國資金輪動（管理者專區；五國前 100 名成交值占比、哪國先啟動、台股候選族群；12/14 已推 main、每晚 22:27 排程已建，待驗收第一次實跑與管理者頁導覽） | `docs/topics/rotation.md` |
+| 台指期「電金強弱（小時）」分頁（12/15 上線）、其翻色提醒試跑（**12/29 小助手會推 ‼️ 提醒；使用者說「電金強弱試跑結果」就照此檔「看成績」做**） | `docs/topics/txh-strength.md`、`docs/topics/txh-signal-trial.md` |
 | 美股 ETF 專區（試算表清單→KV→每天 us.yml）、高收益債 OAS 卡與「歷史上的 OAS」（12/13 已推 main，待重跑 us.yml 驗收） | `docs/topics/us-etf-oas.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
@@ -68,8 +68,7 @@
 - 「長榮」＝長榮航 2618。Worker `GH_TOKEN` 不換細部金鑰。Cloudflare 絕不付費（KV 每天寫 1000 次）。`SIGNAL_LIFE` 維持 20。毛玻璃按鈕色已選琥珀金。GPT 畫圖 zip 檔名與角色常對不上，看畫面對。**FinMind 對本雲端一律 402，不要再打**。
 ## 待辦（舊原文 `docs/archive/archive_handoff_1210.md`、`_1209`、`_1207`、`_1201`）
 ### 要檢查（新對話先做）
-2. ✅ 12/15 已驗收：OAS 784 筆（日期 12/11 是當時最新）、ETF 日期更新、美股流程成功；美股頁手機 K 線視窗改動使用者確認正常（不必再做）。
-3. `news.yml` 運作正常、`news-data` 的 `items.json` 約 1.4 萬篇（12/11 實測 14164）。
+- （12/15 OAS／ETF／美股手機 K 線已驗收，不必再做）3. `news.yml` 運作正常、`news-data` 的 `items.json` 約 1.4 萬篇（12/11 實測 14164）。
 5. `inst_seen`（法人資料第一次出現時間）累積 3～5 天後，把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40），改前先問使用者。
 - 資料落後警示（`dataLagAlerts`）12/12 查過線上無誤報；連假／休市日若出現誤報，使用者會回報，再調門檻（`docs/topics/opus-review-1210.md`）。
 - **工作教訓**：①本專案公開、**工作分支也公開**；新資料來源網址放機密設定，程式／註解／文件不寫來源名稱（data.md 末段），推任何分支前先搜一次來源名稱與網址。②**交接檔、文件、commit 訊息一律不寫美股代號與名稱**（12/9 被擋兩次）。

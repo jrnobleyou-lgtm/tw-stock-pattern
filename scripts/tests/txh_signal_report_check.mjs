@@ -1,0 +1,23 @@
+// 12/15 電金強弱翻色試跑：日報那一小段與第 14 天提醒（假資料，不連網）。由 test_txh_signal_report.py 呼叫。
+import fs from 'fs'; import os from 'os'; import path from 'path';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+const tmp = path.join(os.tmpdir(), 'txh_sig_w.mjs');
+fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nexport const getTxh = () => [holdTxhTxt, holdTxhRemind];\nexport { holdTxhLoad };\n');
+const m = await import(tmp);
+let fail = 0; const bad = t => { fail++; console.log('FAIL', t); };
+const J = (over = {}) => ({ start: '2026-12-15', trial_days: 14, remind: '2026-12-29', done: false, last_day: '2026-12-17', events: [{ t: '2026-12-17 10:00', day: '2026-12-17', type: 'weak', to: '綠', v: 0.12, would_send: true }, { t: '2026-12-16 09:00', day: '2026-12-16', type: 'flip', to: '紅', v: 0.3, would_send: true }, { t: '2026-12-17 11:00', day: '2026-12-17', type: 'flip', to: '綠', v: -0.2, would_send: false }], ...over });
+const run = async (date, j) => { const real = Date.now; Date.now = () => Date.parse(date + 'T04:00:00Z'); try { await m.holdTxhLoad({ ASSETS: { fetch: async () => ({ ok: true, json: async () => j }) } }); } finally { Date.now = real; } return m.getTxh(); };
+let [t, r] = await run('2026-12-17', J());
+if (!t[0].includes('第 2／14 天')) bad('天數 ' + t[0]);
+if (!t.join('\n').includes('即將翻綠') || t.join('\n').includes('已翻紅')) bad('只列最新交易日、且會通知的事件\n' + t.join('\n'));
+if (t.join('\n').includes('已翻綠')) bad('would_send=false 的事件不該出現');
+if (r) bad('第 2 天不該有 ‼️ 提醒');
+[t, r] = await run('2026-12-29', J());
+if (!r.includes('‼️') || !r.includes('電金強弱試跑結果') || !t[0].includes('‼️')) bad('第 14 天要有 ‼️ 提醒與口令');
+[t, r] = await run('2026-12-29', J({ done: true }));
+if (t.length || r) bad('done 之後不該再顯示');
+[t, r] = await run('2026-12-15', J());
+if (t.length) bad('起日當天不顯示');
+[t, r] = await run('2026-12-18', J({ events: [] }));
+if (!t.join('\n').includes('沒有符合的訊號')) bad('沒事件要寫沒有符合');
+console.log(fail ? 'FAILED' : 'OK'); process.exit(fail ? 1 : 0);

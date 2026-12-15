@@ -78,7 +78,7 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          git add data/hist data/adjust.csv data/pending_ex.csv data/index_TWII.json data/index_OTC.json data/index_TX.json data/index_TX_day.json data/index_TX_night.json data/txh_raw.json site/txh.json
+          git add data/hist data/adjust.csv data/pending_ex.csv data/index_TWII.json data/index_OTC.json data/index_TX.json data/index_TX_day.json data/index_TX_night.json data/txh_raw.json site/txh.json site/txh_signals.json
           git add data/hist_etf data/etf_class.csv data/rev data/inst $(ls data/funds.json data/sentiment.json 2>/dev/null) $(ls data/eps_cum.json data/eps_fm.json data/margin_cum.json data/margin_fm.json data/fin_meta.json 2>/dev/null)
           git diff --cached --quiet || (git commit -m "data $(date -u +%F)" && (git push || (git pull --rebase -q origin main && git push)))
       - name: 發布前檢查產出的資料（股票數、日期不能比線上差；失敗就不發布）
