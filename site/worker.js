@@ -1834,6 +1834,8 @@ function usMidText(us, qs, sTxt) {
   const L = [`💜 ${US_NAME}美股午間提醒`, ""];
   if (hot.length) { L.push("🚨 目前仍在觸發的項目："); for (const { h, e } of hot) L.push(`• ⟦b|${h.code} ${h.name}⟧ 現價 $${f2(e.px)}：` + e.ev.map(x => x[1]).join("、")); }
   else L.push("😌 目前沒有觸發任何停損、停利、加碼或漲跌幅。");
+  const pl = us.reduce((t, h) => { const e = usEval(h, qs[h.code]); return t + (e.pl != null ? e.pl : 0); }, 0);
+  L.push("", `📊 持股 ${us.length} 檔，估計未實現損益 ${pl >= 0 ? "🔴 +" : "🟢 "}${f2(pl)}`);       // 比照台股午間提醒
   if (sTxt.length) L.push("", ...sTxt);
   L.push("", `—— ${US_NAME}（AI 小助手）`);
   return L.join("\n");
