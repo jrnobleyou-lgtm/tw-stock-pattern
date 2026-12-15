@@ -1863,11 +1863,19 @@ function txhSetup(){
      lt.style.cursor="pointer";lt.onclick=()=>{if(innerWidth<=360){lt.dataset.open=lt.dataset.open?"":"1";fmt()}};
      if(lt.textContent){full=lt.textContent;fmt()}}
    else tt.appendChild(tabs)}
-  const sp=document.createElement("div"); sp.id="txhp"; sp.style.cssText="display:none;flex:1;min-height:0;overflow:auto;padding:6px 4px"; ch.after(sp);
-  let T=null, view={show:0,end:0}, sel=null, C=null, raf=0;
+  const sp=document.createElement("div"); sp.id="txhp"; sp.style.cssText="display:none;flex:1;min-height:0;overflow:auto;padding:0 4px 6px"; ch.after(sp);
+  let T=null, TB=null, view={show:0,end:0}, sel=null, C=null, raf=0;
+  /* 12/15 即時補棒：期交所每筆成交檔隔天才有，夜盤與隔天日盤先用 /api/txh-live（Worker 每分鐘取樣）接在正式資料後面，畫成淡色；正式檔一出現就以正式為準 */
+  const liveLoad=()=>{if(!TB||!TB.t||!el.isConnected)return;fetch("/api/txh-live",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.rows||!TB)return;
+    const gy=+String(TB.gen).slice(0,4),gm=+String(TB.gen).slice(5,7),ord=t=>{const mm=+t.slice(0,2);return((mm>gm?gy-1:gy)*10000+mm*100+ +t.slice(2,4))*100+ +t.slice(5,7)};
+    const n0=TB.t.length,last=ord(TB.t[n0-1]),rows=j.rows.filter(r=>r.o!=null&&+r.k.slice(0,8)*100+ +r.k.slice(9)>last).sort((a,b)=>a.k<b.k?-1:1);
+    const M={...TB,t:TB.t.slice(),tx:TB.tx.slice(),te:TB.te.slice(),tf:TB.tf.slice(),nOff:n0};
+    for(const r of rows){M.t.push(r.k.slice(4,8)+" "+r.k.slice(9));M.tx.push([r.o,r.h,r.l,r.c]);M.te.push(r.e!=null?r.e:M.te[M.te.length-1]);M.tf.push(r.f!=null?r.f:M.tf[M.tf.length-1])}
+    if(rows.length){T=M;if(el.isConnected&&sp.style.display!=="none")draw()}}).catch(()=>{})};
+  setInterval(()=>{if(el.isConnected&&sp.style.display!=="none")liveLoad()},60000);
   const draw=()=>{
     if(!T||!T.t||T.t.length<60){sp.innerHTML='<p class="mute" style="padding:20px">小時資料還不夠，過幾天會累積起來。</p>';return}
-    const N=50, n=T.t.length, W=Math.max(320,sp.clientWidth-8), PL=6, PR=64, sm=W<600;
+    const N=50, n=T.t.length, NO=T.nOff||n, W0=Math.max(320,sp.clientWidth-8), W=W0-(W0>=900?90:0), PL=6, PR=64, sm=W0<600;   /* 電腦版圖右邊留 90px 空白，滑鼠移到空白處可捲動整頁，不會誤縮放小時線 */
     const lr=T.te.map((e,i)=>e&&T.tf[i]?Math.log(e/T.tf[i]):null);
     const ma=lr.map((_,i)=>{const w=lr.slice(Math.max(0,i-N+1),i+1).filter(x=>x!=null);return w.length>=10?w.reduce((a,b)=>a+b,0)/w.length:null});
     const v=lr.map((x,i)=>x==null||ma[i]==null?null:(x-ma[i])*10);
@@ -1879,14 +1887,14 @@ function txhSetup(){
     const sv=v.slice(i0,i1).filter(x=>x!=null), hv=hi.slice(i0,i1).filter(x=>x!=null), lv=lo.slice(i0,i1).filter(x=>x!=null);
     const smax=Math.max(0.001,...hv,...sv)*1.1, smin=Math.min(-0.001,...lv,...sv)*1.1, Y2=x=>IT+(smax-x)/(smax-smin)*IH;
     const U="var(--up)", Dn="var(--down)", step=f=>{let d="";for(let i=i0;i<i1;i++){if(f[i]==null)continue;const x0=PL+(i-i0)*cw,y=Y2(f[i]);d+=(d?`L${x0},${y}`:`M${x0},${y}`)+`L${x0+cw},${y}`}return d};
-    let g=`<text x="${PL}" y="12" fill="#cfd8dc" font-size="15" font-weight="700">台指期 小時線</text>`;
+    let g=`<text x="${PL}" y="12" fill="#cfd8dc" font-size="15" font-weight="700">台指期 小時線</text>${NO<n?`<text x="${W-PR}" y="12" text-anchor="end" fill="#fbbf24" font-size="12">${sm?"淡色＝即時":"淡色＝即時（正式資料隔天出來後換成正式）"}</text>`:""}`;
     for(let k=0;k<4;k++){const yy=Y1(pmin+(pmax-pmin)*k/3);g+=`<line x1="${PL}" x2="${W-PR}" y1="${yy}" y2="${yy}" stroke="#2e2a3d"/>`}   /* 小時線背景價位水平線（與日K同色，對齊右側價格刻度） */
-    for(let i=i0;i<i1;i++){const b=T.tx[i],c=b[3]>=b[0]?U:Dn,x=X(i);g+=`<line x1="${x}" x2="${x}" y1="${Y1(b[1])}" y2="${Y1(b[2])}" stroke="${c}"/><rect x="${x-cw*.35}" y="${Math.min(Y1(b[0]),Y1(b[3]))}" width="${cw*.7}" height="${Math.max(1,Math.abs(Y1(b[0])-Y1(b[3])))}" fill="${c}"/>`}
+    for(let i=i0;i<i1;i++){const b=T.tx[i],c=b[3]>=b[0]?U:Dn,x=X(i);const op=i>=NO?.5:1;g+=`<line x1="${x}" x2="${x}" y1="${Y1(b[1])}" y2="${Y1(b[2])}" stroke="${c}" opacity="${op}"/><rect x="${x-cw*.35}" y="${Math.min(Y1(b[0]),Y1(b[3]))}" width="${cw*.7}" height="${Math.max(1,Math.abs(Y1(b[0])-Y1(b[3])))}" fill="${c}" opacity="${op}"/>`}
     for(let k=0;k<4;k++){const x=pmin+(pmax-pmin)*k/3;g+=`<text x="${W-PR+4}" y="${Y1(x)+4}" fill="#9aa" font-size="13">${Math.round(x)}</text>`}
     let last="",lx=-99;for(let i=i0;i<i1;i++){const d=T.t[i].slice(0,4);if(d!==last){last=d;if(X(i)-lx<34)continue;lx=X(i);g+=`<line x1="${X(i)-cw/2}" x2="${X(i)-cw/2}" y1="16" y2="${IT+IH}" stroke="#ffffff10"/><text x="${X(i)-cw/2+2}" y="${IT+IH+14}" fill="#9aa" font-size="13">${d.slice(0,2)}/${d.slice(2)}</text>`}}
     for(let k=0;k<=4;k++){const yy=Y2(smin+(smax-smin)*k/4);g+=`<line x1="${PL}" x2="${W-PR}" y1="${yy}" y2="${yy}" stroke="#2e2a3d"/>`}   /* 背景水平參考線：與 K 線圖相同的細淡實線（#2e2a3d），均勻 5 條 */
     g+=`<text x="${PL}" y="${IT-8}" fill="#cfd8dc" font-size="15" font-weight="700">${sm?"電金強弱":"電金強弱（電子期÷金融期）"}</text><text x="${W-PR}" y="${IT-8}" text-anchor="end" font-size="12"><tspan fill="${U}">${sm?"▲電子強":"▲零軸上＝電子相對偏強"}</tspan><tspan fill="#9aa">　</tspan><tspan fill="${Dn}">${sm?"▼金融強":"▼零軸下＝金融相對偏強"}</tspan></text><line x1="${PL}" x2="${W-PR}" y1="${Y2(0)}" y2="${Y2(0)}" stroke="#ffffff66" stroke-dasharray="3 4"/><text x="${W-PR+4}" y="${Math.abs(Y2(v[i1-1]??0)-Y2(0))<14?((v[i1-1]??0)>=0?Y2(0)+15:Y2(0)-5):Y2(0)+4}" fill="#9aa" font-size="13">0.00</text>`;
-    for(let i=i0;i<i1;i++){if(v[i]==null)continue;const y0=Y2(0),y=Y2(v[i]);g+=`<rect x="${X(i)-cw*.38}" y="${Math.min(y0,y)}" width="${cw*.76}" height="${Math.max(1,Math.abs(y-y0))}" fill="${v[i]>=0?U:Dn}" opacity=".85"/>`}
+    for(let i=i0;i<i1;i++){if(v[i]==null)continue;const y0=Y2(0),y=Y2(v[i]);g+=`<rect x="${X(i)-cw*.38}" y="${Math.min(y0,y)}" width="${cw*.76}" height="${Math.max(1,Math.abs(y-y0))}" fill="${v[i]>=0?U:Dn}" opacity="${i>=NO?".45":".85"}"/>`}
     g+=`<path d="${step(hi)}" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5 3"/><path d="${step(lo)}" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5 3"/>`;
     const lv0=v[n-1], h0=hi[n-1], l0=lo[n-1], pos=h0>l0?(lv0-l0)/(h0-l0):.5, d5=n>6&&v[n-6]!=null?lv0-v[n-6]:0;
     const st=lv0>0&&pos>=.6?["電子明顯強於金融",U]:lv0<0&&pos<=.4?["金融明顯強於電子",Dn]:lv0>0?["電子略強、強度普通",U]:lv0<0?["金融略強、強度普通",Dn]:["兩邊差不多","#9aa"];
@@ -1900,18 +1908,19 @@ function txhSetup(){
     const R=t=>`<b style="color:${U}">${t}</b>`,G=t=>`<b style="color:${Dn}">${t}</b>`,Y=t=>`<b style="color:#fbbf24">${t}</b>`;
     const obs=lv0<0?[G("金融相對電子偏強")+(d5<-0.02?"，"+Y("動能仍在擴大"):"，動能放緩"),G("綠柱放大")+"＝弱勢加劇；"+R("縮短翻紅")+"＝相對動能改善"]:lv0>0?[R("電子相對金融偏強")+(d5>0.02?"，"+Y("動能仍在擴大"):"，動能放緩"),R("紅柱放大")+"＝優勢擴大；"+G("縮短翻綠")+"＝相對動能轉弱"]:["兩邊差不多","等待哪一邊先拉開差距"];
     const tw=new Date(Date.now()+8*36e5), td=String(tw.getUTCMonth()+1).padStart(2,"0")+String(tw.getUTCDate()).padStart(2,"0"), wd=tw.getUTCDay();
-    const lagWd=(()=>{const ly=tw.getUTCFullYear(),lm=+T.t[n-1].slice(0,2)-1,ld=+T.t[n-1].slice(2,4),L=Date.UTC(tw.getUTCMonth()<lm?ly-1:ly,lm,ld),Tn=Date.UTC(tw.getUTCFullYear(),tw.getUTCMonth(),tw.getUTCDate());let c=0;for(let t=L+864e5;t<=Tn;t+=864e5){const w=new Date(t).getUTCDay();if(w>=1&&w<=5&&!(t===Tn&&tw.getUTCHours()<18))c++}return c})();
-    const lastH=+T.t[n-1].slice(5,7), stale=lagWd>=1||(wd>=1&&wd<=5&&T.t[n-1].slice(0,4)===td&&lastH<13&&tw.getUTCHours()>=18);
-    const lt=T.t[n-1], ltx=lt.slice(0,2)+"/"+lt.slice(2,4)+" "+lt.slice(5)+":00";
+    const lagWd=(()=>{const ly=tw.getUTCFullYear(),lm=+T.t[NO-1].slice(0,2)-1,ld=+T.t[NO-1].slice(2,4),L=Date.UTC(tw.getUTCMonth()<lm?ly-1:ly,lm,ld),Tn=Date.UTC(tw.getUTCFullYear(),tw.getUTCMonth(),tw.getUTCDate());let c=0;for(let t=L+864e5;t<=Tn;t+=864e5){const w=new Date(t).getUTCDay();if(w>=1&&w<=5&&!(t===Tn&&tw.getUTCHours()<18))c++}return c})();
+    const lastH=+T.t[NO-1].slice(5,7), stale=NO===n&&(lagWd>=1||(wd>=1&&wd<=5&&T.t[NO-1].slice(0,4)===td&&lastH<13&&tw.getUTCHours()>=18));
+    const lt=T.t[n-1], ltx=lt.slice(0,2)+"/"+lt.slice(2,4)+" "+lt.slice(5)+":00"+(NO<n?"（即時，進行中）":"");
     const cell=(k,val,c)=>`<div style="background:#ffffff0a;border:1px solid #ffffff1a;border-radius:10px;padding:4px 6px;text-align:center;flex:1 1 0"><div class="mute" style="font-size:14px">${k}</div><div style="font-size:${sm?16:22}px;font-weight:800;color:${c};white-space:nowrap">${val}</div></div>`;
     const pc=Math.round(pos*100);
-    const card=`<div style="border:1px solid rgba(251,191,36,.45);border-radius:14px;padding:8px 12px;margin:2px 4px 6px;background:linear-gradient(180deg,rgba(251,191,36,.10),rgba(255,255,255,.02))">
-<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px"><b style="color:#fbbf24">⚡ 電金強弱｜最新判讀</b><span class="mute">${stale?"":"資料時間 "}${stale?`<span style="color:#fbbf24">⚠️ 資料延遲：只到 ${ltx}（期交所收盤後約 16:00～18:00 才有當天資料；連假、休市日屬正常）</span>`:ltx}</span></div>
-<div style="display:grid;grid-template-columns:${sm?"1fr":"1.15fr 1fr"};gap:${sm?6:16}px;margin-top:4px;align-items:center">
-<div><div style="font-size:${sm?19:25}px;font-weight:800;color:${st[1]};margin:2px 0 6px">${lv0>0?(lvl==="明顯"?"電子明顯偏強，金融相對偏弱":"電子略強，金融相對偏弱"):lv0<0?(lvl==="明顯"?"金融明顯偏強，電子相對偏弱":"金融略強，電子相對偏弱"):"電子、金融差不多"}</div>
-<div style="display:flex;gap:6px">${cell("強弱值",lv0.toFixed(2),lv0>=0?U:Dn)}${cell("強弱位階",lvl,"#e5e7eb")}${cell("近 5 小時趨勢",dir[0],dir[1])}</div></div>
+    const dtl=`<div class="mute" style="font-size:13px;text-align:right;margin:2px 0 0">${stale?"":"資料時間 "}${stale?`<span style="color:#fbbf24">⚠️ 資料延遲：只到 ${ltx}（期交所收盤後約 16:00～18:00 才有當天資料；連假、休市日屬正常）</span>`:ltx}</div>`;
+    const card=`<div style="border:1px solid rgba(251,191,36,.45);border-radius:14px;padding:8px 12px;margin:0 4px 6px;background:linear-gradient(180deg,rgba(251,191,36,.10),rgba(255,255,255,.02))">
+<div style="display:grid;grid-template-columns:${sm?"1fr":"1.15fr 1fr"};gap:${sm?6:16}px;margin-top:0;align-items:center">
+<div><div style="display:flex;align-items:center;gap:${sm?8:12}px;flex-wrap:wrap;margin:0 0 6px"><b style="color:#fbbf24;font-size:14px;white-space:nowrap">⚡ 電金強弱｜最新判讀</b><span style="font-size:${sm?19:25}px;font-weight:800;color:${st[1]}">${lv0>0?(lvl==="明顯"?"電子明顯偏強，金融相對偏弱":"電子略強，金融相對偏弱"):lv0<0?(lvl==="明顯"?"金融明顯偏強，電子相對偏弱":"金融略強，電子相對偏弱"):"電子、金融差不多"}</span></div>
+${sm?dtl:""}<div style="display:flex;gap:6px">${cell("強弱值",lv0.toFixed(2),lv0>=0?U:Dn)}${cell("強弱位階",lvl,"#e5e7eb")}${cell("近 5 小時趨勢",dir[0],dir[1])}</div></div>
 ${sm?`<details style="margin-top:2px"><summary style="cursor:pointer;font-size:14px;font-weight:700;color:#fbbf24">區間位置與盤勢觀察（點開）</summary>`:""}<div><div class="mute" style="font-size:13px">近 50 小時區間位置：<b style="color:#e5e7eb">${pc<25?"偏向區間下緣":pc<=75?"位於區間中段":"偏向區間上緣"}</b>（藍＝最低、黃＝最高；不等於多空強度）</div>
 <div style="height:10px;border-radius:5px;background:linear-gradient(90deg,#38bdf8,#ffffff22,#fbbf24);position:relative;margin-top:20px"><i style="position:absolute;left:calc(${pc}% - 6px);top:-3px;width:12px;height:16px;border-radius:6px;background:#fff;box-shadow:0 0 6px #000"></i><b style="position:absolute;left:clamp(0px,calc(${pc}% - 18px),calc(100% - 36px));top:-20px;font-size:14px;color:#fff;width:36px;text-align:center">${pc}%</b></div>
+${sm?"":dtl}
 <div style="margin-top:6px;font-size:14px;line-height:1.5">👀 <b>盤勢觀察</b>　目前：${obs[0]}。<br>後續：${obs[1]}。</div></div>${sm?"</details>":""}</div></div>`;
     const mb=(hs,c)=>`<svg width="52" height="40" viewBox="0 0 44 34" style="flex:none"><line x1="0" x2="44" y1="17" y2="17" stroke="#ffffff55" stroke-dasharray="2 2"/>${hs.map((h,i)=>`<rect x="${4+i*10}" y="${h>0?17-h:17}" width="7" height="${Math.abs(h)}" fill="${c}"/>`).join("")}</svg>`;
     const sw=(g,t,d,tc)=>`<div style="display:flex;gap:8px;align-items:center;min-width:0">${g}<span><b style="color:${tc||"inherit"}">${t}</b><br><span class="mute">${d}</span></span></div>`;
@@ -1933,7 +1942,7 @@ ${sm?`<details style="margin-top:2px"><summary style="cursor:pointer;font-size:1
     const infoH=`<div style="margin:4px 4px 6px;padding:6px 8px;border:1px solid #ffffff1a;border-radius:10px"><div class="mute" style="font-size:${sm?11:13}px;margin-bottom:4px">${selv===n-1?"最新一小時":"已選取"}　${sm?"點圖選取、左右拖曳往前拉":"點圖選 K 棒，左右拖曳往前拉，滾輪或下方按鈕縮放"}</div><div style="display:grid;grid-template-columns:${sm?"repeat(6,1fr)":"repeat(9,auto)"};justify-content:space-between;gap:4px 8px">${ic("時間",tt.slice(0,2)+"/"+tt.slice(2,4)+" "+tt.slice(5)+":00",null,2)}${ic("開",sb[0],sbc)}${ic("高",sb[1],sbc)}${ic("低",sb[2],sbc)}${ic("收",sb[3],sbc)}${ic("漲跌幅",(chg>=0?"+":"")+chg.toFixed(2)+"%",chg>=0?U:Dn,2)}${ic("電子期",T.te[selv]||"—",null,2)}${ic("金融期",T.tf[selv]||"—",null,2)}${ic("強弱值／通道位置",ff(v[selv])+(ps==null?"":"／"+ps+"%"),v[selv]==null?"#9aa":v[selv]>=0?U:Dn,sm?6:1)}</div></div>`;
     if(!sp.querySelector("#txhc")){
       const bt=(k,t)=>`<button class="btn" data-tb="${k}" style="padding:${sm?"4px 12px":"5px 16px"};font-size:${sm?13:15}px">${t}</button>`;
-      sp.innerHTML=card+'<div id="txhinfo"></div><div id="txhc"></div><div id="txhbtn" style="display:flex;gap:6px;justify-content:center;margin:6px 4px">'+bt("old","◀ 早")+bt("new","近 ▶")+bt("out","－")+bt("in","＋")+bt("rst","重設")+'</div>'+lg+adv;
+      sp.innerHTML='<div id="txhcard"></div><div id="txhinfo"></div><div id="txhc"></div><div id="txhbtn" style="display:flex;gap:6px;justify-content:center;margin:6px 4px">'+bt("old","◀ 早")+bt("new","近 ▶")+bt("out","－")+bt("in","＋")+bt("rst","重設")+'</div>'+lg+adv;
       const box=sp.querySelector("#txhc"); let dr=null;
       const redraw=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{if(el.isConnected)draw()})};
       const zoom=f=>{view.show=Math.max(Math.min(30,C.n),Math.min(C.n,Math.round(C.show*f)));view.end=C.i1;redraw()};
@@ -1946,15 +1955,15 @@ ${sm?`<details style="margin-top:2px"><summary style="cursor:pointer;font-size:1
       sp.querySelector("#txhbtn").addEventListener("click",e=>{const k=e.target.dataset&&e.target.dataset.tb;if(!k)return;const half=Math.max(5,Math.round(C.show/2));
         if(k==="old"){view.end=Math.max(Math.min(C.n,C.show),C.i1-half);view.show=C.show}else if(k==="new"){view.end=Math.min(C.n,C.i1+half);view.show=C.show}else if(k==="out")zoom(1.3);else if(k==="in")zoom(1/1.3);else{view={show:0,end:0};sel=null}redraw()});
     }
-    sp.querySelector("#txhinfo").innerHTML=infoH;sp.querySelector("#txhc").innerHTML=chartSvg;
+    {const cd=sp.querySelector("#txhcard");if(cd.dataset.h!==card){cd.innerHTML=card;cd.dataset.h=card}}sp.querySelector("#txhinfo").innerHTML=infoH;sp.querySelector("#txhc").innerHTML=chartSvg;sp.querySelector("#txhc").style.width=W+"px";
   };
   tabs.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{
     const s2=b.dataset.th==="s"; tabs.querySelectorAll("[data-th]").forEach(x=>x.classList.toggle("on",x===b));
     ch.style.display=s2?"none":""; sp.style.display=s2?"block":"none";
     if(!s2){window.dispatchEvent(new Event("resize"));return}
-    if(T){draw();return}
+    if(T){draw();liveLoad();return}
     sp.innerHTML='<p class="mute" style="padding:20px">載入中…</p>';
-    fetch("txh.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{T=j;if(el.isConnected)draw()}).catch(()=>{sp.innerHTML='<p class="mute" style="padding:20px">讀不到小時資料，請稍後再試。</p>'});
+    fetch("txh.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{TB=j;T=j;if(el.isConnected)draw();liveLoad()}).catch(()=>{sp.innerHTML='<p class="mute" style="padding:20px">讀不到小時資料，請稍後再試。</p>'});
   });
 }
 function openIndex(key){
