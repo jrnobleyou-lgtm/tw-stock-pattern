@@ -1805,10 +1805,10 @@ async function holdKdLoad(env) {                               // 台股：加�
   } catch (e) { /* 讀不到就不顯示這段 */ }
   await holdTxhLoad(env); await holdG5Load(env);
 }
-let holdG5Txt = [];                                            // 12/16 使用者：小助手「近 5 日強勢族群」每天加發在 Telegram 收盤日報最後（和小助手 g5 同一支 botStrong5，去掉第一行資料日期）
+let holdG5Txt = [], holdSTxt = [];                                            // 12/16 使用者：小助手「近 5 日強勢族群」每天加發在 Telegram 收盤日報最後（和小助手 g5 同一支 botStrong5，去掉第一行資料日期）
 async function holdG5Load(env) {
-  holdG5Txt = [];
-  try { const d = await botData("https://assets.local", env, false); if (d && d.groups) holdG5Txt = botPlain(botStrong5(d)).split("\n").slice(1); } catch (e) { /* 讀不到就不顯示這段 */ }
+  holdG5Txt = []; holdSTxt = [];
+  try { const d = await botData("https://assets.local", env, false); if (d && d.groups) { holdG5Txt = botPlain(botStrong5(d)).split("\n").slice(1); holdSTxt = botPlain(botStrong(d)).split("\n").slice(1); } } catch (e) { /* 讀不到就不顯示這段 */ }
 }
 let holdTxhTxt = [], holdTxhRemind = "";                       // 12/15 電金強弱翻色提醒「試跑」：收盤日報加一小段（只算不推播）；試跑滿 14 天由小助手（Telegram）提醒使用者回 Claude 對話看成果
 async function holdTxhLoad(env) {
@@ -1827,6 +1827,16 @@ let usG5Txt = [];                                              // 12/16 使用�
 async function usG5Load(env) {
   usG5Txt = [];
   try { const d = await botData("", env, true); if (d && d.groups) usG5Txt = botPlain(botStrong5(d)).split("\n").slice(1); } catch (e) { /* 讀不到就不顯示這段 */ }
+}
+const usMidDue = (em, closeEm) => { const tg = Math.min(780, closeEm ? closeEm - 120 : 780); return em >= tg && em < tg + 40; };      // 12/16 使用者：美東 13:00 發午間提醒；提早收盤改為收盤前 2 小時；錯過整點 40 分鐘內仍補發
+function usMidText(us, qs, sTxt) {
+  const hot = us.map(h => ({ h, e: usEval(h, qs[h.code]) })).filter(r => r.e.px && r.e.ev.length);
+  const L = [`💜 ${US_NAME}美股午間提醒`, ""];
+  if (hot.length) { L.push("🚨 目前仍在觸發的項目："); for (const { h, e } of hot) L.push(`• ⟦b|${h.code} ${h.name}⟧ 現價 $${f2(e.px)}：` + e.ev.map(x => x[1]).join("、")); }
+  else L.push("😌 目前沒有觸發任何停損、停利、加碼或漲跌幅。");
+  if (sTxt.length) L.push("", ...sTxt);
+  L.push("", `—— ${US_NAME}（AI 小助手）`);
+  return L.join("\n");
 }
 async function usKdLoad(env) {                                 // 美股：費半、納指的週 K、月 K（向報價來源取 10 年週線與月線，失敗就略過）
   usKdTxt = [];
@@ -1921,6 +1931,7 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
       if (!rich) { lines[q1] = holdBar(e.chg) + " " + lines[q1]; lines.splice(q1, 0, "⟦q⟧"); lines.push("⟦/q⟧"); }
     }
   }
+  if (kind === "mid" && !rich && holdSTxt.length) lines.push("", ...holdSTxt);       // 12/16 使用者：小助手「當日強弱族群」也加發在 12:10 午間提醒
   if (kind === "close" && !rich && holdG5Txt.length) lines.push("", ...holdG5Txt);
   if (d.mkt.state || d.mkt.act) lines.push("", `${rich ? "" : "🏦 "}櫃買狀態：${d.mkt.state || "—"}　建議：${d.mkt.act || "—"}`);
   lines.push("", `—— ${HOLD_NAME}（AI 小助手）`);
@@ -1939,7 +1950,7 @@ async function usQuotes(env, list) {
   await Promise.all(list.map(async h => { try {
     const r = await fetch(`${env.SRC_CHART}${encodeURIComponent(h.code.replace(/\./g, "-"))}?interval=1m&range=1d`, { headers: { "user-agent": "Mozilla/5.0" } }); if (!r.ok) return;
     const m = ((await r.json()).chart.result || [])[0].meta;
-    if (m && m.regularMarketPrice > 0) out[h.code] = { c: m.regularMarketPrice, prev: m.chartPreviousClose || m.previousClose || null, t: m.regularMarketTime || 0 };
+    if (m && m.regularMarketPrice > 0) out[h.code] = { c: m.regularMarketPrice, prev: m.chartPreviousClose || m.previousClose || null, t: m.regularMarketTime || 0, e: ((m.currentTradingPeriod || {}).regular || {}).end || 0 };
   } catch (e) { /* 這檔抓不到就略過 */ } }));
   return out;
 }
@@ -2067,6 +2078,11 @@ async function holdTickUS(env, when) {
   const etDay = new Date(tmax * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" }), nowS = when / 1000;
   let st0 = null; const getSt = async () => { if (!st0) { st0 = (await env.US.get("hold/stus", "json")) || {}; if (st0.d !== etDay) st0 = { d: etDay, ev: [] }; } return st0; };
   if (night && nowS - tmax < 600) {                                // 美股開盤中（最後一筆在 10 分鐘內）
+    const closeS = Math.max(0, ...Object.values(qs).map(q => q.e || 0)), mkey = `holdus:mid:${etDay}`;
+    if (usMidDue(etMin(when), closeS ? etMin(closeS * 1000) : 0) && await hClaim(env, mkey, 172800)) {          // 午間提醒：先搶旗標再送，送失敗就放掉旗標下一分鐘補
+      let sT = []; try { const ud = await botData("", env, true); if (ud && ud.groups) sT = botPlain(botStrong(ud)).split("\n").slice(1); } catch (e) { /* 讀不到就不放族群段 */ }
+      if (!(await tgSend(env, usMidText(us, qs, sT), true))) await hUnclaim(env, mkey);
+    }
     const allow = mn >= 1260 || mn <= 60, fresh = [], keys = [], plain = [], hhmm = `${String(tw.getUTCHours()).padStart(2, "0")}:${String(tw.getUTCMinutes()).padStart(2, "0")}`;
     for (const h of us) { const e = usEval(h, qs[h.code]); for (const [k, msg] of e.ev) { const key = `holdus:${etDay}:${h.code}:${k}`; if (!(await hClaim(env, key, 172800))) continue;
       const line = `${h.code} ${h.name} 現價 $${f2(e.px)}：${msg}${e.pl != null && h.cost ? `｜損益 ${pctS(e.pl / h.cost * 100)}` : ""}`;
@@ -2110,7 +2126,7 @@ async function holdTick(env, when) {
     for (const h of hq) { const e = holdEval(h, qs[h.code.toUpperCase()]); for (const [k, msg] of e.ev) { const key = `hold:${day}:${h.code}:${k}`; if (await hClaim(env, key, 172800)) { keys.push(key); fresh.push(`• ${h.name} ${h.code} 現價 $${f2(e.px)}：${msg}${holdTail(h, e, k)}`); } } }
     if (fresh.length && !(await tgSend(env, `🍑 ${HOLD_NAME}提醒您：\n` + fresh.join("\n") + `\n\n—— ${HOLD_NAME}（AI 小助手）`))) for (const k of keys) await hUnclaim(env, k);
   }
-  if (mn >= 730 && mn < 760) { const key = `hold:${day}:s1210`; if (await hClaim(env, key, 86400) && !(await tgSend(env, holdReport(d, qs, "mid")))) await hUnclaim(env, key); }
+  if (mn >= 730 && mn < 760) { const key = `hold:${day}:s1210`; if (await hClaim(env, key, 86400) && !(await holdG5Load(env), await tgSend(env, holdReport(d, qs, "mid")))) await hUnclaim(env, key); }
   if (mn >= 820 && mn <= 885 && holdCloseDone !== day) {            // 收盤日報：13:40–14:45 都可以補發（原本只有 5 分鐘）
     const key = `hold:${day}:s1340`;
     if (await hClaim(env, key, 86400)) { const nw = await holdNews(hq.map(x => x.code), true).catch(() => null); await holdKdLoad(env); if (await tgSend(env, holdReport(d, qs, "close", false, nw))) { holdCloseDone = day; if (holdTxhRemind && await hClaim(env, "txh:remind", 86400 * 30)) await tgSend(env, holdTxhRemind); } else await hUnclaim(env, key); } else holdCloseDone = day;

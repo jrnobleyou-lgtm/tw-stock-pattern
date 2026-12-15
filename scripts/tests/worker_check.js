@@ -4,7 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, "..", "..", "site", "worker.js"
 const ctx = { crypto: globalThis.crypto, TextEncoder, URL, Response, Request, fetch: () => { throw new Error("不可連網"); }, console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-vm.runInContext(src + "\nglobalThis.__F={misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute,usNewsRptHtml,wdLag,quoteAllow};", ctx);
+vm.runInContext(src + "\nglobalThis.__F={usMidDue,usMidText,misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute,usNewsRptHtml,wdLag,quoteAllow};", ctx);
 const F = ctx.__F;
 let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; }, e => { console.error("失敗：" + name + "\n", e.message); process.exitCode = 1; });
 
@@ -21,6 +21,19 @@ let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; },
     assert.strictEqual(await F.quoteAllow({}, new Request("https://x.test/api/quote?s=AAA")), true);
     assert.strictEqual(await F.quoteAllow({ QUOTA: { idFromName: () => 1, get: () => ({ fetch: async () => new Response(JSON.stringify({ ok: false })) }) } }, new Request("https://x.test/")), false);
     assert.strictEqual(await F.quoteAllow({ QUOTA: { idFromName: () => 1, get: () => ({ fetch: async () => { throw new Error("DO 壞了"); } }) } }, new Request("https://x.test/")), true);
+  });
+  await t("美股午間提醒時間（美東 13:00；提早收盤改收盤前 2 小時）", () => {
+    assert.strictEqual(F.usMidDue(779, 960), false);
+    assert.strictEqual(F.usMidDue(780, 960), true);
+    assert.strictEqual(F.usMidDue(819, 960), true);
+    assert.strictEqual(F.usMidDue(820, 960), false);
+    assert.strictEqual(F.usMidDue(660, 780), true);          // 13:00 提早收盤 → 11:00
+    assert.strictEqual(F.usMidDue(780, 780), false);
+    assert.strictEqual(F.usMidDue(780, 0), true);            // 查不到收盤時間 → 預設 13:00
+  });
+  await t("美股午間提醒文字（假資料）", () => {
+    const tx = F.usMidText([{ code: "AAA", name: "甲", sh: 1, cost: 100 }], { AAA: { c: 100, prev: 100, t: 1 } }, ["🔥【強勢族群】", "x"]);
+    assert.ok(tx.includes("美股午間提醒") && tx.includes("🔥【強勢族群】") && tx.includes("嫣紫"));
   });
   await t("證交所頻道", () => {
     assert.strictEqual(F.misChannel("^TWII"), "tse_t00.tw");
