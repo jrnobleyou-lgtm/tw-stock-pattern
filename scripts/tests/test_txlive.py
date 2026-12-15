@@ -68,6 +68,20 @@ class Build(unittest.TestCase):
         r = txlive.build(now, fetch)
         self.assertEqual(r, [{"k": "20261215 15", "o": 10.0, "h": 12.0, "l": 9.0, "c": 11.0, "f": 52.0}])
 
+    def test_sparse_products_not_dropped_by_freshness(self):
+        # 夜盤 02:30：大台正在交易；金融期最後一筆是昨晚 21:36（5 小時前）、電子期 23:59 與 00:00 標籤各一筆 → 都要收，且日期正確
+        now = datetime(2026, 12, 16, 2, 30, tzinfo=TW)
+        txf = [["150100", "10", "12", "9", "11", "1"], ["213700", "11", "11", "11", "11", "1"], ["235900", "11", "11", "11", "11", "1"], ["000000", "12", "12", "12", "12", "1"], ["000500", "12", "12", "12", "12", "1"], ["022900", "13", "14", "12", "13", "1"]]
+        fxf = [["213600", "2870", "2870", "2870", "2870", "1"]]
+        exf = [["235900", "2240", "2240", "2240", "2240", "1"], ["000100", "2250", "2250", "2250", "2250", "1"]]
+        def fetch(mt, cid):
+            if mt == 0: return (None, "", [])
+            return ("%sL6-M" % cid, "20261215", {"TXF": txf, "FXF": fxf, "EXF": exf}[cid])
+        r = {x["k"]: x for x in txlive.build(now, fetch)}
+        self.assertEqual(r["20261215 21"]["f"], 2870.0)
+        self.assertEqual(r["20261215 23"]["e"], 2240.0)       # 23:59 標籤 = 23:58–23:59 → 23 點
+        self.assertEqual(r["20261216 00"]["e"], 2250.0)       # 00:01 標籤 = 00:00–00:01 → 16 日 00 點
+
     def test_monday_morning_old_friday_night_with_saturday_date(self):
         # Opus 審查必改：週一 09:00 期交所還留著週五夜盤，報價日期寫週六（差 1 天），照樣不能收
         now = datetime(2026, 12, 14, 9, 0, tzinfo=TW)

@@ -79,30 +79,44 @@ def hourly(bars):
     return h
 
 
+def place(label, d0, night):
+    """把稀疏商品（電子期、金融期）的一分鐘標籤放到正確的日曆日：日期以大台該時段第一根的日期 d0 為準（夜盤 15:00 起算 d0，跨過午夜算 d0+1）。"""
+    s = int(label[:2]) * 3600 + int(label[2:4]) * 60 + int(label[4:6]) - 60          # 標籤是分鐘「結束」，減 60 秒＝分鐘開始
+    off = 0
+    if night:
+        if s < 0:
+            s += 86400                                                         # 00:00:00 的標籤＝d0 的 23:59
+        elif s < 15 * 3600:
+            off = 1
+    return datetime(d0.year, d0.month, d0.day, tzinfo=TW) + timedelta(days=off, seconds=s)
+
+
 def build(now, fetch=None):
-    """回傳要上傳的 rows。fetch(mt, cid)->(sid, cdate, ticks)，測試時可替換。"""
+    """回傳要上傳的 rows。fetch(mt, cid)->(sid, cdate, ticks)，測試時可替換。
+    時段是否在交易只看大台：大台最後一根距現在超過 60 分鐘＝休市、假日、盤前還留著舊資料，整個時段不收（Opus 審查必改）。
+    電子期、金融期成交稀少（夜盤常常幾小時才一筆），不能用同一個新鮮度規則，改沿用大台的日期。"""
     rows = {}
+    get = fetch if fetch else (lambda mt, cid: (lambda s: (s[0], s[1], ticks(mt, s[0]) if s[0] else []))(near_month(mt, cid)))
     for mt in (0, 1):
-        for cid, fld in (("TXF", None), ("EXF", "e"), ("FXF", "f")):
-            sid, cd, tk = fetch(mt, cid) if fetch else (lambda s: (s[0], s[1], ticks(mt, s[0]) if s[0] else []))(near_month(mt, cid))
-            bars = assign_dates(tk, now)
-            if not bars:
+        sid, cd, tk = get(mt, "TXF")
+        bars = assign_dates(tk, now)
+        if not bars:
+            continue
+        last_end = bars[-1][0] + timedelta(seconds=60)
+        if not (timedelta(minutes=-5) <= now - last_end <= timedelta(minutes=60)):
+            continue
+        if cd and re.match(r"^\d{8}$", cd):                                    # 日期交叉檢查（第二道關）：第一根與報價日期差超過 1 天就略過
+            if abs((bars[0][0].date() - datetime.strptime(cd, "%Y%m%d").date()).days) > 1:
                 continue
-            # 新鮮度檢查（Opus 審查必改）：最後一根距離現在超過 60 分鐘＝這個時段不在交易（休市、假日、盤前還留著舊資料），一律不收；
-            # 舊資料至少隔 3 小時 45 分，所以不會誤收；收盤後 13:50／13:55／05:00／05:10 幾輪仍在 60 分鐘內，不會漏收尾。
-            last_end = bars[-1][0] + timedelta(seconds=60)
-            if not (timedelta(minutes=-5) <= now - last_end <= timedelta(minutes=60)):
-                continue
-            if cd and re.match(r"^\d{8}$", cd):                           # 日期交叉檢查（第二道關）：第一根與報價日期差超過 1 天就略過
-                d0 = datetime.strptime(cd, "%Y%m%d").date()
-                if abs((bars[0][0].date() - d0).days) > 1:
-                    continue
-            for k, b in hourly(bars).items():
-                r = rows.setdefault(k, {"k": k})
-                if fld is None:
-                    r.update(o=b[0], h=b[1], l=b[2], c=b[3])
-                else:
-                    r[fld] = b[3]
+        for k, b in hourly(bars).items():
+            rows.setdefault(k, {"k": k}).update(o=b[0], h=b[1], l=b[2], c=b[3])
+        d0, night = bars[0][0].date(), mt == 1
+        for cid, fld in (("EXF", "e"), ("FXF", "f")):
+            _, _, tk2 = get(mt, cid)
+            mins = [(place(r[0], d0, night), [float(r[1]), float(r[2]), float(r[3]), float(r[4])]) for r in tk2]
+            for k, b in hourly(mins).items():
+                if k in rows:                                                  # 只補有大台棒的小時
+                    rows[k][fld] = b[3]
     return sorted(rows.values(), key=lambda r: r["k"])
 
 

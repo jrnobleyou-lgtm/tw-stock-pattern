@@ -188,8 +188,8 @@ async function txWatch(env, when) {                                      // 每 
   const last = Math.max(o.at || 0, st), stale = when - last > 30 * 60000;
   if (stale) {
     if (await hClaim(env, "txwarn", 43200)) {
-      const t = o.at ? new Date(o.at + 8 * 3600e3).toISOString().slice(11, 16) : "（今天還沒有）";
-      if (!(await tgSend(env, `⚠️ 電金強弱即時資料已超過 30 分鐘沒更新（最後成功：台灣 ${t}）。\n圖上淡色 K 棒可能不是最新；隔天期交所正式資料出來後會自動補齊。\n可能原因：GitHub 的 txlive 工作沒跑起來，或期交所行情暫時連不上。`))) await hUnclaim(env, "txwarn");
+      const t = o.at ? "台灣 " + new Date(o.at + 8 * 3600e3).toISOString().slice(11, 16) : "這個時段還沒有成功過";
+      if (!(await tgSend(env, `⚠️ 電金強弱即時資料已超過 30 分鐘沒更新（最後成功：${t}）。\n圖上淡色 K 棒可能不是最新；隔天期交所正式資料出來後會自動補齊。\n可能原因：GitHub 的 txlive 工作沒跑起來，或期交所行情暫時連不上。`))) await hUnclaim(env, "txwarn");
     }
   } else if (await hPeek(env, "txwarn")) { await hUnclaim(env, "txwarn"); await tgSend(env, "✅ 電金強弱即時資料已恢復更新。"); }
 }
