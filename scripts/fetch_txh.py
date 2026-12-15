@@ -14,7 +14,7 @@ OUT = os.path.join(ROOT, "site", "txh.json")
 URL = "https://www.taifex.com.tw/file/taifex/Dailydownload/DailydownloadCSV/Daily_{}.zip"
 PRODS = ("TX", "TE", "TF")
 KEEP_DAYS = 150
-NBARS = 420
+NBARS = 2000
 
 
 def parse_lines(lines):
