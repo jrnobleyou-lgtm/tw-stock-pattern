@@ -121,7 +121,7 @@ def build(now, fetch=None):
 
 
 EMO = {"綠": "🟢", "紅": "🔴"}
-LAB = {"weak": lambda t: f"即將翻{t}", "flip": lambda t: f"已翻{t}", "hold": lambda t: f"翻{t}持續（3 小時確認）",
+LAB = {"weak": lambda t: f"即將翻{t}", "flip": lambda t: f"已翻{t}", "hold": lambda t: f"翻{t}持續（2 小時確認）",
        "high": lambda t: "紅柱高位持續（電子偏強）" if t == "紅" else "綠柱低位持續（金融偏強）",
        "extreme": lambda t: "極端值（電子很強）" if t == "紅" else "極端值（金融很強）", "diverge": lambda t: "背離（觀察）"}
 ALSO = {"weak": "即將翻色", "flip": "已翻色", "hold": "翻色持續", "high": "高位持續", "extreme": "極端值", "diverge": "背離"}

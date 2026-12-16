@@ -77,7 +77,7 @@ def push_mode(typ, key):
 
 
 def detect(ks, v, traded, px):
-    """七種訊號（12/16 使用者決定、Opus 看過）：即將翻色（同色≥2 根、長度<該段最高點 70%，或掉進中間區）、已翻色、翻色持續（翻色後共 3 根都在新顏色）、
+    """七種訊號（12/16 使用者決定、Opus 看過）：即將翻色（同色≥2 根、長度<該段最高點 70%，或掉進中間區）、已翻色、翻色持續（翻色後共 2 根都在新顏色）、
     高位／低位持續（|v|≥1.5S 連 3 根）、極端值（段內第一次 |v|≥2S）、背離（偏色連 3 根、強度沒變弱、台指反向連 3 根且累計≥0.4%）。
     只用收滿的柱子；每種訊號同一段只發一次；同一根柱子只出 1 則（多種同時成立併成一行）。"""
     bars = [i for i in range(len(ks)) if traded[i] and v[i] is not None]
@@ -118,9 +118,10 @@ def detect(ks, v, traded, px):
                 found.append(("weak", "綠" if run["c"] > 0 else "紅")); run["fl"].add("weak")
             run["hi"] = run["hi"] + 1 if abs(x) >= 1.5 * S else 0
             span_ok = run["len"] >= 3 and hrs(ks[bars[n_ - 2]], ks[i]) <= 5
+            span2 = run["len"] >= 2 and n_ >= 1 and hrs(ks[bars[n_ - 1]], ks[i]) <= 5
             if abs(x) >= 2 * S and "extreme" not in run["fl"]:
                 found.append(("extreme", c)); run["fl"].add("extreme")
-            if run["flip"] and run["len"] == 3 and span_ok and "hold" not in run["fl"]:
+            if run["flip"] and run["len"] == 2 and span2 and "hold" not in run["fl"]:
                 found.append(("hold", c)); run["fl"].add("hold")
             if run["hi"] >= 3 and span_ok and "high" not in run["fl"]:
                 found.append(("high", c)); run["fl"].add("high")
@@ -128,7 +129,8 @@ def detect(ks, v, traded, px):
                 p = [px[bars[n_ - k]] for k in (3, 2, 1, 0)] if n_ >= 3 else None
                 if p and all(q for q in p):
                     chg = (p[3] / p[0] - 1) * 100
-                    if run["c"] > 0 and p[0] > p[1] > p[2] > p[3] and chg <= -0.4 or run["c"] < 0 and p[0] < p[1] < p[2] < p[3] and chg >= 0.4:
+                    dn = sum(1 for a_, b_ in zip(p, p[1:]) if b_ < a_); up = sum(1 for a_, b_ in zip(p, p[1:]) if b_ > a_)
+                    if run["c"] > 0 and dn >= 2 and chg <= -0.25 or run["c"] < 0 and up >= 2 and chg >= 0.25:        # 12/16 放寬：不用連 3 根，3 根裡有 2 根反向、累計≥0.25% 即可
                         found.append(("diverge", c)); run["fl"].add("div")
         if found:
             found.sort(key=lambda t: TYPES.index(t[0]))

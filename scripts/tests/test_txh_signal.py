@@ -19,7 +19,7 @@ def kinds(ev):
 
 class TestSignal(unittest.TestCase):
     def test_weak_then_flip(self):
-        v = [0.4, 0.6, 0.8, 1.0, 1.0, 0.9, 0.4, 0.2, 0.05, -0.6, -0.7]
+        v = [0.4, 0.6, 0.8, 1.0, 1.0, 0.9, 0.4, 0.2, 0.05, -0.6]
         self.assertEqual(kinds(run(v)), [("weak", "綠"), ("flip", "綠")])
 
     def test_weak_needs_two_bars_and_drop_to_70pct(self):
@@ -34,6 +34,7 @@ class TestSignal(unittest.TestCase):
         v = [0.4, 0.6, 0.8, 1.0, 1.0, 0.9, 0.4, 0.2, 0.05, -0.6, -0.7, -0.8]
         ev = run(v)
         self.assertEqual(kinds(ev), [("weak", "綠"), ("flip", "綠"), ("hold", "綠")])
+        self.assertEqual(ev[-1]["bar"], keys(len(v))[10])                  # 翻色那根的下一根（共 2 小時）就確認
 
     def test_extreme_and_high_merge_into_one(self):
         ev = run([0.2] * 10 + [0.5, 0.5, 0.5])                   # 第 1 根就 ≥2S（極端），第 3 根高位持續：各自一則，但同一根不重複
