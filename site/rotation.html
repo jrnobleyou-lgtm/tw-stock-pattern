@@ -75,7 +75,7 @@ const draw=(sh,tag)=>{
 document.getElementById("asof").textContent="資料日 "+C.map(c=>N[c]+" "+(c==="TW"&&tag?tag:md((R.asof||{})[c]))).join("、");
 const top3=c=>Object.keys(sh).map(s=>({s,q:dl(sh[s][c])})).filter(x=>x.q&&x.q.now>0.3).sort((a,b)=>b.q.d-a.q.d).slice(0,3);
 const sg=v=>(v>=0?"+":"")+v.toFixed(1);
-const ATX={no1:a=>`🥇 候選第一名換成「${a.s}」`,new:a=>`🆕 新候選：${a.s}`,follow:a=>`✅ 台股跟上：${a.s}（${a.lag?`落後 ${a.lag} 天`:"同一天"}）`,start:a=>`🚀 ${N[a.c]}股「${a.s}」新啟動`};
+const ATX={no1:a=>`🥇 候選第一名換成「${a.s}」`,new:a=>`🆕 新候選：${a.s}`,follow:a=>`✅ 台股跟上：${a.s}（${a.lag?`落後 ${a.lag} 天`:"同一天"}）`,drop:a=>`⬇️ 候選退出（轉弱）：${a.s}`,start:a=>`🚀 ${N[a.c]}股「${a.s}」新啟動`};
 const tp=R.cands[0], al=R.alerts||[];
 const chip=(c,t)=>`<span class="chip"><span style="color:${CO[c]}">●</span> ${t}</span>`;
 const c25=R.cands.slice(1,5).map((x,i)=>`<div class="rk"><span class="n">NO.${i+2}</span><span class="nm">${x.s}</span><span class="mu">${N[x.order[0].c]}股 ${md(x.order[0].d)} 啟動 占 ${x.order[0].f}→${x.order[0].t}%；台 未啟動（現占 ${x.tw}%）</span></div>`).join("");

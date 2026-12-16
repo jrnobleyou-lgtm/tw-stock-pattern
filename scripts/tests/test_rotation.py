@@ -139,6 +139,24 @@ class Chg(unittest.TestCase):
         res = R.build(h); self.assertEqual(res["cands"], []); self.assertEqual(res["drops"], [])
         self.assertEqual(R.build(h)["cands"], res["cands"])
 
+    def test_last_day_big_drop_excluded(self):
+        res = self._run(lambda i: 9.0 if i < 4 else -4.0)       # 累計仍正，但最新一天 −4%
+        self.assertEqual(res["cands"], [])
+
+    def test_tw_price_fall_not_confirmed(self):
+        d = tempfile.mkdtemp()
+        for i in range(5):
+            day = f"2026-01-{5 + i:02d}"
+            write(d, day, "KR", {"甲": 10 if i < 2 else 80})
+            write(d, day, "TW", {"甲": 10 if i < 3 else 80}, pct={"甲": -2.0})
+        self.assertEqual(R.build(R.merge({}, R.parse(d)))["confirmed"], [])
+
+    def test_drop_alert_and_no1_top3(self):
+        res = {"cands": [{"s": "乙", "order": []}], "confirmed": []}
+        prev = {"cands": [{"s": "甲", "order": []}, {"s": "乙", "order": []}], "confirmed": []}
+        t = [(a["t"], a["s"]) for a in R.alerts(res, prev)]
+        self.assertIn(("drop", "甲"), t); self.assertNotIn(("no1", "乙"), t)
+
     def test_dirty_pct_clamped(self):
         d = tempfile.mkdtemp(); write(d, "2026-01-05", "KR", {"甲": 10}, pct={"甲": -85.0})
         h = R.parse(d); self.assertNotIn("甲", h[("2026-01-05", "KR")].get("chg", {}))

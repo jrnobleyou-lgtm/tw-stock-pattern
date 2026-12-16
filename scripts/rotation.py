@@ -10,6 +10,7 @@ CS = ["TW", "US", "JP", "KR", "CN"]
 KEEP = 40                      # 每國最多保留最近 40 個交易日
 UP_PP, UP_X, HOLD_PP = 0.3, 1.4, 0.15   # 啟動：比前 5 日均值多 0.3 個百分點且（1.4 倍或多 0.8 個百分點以上）；至今仍高於基準 0.15 以上才算沒立刻消退
 BIG_PP = 0.8                    # 占比本來就高的族群：多 0.8 個百分點以上也算（不要求 1.4 倍）
+LAST_MIN = -3.0               # 最新一天加權漲幅至少 −3%，已大跌就不列候選
 WIN = 3                        # 12/16：只算最近 3 個交易日內啟動的訊號（舊訊號降級）
 CLAMP = 40.0                   # 單檔漲跌幅超過 ±40% 視為壞值（未還原／髒資料）
 STALE_DAYS = 5                 # 某國最新資料比台股早超過 5 個日曆天：該國整個不算
@@ -109,11 +110,15 @@ def alerts(res, prev):
     pf = {x["s"] for x in prev.get("confirmed", [])}
     ps = set(pc) | pf
     po = {(x["s"], o["c"]) for x in prev.get("cands", []) + prev.get("confirmed", []) for o in x["order"]}
-    if res["cands"] and (not prev.get("cands") or prev["cands"][0]["s"] != res["cands"][0]["s"]):
+    if res["cands"] and (not prev.get("cands") or res["cands"][0]["s"] not in [x["s"] for x in prev["cands"][:3]]):
         out.append({"t": "no1", "s": res["cands"][0]["s"]})
     for x in res["cands"]:
         if x["s"] not in pc:
             out.append({"t": "new", "s": x["s"]})
+    now_s = {x["s"] for x in res["cands"] + res["confirmed"]}
+    for x in prev.get("cands", []):
+        if x["s"] not in now_s:
+            out.append({"t": "drop", "s": x["s"]})            # 原本的候選轉弱退出
     for x in res["confirmed"]:
         if x["s"] not in pf:
             out.append({"t": "follow", "s": x["s"], "lag": x.get("lag")})
@@ -144,10 +149,15 @@ def build(hist, prev=None):
         if not ups:
             continue
         sw = {c: start_day(row[c], WIN) for c in CS if c != "TW" and fresh(c)}
-        good = [c for c, x in sw.items() if x and (cum_chg(hist, c, s, x[1]) or 0) > 0 and cum_chg(hist, c, s, x[1]) is not None]
-        fell = [c for c, x in sw.items() if x and cum_chg(hist, c, s, x[1]) is not None and cum_chg(hist, c, s, x[1]) <= 0]
+        cc = {c: cum_chg(hist, c, s, x[1]) for c, x in sw.items() if x}
+        last = {c: (hist[f"{dates[c][-1]}|{c}"].get("chg") or {}).get(s) for c in cc}
+        good = [c for c in cc if cc[c] is not None and cc[c] > 0 and last[c] is not None and last[c] >= LAST_MIN]
+        fell = [c for c in cc if cc[c] is not None and (cc[c] <= 0 or (last[c] is not None and last[c] < LAST_MIN))]
+        twc = cum_chg(hist, "TW", s, st["TW"][1]) if st["TW"] else None
         item = {"s": s, "order": [{"c": c, "d": d, "f": st[c][2], "t": st[c][3]} for d, c in order],
                 "tw": round(tw_now, 2), "now": {c: round(row[c][-1][1], 2) if row[c] else None for c in CS}}
+        if st["TW"] and twc is not None and twc <= 0:
+            continue                                   # 台股占比啟動但價格下跌：不算已確認
         if st["TW"] and min(d for d, c in order if c != "TW") <= st["TW"][1]:
             first = min(d for d, c in order if c != "TW")
             lead = [i for i, d in enumerate(dates["TW"]) if first <= d]
