@@ -31,11 +31,15 @@ def parse(folder):
             flag = 1
         else:
             flag = 0
-        sec = {}
+        sec, cmap = {}, {}
         for r in rows:
             s = (r.get("sector") or "").split("+")[0].strip()
             sec[s] = sec.get(s, 0.0) + float(r["turnover_usd"])
+            if m.group(2) == "TW" and s not in EXCL and r.get("code"):
+                cmap[str(r["code"]).strip()] = s          # 12/16：台股「代號→主族群」，給儀表板台股欄盤中估算用（台股公開資料）
         out[(m.group(1), m.group(2))] = {"total": tot, "sec": sec, "n": len(rows), "flag": flag}
+        if cmap:
+            out[(m.group(1), m.group(2))]["map"] = cmap
     return out
 
 
@@ -47,6 +51,9 @@ def merge(hist, new):
         ds = sorted(k.split("|")[0] for k in hist if k.endswith("|" + c))
         for d in ds[:-KEEP]:
             hist.pop(f"{d}|{c}", None)
+    tds = sorted(k for k in hist if k.endswith("|TW"))
+    for k in tds[:-1]:
+        hist[k].pop("map", None)                          # 對照表只留最新一天，省 KV 空間
     return hist
 
 
@@ -118,7 +125,8 @@ def build(hist, prev=None):
     res = {"v": 1, "asof": {c: (dates[c][-1] if dates[c] else None) for c in CS}, "ndays": {c: len(dates[c]) for c in CS},
             "flag": sorted({k.split("|")[1] for k, v in hist.items() if v.get("flag")}),
             "cands": cands, "confirmed": confirmed, "share": share, "dates": {c: [d[5:] for d in dates[c]] for c in CS},
-            "gen": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M")}
+            "gen": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M"),
+            "twmap": next((hist[k]["map"] for k in sorted((k for k in hist if k.endswith("|TW")), reverse=True) if hist[k].get("map")), None)}
     today = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y-%m-%d")
     keep = [a for a in (prev or {}).get("alerts", []) if a.get("d") == today]     # 同一天重跑（例如韓國檔晚到）不要把早上的提醒洗掉
     seen = {(a["t"], a["s"], a.get("c")) for a in keep}

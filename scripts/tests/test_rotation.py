@@ -59,10 +59,6 @@ class T(unittest.TestCase):
             self.assertEqual(h["2026-01-05|JP"]["flag"], 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TA(unittest.TestCase):
     def _days(self, d, n, kr_jump_from=2, tw_jump_from=99):
         for i in range(n):
@@ -83,3 +79,17 @@ class TA(unittest.TestCase):
             self.assertIn(("no1", "甲"), [(a["t"], a["s"]) for a in res["alerts"]])
             same = R.build(hist, {**res, "alerts": res["alerts"]})          # 同一份資料重跑：保留當天提醒，不洗掉
             self.assertEqual(len(same["alerts"]), len(res["alerts"]))
+
+
+class TwMap(unittest.TestCase):
+    def test_twmap_latest_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            for day in ("2026-01-05", "2026-01-06"):
+                write(d, day, "TW", {"甲": 10, "乙": 20})
+            h = R.merge({}, R.parse(d)); res = R.build(h)
+            self.assertEqual(res["twmap"]["A1"], "甲"); self.assertEqual(res["twmap"]["A2"], "乙")
+            self.assertNotIn("map", h["2026-01-05|TW"]); self.assertIn("map", h["2026-01-06|TW"])
+
+
+if __name__ == "__main__":
+    unittest.main()

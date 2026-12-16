@@ -18,7 +18,7 @@ while [ "$(date +%s)" -lt "$end" ]; do
   cycle=$((cycle + 1))
   echo "=== 第 $cycle 輪 $(date +%T) ==="
   # 每輪先取最新的網頁與程式（避免長時間運行的舊版覆蓋掉之後的修改）；不更新本檔案自己
-  git fetch -q origin main 2>/dev/null && git checkout -q origin/main -- site/index.html site/worker.js site/wrangler.jsonc site/.assetsignore $(git ls-tree -r --name-only origin/main scripts | grep '\.py$') 2>/dev/null
+  git fetch -q origin main 2>/dev/null && git checkout -q origin/main -- site/index.html site/rotation.html site/worker.js site/wrangler.jsonc site/.assetsignore $(git ls-tree -r --name-only origin/main scripts | grep '\.py$') 2>/dev/null
   git checkout -q origin/main -- $(git ls-tree -r --name-only origin/main data/rev data/eps_cum.json data/eps_fm.json data/margin_cum.json data/margin_fm.json data/fin_meta.json data/hist_etf data/etf_class.csv data/funds.json data/sentiment.json) 2>/dev/null   # 11/16 月營收／EPS 資料跟著 main（盤中才不會用到舊的、洗掉標籤）
   # 11/26 Opus 架構檢查：程式有更新時先跑固定檢查，沒過就沿用上一版程式（避免有人推了壞規則，盤中循環照樣發布）
   cur=$(git rev-parse origin/main:scripts origin/main:site/index.html origin/main:site/worker.js 2>/dev/null | tr '\n' ' ')     # 12/10 Opus 建議：網頁與 Worker 有改也要先檢查
