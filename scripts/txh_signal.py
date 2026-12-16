@@ -4,9 +4,7 @@
 規則（Opus 顧問建議，數字寫死、不給使用者調）：
   強弱值 v＝(ln(電子期÷金融期) − 最近 50 根均值)×10，和網頁圖同一套；只用「電子期、金融期該小時都有成交」的柱子判斷。
   S＝最近 50 根（參與判斷的）|v| 的中位數；中間區＝±0.25 S，進中間區不算任何一邊。
-  即將翻色：同色連續 ≥3 根，且目前長度 <這一段最高點的一半、<1 S（或直接掉進中間區）。回到最高點 60% 以上就解除，不通知。
-  已翻色：前一段同色 ≥3 根，新一根收在另一邊的中間區外。翻色後 3 根內又翻回＝前一次失敗，不計入通知。
-  每個交易日（15:00 起算到隔天 13:45）最多 4 則會通知的訊號。
+  12/16 改版（使用者決定、Opus 看過）：七種訊號，細節見 detect() 說明；每種每個交易日最多 2 則、全部最多 6 則，同種同方向 3 小時內不重發。
 用法：python3 scripts/txh_signal.py          寫 site/txh_signals.json
       python3 scripts/txh_signal.py --report  印試跑成績（翻色後 4／8／16 小時台指報酬、方向命中率）
 """
@@ -23,7 +21,6 @@ START = "2026-12-15"          # 試跑起日
 TRIAL_DAYS = 14               # 跑滿天數：到 2026-12-29 由小助手提醒使用者回 Claude 對話看成果
 N = 50
 MID = 0.25
-DAY_CAP = 4
 
 
 def series(raw):
@@ -60,59 +57,104 @@ def trade_day(key):
     return d.isoformat()
 
 
+TYPES = ("flip", "extreme", "hold", "high", "weak", "diverge")        # 同一根柱子多種同時成立時的優先順序（取第一個當主標題，其他附在後面）
+TYPE_CAP, DAY_CAP2, COOL = 2, 6, 3                                   # 每種每個交易日最多 2 則、全部最多 6 則、同種同方向 3 小時內不重發
+
+
+def hrs(a, b):
+    f = lambda k: datetime.datetime(int(k[:4]), int(k[4:6]), int(k[6:8]), int(k[9:]))
+    return (f(b) - f(a)).total_seconds() / 3600
+
+
+def push_mode(typ, key):
+    """夜盤規則（Opus 12/16）：15:00～23:59 的柱子不推「背離」「高位持續」；00:00～08:44（柱子開始時間 0～4 點）不即時推，併入 08:45 夜盤摘要。"""
+    h = int(key[9:])
+    if h <= 4:
+        return "quiet"
+    if h >= 15 and typ in ("diverge", "high"):
+        return "no"
+    return "now"
+
+
 def detect(ks, v, traded, px):
+    """七種訊號（12/16 使用者決定、Opus 看過）：即將翻色（同色≥2 根、長度<該段最高點 70%，或掉進中間區）、已翻色、翻色持續（翻色後共 3 根都在新顏色）、
+    高位／低位持續（|v|≥1.5S 連 3 根）、極端值（段內第一次 |v|≥2S）、背離（偏色連 3 根、強度沒變弱、台指反向連 3 根且累計≥0.4%）。
+    只用收滿的柱子；每種訊號同一段只發一次；同一根柱子只出 1 則（多種同時成立併成一行）。"""
     bars = [i for i in range(len(ks)) if traded[i] and v[i] is not None]
-    events, run, last_run, weak = [], None, None, False
-    per_day = {}
-
-    def add(i, typ, to, val, S):
-        d = trade_day(ks[i])
-        ev = {"t": f"{ks[i][:4]}-{ks[i][4:6]}-{ks[i][6:8]} {ks[i][9:]}:00", "day": d, "type": typ, "to": to,
-              "v": round(val, 3), "S": round(S, 3), "px": px[i], "would_send": True, "note": "", "_i": i}
-        events.append(ev)
-        return ev
-
-    flips = []
-    for n_, i in enumerate(bars):
+    rs = []
+    for n_ in range(len(bars)):
         hist = [abs(v[j]) for j in bars[max(0, n_ - N + 1):n_ + 1]]
-        S = statistics.median(hist) if hist else 0
+        rs.append(statistics.median(hist) if hist else 0)
+    srt = sorted(rs)
+    floor = srt[len(srt) // 4] if len(srt) >= 10 else 0                  # 地板值：歷來 S 的第 25 百分位，安靜盤勢 S 趨近 0 時不會每根都算「極端」
+    events, run, last_run, flips = [], None, None, []
+    for n_, i in enumerate(bars):
+        S = max(rs[n_], floor)
         x = v[i]
         col = 1 if x > MID * S else -1 if x < -MID * S else 0
+        found = []                                                     # 這根柱子成立的訊號 [(type, color文字)]
+        seg = run["seg"] if run else None
         if run and col == run["c"] and col != 0:
             run["len"] += 1
             run["peak"] = max(run["peak"], abs(x))
         else:
+            if run and run["len"] >= 2 and col == 0 and "weak" not in run["fl"]:
+                found.append(("weak", "綠" if run["c"] > 0 else "紅")); run["fl"].add("weak")       # 直接掉進中間區
             if run and run["len"] >= 3:
                 last_run = {"c": run["c"], "len": run["len"]}
-                if col == 0 and not weak:
-                    add(i, "weak", "綠" if run["c"] > 0 else "紅", x, S)
-                    weak = True
             if col == 0:
                 run = None
             else:
+                flipped = False
                 if last_run and last_run["c"] == -col:
-                    ev = add(i, "flip", "紅" if col > 0 else "綠", x, S)
-                    if flips and n_ - flips[-1] <= 3:
-                        ev["would_send"] = False
-                        ev["note"] = "翻色後 3 根內又翻回，前一次翻色失敗"
-                        pv = [e for e in events if e["type"] == "flip"][-2]
-                        pv["note"] = (pv["note"] + "；" if pv["note"] else "") + "之後 3 根內翻回"
-                    flips.append(n_)
+                    found.append(("flip", "紅" if col > 0 else "綠"))
+                    flipped = True
                     last_run = None
-                run = {"c": col, "len": 1, "peak": abs(x)}
-                weak = False
-        if run and run["len"] >= 3 and not weak and abs(x) < 0.5 * run["peak"] and abs(x) < S:
-            add(i, "weak", "綠" if run["c"] > 0 else "紅", x, S)
-            weak = True
-        elif run and weak and abs(x) >= 0.6 * run["peak"]:
-            weak = False                       # 回到高點 60% 以上：解除，不通知
+                run = {"c": col, "len": 1, "peak": abs(x), "seg": ks[i], "fl": set(), "hi": 0, "flip": flipped, "flipn": n_ if flipped else None}
+                seg = ks[i]
+        if run:
+            c = "紅" if run["c"] > 0 else "綠"
+            if run["len"] >= 2 and abs(x) < 0.7 * run["peak"] and "weak" not in run["fl"]:
+                found.append(("weak", "綠" if run["c"] > 0 else "紅")); run["fl"].add("weak")
+            run["hi"] = run["hi"] + 1 if abs(x) >= 1.5 * S else 0
+            span_ok = run["len"] >= 3 and hrs(ks[bars[n_ - 2]], ks[i]) <= 5
+            if abs(x) >= 2 * S and "extreme" not in run["fl"]:
+                found.append(("extreme", c)); run["fl"].add("extreme")
+            if run["flip"] and run["len"] == 3 and span_ok and "hold" not in run["fl"]:
+                found.append(("hold", c)); run["fl"].add("hold")
+            if run["hi"] >= 3 and span_ok and "high" not in run["fl"]:
+                found.append(("high", c)); run["fl"].add("high")
+            if run["len"] >= 3 and span_ok and "div" not in run["fl"] and abs(x) >= abs(v[bars[n_ - 2]]):
+                p = [px[bars[n_ - k]] for k in (3, 2, 1, 0)] if n_ >= 3 else None
+                if p and all(q for q in p):
+                    chg = (p[3] / p[0] - 1) * 100
+                    if run["c"] > 0 and p[0] > p[1] > p[2] > p[3] and chg <= -0.4 or run["c"] < 0 and p[0] < p[1] < p[2] < p[3] and chg >= 0.4:
+                        found.append(("diverge", c)); run["fl"].add("div")
+        if found:
+            found.sort(key=lambda t: TYPES.index(t[0]))
+            typ, to = found[0]
+            d = trade_day(ks[i])
+            ev = {"t": f"{ks[i][:4]}-{ks[i][4:6]}-{ks[i][6:8]} {ks[i][9:]}:00", "day": d, "type": typ, "to": to, "v": round(x, 3), "S": round(S, 3),
+                  "px": px[i], "would_send": True, "note": "", "bar": ks[i], "seg": seg or ks[i], "also": [t for t, _ in found[1:]],
+                  "push": push_mode(typ, ks[i]), "_i": i}
+            if typ == "flip":
+                if flips and n_ - flips[-1] <= 3:
+                    ev["would_send"] = False
+                    ev["note"] = "翻色後 3 根內又翻回，前一次翻色失敗"
+                flips.append(n_)
+            events.append(ev)
+    per_day, per_type, lastc = {}, {}, {}
     for ev in events:
-        d = ev["day"]
-        if ev["would_send"]:
-            per_day[d] = per_day.get(d, 0) + 1
-            if per_day[d] > DAY_CAP:
-                ev["would_send"] = False
-                ev["note"] = (ev["note"] + "；" if ev["note"] else "") + f"超過每日 {DAY_CAP} 則上限"
+        if not ev["would_send"]:
+            continue
+        d, k, ck = ev["day"], (ev["day"], ev["type"]), (ev["type"], ev["to"])
+        if lastc.get(ck) and hrs(lastc[ck], ev["bar"]) < COOL:
+            ev["would_send"], ev["note"] = False, "同種同方向 3 小時內不重發"
+        elif per_type.get(k, 0) >= TYPE_CAP or per_day.get(d, 0) >= DAY_CAP2:
+            ev["would_send"], ev["note"] = False, "超過每日上限"
+        else:
+            per_type[k] = per_type.get(k, 0) + 1; per_day[d] = per_day.get(d, 0) + 1; lastc[ck] = ev["bar"]
+    for ev in events:
         i = ev.pop("_i")
         for h in (4, 8, 16):
             ev[f"r{h}"] = round((px[i + h] / px[i] - 1) * 100, 3) if i + h < len(px) else None
@@ -143,12 +185,15 @@ def report(out):
     trial = [e for e in ev if e["day"] >= out["start"]]
     hist = [e for e in ev if e["day"] < out["start"]]
     print(f"試跑起日 {out['start']}，最新資料 {out['last_bar']}；試跑期事件 {len(trial)} 則（會通知 {sum(e['would_send'] for e in trial)}）、歷史回算 {len(hist)} 則")
+    LAB = {"weak": "即將翻", "flip": "已翻", "hold": "翻色持續", "high": "高位／低位持續", "extreme": "極端值", "diverge": "背離"}
     for nm, L in (("試跑期", trial), ("歷史回算（含試跑前）", ev)):
         print(f"\n【{nm}】")
-        for typ, lab in (("weak", "即將翻色"), ("flip", "已翻色")):
-            for to, tn in (("綠", "→綠（電子轉弱）"), ("紅", "→紅（金融轉弱）")):
+        for typ in TYPES:
+            for to in ("綠", "紅"):
                 S = [e for e in L if e["type"] == typ and e["to"] == to and e["would_send"]]
-                line = f"{lab}{tn}：{len(S)} 則"
+                if not S:
+                    continue
+                line = f"{LAB[typ]}{to}：{len(S)} 則"
                 for h in (4, 8, 16):
                     R = [e[f"r{h}"] for e in S if e[f"r{h}"] is not None]
                     if R:

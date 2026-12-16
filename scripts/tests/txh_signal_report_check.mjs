@@ -6,11 +6,13 @@ fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8')
 const m = await import(tmp);
 let fail = 0; const bad = t => { fail++; console.log('FAIL', t); };
 const J = (over = {}) => ({ start: '2026-12-15', trial_days: 14, remind: '2026-12-29', done: false, last_day: '2026-12-17', events: [{ t: '2026-12-17 10:00', day: '2026-12-17', type: 'weak', to: '綠', v: 0.12, would_send: true }, { t: '2026-12-16 09:00', day: '2026-12-16', type: 'flip', to: '紅', v: 0.3, would_send: true }, { t: '2026-12-17 11:00', day: '2026-12-17', type: 'flip', to: '綠', v: -0.2, would_send: false }], ...over });
-const run = async (date, j) => { const real = Date.now; Date.now = () => Date.parse(date + 'T04:00:00Z'); try { await m.holdTxhLoad({ ASSETS: { fetch: async () => ({ ok: true, json: async () => j }) } }); } finally { Date.now = real; } return m.getTxh(); };
+let SENT = [];
+const QUOTA = { idFromName: () => 1, get: () => ({ fetch: async (u, o) => ({ json: async () => ({ v: JSON.stringify(SENT) }) }) }) };
+const run = async (date, j) => { const real = Date.now; Date.now = () => Date.parse(date + 'T04:00:00Z'); try { await m.holdTxhLoad({ QUOTA, ASSETS: { fetch: async () => ({ ok: true, json: async () => j }) } }); } finally { Date.now = real; } return m.getTxh(); };
+SENT = ['🔴→🟢 電金 10:00 即將翻綠｜強弱 +0.12（S 0.20）台指 23,150｜⚠️準確度未驗證'];
 let [t, r] = await run('2026-12-17', J());
 if (!t[0].includes('第 2／14 天')) bad('天數 ' + t[0]);
-if (!t.join('\n').includes('即將翻綠') || t.join('\n').includes('已翻紅')) bad('只列最新交易日、且會通知的事件\n' + t.join('\n'));
-if (t.join('\n').includes('已翻綠')) bad('would_send=false 的事件不該出現');
+if (!t.join('\n').includes('即將翻綠') || !t.join('\n').includes('已推播 1 則')) bad('要列出今天實際推播的訊號\n' + t.join('\n'));
 if (r) bad('第 2 天不該有 ‼️ 提醒');
 [t, r] = await run('2026-12-29', J());
 if (!r.includes('‼️') || !r.includes('電金強弱試跑結果') || !t[0].includes('‼️')) bad('第 14 天要有 ‼️ 提醒與口令');
@@ -18,6 +20,7 @@ if (!r.includes('‼️') || !r.includes('電金強弱試跑結果') || !t[0].in
 if (t.length || r) bad('done 之後不該再顯示');
 [t, r] = await run('2026-12-15', J());
 if (t.length) bad('起日當天不顯示');
-[t, r] = await run('2026-12-18', J({ events: [] }));
-if (!t.join('\n').includes('沒有符合的訊號')) bad('沒事件要寫沒有符合');
+SENT = [];
+[t, r] = await run('2026-12-18', J());
+if (!t.join('\n').includes('沒有發出提醒')) bad('沒推播要寫沒有發出提醒');
 console.log(fail ? 'FAILED' : 'OK'); process.exit(fail ? 1 : 0);

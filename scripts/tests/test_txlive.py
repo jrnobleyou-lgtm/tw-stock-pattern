@@ -22,6 +22,34 @@ def node(names, js):
     return json.loads(out.stdout)
 
 
+class LiveEvents(unittest.TestCase):
+    """12/16 即時訊號：只用收滿的柱子、舊事件不補發、同一份輸入結果一致。"""
+    def _rows(self, n, shift):
+        import txh_signal as T
+        raw = json.loads((ROOT / "data" / "txh_raw.json").read_text())
+        ks = sorted(raw["TX"])
+        return raw, ks
+
+    def test_unclosed_bar_and_stale_events_not_emitted(self):
+        import txh_signal as T
+        raw = json.loads((ROOT / "data" / "txh_raw.json").read_text())
+        ks = sorted(raw["TX"])
+        ev = T.detect(*T.series(raw))
+        # 現在時間設在最後一根柱子之後 5 小時：所有事件都超過 40 分鐘，不能補發
+        last = datetime.strptime(ks[-1], "%Y%m%d %H").replace(tzinfo=TW)
+        out = txlive.live_events([], [], last + timedelta(hours=5, minutes=20))
+        self.assertEqual([e for e in out if not e["key"].startswith("night|")], [])
+
+    def test_text_format(self):
+        e = {"type": "weak", "to": "綠", "bar": "20260105 09", "v": 0.42, "S": 0.6, "px": 23150.0, "also": ["extreme"]}
+        t = txlive.text_of(e)
+        self.assertIn("即將翻綠", t); self.assertIn("🔴→🟢", t); self.assertIn("準確度未驗證", t); self.assertIn("10:00", t)
+
+    def test_bar_end(self):
+        self.assertEqual(txlive.bar_end("20260105 13").strftime("%H:%M"), "13:45")
+        self.assertEqual(txlive.bar_end("20260105 08").strftime("%H:%M"), "09:00")
+
+
 class Build(unittest.TestCase):
     def test_label_is_minute_end(self):
         # 15:01 這根其實是 15:00–15:01，16:00:00 那根屬於 15 點

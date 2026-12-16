@@ -180,6 +180,11 @@ function txWin(when) {                                                 // 純函
   if (wd >= 2 && wd <= 6 && mn <= 315) return d0 - 86400000 + 895 * 60000;
   return null;
 }
+async function txSentLog(env, day, text) {                            // 12/16 記下「今天實際發了哪些電金訊號」，給收盤日報用（存 Durable Object，不吃 KV 額度）
+  if (!/^\d{4}-\d\d-\d\d$/.test(day)) return;
+  const o = await botDO(env, { op: "cget", k: "txsent:" + day }); let a = []; try { a = JSON.parse((o && o.v) || "[]"); } catch (e) { a = []; }
+  a.push(text); await botDO(env, { op: "cput", k: "txsent:" + day, v: JSON.stringify(a.slice(-12)), ttl: 4 * 86400 });
+}
 async function txWatch(env, when) {                                      // 每 5 分鐘看一次：時段內連續 30 分鐘沒有成功的上傳（含「休市沒資料」的心跳）→ Telegram 通知站長一次；恢復再通知一次
   const mn = new Date(when + 8 * 3600e3).getUTCMinutes(); if (mn % 5 !== 0) return;
   const st = txWin(when);
@@ -1825,8 +1830,8 @@ async function holdTxhLoad(env) {
     if (!r || !r.ok) return;
     const j = await r.json(), td = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), day = Math.round((Date.parse(td) - Date.parse(j.start)) / 86400e3);
     if (!(day >= 1) || j.done) return;                           // 試跑起日隔天起才顯示；使用者看過成績、我標 done 後就不再顯示
-    const ev = (j.events || []).filter(e => e.day === j.last_day && e.would_send), md = t => t.slice(5, 10).replace("-", "/") + " " + t.slice(11, 13) + "點", nm = e => (e.type === "weak" ? "即將翻" : "已翻") + e.to + (e.type === "weak" ? "（" + (e.to === "綠" ? "電子" : "金融") + "動能轉弱）" : "");
-    holdTxhTxt = [`🔔 電金強弱試跑（第 ${day}／${j.trial_days} 天，只試算、沒有實際推播）`, ev.length ? `　最新交易日（${j.last_day.slice(5).replace("-", "/")}，含前一晚夜盤）若有盤中版會通知：` : "　最新交易日沒有符合的訊號", ...ev.map(e => `　• ${md(e.t)}那根 ${nm(e)}，強弱值 ${e.v > 0 ? "+" : ""}${e.v.toFixed(2)}`)];
+    const o = await botDO(env, { op: "cget", k: "txsent:" + td }); let sent = []; try { sent = JSON.parse((o && o.v) || "[]"); } catch (e) { sent = []; }
+    holdTxhTxt = [`🔔 電金強弱提醒（試跑第 ${day}／${j.trial_days} 天，準確度未驗證）`, sent.length ? `　今天（含前一晚夜盤）已推播 ${sent.length} 則：` : "　今天沒有發出提醒", ...sent.map(t => "　• " + t.replace(/^[🔴🟢🌙→\s]+/u, "").split("\n").join("；"))];
     if (td >= j.remind) { holdTxhRemind = `‼️ 電金強弱翻色提醒「試跑」已滿 ${j.trial_days} 天（起日 ${j.start.slice(5).replace("-", "/")}）。\n請回 Claude 對話跟我說：「電金強弱試跑結果」。我會整理這兩週的成績（翻色後 4／8／16 小時台指表現、假訊號多不多），再問你要不要開即時通知。`; holdTxhTxt.unshift(holdTxhRemind.split("\n")[0] + " 請回 Claude 對話說「電金強弱試跑結果」"); }
   } catch (e) { /* 讀不到就不顯示這段 */ }
 }
@@ -2324,7 +2329,14 @@ export default {
       if (!bearer || !(await githubOidcTx(bearer))) return new Response("forbidden", { status: 403 });
       let b; try { b = await req.json(); } catch (e) { return new Response("bad", { status: 400 }); }
       const rows = txRowsOk(b && b.rows);                                      // 沒資料（休市）也算一次心跳：只代表「抓取程式有正常跑」
-      const o = await botDO(env, { op: "txput", rows }); return new Response(JSON.stringify({ ok: !!o, n: rows.length }), { status: o ? 200 : 502, headers: { "content-type": "application/json" } });
+      const o = await botDO(env, { op: "txput", rows });
+      let sent = 0;
+      if (o) for (const e of (Array.isArray(b && b.events) ? b.events : []).slice(0, 6)) {          // 12/16 電金強弱即時訊號：規則全在 Python（txh_signal.py），這裡只負責去重、發 Telegram、記錄
+        const key = String(e && e.key || "").slice(0, 80), text = String(e && e.text || "").slice(0, 600); if (!key || !text) continue;
+        if (!(await hClaim(env, "txsig:" + key, 3 * 86400))) continue;
+        if (await tgSend(env, text)) { sent++; await txSentLog(env, String(e.day || "").slice(0, 10), text); } else await hUnclaim(env, "txsig:" + key);
+      }
+      return new Response(JSON.stringify({ ok: !!o, n: rows.length, sent }), { status: o ? 200 : 502, headers: { "content-type": "application/json" } });
     }
     if (u.pathname === "/api/txh-live") {                                   // 電金強弱小時線即時補棒（公開、只有台指期／電子期／金融期）
       const ck = new Request("https://cache.local/api/txh-live"), cache = caches.default;

@@ -34,6 +34,7 @@
 | 12/13 使用者同意、還沒做完的四件事（停損線待推、美股 ETF 專區、高收益債 OAS 卡、集保連續週數；CDS 不做） | `docs/topics/plan-1213.md` |
 | 五國聰明錢儀表板＝原五國資金輪動（管理者專區；五國前 100 名成交值占比、哪國先啟動、台股候選族群；12/14 已推 main、每晚 22:27 排程已建，待驗收第一次實跑與管理者頁導覽） | `docs/topics/rotation.md` |
 | 台指期「電金強弱（小時）」分頁（12/15 上線）、其翻色提醒試跑（**12/29 小助手會推 ‼️ 提醒；使用者說「電金強弱試跑結果」就照此檔「看成績」做**） | `docs/topics/txh-strength.md`、`docs/topics/txh-signal-trial.md` |
+| 電金強弱七種訊號＋盤中即時 Telegram（12/16 使用者要求；Opus 看過；程式在工作分支，**待使用者說可以推才推 main**） | `docs/topics/txh-signal-v2.md` |
 | 美股 ETF 專區（試算表清單→KV→每天 us.yml）、高收益債 OAS 卡與「歷史上的 OAS」（12/13 已推 main，待重跑 us.yml 驗收） | `docs/topics/us-etf-oas.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。

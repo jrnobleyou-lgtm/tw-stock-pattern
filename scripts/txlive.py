@@ -120,6 +120,76 @@ def build(now, fetch=None):
     return sorted(rows.values(), key=lambda r: r["k"])
 
 
+EMO = {"綠": "🟢", "紅": "🔴"}
+LAB = {"weak": lambda t: f"即將翻{t}", "flip": lambda t: f"已翻{t}", "hold": lambda t: f"翻{t}持續（3 小時確認）",
+       "high": lambda t: "紅柱高位持續（電子偏強）" if t == "紅" else "綠柱低位持續（金融偏強）",
+       "extreme": lambda t: "極端值（電子很強）" if t == "紅" else "極端值（金融很強）", "diverge": lambda t: "背離（觀察）"}
+ALSO = {"weak": "即將翻色", "flip": "已翻色", "hold": "翻色持續", "high": "高位持續", "extreme": "極端值", "diverge": "背離"}
+
+
+def bar_end(k):
+    """小時棒收滿時間：一般是開始＋1 小時；日盤最後一根（13 點）13:45 收；日盤第一根（08 點）09:00 收。"""
+    t = datetime(int(k[:4]), int(k[4:6]), int(k[6:8]), int(k[9:]), tzinfo=TW)
+    return t.replace(minute=45) if int(k[9:]) == 13 else t + timedelta(hours=1)
+
+
+def text_of(e):
+    et = bar_end(e["bar"]).strftime("%H:%M")
+    if e["type"] in ("weak", "flip"):
+        mark = EMO["紅" if e["to"] == "綠" else "綠"] + "→" + EMO[e["to"]]
+    else:
+        mark = EMO[e["to"]]
+    also = "、".join(ALSO[a] for a in e.get("also", []))
+    return (f"{mark} 電金 {et} {LAB[e['type']](e['to'])}｜強弱 {e['v']:+.2f}（S {e['S']:.2f}）台指 {e['px']:,.0f}"
+            + (f"｜同時：{also}" if also else "") + "｜⚠️準確度未驗證")
+
+
+def live_events(rows, old_rows, now):
+    """用「正式檔＋之前傳過的即時棒＋這一輪的即時棒」算七種訊號，只回傳「剛收滿、還新鮮」的要推播事件。
+    規則全在 txh_signal.detect()（只寫一份）；只用已收滿的柱子；舊事件（柱子收滿超過 40 分鐘）不補發；晚間 00:00–08:44 的事件併成 08:45 的夜盤摘要。"""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import txh_signal as T
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "txh_raw.json")
+    raw = json.load(open(p))
+    TX, TE, TF = raw["TX"], raw.setdefault("TE", {}), raw.setdefault("TF", {})
+    live = {}
+    for r in list(old_rows) + list(rows):
+        live[r["k"]] = r
+    for k, r in live.items():
+        if k in raw["TX"]:
+            continue
+        if now < bar_end(k) + timedelta(minutes=3):
+            continue                                                           # 還沒收滿：不判斷
+        if r.get("c"):
+            TX[k] = [r["o"], r["h"], r["l"], r["c"], 0, ""]
+            if r.get("e"): TE[k] = [0, 0, 0, r["e"], 0, ""]
+            if r.get("f"): TF[k] = [0, 0, 0, r["f"], 0, ""]
+    ks, v, traded, px = T.series(raw)
+    ev = T.detect(ks, v, traded, px)
+    out = []
+    for e in ev:
+        if not e["would_send"]:
+            continue
+        end = bar_end(e["bar"])
+        if e["push"] == "now" and timedelta(minutes=3) <= now - end <= timedelta(minutes=40):
+            out.append({"key": f"{e['type']}|{e['to']}|{e['seg']}", "text": text_of(e), "day": e["day"]})
+    hm = now.hour * 60 + now.minute
+    if 8 * 60 + 45 <= hm <= 10 * 60:                                           # 08:45 後補發昨夜（00:00–08:44）的事件摘要
+        today = now.strftime("%Y%m%d")
+        q = [e for e in ev if e["would_send"] and e["push"] == "quiet" and e["bar"].startswith(today)]
+        if q:
+            out.append({"key": "night|" + today, "text": "🌙 電金夜盤摘要（凌晨期間的訊號）\n" + "\n".join(text_of(e) for e in q), "day": q[0]["day"]})
+    return out[:6]
+
+
+def pull_live(site):
+    try:
+        j = json.loads(urllib.request.urlopen(urllib.request.Request(site + "/api/txh-live", headers={"user-agent": "Mozilla/5.0"}), timeout=25).read().decode())
+        return j.get("rows") or []
+    except Exception:
+        return None
+
+
 def main():
     now = datetime.now(TW)
     rows = build(now)
@@ -135,8 +205,15 @@ def main():
     ah = auth_headers("tw-stock-txh")
     if not ah:
         print("取不到身分憑證，略過"); return
-    r = post(site + "/api/txh-ingest", {"rows": rows}, headers={"content-type": "application/json", "user-agent": "Mozilla/5.0", **ah})
-    print("上傳 %d 根：%s" % (len(rows), "成功" if r and r.get("ok") else "失敗"))
+    events = []
+    try:
+        old = pull_live(site)
+        if old is not None:                                                    # 讀不到之前的即時棒就不判斷（避免資料接錯位置）
+            events = live_events(rows, old, now)
+    except Exception as e:
+        print("訊號計算失敗：", type(e).__name__)
+    r = post(site + "/api/txh-ingest", {"rows": rows, "events": events}, headers={"content-type": "application/json", "user-agent": "Mozilla/5.0", **ah})
+    print("上傳 %d 根、訊號 %d 則：%s" % (len(rows), len(events), "成功" if r and r.get("ok") else "失敗"))
 
 
 if __name__ == "__main__":
