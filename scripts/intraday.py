@@ -26,15 +26,15 @@ if os.path.exists(ap):
 
 from oidc import auth_headers
 
-def fetch(chunk, tries=4):
+def fetch(chunk, tries=3):
     url = SITE + "/api/mis?ex_ch=" + "%7C".join(chunk)
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", **auth_headers()})
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with urllib.request.urlopen(req, timeout=25) as r:
                 return json.loads(r.read().decode("utf-8")).get("msgArray") or []
         except Exception as e:
-            print("  失敗", repr(e)[:80]); time.sleep(3 * (i + 1))
+            print("  失敗", repr(e)[:80]); time.sleep(2 * (i + 1))
     return []
 
 def num(x):

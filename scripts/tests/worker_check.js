@@ -4,7 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, "..", "..", "site", "worker.js"
 const ctx = { crypto: globalThis.crypto, TextEncoder, URL, Response, Request, fetch: () => { throw new Error("不可連網"); }, console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-vm.runInContext(src + "\nglobalThis.__F={usMidDue,usMidText,misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute,usNewsRptHtml,wdLag,quoteAllow};", ctx);
+vm.runInContext(src + "\nglobalThis.__F={intradayYoung,usMidDue,usMidText,misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute,usNewsRptHtml,wdLag,quoteAllow};", ctx);
 const F = ctx.__F;
 let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; }, e => { console.error("失敗：" + name + "\n", e.message); process.exitCode = 1; });
 
@@ -21,6 +21,12 @@ let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; },
     assert.strictEqual(await F.quoteAllow({}, new Request("https://x.test/api/quote?s=AAA")), true);
     assert.strictEqual(await F.quoteAllow({ QUOTA: { idFromName: () => 1, get: () => ({ fetch: async () => new Response(JSON.stringify({ ok: false })) }) } }, new Request("https://x.test/")), false);
     assert.strictEqual(await F.quoteAllow({ QUOTA: { idFromName: () => 1, get: () => ({ fetch: async () => { throw new Error("DO 壞了"); } }) } }, new Request("https://x.test/")), true);
+  });
+  await t("看門狗：循環開始不到 40 分鐘不重啟", async () => {
+    const mk = runs => F.intradayYoung({ GH_TOKEN: "x" });
+    const orig = ctx.fetch, run = age => { ctx.fetch = async () => ({ json: async () => ({ workflow_runs: age == null ? [] : [{ created_at: new Date(Date.now() - age * 60000).toISOString() }] }) }); return F.intradayYoung({ GH_TOKEN: "x" }); };
+    assert.strictEqual(await run(20), true); assert.strictEqual(await run(60), false); assert.strictEqual(await run(null), false);
+    ctx.fetch = orig;
   });
   await t("美股午間提醒時間（美東 13:00；提早收盤改收盤前 2 小時）", () => {
     assert.strictEqual(F.usMidDue(779, 960), false);

@@ -737,7 +737,8 @@ async function deployWatchdog(env) {
     if (wd >= 1 && wd <= 5 && hm >= 560 && hm <= 820 && Date.now() - head > 15 * 60000) {
       // 11/26 Opus 架構檢查：盤中停了以前只跳紅色提醒不會重啟；現在第一次發現、之後每 30 分鐘各重啟一次（先取消卡住的那個，再重新觸發）
       const st = prevS ? JSON.parse(prevS) : null;
-      if (!st || ((st.n || 0) < 3 && Date.now() - Date.parse(st.restartAt || st.since) > 30 * 60000)) {      // 最多 3 次（休市日循環會自己結束，不要一直重啟）
+      if (await intradayYoung(env)) { /* 12/16：循環才開始不到 40 分鐘（第一輪遇到報價來源慢）不重啟，免得砍掉正在發布的那一輪 */ }
+      else if (!st || ((st.n || 0) < 3 && Date.now() - Date.parse(st.restartAt || st.since) > 30 * 60000)) {      // 最多 3 次（休市日循環會自己結束，不要一直重啟）
         let ok = false;
         try { ok = await restartIntraday(env); } catch (e) { console.log("restartIntraday", e); }
         await env.US.put("intraday/stale", JSON.stringify({ since: st ? st.since : new Date().toISOString(), last: new Date(head).toISOString(), restartAt: new Date().toISOString(), restartOk: ok, n: (st && st.n || 0) + 1 }));
@@ -764,6 +765,12 @@ async function deployWatchdog(env) {
 
 async function ghApi(env, path, init = {}) {
   return fetch(`https://api.github.com/repos/${REPO}${path}`, { ...init, headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-cron", "content-type": "application/json" } });
+}
+async function intradayYoung(env) {                               // 12/16：有盤中循環正在跑、且開始不到 40 分鐘 → true（看門狗先不重啟）；查不到一律 false（照原本規則重啟）
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/intraday.yml/runs?status=in_progress&per_page=3`, { headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-cron" } }).then(x => x.json());
+    return (r.workflow_runs || []).some(w => Date.now() - Date.parse(w.created_at) < 40 * 60000);
+  } catch (e) { return false; }
 }
 async function restartIntraday(env) {            // 盤中循環卡住或沒起來：取消卡住的、重新觸發（盤中循環同時只會有一個）
   if (!env.GH_TOKEN) return false;
