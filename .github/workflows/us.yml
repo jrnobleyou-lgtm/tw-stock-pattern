@@ -12,7 +12,7 @@ on:
         required: false
         default: ''
       repair:
-        description: '補日K空白日：填代號（逗號分隔，例 SNDK），該檔重抓 1 個月並用小時線補空白日'
+        description: '補日K空白日：填代號（逗號分隔，例 SNDK），該檔重抓 1 個月並用小時線補空白日；填 ALL＝全部重抓最近 1 個月（修盤中存到半根 K 棒）'
         required: false
         default: ''
 permissions:

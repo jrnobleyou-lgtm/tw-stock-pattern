@@ -7,7 +7,7 @@
   - 只保留最近 KEEP_DAYS 個日曆日。
 輸出 data/us/hist.csv（date,code,open,high,low,close,volume,f）與 data/prices_us.csv（analyze.py 用的格式）。"""
 import csv, datetime, json, os, sys, time, urllib.request, urllib.error
-import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src; from us_bar_guard import unfinished_date
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIST = os.path.join(ROOT, "data", "us", "hist_trial.csv" if os.environ.get("US_TRIAL") == "1" else "hist.csv")
@@ -49,6 +49,8 @@ def parse(j, skipped=None):
     for i, t in enumerate(r["timestamp"]):
         o, h, l, c, v = q["open"][i], q["high"][i], q["low"][i], q["close"][i], q["volume"][i]
         d = datetime.datetime.fromtimestamp(t + off, datetime.timezone.utc).date().isoformat()
+        if d == UNFIN:                   # 12/16 美東收盤前，今天那根還沒收完，不存
+            continue
         if None in (o, h, l, c) or c <= 0:
             if skipped is not None:
                 skipped.append(d)
@@ -89,6 +91,7 @@ def chart_h(code):
         pass
     return None
 
+UNFIN = unfinished_date()
 REPAIR = set(filter(None, os.environ.get("US_REPAIR", "").split(",")))   # 手動補洞：US_REPAIR=SNDK,XXX（該檔抓 1 個月日K＋小時線補空白日）
 GFILE = os.path.join(ROOT, "data", "groups_us_all.csv")
 if not os.path.exists(GFILE):
@@ -115,13 +118,13 @@ def work(code):
     if stop.is_set():
         return
     have = hist.get(code, {})
-    if have and latest and max(have) >= latest and code not in REPAIR:
+    if have and latest and max(have) >= latest and code not in REPAIR and "ALL" not in REPAIR:
         return
     try:
         time.sleep(GAP)
         full = not have
         skipped = []
-        rows, has_ev = parse(chart(code, FULL_RANGE if full else ("1mo" if code in REPAIR else "5d")), skipped)
+        rows, has_ev = parse(chart(code, FULL_RANGE if full else ("1mo" if (code in REPAIR or "ALL" in REPAIR) else "5d")), skipped)
         if not full and has_ev:                      # 近幾天有分割或除息：整檔重建，讓舊資料的還原係數跟著更新
             time.sleep(GAP); skipped = []; rows, _ = parse(chart(code, FULL_RANGE), skipped); full = True
             with lock: stat["rebuilt"] += 1
