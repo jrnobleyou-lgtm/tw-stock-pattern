@@ -6,14 +6,15 @@ import rotation as R
 HEAD = ["date", "country", "rank", "code", "name", "turnover_local", "currency", "fx_to_usd", "turnover_usd", "pct_change", "sector", "market_total_usd", "note"]
 
 
-def write(folder, d, c, big, total=1000.0, rows=100):
-    """big＝{族群: 成交值}；其餘列填 'X'（一般）族群湊滿 rows 列。"""
+def write(folder, d, c, big, total=1000.0, rows=100, pct=None):
+    """big＝{族群: 成交值}；其餘列填 'X'（一般）族群湊滿 rows 列。pct＝{族群: 漲跌%}，沒給＝+1。"""
+    pct = pct or {}
     with open(os.path.join(folder, f"{d}_{c}.csv"), "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f); w.writerow(HEAD); n = 0
         for s, v in big.items():
-            n += 1; w.writerow([d, c, n, f"A{n}", "n", 0, "USD", 1, v, 0, s, total, ""])
+            n += 1; w.writerow([d, c, n, f"A{n}", "n", 0, "USD", 1, v, pct.get(s, 1.0), s, total, ""])
         while n < rows:
-            n += 1; w.writerow([d, c, n, f"B{n}", "n", 0, "USD", 1, 1.0, 0, "X", total, ""])
+            n += 1; w.writerow([d, c, n, f"B{n}", "n", 0, "USD", 1, 1.0, 1.0, "X", total, ""])
 
 
 class T(unittest.TestCase):
@@ -89,6 +90,58 @@ class TwMap(unittest.TestCase):
             h = R.merge({}, R.parse(d)); res = R.build(h)
             self.assertEqual(res["twmap"]["A1"], "甲"); self.assertEqual(res["twmap"]["A2"], "乙")
             self.assertNotIn("map", h["2026-01-05|TW"]); self.assertIn("map", h["2026-01-06|TW"])
+
+
+class Chg(unittest.TestCase):
+    """12/16 漲跌幅＋3 日窗：占比啟動但累計下跌不列候選。"""
+    def _run(self, kr_pct, n=5, jump=2, extra=None):
+        d = tempfile.mkdtemp()
+        for i in range(n):
+            day = f"2026-01-{5 + i:02d}"
+            write(d, day, "KR", {"甲": 10 if i < jump else 80}, pct={"甲": kr_pct(i)})
+            write(d, day, "TW", {"甲": 10})
+            for c in ("US", "JP", "CN"):
+                write(d, day, c, {"甲": 5})
+        return R.build(R.merge({}, R.parse(d)))
+
+    def test_rise_is_candidate(self):
+        res = self._run(lambda i: 2.0)
+        self.assertEqual([x["s"] for x in res["cands"]], ["甲"]); self.assertGreater(res["cands"][0]["order"][0]["g"], 0)
+
+    def test_fall_not_candidate_and_noted(self):
+        res = self._run(lambda i: -3.0)
+        self.assertEqual(res["cands"], []); self.assertEqual(res["drops"], ["甲"])
+
+    def test_compound_includes_start_day(self):
+        res = self._run(lambda i: 5.0 if i == 2 else (-6.0 if i == 3 else 0.0), n=4)   # +5% 再 −6% ＝ −1.3%
+        self.assertEqual(res["cands"], [])
+
+    def test_old_start_dropped_by_window(self):
+        res = self._run(lambda i: 2.0, n=12, jump=2)       # 第 3 天啟動，高檔持平 9 天後基準追上，窗內已無新啟動
+        self.assertEqual(res["cands"], [])
+
+    def test_stale_country_ignored(self):
+        d = tempfile.mkdtemp()
+        for i in range(5):
+            day = f"2026-01-{5 + i:02d}"
+            write(d, day, "KR", {"甲": 10 if i < 2 else 80}); write(d, day, "TW", {"甲": 10})
+        for i in range(5, 14):
+            write(d, f"2026-01-{5 + i:02d}", "TW", {"甲": 10})      # 韓國停在 1/9，台股到 1/18
+        self.assertEqual(R.build(R.merge({}, R.parse(d)))["cands"], [])
+
+    def test_missing_chg_is_unknown(self):
+        d = tempfile.mkdtemp()
+        for i in range(5):
+            day = f"2026-01-{5 + i:02d}"
+            write(d, day, "KR", {"甲": 10 if i < 2 else 80}); write(d, day, "TW", {"甲": 10})
+        h = R.merge({}, R.parse(d))
+        for v in h.values(): v.pop("chg", None)
+        res = R.build(h); self.assertEqual(res["cands"], []); self.assertEqual(res["drops"], [])
+        self.assertEqual(R.build(h)["cands"], res["cands"])
+
+    def test_dirty_pct_clamped(self):
+        d = tempfile.mkdtemp(); write(d, "2026-01-05", "KR", {"甲": 10}, pct={"甲": -85.0})
+        h = R.parse(d); self.assertNotIn("甲", h[("2026-01-05", "KR")].get("chg", {}))
 
 
 if __name__ == "__main__":

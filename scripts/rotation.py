@@ -10,6 +10,9 @@ CS = ["TW", "US", "JP", "KR", "CN"]
 KEEP = 40                      # 每國最多保留最近 40 個交易日
 UP_PP, UP_X, HOLD_PP = 0.3, 1.4, 0.15   # 啟動：比前 5 日均值多 0.3 個百分點且（1.4 倍或多 0.8 個百分點以上）；至今仍高於基準 0.15 以上才算沒立刻消退
 BIG_PP = 0.8                    # 占比本來就高的族群：多 0.8 個百分點以上也算（不要求 1.4 倍）
+WIN = 3                        # 12/16：只算最近 3 個交易日內啟動的訊號（舊訊號降級）
+CLAMP = 40.0                   # 單檔漲跌幅超過 ±40% 視為壞值（未還原／髒資料）
+STALE_DAYS = 5                 # 某國最新資料比台股早超過 5 個日曆天：該國整個不算
 EXCL = {"傳產/其他", ""}        # 不列候選的族群
 TW_MIN = 0.3                   # 候選：台股要有對應個股（占比 ≥ 0.3%）
 
@@ -31,13 +34,22 @@ def parse(folder):
             flag = 1
         else:
             flag = 0
-        sec, cmap = {}, {}
+        sec, cmap, pw = {}, {}, {}
         for r in rows:
             s = (r.get("sector") or "").split("+")[0].strip()
             sec[s] = sec.get(s, 0.0) + float(r["turnover_usd"])
+            try:                                           # 12/16：族群漲跌幅＝成交值加權平均（單檔限 ±40%，空白略過）
+                pc = float(r["pct_change"]); w = float(r["turnover_usd"])
+                if abs(pc) <= CLAMP and w > 0:
+                    a = pw.setdefault(s, [0.0, 0.0, 0]); a[0] += pc * w; a[1] += w; a[2] += 1
+            except (KeyError, TypeError, ValueError):
+                pass
             if m.group(2) == "TW" and s not in EXCL and r.get("code"):
                 cmap[str(r["code"]).strip()] = s          # 12/16：台股「代號→主族群」，給儀表板台股欄盤中估算用（台股公開資料）
         out[(m.group(1), m.group(2))] = {"total": tot, "sec": sec, "n": len(rows), "flag": flag}
+        chg = {k: round(a[0] / a[1], 3) for k, a in pw.items() if a[1] > 0 and (a[2] >= 2 or sec[k] / tot * 100 >= 0.5)}
+        if chg:
+            out[(m.group(1), m.group(2))]["chg"] = chg
         if cmap:
             out[(m.group(1), m.group(2))]["map"] = cmap
     return out
@@ -62,12 +74,26 @@ def series(hist, c, s):
     return [(d, hist[f"{d}|{c}"]["sec"].get(s, 0.0) / hist[f"{d}|{c}"]["total"] * 100) for d in ds]
 
 
-def start_day(ser):
-    """啟動日：第一個「占比比前 5 日均值多 UP_PP 且 UP_X 倍」的日子，且最新值仍高於當時基準 HOLD_PP。"""
+def cum_chg(hist, c, s, start):
+    """啟動日（含）起到最新一天的累計漲幅（%，每天加權漲幅連乘）；任何一天缺資料＝None（未知，不當 0）。"""
+    p = 1.0
+    for d in sorted(k.split("|")[0] for k in hist if k.endswith("|" + c)):
+        if d < start:
+            continue
+        r = (hist[f"{d}|{c}"].get("chg") or {}).get(s)
+        if r is None:
+            return None
+        p *= 1 + r / 100
+    return (p - 1) * 100
+
+
+def start_day(ser, win=None):
+    """啟動日：第一個「占比比前 5 日均值多 UP_PP 且 UP_X 倍」的日子，且最新值仍高於當時基準 HOLD_PP。
+    win＝只看最近 win 個資料日內的啟動日（取其中最早的）。"""
     if len(ser) < 3:
         return None
     v = [x for _, x in ser]
-    for i in range(2, len(v)):
+    for i in range(max(2, len(v) - win) if win else 2, len(v)):
         base = sum(v[max(0, i - 5):i]) / len(v[max(0, i - 5):i])
         d = v[i] - base
         if d >= UP_PP and (v[i] >= UP_X * max(base, 0.05) or d >= BIG_PP) and v[-1] >= base + HOLD_PP:
@@ -101,7 +127,13 @@ def alerts(res, prev):
 def build(hist, prev=None):
     secs = sorted({s for k, v in hist.items() for s in v["sec"] if s not in EXCL})
     dates = {c: sorted(k.split("|")[0] for k in hist if k.endswith("|" + c)) for c in CS}
-    share, cands, confirmed = {}, [], []
+    share, cands, confirmed, drops = {}, [], [], []
+    tw_last = dates["TW"][-1] if dates["TW"] else None
+    def fresh(c):                                    # 該國資料落後台股太多：整國不算
+        if c == "TW" or not tw_last or not dates[c]:
+            return True
+        dd = (datetime.date.fromisoformat(tw_last) - datetime.date.fromisoformat(dates[c][-1])).days
+        return dd <= STALE_DAYS
     for s in secs:
         row = {c: series(hist, c, s) for c in CS}
         share[s] = {c: [round(x, 2) for _, x in row[c]] for c in CS}
@@ -111,6 +143,9 @@ def build(hist, prev=None):
         ups = [c for c in CS if c != "TW" and st[c]]
         if not ups:
             continue
+        sw = {c: start_day(row[c], WIN) for c in CS if c != "TW" and fresh(c)}
+        good = [c for c, x in sw.items() if x and (cum_chg(hist, c, s, x[1]) or 0) > 0 and cum_chg(hist, c, s, x[1]) is not None]
+        fell = [c for c, x in sw.items() if x and cum_chg(hist, c, s, x[1]) is not None and cum_chg(hist, c, s, x[1]) <= 0]
         item = {"s": s, "order": [{"c": c, "d": d, "f": st[c][2], "t": st[c][3]} for d, c in order],
                 "tw": round(tw_now, 2), "now": {c: round(row[c][-1][1], 2) if row[c] else None for c in CS}}
         if st["TW"] and min(d for d, c in order if c != "TW") <= st["TW"][1]:
@@ -119,12 +154,16 @@ def build(hist, prev=None):
             item["lag"] = len([d for d in dates["TW"] if first <= d <= st["TW"][1]]) - 1
             confirmed.append(item)
         elif not st["TW"] and tw_now >= TW_MIN:
-            item["score"] = round(sum(st[c][3] - st[c][2] for c in ups), 2)
-            cands.append(item)
+            if good:
+                item["order"] = [{"c": c, "d": sw[c][1], "f": sw[c][2], "t": sw[c][3], "g": round(cum_chg(hist, c, s, sw[c][1]), 1)} for c in sorted(good, key=lambda c: sw[c][1])]
+                item["score"] = round(sum(sw[c][3] - sw[c][2] for c in good), 2)
+                cands.append(item)
+            elif fell:
+                drops.append({"s": s, "c": fell, "x": round(sum(sw[c][3] - sw[c][2] for c in fell), 2)})
     cands.sort(key=lambda x: (-len(x["order"]), -x["score"]))
     res = {"v": 1, "asof": {c: (dates[c][-1] if dates[c] else None) for c in CS}, "ndays": {c: len(dates[c]) for c in CS},
             "flag": sorted({k.split("|")[1] for k, v in hist.items() if v.get("flag")}),
-            "cands": cands, "confirmed": confirmed, "share": share, "dates": {c: [d[5:] for d in dates[c]] for c in CS},
+            "cands": cands, "confirmed": confirmed, "drops": [x["s"] for x in sorted(drops, key=lambda x: -x["x"])[:3]], "share": share, "dates": {c: [d[5:] for d in dates[c]] for c in CS},
             "gen": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M"),
             "twmap": next((hist[k]["map"] for k in sorted((k for k in hist if k.endswith("|TW")), reverse=True) if hist[k].get("map")), None)}
     today = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y-%m-%d")
