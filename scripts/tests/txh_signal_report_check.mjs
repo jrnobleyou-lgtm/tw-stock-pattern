@@ -6,8 +6,8 @@ fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8')
 const m = await import(tmp);
 let fail = 0; const bad = t => { fail++; console.log('FAIL', t); };
 const J = (over = {}) => ({ start: '2026-12-15', trial_days: 14, remind: '2026-12-29', done: false, last_day: '2026-12-17', events: [{ t: '2026-12-17 10:00', day: '2026-12-17', type: 'weak', to: '綠', v: 0.12, would_send: true }, { t: '2026-12-16 09:00', day: '2026-12-16', type: 'flip', to: '紅', v: 0.3, would_send: true }, { t: '2026-12-17 11:00', day: '2026-12-17', type: 'flip', to: '綠', v: -0.2, would_send: false }], ...over });
-let SENT = [];
-const QUOTA = { idFromName: () => 1, get: () => ({ fetch: async (u, o) => ({ json: async () => ({ v: JSON.stringify(SENT) }) }) }) };
+let SENT = [], BLK = 0;
+const QUOTA = { idFromName: () => 1, get: () => ({ fetch: async (u, o) => ({ json: async () => ({ v: String(u) && (o && JSON.parse(o.body).k.startsWith('txblk') ? String(BLK) : JSON.stringify(SENT)) }) }) }) };
 const run = async (date, j) => { const real = Date.now; Date.now = () => Date.parse(date + 'T04:00:00Z'); try { await m.holdTxhLoad({ QUOTA, ASSETS: { fetch: async () => ({ ok: true, json: async () => j }) } }); } finally { Date.now = real; } return m.getTxh(); };
 SENT = ['🔴→🟢 電金 10:00 即將翻綠｜強弱 +0.12（S 0.20）台指 23,150｜⚠️準確度未驗證'];
 let [t, r] = await run('2026-12-17', J());
@@ -20,7 +20,8 @@ if (!r.includes('‼️') || !r.includes('電金強弱試跑結果') || !t[0].in
 if (t.length || r) bad('done 之後不該再顯示');
 [t, r] = await run('2026-12-15', J());
 if (t.length) bad('起日當天不顯示');
-SENT = [];
+BLK = 3; SENT = [];
 [t, r] = await run('2026-12-18', J());
+if (!t.join('\n').includes('另有 3 則被每日上限')) bad('要寫被擋下幾則');
 if (!t.join('\n').includes('沒有發出提醒')) bad('沒推播要寫沒有發出提醒');
 console.log(fail ? 'FAILED' : 'OK'); process.exit(fail ? 1 : 0);

@@ -179,7 +179,14 @@ def live_events(rows, old_rows, now):
         q = [e for e in ev if e["would_send"] and e["push"] == "quiet" and e["bar"].startswith(today)]
         if q:
             out.append({"key": "night|" + today, "text": "🌙 電金夜盤摘要（凌晨期間的訊號）\n" + "\n".join(text_of(e) for e in q), "day": q[0]["day"]})
+    LAST["blk"] = {}
+    for e in ev:
+        if not e["would_send"] and ("上限" in e["note"] or "不重發" in e["note"]):
+            LAST["blk"][e["day"]] = LAST["blk"].get(e["day"], 0) + 1          # 被每日上限或冷卻擋下的則數（日報用）
     return out[:6]
+
+
+LAST = {"blk": {}}
 
 
 def pull_live(site):
@@ -212,7 +219,7 @@ def main():
             events = live_events(rows, old, now)
     except Exception as e:
         print("訊號計算失敗：", type(e).__name__)
-    r = post(site + "/api/txh-ingest", {"rows": rows, "events": events}, headers={"content-type": "application/json", "user-agent": "Mozilla/5.0", **ah})
+    r = post(site + "/api/txh-ingest", {"rows": rows, "events": events, "blocked": LAST["blk"]}, headers={"content-type": "application/json", "user-agent": "Mozilla/5.0", **ah})
     print("上傳 %d 根、訊號 %d 則：%s" % (len(rows), len(events), "成功" if r and r.get("ok") else "失敗"))
 
 

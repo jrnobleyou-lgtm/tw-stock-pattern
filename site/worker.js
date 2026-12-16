@@ -1831,7 +1831,9 @@ async function holdTxhLoad(env) {
     const j = await r.json(), td = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), day = Math.round((Date.parse(td) - Date.parse(j.start)) / 86400e3);
     if (!(day >= 1) || j.done) return;                           // 試跑起日隔天起才顯示；使用者看過成績、我標 done 後就不再顯示
     const o = await botDO(env, { op: "cget", k: "txsent:" + td }); let sent = []; try { sent = JSON.parse((o && o.v) || "[]"); } catch (e) { sent = []; }
+    const ob = await botDO(env, { op: "cget", k: "txblk:" + td }), blk = Number(ob && ob.v) || 0;
     holdTxhTxt = [`🔔 電金強弱提醒（試跑第 ${day}／${j.trial_days} 天，準確度未驗證）`, sent.length ? `　今天（含前一晚夜盤）已推播 ${sent.length} 則：` : "　今天沒有發出提醒", ...sent.map(t => "　• " + t.replace(/^[🔴🟢🌙→\s]+/u, "").split("\n").join("；"))];
+    if (blk) holdTxhTxt.push(`　另有 ${blk} 則被每日上限或冷卻時間擋下，沒有推播`);
     if (td >= j.remind) { holdTxhRemind = `‼️ 電金強弱翻色提醒「試跑」已滿 ${j.trial_days} 天（起日 ${j.start.slice(5).replace("-", "/")}）。\n請回 Claude 對話跟我說：「電金強弱試跑結果」。我會整理這兩週的成績（翻色後 4／8／16 小時台指表現、假訊號多不多），再問你要不要開即時通知。`; holdTxhTxt.unshift(holdTxhRemind.split("\n")[0] + " 請回 Claude 對話說「電金強弱試跑結果」"); }
   } catch (e) { /* 讀不到就不顯示這段 */ }
 }
@@ -2336,6 +2338,7 @@ export default {
         if (!(await hClaim(env, "txsig:" + key, 3 * 86400))) continue;
         if (await tgSend(env, text)) { sent++; await txSentLog(env, String(e.day || "").slice(0, 10), text); } else await hUnclaim(env, "txsig:" + key);
       }
+      if (o && b && b.blocked && typeof b.blocked === "object") for (const [d, n] of Object.entries(b.blocked).slice(0, 4)) if (/^\d{4}-\d\d-\d\d$/.test(d) && Number.isInteger(n) && n > 0 && n < 100) await botDO(env, { op: "cput", k: "txblk:" + d, v: String(n), ttl: 4 * 86400 });
       return new Response(JSON.stringify({ ok: !!o, n: rows.length, sent }), { status: o ? 200 : 502, headers: { "content-type": "application/json" } });
     }
     if (u.pathname === "/api/txh-live") {                                   // 電金強弱小時線即時補棒（公開、只有台指期／電子期／金融期）
