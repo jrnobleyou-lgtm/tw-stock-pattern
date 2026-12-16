@@ -26,15 +26,25 @@ if os.path.exists(ap):
 
 from oidc import auth_headers
 
+T0 = time.time(); BUDGET = 360          # 12/16：單輪抓取最多 6 分鐘，來源不穩時抓到多少用多少
+bad_chunks = 0                           # 連續失敗的批次數：到 4 就放棄這一輪
+
 def fetch(chunk, tries=3):
+    global bad_chunks
+    if bad_chunks >= 4 or time.time() - T0 > BUDGET:
+        return []
     url = SITE + "/api/mis?ex_ch=" + "%7C".join(chunk)
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", **auth_headers()})
             with urllib.request.urlopen(req, timeout=25) as r:
-                return json.loads(r.read().decode("utf-8")).get("msgArray") or []
+                out = json.loads(r.read().decode("utf-8")).get("msgArray") or []
+                bad_chunks = 0
+                return out
         except Exception as e:
             print("  失敗", repr(e)[:80]); time.sleep(2 * (i + 1))
+            if time.time() - T0 > BUDGET: break
+    bad_chunks += 1
     return []
 
 def num(x):
