@@ -1,5 +1,5 @@
 # 交接文件（主檔，每次自動載入）
-最後整理 12/10（四次；後兩次只更新待辦與索引）：移出事項與濃縮前主檔全文 `docs/archive/archive_handoff_1210.md`，主題檔濃縮前原文 `archive_topics_1210.md`；更早 `archive_handoff_*.md`、`HANDOFF-2～4.md`。
+最後整理 12/16（索引縮短、待辦更新）；舊全文 `docs/archive/archive_handoff_*.md`、`archive_topics_1210.md`。
 
 ## 主題索引（碰到才讀對應那份，不要整包讀）
 | 要處理 | 先讀 |
@@ -19,22 +19,20 @@
 | 營收／EPS 歷史新高星星 | `docs/topics/stars-eps.md` |
 | AI 摘要開放、公司簡介、新聞主角標記 m | `docs/topics/news-ai-sum.md` |
 | 台股頁首第二排指數、費半夜盤、點開 10 年 K | `docs/topics/global-idx.md` |
-| 持股警示（Telegram、收盤日報、盤後籌碼；只給站長） | `docs/topics/hold-alert.md` |
-| 持股日報新聞（台股當天／美股／槓桿原股）、盤後籌碼版面 | `docs/topics/hold-fmt.md` |
-| 美股槓桿／反向 ETF（「原股」鈕、新聞補抓、新增 ETF 要登記原股） | `docs/topics/us-lev-etf.md` |
+| 持股警示（Telegram、收盤日報、盤後籌碼）、持股日報新聞與版面 | `docs/topics/hold-alert.md`、`docs/topics/hold-fmt.md` |
+| 美股槓桿／反向 ETF、美股 AI 摘要即時產生、`us.yml` 蓋掉族群清單的坑 | `docs/topics/us-lev-etf.md`、`docs/topics/us-sum-live.md` |
 | 畫線頸線、自訂頸線、站上／跌破自畫頸線 | `docs/topics/draw-neck.md` |
-| 美股 AI 摘要即時產生、畫線清除鈕、`us.yml` 蓋掉族群清單的坑 | `docs/topics/us-sum-live.md` |
-| 12/10 Opus 整體檢視後的改動（輸出外露修正、資料落後警示、報價限流、新增固定檢查）、之後可做的事 | `docs/topics/opus-review-1210.md` |
+| 12/10 Opus 整體檢視後的改動、之後可做的事 | `docs/topics/opus-review-1210.md` |
 | 12/16 改動：五國儀表板紅升綠降／字體／置中、電金小時圖點空白隱藏資訊、持股盤後籌碼「外資連買／連賣總結」 | `docs/topics/chg-1216.md` |
 | 市場情緒頁 CNN 恐懼貪婪；手機子頁隱藏指數列、首頁小族群大漲／大跌 | `docs/topics/cnn-fng.md`、`docs/topics/small-groups.md` |
 | 大盤週月 KD（盤後籌碼／收盤日報最前面）、Telegram 日報引用框版面 | `docs/topics/kd-report.md` |
-| 新聞重複修正（utm 追蹤參數）、美股頁首順序／置中、美股摘要公司簡介、台股新聞修正已上 main | `docs/topics/dup-news-1211.md` |
-| 12/11 Telegram 日報新版面（週K收線標題、短行、色塊只第一行）、頁首設定組貼上＋指數置中、「也發到 Telegram」鈕、AI 個股看法消失的修正 | `docs/topics/hdr-tg-1211.md` |
-| 12/13 使用者同意、還沒做完的四件事（停損線待推、美股 ETF 專區、高收益債 OAS 卡、集保連續週數；CDS 不做） | `docs/topics/plan-1213.md` |
-| 五國聰明錢儀表板＝原五國資金輪動（管理者專區；五國前 100 名成交值占比、哪國先啟動、台股候選族群；12/14 已推 main、每晚 22:27 排程已建，待驗收第一次實跑與管理者頁導覽） | `docs/topics/rotation.md` |
+| 新聞重複修正（utm）、美股頁首順序、美股摘要公司簡介 | `docs/topics/dup-news-1211.md` |
+| 12/11 Telegram 日報新版面、頁首設定組貼上＋指數置中、「也發到 Telegram」鈕 | `docs/topics/hdr-tg-1211.md` |
+| 12/13 還沒做完的四件事（停損線待推、集保連續週數等；CDS 不做） | `docs/topics/plan-1213.md` |
+| 五國聰明錢儀表板（管理者專區；占比、哪國先啟動、台股候選；12/16 加漲跌幅＋3 日窗） | `docs/topics/rotation.md` |
 | 台指期「電金強弱（小時）」分頁（12/15 上線）、其翻色提醒試跑（**12/29 小助手會推 ‼️ 提醒；使用者說「電金強弱試跑結果」就照此檔「看成績」做**） | `docs/topics/txh-strength.md`、`docs/topics/txh-signal-trial.md` |
 | 電金強弱七種訊號＋盤中即時 Telegram（12/16 使用者要求；Opus 看過；12/16 15:30 已推 main，**待驗收**） | `docs/topics/txh-signal-v2.md` |
-| 美股 ETF 專區（試算表清單→KV→每天 us.yml）、高收益債 OAS 卡與「歷史上的 OAS」（12/13 已推 main，待重跑 us.yml 驗收） | `docs/topics/us-etf-oas.md` |
+| 美股 ETF 專區、高收益債 OAS 卡與「歷史上的 OAS」 | `docs/topics/us-etf-oas.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
@@ -71,7 +69,7 @@
 ### 要檢查（已設 `send_later` 鬧鐘，換對話也會觸發；不要叫使用者提醒）
 - **12/16 17:55**：持股盤後籌碼有「外資連買／連賣總結」（`chg-1216.md`）。**20:20 每晚排程**回補五國漲跌幅（`rotation.md` 末兩行：漲跌幅＋3 日窗、轉弱退出提醒等已推 main）；跑完後算「過去 30 天平均每天剩幾檔候選」給使用者看，並看實際頁面（沒截圖驗證過，候選回補前暫時是空的）；只印數字，不印族群內容。
 - **12/17 凌晨（台灣 01:00／02:00）**美股午間提醒第一次發出：請使用者早上看 Telegram。台股 12:10 強弱族群段、13:40 日報的電金試跑／5 日強勢族群、美股 5 日強勢族群，使用者 12/16 都確認有收到。
-- **12/17 14:00**：電金強弱七種訊號第一個完整交易日（`txh-signal-v2.md`）：日報有「已推播 N 則」與被擋下幾則、08:45 夜盤摘要、有沒有重複推播；問使用者 Telegram。盤中停更已修（`chg-1216.md`），推 main 後 12/17 起盤中循環每輪取最新 rotation.html，台股欄標「盤中估算」。
+- **12/17 14:00**：電金強弱七種訊號第一個完整交易日（`txh-signal-v2.md`）：日報「已推播 N 則」與被擋下幾則、08:45 夜盤摘要、有無重複推播；問使用者 Telegram。
 - **12/29**：小助手推 ‼️，使用者說「電金強弱試跑結果」→照 `txh-signal-trial.md`「看成績」做（`python3 scripts/txh_signal.py --report` 已分七類；去重疊後<30 則＝樣本不足、≥60 則且 Wilson 下限高於基準＋5 點才拿掉「準確度未驗證」）。
 - `inst_seen`（法人資料第一次出現時間）累積 3～5 天後，把盤後大綱法人說明改成實測時間（現寫最晚約 17:40；使用者實測 15:40），改前先問使用者。
 - **工作教訓**：①本專案公開、**工作分支也公開**；新資料來源網址放機密設定，程式／註解／文件不寫來源名稱（data.md 末段），推任何分支前先搜一次來源名稱與網址。②**交接檔、文件、commit 訊息一律不寫美股代號與名稱**（12/9 被擋兩次）。③**使用者 12/16 說窗口現在是 100 萬 token（不是 40 萬），換對話看他給的百分比；他 12/16 在約 27% 時要求換對話**。④**使用者 12/16：交代「整理交接檔、刪已完成待辦、設檢查」都要自己做完，不要等他再講**；他說的小細節（點空白隱藏、紅升綠降、字體大小）要一次做齊。
