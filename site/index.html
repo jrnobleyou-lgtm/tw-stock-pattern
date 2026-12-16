@@ -1746,7 +1746,7 @@ function startLive(c,sym,isIndex,gl){   /* gl＝台股頁首第二排的海外�
       const open=isOpen();
       if(last&&q.date<last.d) return;
       if(last&&q.date===last.d&&!open&&!(D.live&&D.live.date===q.date)) return;   // 收盤後，若靜態資料是官方收盤資料就不覆蓋；若是盤中暫時價（D.live）就用最後的即時價更新
-      c.setLive({d:q.date,o:q.o,h:q.h,l:q.l,c:q.c,v:gl?(q.v||0):isIndex?(US?(q.v||0):(q.amt||0)):US?q.v*q.c:Math.round(q.v/1000),f:1});
+      c.setLive({p:q.prev>0?q.prev:0,d:q.date,o:q.o,h:q.h,l:q.l,c:q.c,v:gl?(q.v||0):isIndex?(US?(q.v||0):(q.amt||0)):US?q.v*q.c:Math.round(q.v/1000),f:1});
       const t=tag(); if(t){const hm=q.hms||(US?new Date(q.t*1000).toLocaleTimeString("zh-TW",{timeZone:"America/New_York",hour12:false,hour:"2-digit",minute:"2-digit"})+" 美東":new Date((q.t+28800)*1000).toISOString().slice(11,16));t.style.display="";t.textContent=open?("盤中 "+hm+(q.delay>0?"（延遲約20分）":"")):("收盤 "+(US?hm:hm.slice(0,5))+(US?"":isIndex?"・稍後更新":sym.endsWith(".TWO")?"・今天 15:10 更新":"・明天 06:00 更新"))}
     }catch(_){}
     if(chart===c&&isOpen()) liveTimer=setTimeout(run,10000);
@@ -2996,6 +2996,7 @@ class Chart{
     const ii=ci!=null&&ci>=0&&ci<B.length?ci:ve-1;          // 沒點選時預設顯示畫面最右邊（最新）那根
     if(ii>=0&&ii<B.length){
       const b=B[ii];let prev=ii>0?B[ii-1].c:b.o;
+      if(this.tf==="D"&&b.p>0&&b.f===1) prev=b.p;   /* 今天的即時 K 棒：漲跌幅基準用報價來源給的前一日收盤（跟清單同一個來源），不用圖上前一根 */
       if(s.code==="TXN"&&this.tf==="D"){             // 夜盤的漲跌要跟前一個交易日的日盤收盤比（期貨的算法），不是跟前一晚夜盤比
         const dB=((D.index||{}).TXD||{}).bars||[];let ref=null;for(const r of dB){if(r[0]<b.d)ref=r[4];else break}
         if(ref) prev=ref;
