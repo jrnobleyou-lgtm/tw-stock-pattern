@@ -26,8 +26,7 @@
 | 美股 AI 摘要即時產生、畫線清除鈕、`us.yml` 蓋掉族群清單的坑 | `docs/topics/us-sum-live.md` |
 | 12/10 Opus 整體檢視後的改動（輸出外露修正、資料落後警示、報價限流、新增固定檢查）、之後可做的事 | `docs/topics/opus-review-1210.md` |
 | 12/16 改動：五國儀表板紅升綠降／字體／置中、電金小時圖點空白隱藏資訊、持股盤後籌碼「外資連買／連賣總結」 | `docs/topics/chg-1216.md` |
-| 市場情緒頁 CNN 恐懼貪婪 | `docs/topics/cnn-fng.md` |
-| 手機子頁隱藏指數列、首頁小族群大漲／大跌（門檻、先進製程例外） | `docs/topics/small-groups.md` |
+| 市場情緒頁 CNN 恐懼貪婪；手機子頁隱藏指數列、首頁小族群大漲／大跌 | `docs/topics/cnn-fng.md`、`docs/topics/small-groups.md` |
 | 大盤週月 KD（盤後籌碼／收盤日報最前面）、Telegram 日報引用框版面 | `docs/topics/kd-report.md` |
 | 新聞重複修正（utm 追蹤參數）、美股頁首順序／置中、美股摘要公司簡介、台股新聞修正已上 main | `docs/topics/dup-news-1211.md` |
 | 12/11 Telegram 日報新版面（週K收線標題、短行、色塊只第一行）、頁首設定組貼上＋指數置中、「也發到 Telegram」鈕、AI 個股看法消失的修正 | `docs/topics/hdr-tg-1211.md` |
