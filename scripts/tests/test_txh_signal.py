@@ -20,20 +20,45 @@ def kinds(ev):
 class TestSignal(unittest.TestCase):
     def test_weak_then_flip(self):
         v = [0.4, 0.6, 0.8, 1.0, 1.0, 0.9, 0.4, 0.2, 0.05, -0.6]
-        self.assertEqual(kinds(run(v)), [("weak", "綠"), ("flip", "綠")])
+        self.assertEqual(kinds(run(v)), [("weak", "綠")] * 3 + [("flip", "綠")])      # 0.4、0.2、0.05 一次比一次更弱，各發一次
 
     def test_weak_needs_two_bars_and_drop_to_70pct(self):
-        self.assertEqual(kinds(run([0.8, 1.0, 0.5, 0.2])), [("weak", "綠")])         # 連 2 根、掉到高點 70% 以下
+        self.assertEqual(kinds(run([0.8, 1.0, 0.5, 0.2])), [("weak", "綠")] * 2)         # 連 2 根、掉到高點 70% 以下
         self.assertEqual(run([0.5, 0.6, 0.8, 1.0, 1.0, 0.9, 0.95, 1.0, 0.9]), [])    # 一直很強：不通知
 
-    def test_weak_once_per_segment(self):
-        ev = run([0.8, 1.0, 0.5, 0.45, 0.4, 0.35])
-        self.assertEqual(kinds(ev), [("weak", "綠")])
+    def test_weak_repeats_only_when_weaker(self):
+        # 12/16 使用者決定：同一段「即將翻色」第一次照發，之後只有比上一次通知更弱才再發（不是每根都發）
+        ev = run([0.8, 1.0, 0.5, 0.45, 0.5, 0.4, 0.35])
+        self.assertEqual([e["bar"][9:] for e in ev if e["type"] == "weak"], ["10", "11", "13", "14"])   # 0.5、0.45、（0.5 沒更弱不發）、0.4、0.35
+
+    def test_weak_event_carries_strength_ratio(self):
+        ev = [e for e in run([0.8, 1.0, 0.5, 0.4]) if e["type"] == "weak"]
+        self.assertEqual((ev[0]["peak"], ev[0]["ratio"], ev[0]["prev"], ev[0]["n"]), (1.0, 0.5, None, 1))
+        self.assertEqual((ev[1]["ratio"], ev[1]["prev"], ev[1]["n"]), (0.4, 0.5, 2))
+
+    def test_weak_repeat_no_cooldown_and_day_cap_five(self):
+        v = [0.8, 1.0] + [0.6 - 0.05 * i for i in range(8)]                # 連續更弱：日盤 08～13 點內不被 3 小時冷卻擋
+        ev = [e for e in run(v) if e["type"] == "weak"]
+        self.assertTrue(all(e["would_send"] for e in ev[:3]))               # 3 小時內連發也不被冷卻擋
+        old = T.WEAK_DAY_CAP
+        try:
+            T.WEAK_DAY_CAP = 2
+            ev = [e for e in run(v) if e["type"] == "weak" and not T.is_night(e["bar"])]
+            self.assertEqual(sum(1 for e in ev if e["would_send"]), 2)      # 日盤每天上限（正式值 5，這裡暫改 2 驗證）
+        finally:
+            T.WEAK_DAY_CAP = old
+        self.assertEqual(T.WEAK_DAY_CAP, 5)
+
+    def test_weak_night_not_counted(self):
+        v = [0.8, 1.0] + [0.6 - 0.04 * i for i in range(9)]               # 從 15 點起算的夜盤：不受每天 5 則限制
+        ev = [e for e in run(v, start=(2026, 1, 5, 15)) if e["type"] == "weak"]
+        self.assertTrue(all(e["would_send"] for e in ev))
+        self.assertGreaterEqual(len(ev), 7)
 
     def test_hold_after_flip(self):
         v = [0.4, 0.6, 0.8, 1.0, 1.0, 0.9, 0.4, 0.2, 0.05, -0.6, -0.7, -0.8]
         ev = run(v)
-        self.assertEqual(kinds(ev), [("weak", "綠"), ("flip", "綠"), ("hold", "綠")])
+        self.assertEqual(kinds(ev), [("weak", "綠")] * 3 + [("flip", "綠"), ("hold", "綠")])
         self.assertEqual(ev[-1]["bar"], keys(len(v))[10])                  # 翻色那根的下一根（共 2 小時）就確認
 
     def test_extreme_and_high_merge_into_one(self):
@@ -68,9 +93,9 @@ class TestSignal(unittest.TestCase):
     def test_caps_per_type_and_day(self):
         v = ([0.8, 1.0, 0.5, 0.05, -0.8, -1.0, -0.5, -0.05] * 4)
         import collections
-        c = collections.Counter(e["day"] for e in run(v) if e["would_send"])
+        c = collections.Counter(e["day"] for e in run(v) if e["would_send"] and e["type"] != "weak")
         self.assertTrue(c and all(n <= T.DAY_CAP2 for n in c.values()))
-        c2 = collections.Counter((e["day"], e["type"]) for e in run(v) if e["would_send"])
+        c2 = collections.Counter((e["day"], e["type"]) for e in run(v) if e["would_send"] and e["type"] != "weak")
         self.assertTrue(all(n <= T.TYPE_CAP for n in c2.values()))
 
     def test_trade_day_night_belongs_next_day(self):

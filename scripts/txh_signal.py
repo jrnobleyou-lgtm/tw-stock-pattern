@@ -76,6 +76,22 @@ def push_mode(typ, key):
     return "now"
 
 
+def is_night(key):
+    h = int(key[9:])
+    return h >= 15 or h <= 4
+
+
+WEAK_DAY_CAP = 5                                                      # 12/16 使用者：「即將翻色」每個交易日最多 5 則，夜盤（15:00～04:59 的柱子）不計入、不受 3 小時冷卻
+
+
+def _weak_mark(run, x):
+    """記下這一次「即將翻色」通知時的強度，供下一次比較與訊息顯示：peak＝該段最高點、ratio＝目前／最高點、prev＝上次通知的 ratio、n＝第幾次。"""
+    ratio = round(abs(x) / run["peak"], 2) if run["peak"] else 0
+    info = {"peak": round(run["peak"], 3), "ratio": ratio, "prev": run.get("wr"), "n": run.get("wn", 0) + 1}
+    run["wl"], run["wr"], run["wn"] = abs(x), ratio, info["n"]
+    return info
+
+
 def detect(ks, v, traded, px):
     """七種訊號（12/16 使用者決定、Opus 看過）：即將翻色（同色≥2 根、長度<該段最高點 70%，或掉進中間區）、已翻色、翻色持續（翻色後共 2 根都在新顏色）、
     高位／低位持續（|v|≥1.5S 連 3 根）、極端值（段內第一次 |v|≥2S）、背離（偏色連 3 根、強度沒變弱、台指反向連 3 根且累計≥0.4%）。
@@ -93,13 +109,14 @@ def detect(ks, v, traded, px):
         x = v[i]
         col = 1 if x > MID * S else -1 if x < -MID * S else 0
         found = []                                                     # 這根柱子成立的訊號 [(type, color文字)]
+        weak_info = None
         seg = run["seg"] if run else None
         if run and col == run["c"] and col != 0:
             run["len"] += 1
             run["peak"] = max(run["peak"], abs(x))
         else:
-            if run and run["len"] >= 2 and col == 0 and "weak" not in run["fl"]:
-                found.append(("weak", "綠" if run["c"] > 0 else "紅")); run["fl"].add("weak")       # 直接掉進中間區
+            if run and run["len"] >= 2 and col == 0 and abs(x) < run.get("wl", 9e9):
+                found.append(("weak", "綠" if run["c"] > 0 else "紅")); weak_info = _weak_mark(run, x)       # 直接掉進中間區
             if run and run["len"] >= 3:
                 last_run = {"c": run["c"], "len": run["len"]}
             if col == 0:
@@ -114,8 +131,8 @@ def detect(ks, v, traded, px):
                 seg = ks[i]
         if run:
             c = "紅" if run["c"] > 0 else "綠"
-            if run["len"] >= 2 and abs(x) < 0.7 * run["peak"] and "weak" not in run["fl"]:
-                found.append(("weak", "綠" if run["c"] > 0 else "紅")); run["fl"].add("weak")
+            if run["len"] >= 2 and abs(x) < 0.7 * run["peak"] and abs(x) < run.get("wl", 9e9):          # 12/16：同一段第一次照發，之後只有比上一次通知更弱才再發
+                found.append(("weak", "綠" if run["c"] > 0 else "紅")); weak_info = _weak_mark(run, x)
             run["hi"] = run["hi"] + 1 if abs(x) >= 1.5 * S else 0
             span_ok = run["len"] >= 3 and hrs(ks[bars[n_ - 2]], ks[i]) <= 5
             span2 = run["len"] >= 2 and n_ >= 1 and hrs(ks[bars[n_ - 1]], ks[i]) <= 5
@@ -139,6 +156,8 @@ def detect(ks, v, traded, px):
             ev = {"t": f"{ks[i][:4]}-{ks[i][4:6]}-{ks[i][6:8]} {ks[i][9:]}:00", "day": d, "type": typ, "to": to, "v": round(x, 3), "S": round(S, 3),
                   "px": px[i], "would_send": True, "note": "", "bar": ks[i], "seg": seg or ks[i], "also": [t for t, _ in found[1:]],
                   "push": push_mode(typ, ks[i]), "_i": i}
+            if weak_info:
+                ev.update(weak_info)
             if typ == "flip":
                 if flips and n_ - flips[-1] <= 3:
                     ev["would_send"] = False
@@ -150,6 +169,13 @@ def detect(ks, v, traded, px):
         if not ev["would_send"]:
             continue
         d, k, ck = ev["day"], (ev["day"], ev["type"]), (ev["type"], ev["to"])
+        if ev["type"] == "weak":                                          # 即將翻色：夜盤不計入；日盤每天最多 5 則；已有「更弱才再發」，不用 3 小時冷卻
+            if not is_night(ev["bar"]):
+                if per_type.get(k, 0) >= WEAK_DAY_CAP:
+                    ev["would_send"], ev["note"] = False, "超過每日上限"
+                else:
+                    per_type[k] = per_type.get(k, 0) + 1
+            continue
         if lastc.get(ck) and hrs(lastc[ck], ev["bar"]) < COOL:
             ev["would_send"], ev["note"] = False, "同種同方向 3 小時內不重發"
         elif per_type.get(k, 0) >= TYPE_CAP or per_day.get(d, 0) >= DAY_CAP2:

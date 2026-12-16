@@ -140,7 +140,14 @@ def text_of(e):
     else:
         mark = EMO[e["to"]]
     also = "、".join(ALSO[a] for a in e.get("also", []))
-    return (f"{mark} 電金 {et} {LAB[e['type']](e['to'])}｜強弱 {e['v']:+.2f}（S {e['S']:.2f}）台指 {e['px']:,.0f}"
+    lab = LAB[e["type"]](e["to"])
+    st = ""
+    if e["type"] == "weak" and e.get("ratio") is not None:                       # 12/16 使用者：即將翻色附上強度（目前／該段最高點），再轉弱時附上次數值
+        sign = "紅" if e["to"] == "綠" else "綠"
+        if (e.get("n") or 1) > 1:
+            lab += "（再轉弱）"
+        st = f"｜{sign}柱剩最高點 {e['ratio'] * 100:.0f}%（最高 {(e['peak'] if e['v'] >= 0 else -e['peak']):+.2f}）" + (f"，上次 {e['prev'] * 100:.0f}%" if e.get("prev") is not None else "")
+    return (f"{mark} 電金 {et} {lab}{st}｜強弱 {e['v']:+.2f}（S {e['S']:.2f}）台指 {e['px']:,.0f}"
             + (f"｜同時：{also}" if also else "") + "｜⚠️準確度未驗證")
 
 
@@ -172,7 +179,7 @@ def live_events(rows, old_rows, now):
             continue
         end = bar_end(e["bar"])
         if e["push"] == "now" and timedelta(minutes=3) <= now - end <= timedelta(minutes=40):
-            out.append({"key": f"{e['type']}|{e['to']}|{e['seg']}", "text": text_of(e), "day": e["day"]})
+            out.append({"key": f"{e['type']}|{e['to']}|{e['seg']}" + (f"|{e['bar']}" if e["type"] == "weak" else ""), "text": text_of(e), "day": e["day"]})
     hm = now.hour * 60 + now.minute
     if 8 * 60 + 45 <= hm <= 10 * 60:                                           # 08:45 後補發昨夜（00:00–08:44）的事件摘要
         today = now.strftime("%Y%m%d")
