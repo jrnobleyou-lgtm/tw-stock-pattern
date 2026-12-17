@@ -32,6 +32,7 @@
 | 電金強弱七種訊號＋盤中即時 Telegram（12/16 使用者要求；Opus 看過；12/16 15:30 已推 main，**待驗收**） | `docs/topics/txh-signal-v2.md` |
 | 美股 ETF 專區、高收益債 OAS 卡與「歷史上的 OAS」 | `docs/topics/us-etf-oas.md` |
 | 12/16 美股 K 線最新棒漲跌幅不對（即時棒用報價前收、盤中不存未收完 K 棒、`us.yml` 填 ALL 重抓） | `docs/topics/us-bar-fix-1216.md` |
+| 12/17 盤中大批「停牌」修正（沿用上一輪、尚無成交）、持股通知加漲跌幅、週月 KD 箭頭 | `docs/topics/intraday-carry-1217.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
