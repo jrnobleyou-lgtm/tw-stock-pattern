@@ -1724,10 +1724,30 @@ async function rotMorning(env, when) {                          // 台灣平日 
   const day = tw.toISOString().slice(0, 10); if (await hPeek(env, "rotam:d:" + day)) return;
   let R = null; try { R = await env.US.get("site/rot.json", "json"); } catch (e) { return; }
   const ds = Object.values(R && R.asof || {}).filter(Boolean).sort(), last = ds[ds.length - 1]; if (!last || (Date.parse(day) - Date.parse(last)) / 86400e3 > 5) return;
-  const text = rotMorningText(R); if (!text) { await hClaim(env, "rotam:d:" + day, 86400); return; }       // 沒有 NO.1：今天不發也不再重看
   const key = "rotam:v:" + JSON.stringify(R.asof);
   if (!(await hClaim(env, key, 4 * 86400))) { await hClaim(env, "rotam:d:" + day, 86400); return; }        // 同一版資料已發過（例：休市沒有新資料）
+  const text = await rotMorningFull(env, R);
   if (await tgSend(env, text)) await hClaim(env, "rotam:d:" + day, 86400); else await hUnclaim(env, key);
+}
+async function rotGlobalLines(env) {                             // 12/17 使用者：早盤提醒加「費半收盤點＋日經／韓國綜合當下盤中價位」；各自失敗就寫查不到（來源網址在機密設定，不寫進程式碼）
+  const gq = async url => { const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); return r.ok ? parseChart(await r.json()) : null; };
+  const fmt = (p, lab, tag) => { if (!p || !(p.prev > 0)) return `${lab}：查不到`; const df = p.c - p.prev; return `${lab} ${tag}　${p.c.toLocaleString("en-US", { maximumFractionDigits: 2 })}　${df >= 0 ? "▲" : "▼"}${Math.abs(df).toLocaleString("en-US", { maximumFractionDigits: 2 })}（${bpc((p.c / p.prev - 1) * 100, 2, -3)}）${tag === "盤中" ? "　" + twHMs(p.t) : ""}`; };
+  const C = glbCfg(env), out = ["🌏【海外行情】"];
+  let so = null; try { if (env.SRC_CHART) so = await gq(`${env.SRC_CHART}SOXX?interval=1m&range=1d`); } catch (e) { /* 查不到 */ }
+  out.push(fmt(so, "🇺🇸 費半 SOXX", "收盤"));
+  for (const [k, lab] of [["N225", "🇯🇵 日經225"], ["KS11", "🇰🇷 韓國綜合"]]) { let p = null; try { if (C[k] && C[k].q) p = await gq(C[k].q); } catch (e) { /* 查不到 */ } out.push(fmt(p, lab, "盤中")); }
+  return out;
+}
+const twHMs = t => { const d = new Date((t + 8 * 3600) * 1000); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
+async function rotMorningFull(env, R) {                          // 12/17 使用者：台股早盤提醒＝台股盤後專區數據＋費半收盤＋日韓盤中，之後接五國聰明錢 NO.1（沒有 NO.1 就只有前面）
+  const L = [];
+  try {
+    const d = await botData("https://assets.local", env, false);
+    if (d && d.groups) { const ls = botPlain(await botClose(d, env, "https://assets.local")).split("\n").filter(x => !x.startsWith("⏱")); ls[0] = "🔎 台股早盤提醒｜盤後專區數據（" + botAsof(d).slice(5).replace("-", "/") + " 資料）"; L.push(...ls); }
+  } catch (e) { L.push("🔎 台股早盤提醒", "盤後專區數據暫時讀不到"); }
+  L.push("", ...(await rotGlobalLines(env)));
+  const t = rotMorningText(R); if (t) L.push("", t); else L.push("", "—— 桃奈（AI 小助手）");
+  return botPlain(L.join("\n"));
 }
 function rotMidText(R, d, title, who) {                                      // 12/17 使用者：開盤後（09:30）用盤中即時強勢族群對照儀表板候選：候選也在強勢榜＝✅已轉強；強勢但不是候選＝另列（帶 emoji）；沒有 NO.1 不發
   const cs = (R && R.cands || []).slice(0, 5); if (!cs.length) return null;
