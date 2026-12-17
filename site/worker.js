@@ -1700,6 +1700,33 @@ function holdEval(h, q) {                                       // 回傳每檔�
   return { px, stop, tp, ev, chg: px && q.y ? (px / q.y - 1) * 100 : null, pl, plp: pl != null && h.cost ? pl / h.cost * 100 : null, gap: px && stop ? (px / stop - 1) * 100 : null };
 }
 const tgHtml = t => ({ text: String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/⟦b\|(.*?)⟧/g, "<b>$1</b>").replace(/⟦q⟧\n?/g, "<blockquote>").replace(/\n?⟦\/q⟧\n?/g, "</blockquote>").replace(/⟦l\|([^|]*)\|(.*?)⟧/g, (m, u, ti) => /^https:\/\//.test(u) ? `<a href="${u.replace(/"/g, "&quot;")}">${ti}</a>` : ti), parse_mode: "HTML", disable_web_page_preview: true });   // Telegram 用 HTML 模式：先跳脫，再把 ⟦l|網址|標題⟧ 換成超連結
+const ROT_N = { TW: "台", US: "美", JP: "日", KR: "韓", CN: "陸" }, rotMd = d => String(d || "").slice(5).replace("-", "/");
+function rotMorningText(R) {                                    // 12/17 使用者：早盤用小助手（桃奈）發「五國聰明錢儀表板」NO.1 那塊＋候選第 2～5 名＋重點提醒；沒有 NO.1 就不發。內容同 site/rotation.html 的 NO.1 區塊（只含族群名稱、沒有個股）
+  const tp = (R && R.cands || [])[0]; if (!tp) return null;
+  const al = R.alerts || [], o0 = tp.order[0];
+  const ATX = { no1: a => `🥇 候選第一名換成「${a.s}」`, new: a => `🆕 新候選：${a.s}`, follow: a => `✅ 台股跟上：${a.s}（${a.lag ? `落後 ${a.lag} 天` : "同一天"}）`, drop: a => `⬇️ 候選退出（轉弱）：${a.s}`, start: a => `🚀 ${ROT_N[a.c]}股「${a.s}」新啟動` };
+  const L = ["🔎 五國聰明錢｜早盤提醒", "", "🥇 NO.1 最可能先啟動", `⟦b|${tp.s}⟧`, `${ROT_N[o0.c]}股 ${rotMd(o0.d)} 先啟動，台股還沒跟上（現占 ${tp.tw}%）`];
+  for (const o of tp.order) L.push(`　• ${ROT_N[o.c]} ${rotMd(o.d)} 啟動 占 ${o.f}→${o.t}%${o.g != null ? `・累計${o.g >= 0 ? "+" : ""}${o.g}%` : ""}`);
+  L.push(`　• 台 未啟動（現占 ${tp.tw}%）`);
+  const c25 = R.cands.slice(1, 5);
+  if (c25.length) { L.push("", "候選第 2～5 名"); c25.forEach((x, i) => L.push(`NO.${i + 2} ⟦b|${x.s}⟧`, `　${ROT_N[x.order[0].c]}股 ${rotMd(x.order[0].d)} 啟動 占 ${x.order[0].f}→${x.order[0].t}%；台 未啟動（現占 ${x.tw}%）`)); }
+  const al2 = al.map(a => (ATX[a.t] || (() => ""))(a)).filter(Boolean), dr = (R.drops || []).map(x => `📉 ${x}：占比增加但下跌，不列候選`);
+  L.push("", `🔔 重點提醒${al.length ? `（${rotMd(al[0].d)}）` : ""}`);
+  if (al2.length || dr.length) for (const t of [...al2, ...dr]) L.push("　• " + t); else L.push("　今天沒有新變化");
+  L.push("", `資料日：${Object.keys(ROT_N).map(c => ROT_N[c] + " " + rotMd((R.asof || {})[c])).join("、")}。候選為試算、尚未回測，不構成投資建議。`, "—— 桃奈（AI 小助手）");
+  return L.join("\n");
+}
+async function rotMorning(env, when) {                          // 台灣平日 08:50–09:30 每分鐘看一次；每個資料版本（各國資料日）只發一次，失敗放掉旗標下一分鐘再試；資料太舊（>5 天）不發
+  const tw = new Date(when + 8 * 3600e3), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes(), wd = tw.getUTCDay();
+  if (!(wd >= 1 && wd <= 5 && mn >= 530 && mn <= 570) || !env.US) return;
+  const day = tw.toISOString().slice(0, 10); if (await hPeek(env, "rotam:d:" + day)) return;
+  let R = null; try { R = await env.US.get("site/rot.json", "json"); } catch (e) { return; }
+  const ds = Object.values(R && R.asof || {}).filter(Boolean).sort(), last = ds[ds.length - 1]; if (!last || (Date.parse(day) - Date.parse(last)) / 86400e3 > 5) return;
+  const text = rotMorningText(R); if (!text) { await hClaim(env, "rotam:d:" + day, 86400); return; }       // 沒有 NO.1：今天不發也不再重看
+  const key = "rotam:v:" + JSON.stringify(R.asof);
+  if (!(await hClaim(env, key, 4 * 86400))) { await hClaim(env, "rotam:d:" + day, 86400); return; }        // 同一版資料已發過（例：休市沒有新資料）
+  if (await tgSend(env, text)) await hClaim(env, "rotam:d:" + day, 86400); else await hUnclaim(env, key);
+}
 async function tgSend(env, text, us) {
   const chat = env.US ? await env.US.get(us ? "hold/chat_us" : "hold/chat") : null;
   const tok = us ? env.TG_TOKEN_US : env.TG_TOKEN; if (!tok || !chat) return false;
@@ -2226,7 +2253,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
