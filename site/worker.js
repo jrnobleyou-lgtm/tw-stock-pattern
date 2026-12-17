@@ -38,8 +38,10 @@ function splitExt(j) {
   if (regClose == null) regClose = r.meta.regularMarketPrice;           // 盤前還沒有正常盤的點：用上一個交易日收盤
   if (!keep.length) { for (const k of ["open", "high", "low", "close", "volume"]) q[k] = []; r.timestamp = []; }
   else { for (const k of ["open", "high", "low", "close", "volume"]) q[k] = keep.map(i => q[k][i]); r.timestamp = keep.map(i => ts[i]); }
-  if (!ext || !(regClose > 0)) return null;
-  return { k: ext.k, c: Math.round(ext.c * 100) / 100, pct: Math.round((ext.c / regClose - 1) * 10000) / 100, t: ext.t };
+  let base = regClose;
+  if (ext && ext.k === "盤前" && keep.length) base = r.meta.previousClose > 0 ? r.meta.previousClose : null;     // 12/17 使用者：正式盤開了以後盤前框變負的（拿今天正式盤收盤當底）；盤前要對「前一個交易日收盤」。正式盤還沒開時 regClose 本來就是前收
+  if (!ext || !(base > 0)) return null;
+  return { k: ext.k, c: Math.round(ext.c * 100) / 100, pct: Math.round((ext.c / base - 1) * 10000) / 100, t: ext.t };
 }
 
 // ── 證交所即時行情（mis.twse.com.tw，幾秒延遲）：個股、加權、櫃買指數都有；失敗才退回 行情來源（約延遲 20 分）
