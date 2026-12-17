@@ -1,5 +1,5 @@
 # 主題：AI 摘要開放、公司簡介、新聞主角標記 m、營收／EPS 星星（12/6–12/8）
-- 12/6 月營收／季營收／EPS 歷史新高星星規則見 `docs/topics/stars-eps.md`。
+- **12/6 營收／EPS 歷史新高星星（使用者定）**：月營收、季營收、單季 EPS 創歷史新高：最新一期 `🌟`、過去曾創高的期＝紅色 SVG 星（前端 `RSTAR`／`starOf`，類別 `rstar`，#FF3535／#FFAAAA／#FF7777、18px）。EPS 旗標 `fin.ehi`（台股 `eps.hi_flags`，資料自 2023、之前≥8 季；美股 `us_fin` 完整歷史、之前≥11 季；美股要 us.yml 重跑才有）。
 - **12/8 AI 摘要開放所有人＋公司簡介**：①`summary.py` 加 `p` 公司簡介（`pdt` 日期）
   ②Worker `/api/sum?c=&gen=1`（`sumGen`）：沒有或超過 7 天的台股 4 位數非 ETF，使用者點開「✨AI 摘要」分頁才用 `GEMINI_BOT_KEY` 即時產生（資料取自 `f/<代號>.json` 的營收／EPS＋`holdNews`），全站每天 150 次（DO `sumAi`）、每 IP 20 秒一次、同一檔同時一次，結果存 DO 快取 24 小時（不寫 KV）；③前端台股非 ETF 一律顯示摘要分頁。美股照舊要登入、不即時產生。
 - 12/8 簡介改寫「市場現在看的題材」：`site/themes.json`（`{"代號":"最新題材"}`，使用者可請我補；`summary.py` 與 Worker `sumGen` 都優先採用）。已填 2454（Google TPU 客製化 ASIC）。簡介每次摘要重寫，不沿用舊的。

@@ -1,5 +1,5 @@
 # 主題：持股警示（12/7，只給站長）
-濃縮前原文 `docs/archive/archive_topics_1210.md`；收盤日報損益與新聞、費率扣費稅、12/7～12/8 細節 `docs/archive/archive_hold_1208b.md`、`archive_hold_1207.md`、`archive_hold_1208.md`；12/9 起日報新聞與盤後籌碼版面見 `docs/topics/hold-fmt.md`。
+濃縮前原文 `docs/archive/archive_topics_1210.md`；收盤日報損益與新聞、費率扣費稅、12/7～12/8 細節 `docs/archive/archive_hold_1208b.md`、`archive_hold_1207.md`、`archive_hold_1208.md`；12/9 起日報版面、新聞、大盤週月 KD 見 `docs/topics/tg-report.md`。
 - **做法**：Worker 用 Google 服務帳戶（機密 `GSA_KEY`）唯讀讀持股試算表（機密 `HOLD_SHEET`），Telegram 機器人（機密 `TG_TOKEN`）通知；持股資料只放 Worker 記憶體，不進 GitHub、不印紀錄。程式 `site/worker.js`「持股警示」段（`loadHold`、`holdEval`、`holdTick`、`holdRoute`），cron `* * * * *`（`ev.cron` 判斷，和 `*/10` 分開）。
 - **讀的分頁**（欄位依表頭文字對應）：「即時庫存_台股」（停損／加碼／停利價、股數、成本）、「波段風控框架」（有效停損、下一階停利、達標賣出股數；11/03 以前舊倉沒有價位）、「APP防守決策」（櫃買狀態、建議動作）。
 - **台股規則**：平日 09:00–13:30 每分鐘；停損取兩處較高者；跌破停損、接近停損 2% 預警、到停利（兩處取較低）、到加碼價、漲停、跌停；同項一天只通知一次（KV `hold/st`，變化才寫）；12:10 彙整；13:40 收盤日報；今天無成交＝休市不送。署名「桃奈（AI 小助手）」。
