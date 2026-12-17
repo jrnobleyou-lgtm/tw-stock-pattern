@@ -1712,12 +1712,10 @@ function rotMorningText(R) {                                    // 12/17 使用�
   L.push(`　• 💤 台 未啟動（現占 ${tp.tw}%）`);
   const c25 = R.cands.slice(1, 5);
   if (c25.length) { L.push("", "候選第 2～5 名"); c25.forEach((x, i) => L.push(`NO.${i + 2} ⟦b|${x.s}⟧`, `　• 🚀 ${ROT_N[x.order[0].c]}股 ${rotMd(x.order[0].d)} 啟動 占 ${x.order[0].f}→${x.order[0].t}%`, `　• 💤 台 未啟動（現占 ${x.tw}%）`)); }
-  const al2 = al.map(a => (ATX[a.t] || (() => ""))(a)).filter(Boolean);
+  const al2 = [...al.map(a => (ATX[a.t] || (() => ""))(a)).filter(Boolean), ...(R.drops || []).map(x => `📉 ${x}：占比增加但下跌，不列候選`)];
   L.push("", `🔔 重點提醒${al.length ? `（${rotMd(al[0].d)}）` : ""}`);
   if (al2.length) for (const t of al2) L.push("　• " + t); else L.push("　今天沒有新變化");
-  L.push("", "⚠️ 要注意");
-  for (const x of R.drops || []) L.push(`　• 📉 ${x}：占比增加但下跌，不列候選`);
-  L.push("　• 候選為試算、尚未回測，不構成投資建議", "", `資料日：${Object.keys(ROT_N).map(c => ROT_N[c] + " " + rotMd((R.asof || {})[c])).join("、")}`, "—— 桃奈（AI 小助手）");
+  L.push("", `資料日：${Object.keys(ROT_N).map(c => ROT_N[c] + " " + rotMd((R.asof || {})[c])).join("、")}`, "—— 桃奈（AI 小助手）");
   return L.join("\n");
 }
 async function rotMorning(env, when) {                          // 台灣平日 08:50–09:30 每分鐘看一次；每個資料版本（各國資料日）只發一次，失敗放掉旗標下一分鐘再試；資料太舊（>5 天）不發
