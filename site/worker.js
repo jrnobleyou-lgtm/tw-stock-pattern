@@ -1743,11 +1743,51 @@ async function rotMorningFull(env, R) {                          // 12/17 使用
   const L = [];
   try {
     const d = await botData("https://assets.local", env, false);
-    if (d && d.groups) { const ls = botPlain(await botClose(d, env, "https://assets.local")).split("\n").filter(x => !x.startsWith("⏱")); ls[0] = "🔎 台股早盤提醒｜盤後專區數據（" + botAsof(d).slice(5).replace("-", "/") + " 資料）"; L.push(...ls); }
-  } catch (e) { L.push("🔎 台股早盤提醒", "盤後專區數據暫時讀不到"); }
+    if (d && d.groups) {
+      L.push(`🔎 台股早盤提醒｜盤後一眼看懂（${botAsof(d).slice(5).replace("-", "/")} 資料）`);
+      L.push("🏦【籌碼】", ...botInstLines(d), ...botMgnLines(d, await botMgn("https://assets.local", env)));
+      L.push(...(await rotMacroLines(env, false)));
+      L.push(...botStrong(d).split("\n").slice(1));
+    } else L.push("🔎 台股早盤提醒", "盤後一眼看懂暫時讀不到");
+  } catch (e) { L.push("🔎 台股早盤提醒", "盤後一眼看懂暫時讀不到"); }
   L.push("", ...(await rotGlobalLines(env)));
   const t = rotMorningText(R); if (t) L.push("", t); else L.push("", "—— 桃奈（AI 小助手）");
   return botPlain(L.join("\n"));
+}
+async function macroItems(env, us) {                           // 盤後一眼看懂：匯率、原油、美債（美股頁：美債、原油、黃金、美元指數、台積電 ADR、VIX）；/api/macro 與早盤提醒共用
+      const SY = us
+        ? [["^TNX", "美債10年殖利率"], ["CL=F", "原油 WTI"], ["GC=F", "黃金"], ["DX-Y.NYB", "美元指數"], ["TSM", "台積電 ADR（TSM）"], ["^VIX", "VIX恐慌指數"]]
+        : [["TWD=X", "美元／台幣"], ["CL=F", "原油 WTI"], ["^TNX", "美債10年殖利率"]];
+      const one = async ([sy, name]) => {
+        try {
+          const r = await fetch(`${env.SRC_CHART}${encodeURIComponent(sy)}?interval=1d&range=5d`, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 60, cacheEverything: true } });
+          if (!r.ok) return { s: sy, name, error: 1 };
+          const j = await r.json(), res = j.chart && j.chart.result && j.chart.result[0];
+          const m = res.meta || {}, rawCl = (res.indicators.quote[0] || {}).close || [], ts = res.timestamp || [];
+          const cl = rawCl.filter(x => x != null);
+          const price = m.regularMarketPrice != null ? m.regularMarketPrice : cl[cl.length - 1];
+          // 昨天收盤＝日期早於現價那天的最後一筆有效收盤（行情來源 偶爾漏填今天的收盤，不能直接拿倒數第二筆）
+          const off = m.gmtoffset || 0, dayOf = t => Math.floor((t + off) / 86400);
+          let prev = null;
+          if (m.regularMarketTime && ts.length === rawCl.length) {
+            for (let i = rawCl.length - 1; i >= 0; i--) if (rawCl[i] != null && dayOf(ts[i]) < dayOf(m.regularMarketTime)) { prev = rawCl[i]; break; }
+          }
+          if (prev == null) prev = cl.length >= 2 ? cl[cl.length - 2] : m.chartPreviousClose;
+          return { s: sy, name, price, prev, t: m.regularMarketTime, tz: m.exchangeTimezoneName };
+        } catch (e) { return { s: sy, name, error: 1 }; }
+      };
+      return Promise.all(SY.map(one));
+}
+async function rotMacroLines(env, us) {                         // 盤後一眼看懂那排卡片（台股：匯率、原油、美債；美股：6 張＋高收益債 OAS）寫成文字
+  let items = []; try { if (env.SRC_CHART) items = await macroItems(env, us); } catch (e) { /* 查不到 */ }
+  const out = ["🌐【匯率・原油・美債】".replace("匯率・原油・美債", us ? "指數・原物料・風險" : "匯率・原油・美債")];
+  for (const x of items) {
+    if (x.error || x.price == null || !(x.prev > 0)) { out.push(`${x.name}：查不到`); continue; }
+    const d = x.price - x.prev, dec = x.s === "^TNX" ? 3 : 2, fx = v => v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }), unit = x.s === "^TNX" ? "%" : "";
+    out.push(`${x.name}　${fx(x.price)}${unit}　${d > 0 ? "▲" : d < 0 ? "▼" : ""}${fx(Math.abs(d))}${unit}（${bpc(d / x.prev * 100, 2, -3)}）${x.s === "TWD=X" ? (d > 0 ? "（台幣貶）" : d < 0 ? "（台幣升）" : "") : ""}`);
+  }
+  if (us) { try { const O = await env.US.get("site/oas.json", "json"), R = O && O.rows; if (R && R.length >= 2) { const c = R[R.length - 1][1], pv = R[R.length - 2][1]; out.push(`高收益債 OAS　${c.toFixed(2)}%${c > 3.5 ? " ⚠️" : ""}　較前日 ${c - pv >= 0 ? "+" : ""}${(c - pv).toFixed(2)}`); } } catch (e) { /* 略過 */ } }
+  return out;
 }
 function rotMidText(R, d, title, who) {                                      // 12/17 使用者：開盤後（09:30）用盤中即時強勢族群對照儀表板候選：候選也在強勢榜＝✅已轉強；強勢但不是候選＝另列（帶 emoji）；沒有 NO.1 不發
   const cs = (R && R.cands || []).slice(0, 5); if (!cs.length) return null;
@@ -1778,7 +1818,7 @@ async function rotUs(env, when) {                                // 12/17 使用
   const key = (am ? "rotus:am:" : "rotus:mid:") + e.day; if (await hPeek(env, key)) return;
   let d = null; try { d = await botData("", env, true); } catch (x) { return; } if (!d || !d.groups) return;
   let text = null;
-  if (am) text = botPlain(await botClose(d, env, "")).replace(/^[^\n]*\n?/, "🔎 美股早盤提醒（美東 09:20）｜盤後大綱數據\n") + "\n—— " + US_NAME + "（AI 小助手）";
+  if (am) text = botPlain(["🔎 美股早盤提醒（美東 09:20）｜盤後一眼看懂", ...(await rotMacroLines(env, true)), ...botStrong(d).split("\n").slice(1), "", "—— " + US_NAME + "（AI 小助手）"].join("\n"));
   else { if (!botUsLive(d)) return; let R = null; try { R = await env.US.get("site/rot.json", "json"); } catch (x) { return; } const t0 = rotMidText(R, d, "🔎 五國聰明錢｜美股盤中對照（美東 10:00）", US_NAME); text = t0 && botPlain(t0); if (!text) { await hClaim(env, key, 86400); return; } }
   if (!(await hClaim(env, key, 86400))) return;
   if (!(await tgSend(env, text, true))) await hUnclaim(env, key);
@@ -2464,28 +2504,7 @@ export default {
       return new Response(JSON.stringify(arr ? { msgArray: arr } : { error: "unavailable" }), { status: arr ? 200 : 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (u.pathname === "/api/macro") {                                   // 盤後一眼看懂：匯率、原油、美債、美股指數（行情來源，公開資料，快取 60 秒）
-      const SY = u.searchParams.get("m") === "US"
-        ? [["^TNX", "美債10年殖利率"], ["CL=F", "原油 WTI"], ["GC=F", "黃金"], ["DX-Y.NYB", "美元指數"], ["TSM", "台積電 ADR（TSM）"], ["^VIX", "VIX恐慌指數"]]
-        : [["TWD=X", "美元／台幣"], ["CL=F", "原油 WTI"], ["^TNX", "美債10年殖利率"]];
-      const one = async ([sy, name]) => {
-        try {
-          const r = await fetch(`${env.SRC_CHART}${encodeURIComponent(sy)}?interval=1d&range=5d`, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 60, cacheEverything: true } });
-          if (!r.ok) return { s: sy, name, error: 1 };
-          const j = await r.json(), res = j.chart && j.chart.result && j.chart.result[0];
-          const m = res.meta || {}, rawCl = (res.indicators.quote[0] || {}).close || [], ts = res.timestamp || [];
-          const cl = rawCl.filter(x => x != null);
-          const price = m.regularMarketPrice != null ? m.regularMarketPrice : cl[cl.length - 1];
-          // 昨天收盤＝日期早於現價那天的最後一筆有效收盤（行情來源 偶爾漏填今天的收盤，不能直接拿倒數第二筆）
-          const off = m.gmtoffset || 0, dayOf = t => Math.floor((t + off) / 86400);
-          let prev = null;
-          if (m.regularMarketTime && ts.length === rawCl.length) {
-            for (let i = rawCl.length - 1; i >= 0; i--) if (rawCl[i] != null && dayOf(ts[i]) < dayOf(m.regularMarketTime)) { prev = rawCl[i]; break; }
-          }
-          if (prev == null) prev = cl.length >= 2 ? cl[cl.length - 2] : m.chartPreviousClose;
-          return { s: sy, name, price, prev, t: m.regularMarketTime, tz: m.exchangeTimezoneName };
-        } catch (e) { return { s: sy, name, error: 1 }; }
-      };
-      const items = await Promise.all(SY.map(one));
+      const items = await macroItems(env, u.searchParams.get("m") === "US");
       return new Response(JSON.stringify({ items }), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=60" } });
     }
     if (u.pathname === "/api/news") {                                    // 個股新聞：scripts/news.py 每 30 分整理（7 家媒體免費文章＋Gemini 判斷），存在 GitHub news-data 分支，依代號分 64 包
