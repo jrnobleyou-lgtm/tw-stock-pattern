@@ -1788,18 +1788,20 @@ function kdCalc(bars) {                                        // 回傳 {K:[],D
   bars.forEach((b, i) => { let hh = -1e18, ll = 1e18; for (let j = Math.max(0, i - KD_BAR + 1); j <= i; j++) { hh = Math.max(hh, bars[j].h); ll = Math.min(ll, bars[j].l); } const r = hh === ll ? 50 : (b.c - ll) / (hh - ll) * 100; k = 2 / 3 * k + r / 3; d = 2 / 3 * d + k / 3; K.push(k); D.push(d); });
   return { K, D };
 }
-function kdWord(bars) {                                        // 一根週 K 或月 K 的 KD 白話：「K28.5／D32.7（低檔・K<D）」；資料不到 12 根不顯示
+const kdArrow = (v, p) => p == null ? "" : v - p > 0.05 ? "↑" : v - p < -0.05 ? "↓" : "→";   // 12/17 使用者：週月 KD 加箭頭對比昨日（昨日＝少最後一個交易日重算的值）
+function kdWord(bars, prevBars) {                              // 一根週 K 或月 K 的 KD 白話：「K28.5↑／D32.7↓（低檔・K<D）」；資料不到 12 根不顯示；prevBars＝昨天為止的同一組 K（算箭頭用）
   if (!bars || bars.length < 12) return "";
   const { K, D } = kdCalc(bars), n = K.length - 1, k = K[n], d = D[n];
+  let ak = "", ad = ""; if (prevBars && prevBars.length >= 12) { const q = kdCalc(prevBars), m = q.K.length - 1; ak = kdArrow(k, q.K[m]); ad = kdArrow(d, q.D[m]); }
   const zone = k >= 80 ? "高檔" : k <= 20 ? "低檔" : "中間";
   let run = 0; for (let i = n; i >= 0 && (k >= 80 ? K[i] >= 80 : k <= 20 ? K[i] <= 20 : false); i--) run++;
   const cross = n >= 1 && K[n - 1] <= D[n - 1] && k > d ? "剛黃金交叉" : n >= 1 && K[n - 1] >= D[n - 1] && k < d ? "剛死亡交叉" : "";
   const tag = run >= 3 ? zone + "鈍化" : zone;
-  return `K${k.toFixed(1)}／D${d.toFixed(1)}（${tag}${cross ? "・" + cross : ""}・${k >= d ? "K>D" : "K<D"}）`;
+  return `K${k.toFixed(1)}${ak}／D${d.toFixed(1)}${ad}（${tag}${cross ? "・" + cross : ""}・${k >= d ? "K>D" : "K<D"}）`;
 }
 function kdLine(name, daily) {                                 // daily＝[{d,h,l,c}]；回傳一行「• 名稱 週 …｜月 …」，算不出來回傳空字串
-  const w = kdWord(kdAgg(daily, "W")), m = kdWord(kdAgg(daily, "M"));
-  return w || m ? `　• ${name}　週 ${w || "—"}｜月 ${m || "—"}` : "";
+  const pv = daily.slice(0, -1), w = kdWord(kdAgg(daily, "W"), kdAgg(pv, "W")), m = kdWord(kdAgg(daily, "M"), kdAgg(pv, "M"));
+  return w || m ? `　• ${name}\n　　週 ${w || "—"}\n　　月 ${m || "—"}` : "";      // 12/17 使用者：一行太長手機會跨行，週、月各一行
 }
 function kdTitle(head, eff) {                                  // 12/11 使用者：週五收盤後週 K 已收線，標題不能再寫「還沒收完」；eff＝最新一個交易日 YYYY-MM-DD
   const t = new Date(eff + "T00:00:00Z"), wd = t.getUTCDay(), wDone = wd === 5 || wd === 6 || wd === 0;
@@ -1867,7 +1869,7 @@ async function usKdLoad(env) {                                 // 美股：費�
       return o;
     } catch (e) { return []; }
   };
-  const one = async (nm, syms) => { for (const sy of syms) { const [w, m] = await Promise.all([get(sy, "1wk"), get(sy, "1mo")]); const a = kdWord(w), b = kdWord(m); if (a || b) return `　• ${nm}　週 ${a || "—"}｜月 ${b || "—"}`; } return ""; };
+  const one = async (nm, syms) => { for (const sy of syms) { const line = kdLine(nm, await get(sy, "1d")); if (line) return line; } return ""; };      // 12/17 改抓日線自己合成週、月（要算「昨天」的值做箭頭），和台股同一套
   const [a, b] = await Promise.all([one("費半", ["^SOX", "SOXX"]), one("納指", ["^IXIC", "QQQ"])]);
   if (a || b) usKdTxt = [kdTitle("📊 KD", new Date(Date.now() + 8 * 3600e3 - 86400e3).toISOString().slice(0, 10)), a, b].filter(Boolean);       // 美股日期＝台灣今天減一天
 }
