@@ -897,6 +897,7 @@ const botGem = name => { for (const [k, e] of BOT_GEM) if (String(name).includes
 const botPlain = t => String(t).replace(/⟦i\|[A-Z0-9]+\|(.*?)⟧/g, "$1").replace(/⟦[rgw]\|(.*?)⟧/g, "$1");
 const bmk = (v, txt, warnAt) => v == null || !isFinite(v) ? txt : (warnAt != null && v <= warnAt) ? `⟦w|${txt}⟧` : v > 0 ? `⟦r|${txt}⟧` : v < 0 ? `⟦g|${txt}⟧` : txt;
 const WJ = "\u2060", NB = "\u00a0";                                          // 使用者 11/28：「漲 5／跌 1（共 6 檔）」當一個整體，一行放得下就同行，放不下整段換行（不拆開）：用不換行空白＋詞連接符
+const bnb = t => String(t).replace(/ /g, NB).match(/⟦[^⟧]*⟧|[\s\S]/gu).join(WJ);   // 12/17 使用者：每一項數據（成交值、5日漲幅…）當一個整體，一行塞不下就整項換行，不拆開（空白換成不換行空白、字與字之間加不換行連接符；⟦色標記⟧不動）
 const bud = (u, d) => `⟦r|漲${NB}${u}⟧${WJ}／${WJ}⟦g|跌${NB}${d}⟧`;   // 漲家數紅、跌家數綠
 const bpc = (v, n, warnAt) => bmk(v, bf(v, n) + "%", warnAt);
 const blk = (u, t) => /^https:\/\//.test(u || "") ? `⟦l|${String(u).replace(/[|⟦⟧\s]/g, c => encodeURIComponent(c))}|${String(t).replace(/[|⟦⟧]/g, " ")}⟧` : String(t);   // 連結標記：前端轉成可點的 <a>（只收 https）
@@ -927,7 +928,7 @@ function botFocus(d) {                                                       // 
   const byChg = all.filter(s => bval(s) >= 1e8 && !byVal.includes(s)).sort((a, b) => b.chg - a.chg).slice(0, 5);
   return { byVal, byChg };
 }
-const bline = (s, d) => `${bem(s.chg)} ${s.code} ${s.name}　${s.close}　${bpc(s.chg, 2, -5)}　${s.state}${s.sub && s.sub !== s.state ? "（" + s.sub + "）" : ""}　成交值 ${bv(s, d)}`;
+const bline = (s, d) => `${bem(s.chg)} ${s.code} ${s.name}　${bnb(s.close)}　${bnb(bpc(s.chg, 2, -5))}　${bnb(s.state + (s.sub && s.sub !== s.state ? "（" + s.sub + "）" : ""))}　${bnb("成交值 " + bv(s, d))}`;
 function botFutChg(F) {                                                      // 淨部位變化：net<0 時 chg<0＝空單增加（警訊）
   const n = Math.abs(F.chg).toLocaleString("en-US");
   if (F.net < 0) return F.chg < 0 ? `⟦w|空單增加 ${n} 口⟧` : F.chg > 0 ? `⟦r|空單減少 ${n} 口⟧` : "與前一日持平";
@@ -1143,8 +1144,8 @@ function botStrong5(d) {
   const L = [botHead(d), "🏆【近 5 日強勢族群】（滾動 5 個交易日累計漲幅，不是本週；中位數排名前 5）"];
   if (!out.length) L.push("目前沒有符合條件的族群");
   for (const r of out) {
-    L.push(`${botGem(r.name)} ${r.name}　5日累計中位 ${bpc(r.med, 1, -3)}　${bud(r.up, r.dn)}${WJ}（共${NB}${r.n}${NB}檔）`);
-    for (const s of r.top) L.push(`🔹 ${s.code} ${s.name}　5日 ${bpc(s.w5, 1, -5)}　成交值 ${bv(s, d)}`);
+    L.push(`${botGem(r.name)} ${r.name}　${bnb("5日累計中位 " + bpc(r.med, 1, -3))}　${bud(r.up, r.dn)}${WJ}（共${NB}${r.n}${NB}檔）`);
+    for (const s of r.top) L.push(`🔹 ${s.code} ${s.name}　${bnb("5日 " + bpc(s.w5, 1, -5))}　${bnb("成交值 " + bv(s, d))}`);
   }
   L.push("📏 統計方式：只算成交值 ≥" + (d.__us ? "500 萬美元" : "1000 萬") + "、至少 5 檔的族群，上漲家數需過半；停牌與新股不計。僅為過去 5 天的漲幅統計，不代表之後會繼續漲。");
   return L.join("\n");
@@ -1165,7 +1166,7 @@ function botStockTxt(d, s, news) {
   const L = [botHead(d), `🔎 ${s.code} ${s.name}（${s.industry || "—"}；族群：${(s.groups || []).join("、") || "—"}）`,
     `${bem(s.chg)} 收盤 ${s.close}　漲跌 ${bpc(s.chg, 2, -5)}　近 5 日 ${(s.r5 || []).map(x => bmk(x, bf(x, 1))).join(" ") || "查不到"}`,
     `🧭 狀態：${s.state}${s.sub ? "（" + s.sub + "）" : ""}　標籤：${s.tags || "無"}`,
-    `📊 成交值 ${bv(s, d)}　量比 ${s.vr == null ? "查不到" : s.vr}　本益比 ${s.pe == null ? "查不到" : s.pe}　殖利率 ${s.dy == null ? "查不到" : s.dy + "%"}`];
+    `📊 ${bnb("成交值 " + bv(s, d))}　${bnb("量比 " + (s.vr == null ? "查不到" : s.vr))}　${bnb("本益比 " + (s.pe == null ? "查不到" : s.pe))}　${bnb("殖利率 " + (s.dy == null ? "查不到" : s.dy + "%"))}`];
   if (!d.__us) { const n = news.filter(x => Date.now() / 1000 - x.t < 3 * 86400).slice(0, 3);
     L.push("📰【近期新聞】", ...(n.length ? n.map(x => `・${blk(x.link, x.title)}（${x.src}）${x.w ? "——" + x.w : ""}`) : ["近 3 天查不到相關新聞"])); }
   return L.join("\n");
@@ -1411,7 +1412,7 @@ function botRankText(d, P) {
   list.forEach((s, i) => {
     const f5 = s.w5, iv = s.iv && s.iv.length >= 6 ? s.iv : null, px = (v) => v * s.close * 1000;
     const inst = iv ? `外資 ${bmk(iv[3], blots(iv[3]))}　投信 ${bmk(iv[4], blots(iv[4]))}　法人合計 ${bmk(iv[5], bamt(px(iv[5])))}${s.ir != null ? "　占量 " + s.ir + "%" : ""}` : "法人 查不到";
-    L.push(`🔹 ${s.code} ${s.name}　${P.day ? "今日" : "近5日"} ${bpc(P.day ? s.chg : f5, 1, -50)}　${d.__us ? "" : inst + "　"}成交值 ${bv(s, d)}`);
+    L.push(`🔹 ${s.code} ${s.name}　${bnb((P.day ? "今日" : "近5日") + " " + bpc(P.day ? s.chg : f5, 1, -50))}　${d.__us ? "" : inst.split("　").map(bnb).join("　") + "　"}${bnb("成交值 " + bv(s, d))}`);
   });
   L.push(`📏 統計方式：只算成交值 ≥${d.__us ? (P.mkt ? "5 億美元" : "500 萬美元") : (P.mkt ? "5000 萬" : "1000 萬")}的股票；停牌與新股不計；法人金額＝張數×收盤價；占量＝（外資＋投信）近 5 日淨買÷近 5 日成交張數。僅為過去資料統計，不是買賣建議。`);
   return L.join("\n");
