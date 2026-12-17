@@ -1729,15 +1729,15 @@ async function rotMorning(env, when) {                          // 台灣平日 
   if (!(await hClaim(env, key, 4 * 86400))) { await hClaim(env, "rotam:d:" + day, 86400); return; }        // 同一版資料已發過（例：休市沒有新資料）
   if (await tgSend(env, text)) await hClaim(env, "rotam:d:" + day, 86400); else await hUnclaim(env, key);
 }
-function rotMidText(R, d) {                                      // 12/17 使用者：開盤後（09:30）用盤中即時強勢族群對照儀表板候選：候選也在強勢榜＝✅已轉強；強勢但不是候選＝另列（帶 emoji）；沒有 NO.1 不發
+function rotMidText(R, d, title, who) {                                      // 12/17 使用者：開盤後（09:30）用盤中即時強勢族群對照儀表板候選：候選也在強勢榜＝✅已轉強；強勢但不是候選＝另列（帶 emoji）；沒有 NO.1 不發
   const cs = (R && R.cands || []).slice(0, 5); if (!cs.length) return null;
   const st = botGroups(d).strong, by = {}; for (const r of st) by[r.name] = r;
-  const f = r => `平均漲跌 ${bpc(r.mean, 2, -3)}（${r.up}／${r.n} 檔上漲）`, L = ["🔎 五國聰明錢｜盤中對照（09:30）", ""], hit = new Set();
+  const f = r => `平均漲跌 ${bpc(r.mean, 2, -3)}（${r.up}／${r.n} 檔上漲）`, L = [title || "🔎 五國聰明錢｜盤中對照（09:30）", ""], hit = new Set();
   cs.forEach((c, i) => { const r = by[c.s]; if (r) { hit.add(c.s); L.push(`✅ NO.${i + 1} ⟦b|${c.s}⟧ 已轉強`, "　" + f(r)); } });
   if (!hit.size) L.push("今天候選族群都還沒轉強");
   const oth = st.filter(r => !cs.some(c => c.s === r.name));
   if (oth.length) { L.push("", "非候選族群但盤中強勢"); for (const r of oth) L.push(`${botGem(r.name)} ${r.name}　${f(r)}`); }
-  L.push("", "—— 桃奈（AI 小助手）");
+  L.push("", `—— ${who || "桃奈"}（AI 小助手）`);
   return L.join("\n");
 }
 async function rotMid(env, when) {                               // 台灣平日 09:30–09:45 每分鐘看一次，一天只發一次；盤中資料不是今天的（休市）就不發；送失敗放掉旗標下一分鐘再試
@@ -1750,6 +1750,18 @@ async function rotMid(env, when) {                               // 台灣平日
   const text0 = rotMidText(R, d), text = text0 && botPlain(text0); if (!text) { await hClaim(env, key, 86400); return; }
   if (!(await hClaim(env, key, 86400))) return;
   if (!(await tgSend(env, text))) await hUnclaim(env, key);
+}
+const etNow = t => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { day: `${p.year}-${p.month}-${p.day}`, wd: p.weekday, em: +p.hour * 60 + +p.minute }; };   // 美東時間（夏令冬令由系統時區自動換算，不寫死台灣幾點）
+async function rotUs(env, when) {                                // 12/17 使用者：美股也要。美東平日 09:20（＝台灣冬令 22:20／夏令 21:20）講一遍美股頁「盤後大綱」的數據；美東 10:00 發盤中對照（候選 vs 盤中強勢族群）。嫣紫發到美股 Telegram；只在美東週一～五
+  const e = etNow(when); if (!env.US || !["Mon", "Tue", "Wed", "Thu", "Fri"].includes(e.wd)) return;
+  const am = e.em >= 560 && e.em < 570, mid = e.em >= 600 && e.em < 615; if (!am && !mid) return;
+  const key = (am ? "rotus:am:" : "rotus:mid:") + e.day; if (await hPeek(env, key)) return;
+  let d = null; try { d = await botData("", env, true); } catch (x) { return; } if (!d || !d.groups) return;
+  let text = null;
+  if (am) text = botPlain(await botClose(d, env, "")).replace(/^[^\n]*\n?/, "🔎 美股早盤提醒（美東 09:20）｜盤後大綱數據\n") + "\n—— " + US_NAME + "（AI 小助手）";
+  else { if (!botUsLive(d)) return; let R = null; try { R = await env.US.get("site/rot.json", "json"); } catch (x) { return; } const t0 = rotMidText(R, d, "🔎 五國聰明錢｜美股盤中對照（美東 10:00）", US_NAME); text = t0 && botPlain(t0); if (!text) { await hClaim(env, key, 86400); return; } }
+  if (!(await hClaim(env, key, 86400))) return;
+  if (!(await tgSend(env, text, true))) await hUnclaim(env, key);
 }
 async function tgSend(env, text, us) {
   const chat = env.US ? await env.US.get(us ? "hold/chat_us" : "hold/chat") : null;
@@ -2277,7 +2289,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
