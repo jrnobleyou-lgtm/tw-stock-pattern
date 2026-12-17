@@ -1745,7 +1745,7 @@ async function rotMorningFull(env, R) {                          // 12/17 使用
     const d = await botData("https://assets.local", env, false);
     if (d && d.groups) {
       L.push(`🔎 台股早盤提醒｜盤後一眼看懂（${botAsof(d).slice(5).replace("-", "/")} 資料）`);
-      L.push("🏦【籌碼】", ...[...botInstLines(d), ...botMgnLines(d, await botMgn("https://assets.local", env))].flatMap(rotBul));
+      L.push("🏦【籌碼】", ...[...botInstLines(d).filter(x => !x.includes("三大法人")), ...botMgnLines(d, await botMgn("https://assets.local", env))].flatMap(rotBul));
       L.push(...(await rotMacroLines(env, false)));
       L.push(...rotStrongLines(d));
     } else L.push("🔎 台股早盤提醒", "盤後一眼看懂暫時讀不到");
