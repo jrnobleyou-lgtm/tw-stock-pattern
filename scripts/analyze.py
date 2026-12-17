@@ -572,6 +572,12 @@ def main():
                     old_bars[code_] = [s_.pop(d) for d in ds_]
     all_dates = sorted({d for s in by.values() for d in s})
     asof = all_dates[-1]
+    LIVE_DAY = None
+    try:
+        _mp = os.path.join(ROOT, "data", "intraday_meta.json")
+        if not us and os.path.exists(_mp): LIVE_DAY = json.load(open(_mp)).get("date")
+    except Exception:
+        LIVE_DAY = None
     asof_m = {}                                   # 上市、上櫃各自的最新資料日（兩邊更新時間不同）
     for code_, s_ in by.items():
         m_ = mk.get(code_)
@@ -783,7 +789,11 @@ def main():
         if am_ and raw[T]["d"] < am_:                    # 11/17 Fable 審查：停牌股（資料日比市場最新日舊）標資料日期，不把舊漲跌當今天的
             st["stale"] = raw[T]["d"][5:]
             st["chg"], st["pc"], st["r5"] = 0, raw[T]["c"], [0]
-            tags.append(f"停牌（資料至{raw[T]['d'][5:]}）")
+            if not us and LIVE_DAY and am_ == LIVE_DAY and len(all_dates) >= 2 and raw[T]["d"] == all_dates[-2]:
+                st["wait"] = 1                           # 12/17 使用者：盤中還沒成交（或來源這輪沒抓到）不是停牌，顯示「尚無成交」；收盤後官方資料出來才算停牌
+                tags.append("尚無成交")
+            else:
+                tags.append(f"停牌（資料至{raw[T]['d'][5:]}）")
         if full and not us and insts.get(code) and "stale" not in st:   # 11/30 使用者：近 3／5 日法人買超賣超篩選。iv＝[外資3,投信3,合計3,外資5,投信5,合計5]（累計張數）；資料不足 3 日不放
             rr_ = insts[code]["r"]
             if len(rr_) >= 5:

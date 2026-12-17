@@ -25,6 +25,7 @@ if os.path.exists(ap):
     adj_have = {(r["code"], r["exdate"]) for r in csv.DictReader(open(ap, encoding="utf-8"))}
 
 from oidc import auth_headers
+from intraday_carry import tw_today, load_prev, save_prev, order_codes, merge_carry
 
 T0 = time.time(); BUDGET = 360          # 12/16：單輪抓取最多 6 分鐘，來源不穩時抓到多少用多少
 bad_chunks = 0                           # 連續失敗的批次數：到 4 就放棄這一輪
@@ -78,6 +79,8 @@ def take(m):
     if date == dmax: tmax = max(tmax, m.get("t", ""))
     if y and abs(y / last[code][1] - 1) > 4e-4 and (code, date) not in adj_have:
         adjs.append([code, date, round(y / last[code][1], 6)])
+PREV_ROWS = load_prev(tw_today())
+chs = order_codes(chs, PREV_ROWS)          # 12/17 上一輪沒抓到的先抓
 todo = chs
 for rnd, size in enumerate((100, 50, 25)):               # 第一輪每批 100 檔；沒抓到的再用小批次補抓
     for i in range(0, len(todo), size):
@@ -87,6 +90,9 @@ for rnd, size in enumerate((100, 50, 25)):               # 第一輪每批 100 �
     todo = [x for x in chs if x.split("_")[1].split(".")[0] not in got]
     print(f"第 {rnd + 1} 輪後還缺 {len(todo)} 檔")
     if not todo: break
+if not dmax and PREV_ROWS: dmax = tw_today()                  # 整輪都抓不到（來源掛了）：用上一輪的資料，網站不要變空
+rows, carried = merge_carry(rows, PREV_ROWS) if dmax == tw_today() else (rows, 0)      # 12/17 這輪沒抓到的沿用上一輪的價，不要變成停牌
+print("沿用上一輪", carried, "檔")
 print("盤中資料：", len(rows), "檔；日期", dmax, "時間", tmax, "；今日除權息", len(adjs))
 if len(rows) < 100:
     sys.exit("資料太少（可能休市或來源失敗），不更新")
@@ -94,4 +100,5 @@ with open(os.path.join(ROOT, "data", "intraday.csv"), "w", newline="", encoding=
     w = csv.writer(f); w.writerow(["date", "code", "market", "open", "high", "low", "close", "volume"]); w.writerows(rows)
 with open(os.path.join(ROOT, "data", "intraday_adjust.csv"), "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f); w.writerow(["code", "exdate", "k"]); w.writerows(adjs)
-json.dump({"date": dmax, "hms": tmax[:5], "n": len(rows)}, open(os.path.join(ROOT, "data", "intraday_meta.json"), "w"))
+save_prev(rows, dmax)
+json.dump({"date": dmax, "hms": tmax[:5], "n": len(rows), "carried": carried}, open(os.path.join(ROOT, "data", "intraday_meta.json"), "w"))
