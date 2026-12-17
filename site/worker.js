@@ -1729,6 +1729,28 @@ async function rotMorning(env, when) {                          // 台灣平日 
   if (!(await hClaim(env, key, 4 * 86400))) { await hClaim(env, "rotam:d:" + day, 86400); return; }        // 同一版資料已發過（例：休市沒有新資料）
   if (await tgSend(env, text)) await hClaim(env, "rotam:d:" + day, 86400); else await hUnclaim(env, key);
 }
+function rotMidText(R, d) {                                      // 12/17 使用者：開盤後（09:30）用盤中即時強勢族群對照儀表板候選：候選也在強勢榜＝✅已轉強；強勢但不是候選＝另列（帶 emoji）；沒有 NO.1 不發
+  const cs = (R && R.cands || []).slice(0, 5); if (!cs.length) return null;
+  const st = botGroups(d).strong, by = {}; for (const r of st) by[r.name] = r;
+  const f = r => `平均漲跌 ${bpc(r.mean, 2, -3)}（${r.up}／${r.n} 檔上漲）`, L = ["🔎 五國聰明錢｜盤中對照（09:30）", ""], hit = new Set();
+  cs.forEach((c, i) => { const r = by[c.s]; if (r) { hit.add(c.s); L.push(`✅ NO.${i + 1} ⟦b|${c.s}⟧ 已轉強`, "　" + f(r)); } });
+  if (!hit.size) L.push("今天候選族群都還沒轉強");
+  const oth = st.filter(r => !cs.some(c => c.s === r.name));
+  if (oth.length) { L.push("", "非候選族群但盤中強勢"); for (const r of oth) L.push(`${botGem(r.name)} ${r.name}　${f(r)}`); }
+  L.push("", "—— 桃奈（AI 小助手）");
+  return L.join("\n");
+}
+async function rotMid(env, when) {                               // 台灣平日 09:30–09:45 每分鐘看一次，一天只發一次；盤中資料不是今天的（休市）就不發；送失敗放掉旗標下一分鐘再試
+  const tw = new Date(when + 8 * 3600e3), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes(), wd = tw.getUTCDay();
+  if (!(wd >= 1 && wd <= 5 && mn >= 570 && mn <= 585) || !env.US) return;
+  const day = tw.toISOString().slice(0, 10), key = "rotmid:d:" + day; if (await hPeek(env, key)) return;
+  let R = null, d = null; try { R = await env.US.get("site/rot.json", "json"); d = await botData("https://assets.local", env, false); } catch (e) { return; }
+  const ds = Object.values(R && R.asof || {}).filter(Boolean).sort(), last = ds[ds.length - 1]; if (!last || (Date.parse(day) - Date.parse(last)) / 86400e3 > 5) return;
+  if (!d || !d.groups || !botIntra(d) || String(d.asof) !== day) return;                 // 還不是今天的盤中資料：下一分鐘再看（窗口內一直不是＝休市，不發）
+  const text0 = rotMidText(R, d), text = text0 && botPlain(text0); if (!text) { await hClaim(env, key, 86400); return; }
+  if (!(await hClaim(env, key, 86400))) return;
+  if (!(await tgSend(env, text))) await hUnclaim(env, key);
+}
 async function tgSend(env, text, us) {
   const chat = env.US ? await env.US.get(us ? "hold/chat_us" : "hold/chat") : null;
   const tok = us ? env.TG_TOKEN_US : env.TG_TOKEN; if (!tok || !chat) return false;
@@ -2255,7 +2277,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
