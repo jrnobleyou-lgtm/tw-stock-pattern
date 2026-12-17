@@ -2101,7 +2101,7 @@ async function holdTickUS(env, when) {
     }
     const allow = mn >= 1260 || mn <= 60, fresh = [], keys = [], plain = [], hhmm = `${String(tw.getUTCHours()).padStart(2, "0")}:${String(tw.getUTCMinutes()).padStart(2, "0")}`;
     for (const h of us) { const e = usEval(h, qs[h.code]); for (const [k, msg] of e.ev) { const key = `holdus:${etDay}:${h.code}:${k}`; if (!(await hClaim(env, key, 172800))) continue;
-      const line = `${h.code} ${h.name} 現價 $${f2(e.px)}：${msg}${e.pl != null && h.cost ? `｜損益 ${pctS(e.pl / h.cost * 100)}` : ""}`;
+      const line = `${h.code} ${h.name} 現價 $${f2(e.px)}${e.chg != null ? `（今日 ${pctS(e.chg)}）` : ""}：${msg}${e.pl != null && h.cost ? `｜損益 ${pctS(e.pl / h.cost * 100)}` : ""}`;
       if (allow) { keys.push(key); fresh.push("• " + line); } else plain.push(`${hhmm}（台灣）${line}`); } }          // 01:00 之後不打擾，只記錄，放進早上的日報
     if (fresh.length) { if (await tgSend(env, `💜 ${US_NAME}提醒您：\n` + fresh.join("\n") + `\n\n—— ${US_NAME}（AI 小助手）`, true)) for (const f of fresh) plain.push(`${hhmm}（台灣）` + f.slice(2)); else for (const k of keys) await hUnclaim(env, k); }
     if (plain.length) { const st = await getSt(); st.ev.push(...plain); await env.US.put("hold/stus", JSON.stringify(st), { expirationTtl: 3 * 86400 }); }
@@ -2139,7 +2139,7 @@ async function holdTick(env, when) {
   holdEmpty = 0;
   if (mn <= 810) {                                                 // 09:00–13:30 即時警示，同一項目一天只通知一次（先搶旗標再送，送失敗就放掉旗標下一輪補）
     const fresh = [], keys = [];
-    for (const h of hq) { const e = holdEval(h, qs[h.code.toUpperCase()]); for (const [k, msg] of e.ev) { const key = `hold:${day}:${h.code}:${k}`; if (await hClaim(env, key, 172800)) { keys.push(key); fresh.push(`• ${h.name} ${h.code} 現價 $${f2(e.px)}：${msg}${holdTail(h, e, k)}`); } } }
+    for (const h of hq) { const e = holdEval(h, qs[h.code.toUpperCase()]); for (const [k, msg] of e.ev) { const key = `hold:${day}:${h.code}:${k}`; if (await hClaim(env, key, 172800)) { keys.push(key); fresh.push(`• ${h.name} ${h.code} 現價 $${f2(e.px)}${e.chg != null ? `（今日 ${pctS(e.chg)}）` : ""}：${msg}${holdTail(h, e, k)}`); } } }
     if (fresh.length && !(await tgSend(env, `🍑 ${HOLD_NAME}提醒您：\n` + fresh.join("\n") + `\n\n—— ${HOLD_NAME}（AI 小助手）`))) for (const k of keys) await hUnclaim(env, k);
   }
   if (mn >= 730 && mn < 760) { const key = `hold:${day}:s1210`; if (await hClaim(env, key, 86400) && !(await holdG5Load(env), await tgSend(env, holdReport(d, qs, "mid")))) await hUnclaim(env, key); }
