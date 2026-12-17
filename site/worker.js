@@ -1411,8 +1411,9 @@ function botRankText(d, P) {
   if (total < P.n) L.push(`符合條件只有 ${total} 檔`);
   list.forEach((s, i) => {
     const f5 = s.w5, iv = s.iv && s.iv.length >= 6 ? s.iv : null, px = (v) => v * s.close * 1000;
-    const inst = iv ? `外資 ${bmk(iv[3], blots(iv[3]))}　投信 ${bmk(iv[4], blots(iv[4]))}　法人合計 ${bmk(iv[5], bamt(px(iv[5])))}${s.ir != null ? "　占量 " + s.ir + "%" : ""}` : "法人 查不到";
-    L.push(`🔹 ${s.code} ${s.name}　${bnb((P.day ? "今日" : "近5日") + " " + bpc(P.day ? s.chg : f5, 1, -50))}　${d.__us ? "" : inst.split("　").map(bnb).join("　") + "　"}${bnb("成交值 " + bv(s, d))}`);
+    const inst = iv ? [`外資 ${bmk(iv[3], blots(iv[3]))}`, `投信 ${bmk(iv[4], blots(iv[4]))}`, `法人合計 ${bmk(iv[5], bamt(px(iv[5])))}${s.ir != null ? "　占量 " + s.ir + "%" : ""}`] : ["法人 查不到"];
+    L.push(`🔹 ${s.code} ${s.name}　${bnb((P.day ? "今日" : "近5日") + " " + bpc(P.day ? s.chg : f5, 1, -50))}　${bnb("成交值 " + bv(s, d))}`);
+    if (!d.__us) for (const x of inst) L.push("　" + bnb(x));       // 12/17 使用者：外資、投信、法人合計各一行
   });
   L.push(`📏 統計方式：只算成交值 ≥${d.__us ? (P.mkt ? "5 億美元" : "500 萬美元") : (P.mkt ? "5000 萬" : "1000 萬")}的股票；停牌與新股不計；法人金額＝張數×收盤價；占量＝（外資＋投信）近 5 日淨買÷近 5 日成交張數。僅為過去資料統計，不是買賣建議。`);
   return L.join("\n");
@@ -1911,9 +1912,9 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
       else {                                                  // 12/11 使用者：Telegram 版每行不要在奇怪的地方折行（5日、自營（張））→照意思拆成短行；色塊只放第一行；小結論放在框外讓字變大
         const [hd, i2, c2] = lines.splice(q0), hp = hd.split("｜"), out = [hp[0]], mA = hp.slice(1).filter(x => !/^(⟦b\|)?比/.test(x)), mB = hp.slice(1).filter(x => /^(⟦b\|)?比/.test(x));
         if (mA.length) out.push(B + mA.join("｜")); for (const x of mB) out.push(B + x);
-        const ip = i2.slice(B.length).split(/ (?=自營 )/); out.push(B + ip[0]);
+        const ip = i2.slice(B.length).split(/ (?=自營 )/); for (const x of ip[0].split(/ (?=投信 )/)) out.push(B + x);       // 12/17 使用者：外資、投信、自營各一行
         if (ip[1]) { const ap = ip[1].split("｜"); out.push(B + ap[0]); for (const x of ap.slice(1)) out.push(B + x); }
-        const cp = c2.slice(B.length).split("｜"); if (cp.length === 3) { out.push(B + cp[0] + "｜" + cp[2]); out.push(B + cp[1]); } else out.push(B + cp.join("｜"));
+        const cp = c2.slice(B.length).split("｜"); if (cp.length >= 2 && /^集保 /.test(cp[cp.length - 1])) cp.unshift(cp.pop()); for (const x of cp) out.push(B + x);       // 12/17 使用者：集保日期、千張大戶、股東人數各一行，集保日期放最前面
         lines.push(...out); lines[q0] = holdBar(e.chg) + " " + lines[q0]; lines.splice(q0, 0, "⟦q⟧"); lines.push("⟦/q⟧"); if (xl) lines.push(xl);
       }
     }
