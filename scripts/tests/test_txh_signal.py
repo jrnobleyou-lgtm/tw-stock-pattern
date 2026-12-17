@@ -18,6 +18,15 @@ def kinds(ev):
 
 
 class TestSignal(unittest.TestCase):
+    def test_flat(self):
+        # 12/17 走平盤整：最高點 ≥1S 後連 3 根沒再創高、都落在最高點 40%～80%，每段只發一次
+        v = [0.4, 0.6, 0.8, 1.0, 0.7, 0.65, 0.7, 0.68, 0.7]
+        self.assertEqual([e["type"] for e in run(v) if e["type"] == "flat"], ["flat"])
+        e = [e for e in run(v) if e["type"] == "flat"][0]
+        self.assertEqual(e["n"], 3)
+        self.assertEqual([x for x in run([0.4, 0.6, 0.8, 1.0, 0.9, 0.9, 0.9]) if x["type"] == "flat"], [])    # 回落不到 20%，不算
+        self.assertEqual([x for x in run([0.4, 0.6, 0.8, 1.0, 0.7, 0.9, 0.7, 0.7]) if x["type"] == "flat"], [])  # 中間回到 90%，不算
+
     def test_weak_then_flip(self):
         v = [0.4, 0.6, 0.8, 1.0, 1.0, 0.9, 0.4, 0.2, 0.05, -0.6]
         self.assertEqual(kinds(run(v)), [("weak", "綠")] * 3 + [("flip", "綠")])      # 0.4、0.2、0.05 一次比一次更弱，各發一次

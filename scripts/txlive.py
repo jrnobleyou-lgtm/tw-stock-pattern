@@ -123,8 +123,8 @@ def build(now, fetch=None):
 EMO = {"綠": "🟢", "紅": "🔴"}
 LAB = {"weak": lambda t: f"即將翻{t}", "flip": lambda t: f"已翻{t}", "hold": lambda t: f"翻{t}持續（2 小時確認）",
        "high": lambda t: "紅柱高位持續（電子偏強）" if t == "紅" else "綠柱低位持續（金融偏強）",
-       "extreme": lambda t: "極端值（電子很強）" if t == "紅" else "極端值（金融很強）", "diverge": lambda t: "背離（觀察）"}
-ALSO = {"weak": "即將翻色", "flip": "已翻色", "hold": "翻色持續", "high": "高位持續", "extreme": "極端值", "diverge": "背離"}
+       "extreme": lambda t: "極端值（電子很強）" if t == "紅" else "極端值（金融很強）", "flat": lambda t: f"{t}柱走平盤整", "diverge": lambda t: "背離（觀察）"}
+ALSO = {"weak": "即將翻色", "flip": "已翻色", "hold": "翻色持續", "high": "高位持續", "extreme": "極端值", "flat": "走平盤整", "diverge": "背離"}
 
 
 def bar_end(k):
@@ -146,7 +146,9 @@ def text_of(e):
         sign = "紅" if e["to"] == "綠" else "綠"
         if (e.get("n") or 1) > 1:
             lab += "（再轉弱）"
-        st = f"｜{sign}柱剩最高點 {e['ratio'] * 100:.0f}%（最高 {(e['peak'] if e['v'] >= 0 else -e['peak']):+.2f}）" + (f"，上次 {e['prev'] * 100:.0f}%" if e.get("prev") is not None else "")
+        st = f"｜{sign}柱離最高點 −{100 - e['ratio'] * 100:.0f}%（最高 {(e['peak'] if e['v'] >= 0 else -e['peak']):+.2f}）" + (f"，上次 −{100 - e['prev'] * 100:.0f}%" if e.get("prev") is not None else "")
+    if e["type"] == "flat" and e.get("ratio") is not None:                        # 12/17 走平盤整：回落幅度＋橫盤小時數
+        st = f"｜{e['to']}柱離最高點 −{100 - e['ratio'] * 100:.0f}%（最高 {(e['peak'] if e['v'] >= 0 else -e['peak']):+.2f}），已橫盤 {e['n']} 小時"
     return (f"{mark} 電金 {et} {lab}{st}｜強弱 {e['v']:+.2f}（S {e['S']:.2f}）台指 {e['px']:,.0f}"
             + (f"｜同時：{also}" if also else "") + "｜⚠️準確度未驗證")
 

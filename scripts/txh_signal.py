@@ -57,7 +57,7 @@ def trade_day(key):
     return d.isoformat()
 
 
-TYPES = ("flip", "extreme", "hold", "high", "weak", "diverge")        # 同一根柱子多種同時成立時的優先順序（取第一個當主標題，其他附在後面）
+TYPES = ("flip", "extreme", "hold", "high", "weak", "flat", "diverge")        # 同一根柱子多種同時成立時的優先順序（取第一個當主標題，其他附在後面）
 TYPE_CAP, DAY_CAP2, COOL = 2, 6, 3                                   # 每種每個交易日最多 2 則、全部最多 6 則、同種同方向 3 小時內不重發
 
 
@@ -109,11 +109,14 @@ def detect(ks, v, traded, px):
         x = v[i]
         col = 1 if x > MID * S else -1 if x < -MID * S else 0
         found = []                                                     # 這根柱子成立的訊號 [(type, color文字)]
-        weak_info = None
+        weak_info = flat_info = None
         seg = run["seg"] if run else None
         if run and col == run["c"] and col != 0:
             run["len"] += 1
-            run["peak"] = max(run["peak"], abs(x))
+            if abs(x) > run["peak"]:
+                run["peak"], run["tail"] = abs(x), []                    # 12/17「走平盤整」：創新高就重算最高點之後的柱子
+            else:
+                run["tail"].append(abs(x))
         else:
             if run and run["len"] >= 2 and col == 0 and abs(x) < run.get("wl", 9e9):
                 found.append(("weak", "綠" if run["c"] > 0 else "紅")); weak_info = _weak_mark(run, x)       # 直接掉進中間區
@@ -127,7 +130,7 @@ def detect(ks, v, traded, px):
                     found.append(("flip", "紅" if col > 0 else "綠"))
                     flipped = True
                     last_run = None
-                run = {"c": col, "len": 1, "peak": abs(x), "seg": ks[i], "fl": set(), "hi": 0, "flip": flipped, "flipn": n_ if flipped else None}
+                run = {"c": col, "len": 1, "peak": abs(x), "tail": [], "seg": ks[i], "fl": set(), "hi": 0, "flip": flipped, "flipn": n_ if flipped else None}
                 seg = ks[i]
         if run:
             c = "紅" if run["c"] > 0 else "綠"
@@ -136,6 +139,10 @@ def detect(ks, v, traded, px):
             run["hi"] = run["hi"] + 1 if abs(x) >= 1.5 * S else 0
             span_ok = run["len"] >= 3 and hrs(ks[bars[n_ - 2]], ks[i]) <= 5
             span2 = run["len"] >= 2 and n_ >= 1 and hrs(ks[bars[n_ - 1]], ks[i]) <= 5
+            tl = run["tail"]            # 12/17 走平盤整（使用者決定）：最高點≥1S、最高點後連 3 根都沒再創高且各落在最高點 40%～80%，每段只發一次
+            if run["peak"] >= S and len(tl) >= 3 and "flat" not in run["fl"] and all(0.4 * run["peak"] <= t <= 0.8 * run["peak"] for t in tl[-3:]):
+                found.append(("flat", c)); run["fl"].add("flat")
+                flat_info = {"peak": round(run["peak"], 3), "ratio": round(abs(x) / run["peak"], 2), "n": len(tl)}
             if abs(x) >= 2 * S and "extreme" not in run["fl"]:
                 found.append(("extreme", c)); run["fl"].add("extreme")
             if run["flip"] and run["len"] == 2 and span2 and "hold" not in run["fl"]:
@@ -158,6 +165,8 @@ def detect(ks, v, traded, px):
                   "push": push_mode(typ, ks[i]), "_i": i}
             if weak_info:
                 ev.update(weak_info)
+            if flat_info and typ == "flat":
+                ev.update(flat_info)
             if typ == "flip":
                 if flips and n_ - flips[-1] <= 3:
                     ev["would_send"] = False
@@ -169,6 +178,14 @@ def detect(ks, v, traded, px):
         if not ev["would_send"]:
             continue
         d, k, ck = ev["day"], (ev["day"], ev["type"]), (ev["type"], ev["to"])
+        if ev["type"] == "flat" and is_night(ev["bar"]):                  # 走平盤整：夜盤不計入每日上限（凌晨的併進 08:45 夜盤摘要）
+            continue
+        if ev["type"] == "flat":
+            if per_type.get(k, 0) >= 1:
+                ev["would_send"], ev["note"] = False, "超過每日上限"
+            else:
+                per_type[k] = per_type.get(k, 0) + 1
+            continue
         if ev["type"] == "weak":                                          # 即將翻色：夜盤不計入；日盤每天最多 5 則；已有「更弱才再發」，不用 3 小時冷卻
             if not is_night(ev["bar"]):
                 if per_type.get(k, 0) >= WEAK_DAY_CAP:
@@ -213,7 +230,7 @@ def report(out):
     trial = [e for e in ev if e["day"] >= out["start"]]
     hist = [e for e in ev if e["day"] < out["start"]]
     print(f"試跑起日 {out['start']}，最新資料 {out['last_bar']}；試跑期事件 {len(trial)} 則（會通知 {sum(e['would_send'] for e in trial)}）、歷史回算 {len(hist)} 則")
-    LAB = {"weak": "即將翻", "flip": "已翻", "hold": "翻色持續", "high": "高位／低位持續", "extreme": "極端值", "diverge": "背離"}
+    LAB = {"weak": "即將翻", "flat": "走平盤整", "flip": "已翻", "hold": "翻色持續", "high": "高位／低位持續", "extreme": "極端值", "diverge": "背離"}
     for nm, L in (("試跑期", trial), ("歷史回算（含試跑前）", ev)):
         print(f"\n【{nm}】")
         for typ in TYPES:
