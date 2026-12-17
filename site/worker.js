@@ -1731,7 +1731,7 @@ async function rotMorning(env, when) {                          // 台灣平日 
 }
 async function rotGlobalLines(env) {                             // 12/17 使用者：早盤提醒加「費半收盤點＋日經／韓國綜合當下盤中價位」；各自失敗就寫查不到（來源網址在機密設定，不寫進程式碼）
   const gq = async url => { const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" } }); return r.ok ? parseChart(await r.json()) : null; };
-  const fmt = (p, lab, tag) => { if (!p || !(p.prev > 0)) return `${lab}：查不到`; const df = p.c - p.prev; return `${lab} ${tag}　${p.c.toLocaleString("en-US", { maximumFractionDigits: 2 })}　${df >= 0 ? "▲" : "▼"}${Math.abs(df).toLocaleString("en-US", { maximumFractionDigits: 2 })}（${bpc((p.c / p.prev - 1) * 100, 2, -3)}）${tag === "盤中" ? "　" + twHMs(p.t) : ""}`; };
+  const fmt = (p, lab, tag) => { if (!p || !(p.prev > 0)) return rotBl(`• ${lab}：查不到`); const df = p.c - p.prev; return rotBl(`• ${lab} ${tag}　${p.c.toLocaleString("en-US", { maximumFractionDigits: 2 })}　${df >= 0 ? "▲" : "▼"}${Math.abs(df).toLocaleString("en-US", { maximumFractionDigits: 2 })}（${bpc((p.c / p.prev - 1) * 100, 2, -3)}）${tag === "盤中" ? "　" + twHMs(p.t) : ""}`); };
   const C = glbCfg(env), out = ["🌏【海外行情】"];
   let so = null; try { if (env.SRC_CHART) so = await gq(`${env.SRC_CHART}SOXX?interval=1m&range=1d`); } catch (e) { /* 查不到 */ }
   out.push(fmt(so, "🇺🇸 費半 SOXX", "收盤"));
@@ -1745,13 +1745,13 @@ async function rotMorningFull(env, R) {                          // 12/17 使用
     const d = await botData("https://assets.local", env, false);
     if (d && d.groups) {
       L.push(`🔎 台股早盤提醒｜盤後一眼看懂（${botAsof(d).slice(5).replace("-", "/")} 資料）`);
-      L.push("🏦【籌碼】", ...botInstLines(d), ...botMgnLines(d, await botMgn("https://assets.local", env)));
+      L.push("🏦【籌碼】", ...[...botInstLines(d), ...botMgnLines(d, await botMgn("https://assets.local", env))].flatMap(rotBul));
       L.push(...(await rotMacroLines(env, false)));
-      L.push(...botStrong(d).split("\n").slice(1));
+      L.push(...rotStrongLines(d));
     } else L.push("🔎 台股早盤提醒", "盤後一眼看懂暫時讀不到");
   } catch (e) { L.push("🔎 台股早盤提醒", "盤後一眼看懂暫時讀不到"); }
   L.push("", ...(await rotGlobalLines(env)));
-  const t = rotMorningText(R); if (t) L.push("", t); else L.push("", "—— 桃奈（AI 小助手）");
+  const t = rotMorningText(R); if (t) L.push("", ...t.split("\n").flatMap(l => !l || /^(🔎|🥇|候選第|🔔|——)/.test(l) || l.startsWith("　• ") ? [rotBl(l)] : /^資料日：/.test(l) ? rotBul(l) : [rotBl("• " + l)])); else L.push("", "—— 桃奈（AI 小助手）");
   return botPlain(L.join("\n"));
 }
 async function macroItems(env, us) {                           // 盤後一眼看懂：匯率、原油、美債（美股頁：美債、原油、黃金、美元指數、台積電 ADR、VIX）；/api/macro 與早盤提醒共用
@@ -1778,25 +1778,38 @@ async function macroItems(env, us) {                           // 盤後一眼�
       };
       return Promise.all(SY.map(one));
 }
+const rotBl = l => { const m = /^(　*• )([\s\S]*)$/.exec(l); return m ? m[1] + bnb(m[2]) : l; };                  // 12/17 使用者：Telegram 早盤提醒條列式、每一項當整體（放不下整項換行、不從中間斷開）
+function rotBul(line) {                                           // 「標題：甲，乙；丙」→ 標題一行、每個項目各一行縮排條列；沒有冒號就整行當一項
+  const k = line.indexOf("："); if (/^💳【/.test(line)) return [line]; if (k < 0 || line.startsWith("📌")) return [rotBl("• " + line.replace(/^　+/, ""))];
+  const head = line.slice(0, k), items = line.slice(k + 1).split(/[，；、]/).map(x => x.trim()).filter(Boolean);
+  return [rotBl("• " + head), ...items.map(x => rotBl("　• " + x))];
+}
+function rotStrongLines(d) {                                      // 強弱族群（同小助手條件）寫成條列：族群一行、下一行平均漲跌／漲跌家數
+  const g = botGroups(d), out = [];
+  const one = (r, strong) => [rotBl(`• ${botGem(r.name)} ${r.name}（共 ${r.n} 檔）`), rotBl(`　• ${strong ? "平均漲跌 " + bpc(r.mean, 2, -3) + "（中位 " + bpc(r.med, 2, -3) + "）" : "中位漲跌 " + bpc(r.med, 2, -3)}`), rotBl(`　• ${bud(r.up, r.dn)}`)];
+  out.push("🔥【強勢族群】（6 成上漲、平均漲幅 ≥ +2%）"); if (g.strong.length) g.strong.forEach(r => out.push(...one(r, true))); else out.push("• 今天沒有符合條件的強勢族群");
+  out.push("🧊【弱勢族群】"); if (g.weak.length) g.weak.forEach(r => out.push(...one(r, false))); else out.push("• 今天沒有符合條件的弱勢族群");
+  return out;
+}
 async function rotMacroLines(env, us) {                         // 盤後一眼看懂那排卡片（台股：匯率、原油、美債；美股：6 張＋高收益債 OAS）寫成文字
   let items = []; try { if (env.SRC_CHART) items = await macroItems(env, us); } catch (e) { /* 查不到 */ }
   const out = ["🌐【匯率・原油・美債】".replace("匯率・原油・美債", us ? "指數・原物料・風險" : "匯率・原油・美債")];
   for (const x of items) {
-    if (x.error || x.price == null || !(x.prev > 0)) { out.push(`${x.name}：查不到`); continue; }
+    if (x.error || x.price == null || !(x.prev > 0)) { out.push(rotBl(`• ${x.name}：查不到`)); continue; }
     const d = x.price - x.prev, dec = x.s === "^TNX" ? 3 : 2, fx = v => v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }), unit = x.s === "^TNX" ? "%" : "";
-    out.push(`${x.name}　${fx(x.price)}${unit}　${d > 0 ? "▲" : d < 0 ? "▼" : ""}${fx(Math.abs(d))}${unit}（${bpc(d / x.prev * 100, 2, -3)}）${x.s === "TWD=X" ? (d > 0 ? "（台幣貶）" : d < 0 ? "（台幣升）" : "") : ""}`);
+    out.push(rotBl(`• ${x.name}　${fx(x.price)}${unit}　${d > 0 ? "▲" : d < 0 ? "▼" : ""}${fx(Math.abs(d))}${unit}（${bpc(d / x.prev * 100, 2, -3)}）${x.s === "TWD=X" ? (d > 0 ? "（台幣貶）" : d < 0 ? "（台幣升）" : "") : ""}`));
   }
-  if (us) { try { const O = await env.US.get("site/oas.json", "json"), R = O && O.rows; if (R && R.length >= 2) { const c = R[R.length - 1][1], pv = R[R.length - 2][1]; out.push(`高收益債 OAS　${c.toFixed(2)}%${c > 3.5 ? " ⚠️" : ""}　較前日 ${c - pv >= 0 ? "+" : ""}${(c - pv).toFixed(2)}`); } } catch (e) { /* 略過 */ } }
+  if (us) { try { const O = await env.US.get("site/oas.json", "json"), R = O && O.rows; if (R && R.length >= 2) { const c = R[R.length - 1][1], pv = R[R.length - 2][1]; out.push(rotBl(`• 高收益債 OAS　${c.toFixed(2)}%${c > 3.5 ? " ⚠️" : ""}　較前日 ${c - pv >= 0 ? "+" : ""}${(c - pv).toFixed(2)}`)); } } catch (e) { /* 略過 */ } }
   return out;
 }
 function rotMidText(R, d, title, who) {                                      // 12/17 使用者：開盤後（09:30）用盤中即時強勢族群對照儀表板候選：候選也在強勢榜＝✅已轉強；強勢但不是候選＝另列（帶 emoji）；沒有 NO.1 不發
   const cs = (R && R.cands || []).slice(0, 5); if (!cs.length) return null;
   const st = botGroups(d).strong, by = {}; for (const r of st) by[r.name] = r;
-  const f = r => `平均漲跌 ${bpc(r.mean, 2, -3)}（${r.up}／${r.n} 檔上漲）`, L = [title || "🔎 五國聰明錢｜盤中對照（09:30）", ""], hit = new Set();
-  cs.forEach((c, i) => { const r = by[c.s]; if (r) { hit.add(c.s); L.push(`✅ NO.${i + 1} ⟦b|${c.s}⟧ 已轉強`, "　" + f(r)); } });
-  if (!hit.size) L.push("今天候選族群都還沒轉強");
+  const f = r => rotBl(`　• 平均漲跌 ${bpc(r.mean, 2, -3)}`) + "\n" + rotBl(`　• ${r.up}／${r.n} 檔上漲`), L = [title || "🔎 五國聰明錢｜盤中對照（09:30）", ""], hit = new Set();
+  cs.forEach((c, i) => { const r = by[c.s]; if (r) { hit.add(c.s); L.push(rotBl(`• ✅ NO.${i + 1} ⟦b|${c.s}⟧ 已轉強`), f(r)); } });
+  if (!hit.size) L.push("• 今天候選族群都還沒轉強");
   const oth = st.filter(r => !cs.some(c => c.s === r.name));
-  if (oth.length) { L.push("", "非候選族群但盤中強勢"); for (const r of oth) L.push(`${botGem(r.name)} ${r.name}　${f(r)}`); }
+  if (oth.length) { L.push("", "非候選族群但盤中強勢"); for (const r of oth) L.push(rotBl(`• ${botGem(r.name)} ${r.name}`), f(r)); }
   L.push("", `—— ${who || "桃奈"}（AI 小助手）`);
   return L.join("\n");
 }
@@ -1818,7 +1831,7 @@ async function rotUs(env, when) {                                // 12/17 使用
   const key = (am ? "rotus:am:" : "rotus:mid:") + e.day; if (await hPeek(env, key)) return;
   let d = null; try { d = await botData("", env, true); } catch (x) { return; } if (!d || !d.groups) return;
   let text = null;
-  if (am) text = botPlain(["🔎 美股早盤提醒（美東 09:20）｜盤後一眼看懂", ...(await rotMacroLines(env, true)), ...botStrong(d).split("\n").slice(1), "", "—— " + US_NAME + "（AI 小助手）"].join("\n"));
+  if (am) text = botPlain(["🔎 美股早盤提醒（美東 09:20）｜盤後一眼看懂", ...(await rotMacroLines(env, true)), ...rotStrongLines(d), "", "—— " + US_NAME + "（AI 小助手）"].join("\n"));
   else { if (!botUsLive(d)) return; let R = null; try { R = await env.US.get("site/rot.json", "json"); } catch (x) { return; } const t0 = rotMidText(R, d, "🔎 五國聰明錢｜美股盤中對照（美東 10:00）", US_NAME); text = t0 && botPlain(t0); if (!text) { await hClaim(env, key, 86400); return; } }
   if (!(await hClaim(env, key, 86400))) return;
   if (!(await tgSend(env, text, true))) await hUnclaim(env, key);

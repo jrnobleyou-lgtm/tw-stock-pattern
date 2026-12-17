@@ -12,12 +12,13 @@ add('甲族群', [3, 4, 5, 3, 2.5, 6]); add('乙族群', [0.5, -1, 0.2, 0.1, 0, 
 let day = '2026-12-17';
 const mkD = () => ({ asof: day, live: { hms: '09:31' }, groups, stocks });
 const R = { asof: { TW: '2026-12-17', US: '2026-12-16' }, cands: [{ s: '甲族群' }, { s: '乙族群' }] };
-const d = mkD(), t = m.rotMidText(R, d);
+const nz = t => String(t).replace(/\u2060/g, '').replace(/\u00a0/g, ' ');   // 條列文字用不換行字元包起來，比對前先還原
+const d = mkD(), t = nz(m.rotMidText(R, d));
 if (!t) bad('應有文字'); else {
   for (const w of ['✅ NO.1 ⟦b|甲族群⟧ 已轉強', '平均漲跌', '非候選族群但盤中強勢', '戊族群']) if (!t.includes(w)) bad('缺：' + w);
   if (t.includes('NO.2')) bad('乙族群沒轉強，不該寫已轉強');
 }
-const t2 = m.rotMidText({ ...R, cands: [{ s: '乙族群' }] }, d);
+const t2 = nz(m.rotMidText({ ...R, cands: [{ s: '乙族群' }] }, d));
 if (!t2.includes('今天候選族群都還沒轉強')) bad('沒對上要寫還沒轉強');
 if (m.rotMidText({ cands: [] }, d) !== null) bad('沒有 NO.1 不發');
 const claims = new Map(), DO = { idFromName: () => 1, get: () => ({ fetch: async (u, o) => { const b = JSON.parse(o.body); let r = {}; if (b.op === 'claim') { if (claims.has(b.k)) r = { ok: false }; else { claims.set(b.k, 1); r = { ok: true }; } } else if (b.op === 'peek') r = { ok: claims.has(b.k) }; else if (b.op === 'unclaim') { claims.delete(b.k); r = { ok: true }; } return new Response(JSON.stringify(r)); } }) };
