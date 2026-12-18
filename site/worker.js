@@ -2424,6 +2424,26 @@ export default {
         return new Response(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       } catch (e) { return J({ error: "unavailable" }, 502); }
     }
+    if (u.pathname === "/api/tw1m") {                        // 12/18 台股「當日走勢」：只給登入的管理者；即時向行情來源取當日 1 分 K，不進 KV，只用 30 秒快取（同一檔多人看只抓一次）
+      const J = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      if (!env.US || !(await usAuthed(req, env))) return J({}, 401);
+      const code = u.searchParams.get("c") || "";
+      if (!/^\d{4,6}[A-Z]?$/.test(code) || !env.SRC_CHART) return J({ error: "bad request" }, 400);
+      const sym = code + (u.searchParams.get("mk") === "TPEX" ? ".TWO" : ".TW");
+      const ck = new Request(u.origin + "/__tw1m/" + sym);
+      try { const hit = await caches.default.match(ck); if (hit) return new Response(hit.body, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } }); } catch (e) { /* 沒快取就照常 */ }
+      try {
+        const r = await fetch(`${env.SRC_CHART}${encodeURIComponent(sym)}?interval=1m&range=1d`, { headers: { "user-agent": "Mozilla/5.0" } });
+        if (!r.ok) return J({ error: "unavailable", status: r.status }, 502);
+        const j = (await r.json()).chart.result[0], q = j.indicators.quote[0], pts = [];
+        (j.timestamp || []).forEach((t, i) => { if (q.close[i] != null) pts.push([t, q.close[i], q.volume[i] || 0, q.high[i] != null ? q.high[i] : q.close[i], q.low[i] != null ? q.low[i] : q.close[i]]); });
+        if (!pts.length) return J({ error: "no data" }, 502);
+        const m = j.meta || {};
+        const body = JSON.stringify({ prev: m.chartPreviousClose, vol: m.regularMarketVolume || 0, t0: m.currentTradingPeriod && m.currentTradingPeriod.regular ? m.currentTradingPeriod.regular.start : pts[0][0], pts });
+        try { ctx.waitUntil(caches.default.put(ck, new Response(body, { headers: { "content-type": "application/json", "cache-control": "public, max-age=30" } }))); } catch (e) { /* 略過 */ }
+        return new Response(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      } catch (e) { return J({ error: "unavailable" }, 502); }
+    }
     if (u.pathname === "/api/ovn") {                         // 12/7 SOXX 夜盤成交價：只給登入的管理者；不進 KV，只用 10 秒快取
       const J = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       if (!env.US || !(await usAuthed(req, env))) return J({}, 401);

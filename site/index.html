@@ -428,6 +428,11 @@ html.mt2{--mute:#e5e7eb}html.mt3{--mute:#fff}   /* 11/18 使用者：淡灰小�
 .mtabs{display:flex;gap:4px}.mtabs .btn.on{background:#4c1d95;border-color:#a78bfa;color:#fff}.mtabs .btn{color:#fff;font-weight:800;border:1px solid;border-radius:10px;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);text-shadow:0 1px 2px rgba(0,0,0,.45)}   /* 12/8 毛玻璃分頁鈕：四顆各一色（金／藍／綠／粉紅），選到的更亮 */.mtabs .btn[data-mt="k"]{border-color:#ffd36a;background:linear-gradient(180deg,rgba(255,255,255,.36),rgba(255,255,255,.06)),rgba(255,176,48,.50);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 10px rgba(255,176,48,.7),0 2px 6px rgba(0,0,0,.35)}.mtabs .btn.on[data-mt="k"]{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.12)),rgba(255,176,48,.88);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 0 18px rgba(255,176,48,1),0 2px 6px rgba(0,0,0,.35)}.mtabs .btn[data-mt="n"]{border-color:#7dd3ff;background:linear-gradient(180deg,rgba(255,255,255,.36),rgba(255,255,255,.06)),rgba(56,150,230,.50);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 10px rgba(56,150,230,.7),0 2px 6px rgba(0,0,0,.35)}.mtabs .btn.on[data-mt="n"]{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.12)),rgba(56,150,230,.88);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 0 18px rgba(56,150,230,1),0 2px 6px rgba(0,0,0,.35)}.mtabs .btn[data-mt="c"]{border-color:#4ee0ae;background:linear-gradient(180deg,rgba(255,255,255,.36),rgba(255,255,255,.06)),rgba(22,185,125,.50);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 10px rgba(22,185,125,.7),0 2px 6px rgba(0,0,0,.35)}.mtabs .btn.on[data-mt="c"]{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.12)),rgba(22,185,125,.88);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 0 18px rgba(22,185,125,1),0 2px 6px rgba(0,0,0,.35)}.mtabs .btn[data-mt="s"]{border-color:#ff8fc7;background:linear-gradient(180deg,rgba(255,255,255,.36),rgba(255,255,255,.06)),rgba(240,72,155,.50);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 10px rgba(240,72,155,.7),0 2px 6px rgba(0,0,0,.35)}.mtabs .btn.on[data-mt="s"]{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.12)),rgba(240,72,155,.88);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 0 18px rgba(240,72,155,1),0 2px 6px rgba(0,0,0,.35)}
 /* 11/29 使用者選定：AI 摘要＝青藍毛玻璃，字全白、只有①②③小標題黃色 */
 .mtabs .btn[data-mt="s"].on{color:#fff;font-weight:700;border-color:rgba(90,200,230,.9);background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.02)),rgba(90,200,230,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 12px rgba(90,200,230,.45)}
+/* 12/18 當日走勢分頁（登入限定）：白銀毛玻璃（使用者選白色） */
+.mtabs .btn[data-mt="d"]{border-color:rgba(235,238,250,.95);color:#fff;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.05)),rgba(210,215,235,.26);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 10px rgba(225,230,250,.5),0 2px 6px rgba(0,0,0,.35)}
+.mtabs .btn.on[data-mt="d"]{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.1)),rgba(225,230,250,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 0 14px rgba(235,240,255,.75),0 2px 6px rgba(0,0,0,.35)}
+.dyinfo{display:flex;flex-wrap:wrap;gap:6px;padding:4px 2px 8px}.dyc{display:inline-flex;align-items:baseline;gap:6px;padding:3px 10px;border-radius:999px;font-size:14px;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.02)),rgba(30,34,56,.7);border:1px solid rgba(200,210,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.3);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}.dyc i{font-style:normal;color:#9aa0b8;font-size:12px}.dyc b{font-weight:700;font-variant-numeric:tabular-nums}.dyc.dyr{margin-left:auto;color:#9aa0b8;font-size:12px}
+#dayp{flex:1;min-height:300px;position:relative;user-select:none;-webkit-user-select:none}#dayp svg{display:block;width:100%;height:100%;touch-action:none}
 .sumc{margin:6px 4px;padding:14px 18px;border-radius:12px;color:#fff;line-height:1.8;font:400 18px/1.8 "BIZ UDPGothic","Noto Sans TC","PingFang TC",sans-serif;border:1px solid rgba(90,200,230,.85);background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 60%),rgba(90,200,230,.14);-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 14px rgba(90,200,230,.35),0 4px 10px rgba(0,0,0,.35)}
 .sumc .smrv{margin:2px 0 4px;font-weight:700}.sumc .smstar{color:#ffd54a;font-weight:800}.sumc .smup{color:#ff6b6b;font-weight:800}.sumc .smdn{color:#4ade80;font-weight:800}   /* 紅＝利多、綠＝利空（台股漲紅跌綠） */
 .sumc p{margin:10px 0}.sumc b{color:#ffd54a;font-weight:700;font-size:20px}.sumc small{color:#fff;opacity:.85;font-size:14px}.sumc .sumt{display:inline-block;margin-right:8px;padding:0 10px;border-radius:8px;font-weight:700;font-size:17px;color:#fff;background:rgba(90,200,230,.3);border:1px solid rgba(90,200,230,.7)}
@@ -1682,6 +1687,68 @@ function navList(pill,cx){
      it.forEach(x=>lst.appendChild(x));lst.scrollTop=0})}
   const q=box.querySelector("input");if(q){q.oninput=()=>{const k=q.value.trim().toLowerCase();box.querySelectorAll(".nvi").forEach(b=>{const r=rows[+b.dataset.i];b.style.display=!k||r.n.toLowerCase().includes(k)||r.c.toLowerCase().includes(k)?"":"none"})};if(!matchMedia("(hover:none)").matches)q.focus()}
 }
+/* 12/18 當日走勢（登入限定）：Worker /api/tw1m 即時取當日 1 分 K（不進 KV）；開著這個分頁時盤中每分鐘更新；滑過／按住顯示該分鐘時間、價、漲跌幅、量 */
+function dayTab(el,s,mt){
+  const box0=el.querySelector("#dayp");
+  if(mt!=="d"){if(box0)box0.style.display="none";clearInterval(el.__dayT);return}
+  const ch=el.querySelector("#chart");let box=box0;
+  if(!box){box=document.createElement("div");box.id="dayp";ch.after(box)}
+  ch.style.display="none";box.style.display="block";
+  const load=async()=>{
+    try{
+      const r=await fetch("/api/tw1m?c="+encodeURIComponent(s.code)+"&mk="+(s.market==="TPEX"?"TPEX":"TWSE"),{cache:"no-store"});
+      if(!r.ok)throw 0;const d=await r.json();if(!d||!d.pts||!d.pts.length)throw 0;
+      if(!el.isConnected||box.style.display==="none")return;box.__d=d;drawDay(box,s,d);
+    }catch(e){if(!box.__d&&el.isConnected)box.innerHTML='<div class="mute" style="padding:40px;text-align:center">當日走勢暫時抓不到（來源忙碌或今天還沒開盤），稍後再按一次這個分頁</div>'}
+  };
+  load();clearInterval(el.__dayT);
+  el.__dayT=setInterval(()=>{if(!el.isConnected){clearInterval(el.__dayT);return}if(box.style.display!=="none"&&twMarketOpen())load()},60000);
+  if(!el.__dayR){el.__dayR=1;addEventListener("resize",()=>{if(el.isConnected&&box.style.display!=="none"&&box.__d)drawDay(box,s,box.__d)})}
+}
+function drawDay(box,s,d){   /* 版面：昨收為中心的對稱軸、均價線、量柱獨立一塊、十字線；上方資訊用我們自己的膠囊樣式 */
+  if(!box.querySelector(".dyw")){box.style.display="flex";box.style.flexDirection="column";box.innerHTML='<div class="dyinfo"></div><div class="dyw" style="flex:1;min-height:0"></div>'}
+  const info=box.querySelector(".dyinfo"),wrap=box.querySelector(".dyw");
+  const W=wrap.clientWidth||800,H=wrap.clientHeight||480,pts=d.pts,prev=+d.prev||pts[0][1],t0=d.t0||pts[0][0];
+  const NA=W<600,L=NA?52:62,R=NA?66:76,PT=24,B=24,GAP=16,VH=Math.round((H-PT-B-GAP)*.26),PH=H-PT-B-GAP-VH,VT=PT+PH+GAP,TOT=270,pw=W-L-R;
+  const UP="#ff5a5f",DN="#34d399",AV="#f0c850",CX="#5cd6ff";
+  const hi=Math.max(...pts.map(x=>x[3]||x[1])),lo=Math.min(...pts.map(x=>x[4]||x[1])),dev=Math.max(hi-prev,prev-lo,prev*.003),mn=prev-dev,mx=prev+dev;
+  const X=m=>L+Math.min(TOT,Math.max(0,m))*pw/TOT,Y=v=>PT+(1-(v-mn)/(mx-mn))*PH,mi=p=>Math.round((p[0]-t0)/60);
+  const fx=v=>(Math.round(+v*100)/100).toFixed(2),pc=v=>((v/prev-1)*100).toFixed(2)+"%";
+  let sv0=0;pts.forEach(x=>sv0+=x[2]);const fac=d.vol>0&&sv0>0?d.vol/sv0:1,zhang=v=>Math.round(v*fac/1000);   /* 來源 1 分 K 的量加起來只有全日約一半：依全日總量等比例校正，是估計值 */
+  let cum=0,cv=0;const av=pts.map(x=>{const tp=((x[3]||x[1])+(x[4]||x[1])+x[1])/3;cum+=tp*x[2];cv+=x[2];return cv?cum/cv:x[1]});   /* 均價線：每分鐘（高＋低＋收）/3 依量加權，是近似值 */
+  let g="";for(let k=0;k<=4;k++){const v=mn+(mx-mn)*k/4,c=v>prev+1e-6?UP:v<prev-1e-6?DN:"#fff",dy=k==0?12:k==4?-3:4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1d2133"/><text x="${W-R+6}" y="${Y(v)+dy}" fill="${c}" font-size="13">${fx(v)}</text><text x="${L-6}" y="${Y(v)+dy}" text-anchor="end" fill="${c}" font-size="12">${k==2?"0.00%":((v/prev-1)*100).toFixed(2)+"%"}</text>`}
+  [[0,"09"],[60,"10"],[120,"11"],[180,"12"],[240,"13"]].forEach(([m,l])=>{g+=`<line x1="${X(m)}" x2="${X(m)}" y1="${PT}" y2="${H-B}" stroke="#1a1d2e"/><text x="${X(m)}" y="${H-7}" text-anchor="middle" fill="#9aa0b8" font-size="12">${l}</text>`});
+  const vmax=Math.max(1,...pts.map(x=>zhang(x[2]))),vtop=Math.ceil(vmax/100)*100;
+  g+=`<text x="${W-R+6}" y="${VT+24}" fill="#9aa0b8" font-size="12">${vtop}</text><text x="${W-R+6}" y="${VT+VH}" fill="#9aa0b8" font-size="12">0</text><text x="${L+6}" y="${VT+14}" fill="#7d84a0" font-size="11">分量（估）</text><line x1="${L}" x2="${W-R}" y1="${VT+VH}" y2="${VT+VH}" stroke="#2a2e44"/>`;
+  const bars=pts.map((x,i)=>{const h=zhang(x[2])/vtop*(VH-2);return `<rect x="${X(mi(x))-.9}" y="${VT+VH-h}" width="1.8" height="${h}" rx=".6" fill="${x[1]>=(pts[i-1]?pts[i-1][1]:prev)?UP:DN}" opacity=".9"/>`}).join("");
+  const path=pts.map((x,i)=>(i?"L":"M")+X(mi(x)).toFixed(1)+","+Y(x[1]).toFixed(1)).join(""),area=path+`L${X(mi(pts[pts.length-1]))},${Y(prev)}L${X(mi(pts[0]))},${Y(prev)}Z`;
+  const avp=av.map((v,i)=>(i?"L":"M")+X(mi(pts[i])).toFixed(1)+","+Y(v).toFixed(1)).join("");
+  const last=pts[pts.length-1],hp=pts.find(x=>(x[3]||x[1])===hi),lp=pts.find(x=>(x[4]||x[1])===lo),yp=Y(prev);
+  const tag=(p,v,lbl,top)=>{const x=X(mi(p)),w=70,xx=Math.min(W-R-w,Math.max(L,x-w/2)),y=Y(v)+(top?-24:8);return `<rect x="${xx}" y="${y}" width="${w}" height="18" rx="9" fill="rgba(240,200,80,.16)" stroke="rgba(240,200,80,.7)"/><text x="${xx+w/2}" y="${y+13}" text-anchor="middle" fill="#f6e3a6" font-size="12">${lbl} ${fx(v)}</text>`};
+  const tot=Math.round((d.vol>0?d.vol:sv0)/1000);
+  const chip=(k,v,c)=>`<span class="dyc"><i>${k}</i><b style="color:${c||"#fff"}">${v}</b></span>`;
+  const setInfo=(p,a)=>{const c=p[1]>prev?UP:p[1]<prev?DN:"#fff",t=new Date((p[0]+8*3600)*1000).toISOString().slice(11,16),dl=p[1]-prev;
+    info.innerHTML=chip("時間",t,CX)+chip("成交",fx(p[1]),c)+chip("漲跌",(dl>0?"+":dl<0?"-":"")+fx(Math.abs(dl))+"（"+(dl>0?"+":"")+pc(p[1])+"）",c)+chip("均價",fx(a),AV)+chip("單分量",zhang(p[2])+" 張")+`<span class="dyc dyr">昨收 ${fx(prev)}　總量 ${tot.toLocaleString()} 張</span>`};
+  wrap.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>
+  <linearGradient id="dyg1" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${PT}" y2="${yp}"><stop offset="0" stop-color="${UP}" stop-opacity=".42"/><stop offset="1" stop-color="${UP}" stop-opacity=".04"/></linearGradient>
+  <linearGradient id="dyg2" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${yp}" y2="${PT+PH}"><stop offset="0" stop-color="${DN}" stop-opacity=".04"/><stop offset="1" stop-color="${DN}" stop-opacity=".42"/></linearGradient>
+  <clipPath id="dyu"><rect x="${L}" y="${PT}" width="${pw}" height="${yp-PT}"/></clipPath><clipPath id="dyd"><rect x="${L}" y="${yp}" width="${pw}" height="${PT+PH-yp}"/></clipPath></defs>${g}
+  <path d="${area}" fill="url(#dyg1)" clip-path="url(#dyu)"/><path d="${area}" fill="url(#dyg2)" clip-path="url(#dyd)"/>
+  <line x1="${L}" x2="${W-R}" y1="${yp}" y2="${yp}" stroke="#e8eaf6" stroke-opacity=".7" stroke-dasharray="1 4" stroke-linecap="round" stroke-width="1.6"/>
+  <path d="${avp}" fill="none" stroke="${AV}" stroke-width="1.3" stroke-opacity=".95"/><path d="${path}" fill="none" stroke="${UP}" stroke-width="1.6" clip-path="url(#dyu)"/><path d="${path}" fill="none" stroke="${DN}" stroke-width="1.6" clip-path="url(#dyd)"/>
+  ${tag(hp,hi,"高",true)}${tag(lp,lo,"低",false)}${bars}
+  <g id="dyx" style="display:none"><line id="dyv" y1="${PT}" y2="${H-B}" stroke="${CX}" stroke-opacity=".85"/><line id="dyh" x1="${L}" x2="${W-R}" stroke="${CX}" stroke-opacity=".85"/><circle id="dyd1" r="4.5" fill="#fff" stroke="${CX}" stroke-width="2"/><circle id="dyd2" r="3.5" fill="${AV}"/></g></svg>`;
+  setInfo(last,av[av.length-1]);
+  const sv=wrap.querySelector("svg"),gx=sv.querySelector("#dyx"),q=id=>gx.querySelector(id);
+  const reset=()=>{gx.style.display="none";setInfo(last,av[av.length-1])};
+  const mv=e=>{const r=sv.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left,m=(cx-L)*TOT/pw;let k=-1,bd=1e9;
+    pts.forEach((p,i)=>{const dd=Math.abs(mi(p)-m);if(dd<bd){bd=dd;k=i}});
+    if(k<0||cx<L||cx>W-R){reset();return}
+    const p=pts[k],x=X(mi(p)),y=Y(p[1]);gx.style.display="";q("#dyv").setAttribute("x1",x);q("#dyv").setAttribute("x2",x);
+    q("#dyh").setAttribute("y1",y);q("#dyh").setAttribute("y2",y);q("#dyd1").setAttribute("cx",x);q("#dyd1").setAttribute("cy",y);q("#dyd2").setAttribute("cx",x);q("#dyd2").setAttribute("cy",Y(av[k]));
+    setInfo(p,av[k])};
+  sv.addEventListener("mousemove",mv);sv.addEventListener("touchstart",mv,{passive:true});sv.addEventListener("touchmove",mv,{passive:true});sv.addEventListener("mouseleave",reset);
+}
 function curTab(m){const t=m&&m.querySelector('.mtabs [data-mt].on');return t&&t.dataset.mt!=="k"?t.dataset.mt:null}   /* 12/2 使用者：切換股票（選單或上一檔／下一檔）要停在原本的分頁：K線圖就是K線圖、消息就是消息、籌碼就是籌碼 */
 function navGo(d){const m=modalEl;const cur=location.hash.replace(/^#s-/,"");const cx=navCtx(decodeURIComponent(cur));if(!cx)return;
   const nx=cx.L[(cx.i+d+cx.L.length)%cx.L.length];window.__keepTab=curTab(m);window.__navRep=true;location.replace("#s-"+nx)}
@@ -1691,13 +1758,13 @@ function mountModal(s, headHTML, opts){
   closeModal();
   document.body.style.overflow="hidden";
   const el=document.createElement("div"); el.className="modal";
-  const nt=opts&&opts.news?`<span class="mtabs"><button class="btn on" data-mt="k">K線圖</button><button class="btn" data-mt="n">消息</button>${D.market==="US"?'<button class="btn" data-mt="s" style="display:none">✨AI 摘要</button>':'<button class="btn" data-mt="c">籌碼</button><button class="btn" data-mt="s" style="display:none">✨AI 摘要</button>'}</span><span class="nfzb" style="display:none"><button class="btn" data-nz="-1" title="消息字體縮小">A－</button><button class="btn" data-nz="1" title="消息字體放大（最多三次）">A＋</button></span>`:"";
+  const nt=opts&&opts.news?`<span class="mtabs">${D.market!=="US"&&/(?:^|;\s*)adm=1/.test(document.cookie)?'<button class="btn" data-mt="d" title="當日走勢（1 分 K，登入限定）">當日走勢</button>':""}<button class="btn on" data-mt="k">K線圖</button><button class="btn" data-mt="n">消息</button>${D.market==="US"?'<button class="btn" data-mt="s" style="display:none">✨AI 摘要</button>':'<button class="btn" data-mt="c">籌碼</button><button class="btn" data-mt="s" style="display:none">✨AI 摘要</button>'}</span><span class="nfzb" style="display:none"><button class="btn" data-nz="-1" title="消息字體縮小">A－</button><button class="btn" data-nz="1" title="消息字體放大（最多三次）">A＋</button></span>`:"";
   el.innerHTML=`<div class="mpanel"><div class="mhead">${headHTML}${nt}<button class="btn tourk" id="tourk" title="看這個視窗的導覽">🧭 導覽</button><button class="btn" id="mclose" title="關閉（ESC）">✕ 關閉（ESC）</button></div><div id="chart"></div><div id="newsp"></div></div>`;
   {const ZS=innerWidth<=900?[1,1.08,1.16,1.25]:[1,1.15,1.3,1.45];const gz=()=>{try{return Math.min(3,Math.max(0,+localStorage.getItem("nz")||0))}catch(e){return 0}};   /* 11/18 使用者：K 線視窗「消息」頁字體可放大，最多三次 */
     const az=()=>{const z=gz(),np=el.querySelector("#newsp");if(np)np.style.zoom=ZS[z];el.querySelectorAll("[data-nz]").forEach(b=>b.disabled=(+b.dataset.nz>0&&z>=3)||(+b.dataset.nz<0&&z<=0))};
     el.querySelectorAll("[data-nz]").forEach(b=>b.onclick=()=>{try{localStorage.setItem("nz",Math.min(3,Math.max(0,gz()+ +b.dataset.nz)))}catch(e){}az()});az();}
   if(nt) el.querySelectorAll("[data-mt]").forEach(b=>b.onclick=()=>{const mt=b.dataset.mt,n=mt==="n"||mt==="s"||mt==="c";el.querySelectorAll("[data-mt]").forEach(x=>x.classList.toggle("on",x===b));
-    el.querySelector(".mpanel").classList.toggle("nws",n);el.querySelector("#chart").style.display=n?"none":"";if(window.__fitUp)window.__fitUp();const np=el.querySelector("#newsp");const nzb=el.querySelector(".nfzb");if(nzb)nzb.style.display=n?"inline-flex":"none";np.style.display=n?"block":"none";if(n&&np.dataset.ok!==mt){np.dataset.ok=mt;mt==="s"?loadSum(s,np):mt==="c"?loadChip(s,np):loadNews(s,np)}});
+    el.querySelector(".mpanel").classList.toggle("nws",n);el.querySelector("#chart").style.display=n?"none":"";if(window.__fitUp)window.__fitUp();const np=el.querySelector("#newsp");const nzb=el.querySelector(".nfzb");if(nzb)nzb.style.display=n?"inline-flex":"none";np.style.display=n?"block":"none";dayTab(el,s,mt);if(n&&np.dataset.ok!==mt){np.dataset.ok=mt;mt==="s"?loadSum(s,np):mt==="c"?loadChip(s,np):loadNews(s,np)}});
   el.addEventListener("click",e=>{ if(e.target===el) goBack(); });                       // 點視窗外：關閉返回
   el.querySelector(".mpanel").addEventListener("click",e=>{ if(!e.target.closest("#cv") && !e.target.closest("button") && !e.target.closest("input,textarea,select,label")) chart && chart.clear(); });   // 圖以外的空白處（含右側欄、下方資訊欄）點一下就關閉 K 棒資訊
   el.querySelector("#mclose").onclick=goBack;
