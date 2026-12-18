@@ -10,7 +10,7 @@
 
 ## 新聞來源（`scripts/news.py`）
 - 經濟日報（股市／產業／要聞）、工商（stock＋tech＋industry）、鉅亨（API＋逐檔搜尋 `search_arts`、`meta.rot`，每分類重試 3 次）。
-- MoneyDJ（MB010000＋MB06＋MB07＋MB070100，排除 5850web）、中央社、優分析（`/articles/<數字>`）、科技新報（finance＋全部）、Yahoo股市（tw-market＋research）。
+- MoneyDJ（MB010000＋MB06＋MB07＋MB070100，排除 5850web）、中央社、優分析（`/articles/<數字>`）、科技新報（finance＋全部）、引用新聞來源（tw-market＋research）。
 - 抓不到全文＝付費跳過；DIGITIMES／財訊／自由不做；經濟日報兩岸、基金、房地產不補。RSS 只有最新 20 篇（所以加夜間兩輪）。
 - 手動補文章：`data/news_extra.txt` 每行一個網址。查漏：抓其他分類 RSS，看 `md5(連結)[:16]` 是否在 news-data 的 `seen.json`。
 - 改版排查：`curl -s -m 20 -A "Mozilla/5.0" <網址>`，200 有內容＝改版，403／429／空白＝被擋；網址要正規化、標題取最長片段、每家獨立 try/except。

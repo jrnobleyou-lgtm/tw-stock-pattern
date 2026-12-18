@@ -2,7 +2,7 @@
 12/3 前原文 `docs/archive/archive_news-finance_1203b.md`（更早 `archive_news-finance*.md`）。判讀指令與金鑰輪替見 `news-label-lab.md`。
 
 ## 新聞來源（`scripts/news.py`）
-- 經濟日報、工商、鉅亨（API＋逐檔 `search_arts`、`meta.rot`）、MoneyDJ（4 分類，排除 5850web）、中央社、優分析、科技新報、某入口網站股市頻道。
+- 經濟日報、工商、鉅亨（API＋逐檔 `search_arts`、`meta.rot`）、MoneyDJ（4 分類，排除 5850web）、中央社、優分析、科技新報、引用新聞來源。
 - 抓不到全文＝付費跳過；DIGITIMES／財訊／自由不做；經濟日報兩岸、基金、房地產不補。RSS 只有最新 20 篇（故加夜間兩輪）。
 - 手動補文章 `data/news_extra.txt`，格式見 `docs/archive/archive_news_1208.md`。
 
