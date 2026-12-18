@@ -30,17 +30,22 @@ from intraday_carry import tw_today, load_prev, save_prev, order_codes, merge_ca
 T0 = time.time(); BUDGET = 360          # 12/16：單輪抓取最多 6 分鐘，來源不穩時抓到多少用多少
 bad_chunks = 0                           # 連續失敗的批次數：到 4 就放棄這一輪
 
-def fetch(chunk, tries=3):
+def dead():
+    return bad_chunks >= 4 or time.time() - T0 > BUDGET
+
+def fetch(chunk, tries=2):                # 12/18：重試 3→2 次（Worker 端自己還會重試，少打來源）
     global bad_chunks
-    if bad_chunks >= 4 or time.time() - T0 > BUDGET:
+    if dead():
         return []
     url = SITE + "/api/mis?ex_ch=" + "%7C".join(chunk)
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", **auth_headers()})
-            with urllib.request.urlopen(req, timeout=25) as r:
+            t1 = time.time()
+            with urllib.request.urlopen(req, timeout=20) as r:      # 12/18：單次逾時 25→20 秒
                 out = json.loads(r.read().decode("utf-8")).get("msgArray") or []
                 bad_chunks = 0
+                print(f"  成功 {len(chunk)} 檔 {time.time() - t1:.1f} 秒")   # 12/18：記每批耗時，看來源不穩時逾時值夠不夠
                 return out
         except Exception as e:
             print("  失敗", repr(e)[:80]); time.sleep(2 * (i + 1))
@@ -89,9 +94,15 @@ chs = order_codes(chs, PREV_ROWS)          # 12/17 上一輪沒抓到的先抓
 todo = chs
 for rnd, size in enumerate((100, 50, 25)):               # 第一輪每批 100 檔；沒抓到的再用小批次補抓
     for i in range(0, len(todo), size):
+        if dead():                                       # 12/18：預算用完或連壞 4 批就直接跳出，不再空睡（原本剩下約 90 批每批白睡 2 秒）
+            break
         for m in fetch(todo[i:i + size]):
             take(m)
         time.sleep(2)
+    if dead():
+        todo = [x for x in chs if x.split("_")[1].split(".")[0] not in got]
+        print(f"預算用完或來源連續失敗，停止抓取，還缺 {len(todo)} 檔")
+        break
     todo = [x for x in chs if x.split("_")[1].split(".")[0] not in got]
     print(f"第 {rnd + 1} 輪後還缺 {len(todo)} 檔")
     if not todo: break
