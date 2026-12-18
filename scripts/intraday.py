@@ -25,7 +25,7 @@ if os.path.exists(ap):
     adj_have = {(r["code"], r["exdate"]) for r in csv.DictReader(open(ap, encoding="utf-8"))}
 
 from oidc import auth_headers
-from intraday_carry import tw_today, load_prev, save_prev, order_codes, merge_carry
+from intraday_carry import tw_today, load_prev, save_prev, order_codes, merge_carry, lock_price
 
 T0 = time.time(); BUDGET = 360          # 12/16：單輪抓取最多 6 分鐘，來源不穩時抓到多少用多少
 bad_chunks = 0                           # 連續失敗的批次數：到 4 就放棄這一輪
@@ -58,6 +58,7 @@ def num(x):
 chs = [("tse_" if mk.get(g["代號"], "").upper().startswith("TWSE") else "otc_") + g["代號"].lower() + ".tw" for g in groups if g["代號"].isdigit() and len(g["代號"]) == 4]
 rows, adjs, tmax, dmax = [], [], "", ""
 got = set()
+locked = []
 def take(m):
     global dmax, tmax
     code = m.get("c", "")
@@ -65,6 +66,9 @@ def take(m):
     got.add(code)
     o, h, l, y = (num(m.get(k)) for k in ("o", "h", "l", "y"))
     z = num(m.get("z"))
+    lp = lock_price(m)                                   # 12/18 漲停／跌停鎖死沒成交：用漲跌停價當現價與開盤價
+    if lp:
+        z = lp; o = o or lp
     bid = next((num(t) for t in str(m.get("b", "")).split("_") if num(t)), None)
     c = z if z else (bid or o)
     if len(d) != 8 or None in (o, c) or code not in last:
@@ -75,6 +79,7 @@ def take(m):
         return                                         # 官方資料已經有這天
     v = int((num(m.get("v")) or 0) * 1000)
     rows.append([date, code, "TWSE" if m.get("ex") == "tse" else "TPEX", o, h, l, c, v])
+    if lp: locked.append(code)
     if date > dmax: dmax, tmax = date, ""
     if date == dmax: tmax = max(tmax, m.get("t", ""))
     if y and abs(y / last[code][1] - 1) > 4e-4 and (code, date) not in adj_have:
@@ -92,7 +97,7 @@ for rnd, size in enumerate((100, 50, 25)):               # 第一輪每批 100 �
     if not todo: break
 if not dmax and PREV_ROWS: dmax = tw_today()                  # 整輪都抓不到（來源掛了）：用上一輪的資料，網站不要變空
 rows, carried = merge_carry(rows, PREV_ROWS) if dmax == tw_today() else (rows, 0)      # 12/17 這輪沒抓到的沿用上一輪的價，不要變成停牌
-print("沿用上一輪", carried, "檔")
+print("沿用上一輪", carried, "檔；漲跌停鎖死補價", len(set(locked)), "檔")
 print("盤中資料：", len(rows), "檔；日期", dmax, "時間", tmax, "；今日除權息", len(adjs))
 if len(rows) < 100:
     sys.exit("資料太少（可能休市或來源失敗），不更新")

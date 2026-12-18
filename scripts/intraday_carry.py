@@ -32,3 +32,24 @@ def merge_carry(rows, prev):
     have = {r[1] for r in rows}
     add = [r for c, r in prev.items() if c not in have]
     return rows + add, len(add)
+
+def _num(x):
+    try:
+        v = float(str(x).replace(",", ""))
+        return v if v > 0 else None
+    except ValueError:
+        return None
+
+def lock_price(m):
+    """12/18 漲停／跌停鎖死、還沒撮合的股票：成交價與開盤價都是空的，以前整檔被丟掉（顯示尚無成交）。
+    沒有成交價時：最佳買價＝漲停價 → 回傳漲停價；沒有買單、最佳賣價＝跌停價 → 回傳跌停價；其他回 None（不亂補價）。"""
+    if _num(m.get("z")):
+        return None
+    bid = next((_num(t) for t in str(m.get("b", "")).split("_") if _num(t)), None)
+    ask = next((_num(t) for t in str(m.get("a", "")).split("_") if _num(t)), None)
+    u, w = _num(m.get("u")), _num(m.get("w"))
+    if bid and u and abs(bid - u) < 1e-6:
+        return u
+    if not bid and ask and w and abs(ask - w) < 1e-6:
+        return w
+    return None

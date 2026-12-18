@@ -1734,8 +1734,8 @@ async function rotGlobalLines(env) {                             // 12/17 使用
   const fmt = (p, lab, tag) => { if (!p || !(p.prev > 0)) return rotBl(`• ${lab}：查不到`); const df = p.c - p.prev; return rotBl(`• ${lab} ${tag}　${p.c.toLocaleString("en-US", { maximumFractionDigits: 2 })}　${df >= 0 ? "▲" : "▼"}${Math.abs(df).toLocaleString("en-US", { maximumFractionDigits: 2 })}（${bpc((p.c / p.prev - 1) * 100, 2, -3)}）${tag === "盤中" ? "　" + twHMs(p.t) : ""}`); };
   const C = glbCfg(env), out = ["🌏【海外行情】"];
   let so = null; try { if (env.SRC_CHART) so = await gq(`${env.SRC_CHART}SOXX?interval=1m&range=1d`); } catch (e) { /* 查不到 */ }
-  out.push(fmt(so, "🇺🇸 費半 SOXX", "收盤"));
-  for (const [k, lab] of [["N225", "🇯🇵 日經225"], ["KS11", "🇰🇷 韓國綜合"]]) { let p = null; try { if (C[k] && C[k].q) p = await gq(C[k].q); } catch (e) { /* 查不到 */ } out.push(fmt(p, lab, "盤中")); }
+  out.push(fmt(so, "費半 SOXX", "收盤"));
+  for (const [k, lab] of [["N225", "日經225"], ["KS11", "韓國綜合"]]) { let p = null; try { if (C[k] && C[k].q) p = await gq(C[k].q); } catch (e) { /* 查不到 */ } out.push(fmt(p, lab, "盤中")); }
   return out;
 }
 const twHMs = t => { const d = new Date((t + 8 * 3600) * 1000); return String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0"); };
@@ -1802,15 +1802,12 @@ async function rotMacroLines(env, us) {                         // 盤後一眼�
   if (us) { try { const O = await env.US.get("site/oas.json", "json"), R = O && O.rows; if (R && R.length >= 2) { const c = R[R.length - 1][1], pv = R[R.length - 2][1]; out.push(rotBl(`• 高收益債 OAS　${c.toFixed(2)}%${c > 3.5 ? " ⚠️" : ""}　較前日 ${c - pv >= 0 ? "+" : ""}${(c - pv).toFixed(2)}`)); } } catch (e) { /* 略過 */ } }
   return out;
 }
-function rotMidText(R, d, title, who) {                                      // 12/17 使用者：開盤後（09:30）用盤中即時強勢族群對照儀表板候選：候選也在強勢榜＝✅已轉強；強勢但不是候選＝另列（帶 emoji）；沒有 NO.1 不發
+function rotMidText(R, d, title, who) {                                      // 12/17 使用者：開盤後（09:30）用盤中即時強勢族群對照儀表板候選：候選也在強勢榜＝✅已轉強；沒有 NO.1 不發。12/18 使用者：候選沒轉強也要列目前平均漲跌，並附當下盤中強弱族群快照（同早盤提醒那段）
   const cs = (R && R.cands || []).slice(0, 5); if (!cs.length) return null;
-  const st = botGroups(d).strong, by = {}; for (const r of st) by[r.name] = r;
-  const f = r => rotBl(`　• 平均漲跌 ${bpc(r.mean, 2, -3)}`) + "\n" + rotBl(`　• ${r.up}／${r.n} 檔上漲`), L = [title || "🔎 五國聰明錢｜盤中對照（09:30）", ""], hit = new Set();
-  cs.forEach((c, i) => { const r = by[c.s]; if (r) { hit.add(c.s); L.push(rotBl(`• ✅ NO.${i + 1} ⟦b|${c.s}⟧ 已轉強`), f(r)); } });
-  if (!hit.size) L.push("• 今天候選族群都還沒轉強");
-  const oth = st.filter(r => !cs.some(c => c.s === r.name));
-  if (oth.length) { L.push("", "非候選族群但盤中強勢"); for (const r of oth) L.push(rotBl(`• ${botGem(r.name)} ${r.name}`), f(r)); }
-  L.push("", `—— ${who || "桃奈"}（AI 小助手）`);
+  const g = botGroups(d), by = {}, all = {}; for (const r of g.strong) by[r.name] = r; for (const r of g.rows) all[r.name] = r;
+  const f = r => rotBl(`　• 平均漲跌 ${bpc(r.mean, 2, -3)}`) + "\n" + rotBl(`　• ${r.up}／${r.n} 檔上漲`), L = [title || "🔎 五國聰明錢｜盤中對照（09:30）", ""];
+  cs.forEach((c, i) => { const r = by[c.s], q = all[c.s]; if (r) L.push(rotBl(`• ✅ NO.${i + 1} ⟦b|${c.s}⟧ 已轉強`), f(r)); else if (q) L.push(rotBl(`• NO.${i + 1} ⟦b|${c.s}⟧ 未達轉強`), f(q)); else L.push(rotBl(`• NO.${i + 1} ⟦b|${c.s}⟧ 盤中資料不足`)); });
+  L.push("", ...rotStrongLines(d), "", `—— ${who || "桃奈"}（AI 小助手）`);
   return L.join("\n");
 }
 async function rotMid(env, when) {                               // 台灣平日 09:30–09:45 每分鐘看一次，一天只發一次；盤中資料不是今天的（休市）就不發；送失敗放掉旗標下一分鐘再試

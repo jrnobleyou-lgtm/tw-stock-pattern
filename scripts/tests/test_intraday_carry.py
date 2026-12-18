@@ -1,8 +1,20 @@
 import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from intraday_carry import load_prev, save_prev, order_codes, merge_carry
+from intraday_carry import load_prev, save_prev, order_codes, merge_carry, lock_price
 
 R = lambda d, c: [d, c, "TWSE", 10, 11, 9, 10.5, 1000]
+
+class Lock(unittest.TestCase):
+    def test_limit_up_locked(self):
+        self.assertEqual(lock_price({"z": "-", "b": "78.4_78.3_", "a": "-", "u": "78.4", "w": "64.2"}), 78.4)
+    def test_limit_down_locked(self):
+        self.assertEqual(lock_price({"z": "-", "b": "-", "a": "64.2_64.3_", "u": "78.4", "w": "64.2"}), 64.2)
+    def test_normal_no_trade_not_filled(self):
+        self.assertIsNone(lock_price({"z": "-", "b": "71.1_71.0_", "a": "71.3_", "u": "78.4", "w": "64.2"}))
+    def test_has_trade_not_touched(self):
+        self.assertIsNone(lock_price({"z": "78.4", "b": "78.4_", "a": "-", "u": "78.4", "w": "64.2"}))
+    def test_missing_fields(self):
+        self.assertIsNone(lock_price({})); self.assertIsNone(lock_price({"z": "-", "b": "78.4_"}))
 
 class T(unittest.TestCase):
     def test_merge_carries_missing_only(self):
