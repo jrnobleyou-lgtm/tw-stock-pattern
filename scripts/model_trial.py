@@ -5,12 +5,14 @@ sys.path.insert(0, os.path.dirname(__file__))
 import news as N
 
 d, models = sys.argv[1], sys.argv[2].split(",")
+T0 = time.time()
+DEADLINE = 20 * 60                                  # 總時間上限 20 分鐘，超過就印目前統計收工
 key = os.environ["GEMINI_API_KEY"].strip()
 items = json.load(open(os.path.join(d, "items.json"), encoding="utf-8"))
 items = [x for x in items if x.get("src") in ("鉅亨網", "經濟日報") and x.get("ai")]
 items.sort(key=lambda x: -x["t"])
 arts = []
-for x in items[:80]:
+for x in items[:45]:
     a = {"id": str(len(arts) + 1), "src": x["src"], "title": x["title"], "link": x["link"], "t": x["t"], "text": ""}
     txt, st = N.fulltext(a)
     if st == "ok" and N.good(txt):
@@ -18,7 +20,7 @@ for x in items[:80]:
         arts.append(a)
     if len(arts) >= 20:
         break
-print("可用文章數", len(arts))
+print("可用文章數", len(arts), f"（{time.time()-T0:.0f}秒）", flush=True)
 batches = [arts[i:i + 5] for i in range(0, len(arts), 5)]
 ROUNDS = 3
 stat = {}
@@ -26,10 +28,12 @@ dirs = {}
 for m in models:
     s = stat[m] = {"calls": 0, "ok": 0, "busy": 0, "quota": 0, "bad": 0, "secs": [], "short": 0}
     ok, n = N.self_check(("t", N.GEMINI, key, m))
-    print(m, "自我檢查", "通過" if ok else "未過", n, "/8")
+    print(m, "自我檢查", "通過" if ok else "未過", n, "/8", flush=True)
     for r in range(ROUNDS):
         for bi, b in enumerate(batches):
             body = N.PROMPT + "".join(f"\n=== {a['id']}（{a['src']}）\n標題：{a['title']}\n內文：{a['text'][:N.TEXT_MAX]}\n" for a in b)
+            if time.time() - T0 > DEADLINE:
+                break
             s["calls"] += 1
             t0 = time.time()
             try:
@@ -48,6 +52,7 @@ for m in models:
                 s["quota"] += 1
             except Exception:
                 s["bad"] += 1
+            print(m, "第", r + 1, "輪批", bi + 1, "累計 成功", s["ok"], "忙碌", s["busy"], "額度", s["quota"], "錯", s["bad"], f"{time.time()-T0:.0f}秒", flush=True)
             time.sleep(3)
 for m, s in stat.items():
     avg = sum(s["secs"]) / len(s["secs"]) if s["secs"] else 0
