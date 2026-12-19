@@ -21,6 +21,9 @@ def find_new(hist_files, known):
     return {c: mk[c] for c, d in first.items() if c not in known and OK.match(c) and d > d0}
 
 
+LAST = []                                                         # 12/19 這一輪新補進去的（代號、名稱、市場），給 daily_update 寫提醒檔
+
+
 def add_rows(path, new, names):
     raw = open(path, encoding="utf-8", newline="").read()
     rd = csv.DictReader(io.StringIO(raw))
@@ -33,6 +36,7 @@ def add_rows(path, new, names):
         rows.append({"代號": c, "名稱": names[c], "官方產業別": "其他", "主族群": GROUP, "把握度": "U", "市場": new[c],
                      "備註": "自動加入（新上市櫃，待分類）"})
         added.append(f"{c} {names[c]}")
+        LAST.append({"c": c, "n": names[c], "m": new[c]})
     if added:
         w = csv.DictWriter(open(path, "w", encoding="utf-8", newline=""), fieldnames=fields, restval="", lineterminator="\r\n" if "\r\n" in raw else "\n")
         w.writeheader()
@@ -45,4 +49,5 @@ def run(names, hist_dir=None, path=None):
     path = path or os.path.join(ROOT, "data", "groups_tw_all.csv")
     known = {r["代號"] for r in csv.DictReader(open(path, encoding="utf-8"))}
     new = find_new(sorted(glob.glob(os.path.join(hist_dir, "*.csv")))[-2:], known)
+    LAST.clear()
     return add_rows(path, new, names) if new else []

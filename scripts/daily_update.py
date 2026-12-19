@@ -133,5 +133,7 @@ try:                                                 # 12/17 新上市櫃自動�
     ad = auto_new_listing.run(NAMES)
     if ad:
         print("新上市櫃自動加入族群清單：", "、".join(ad))
+        import json, time                          # 12/19 使用者：有新股要跳提醒；寫 site/new_listing.json，Worker 看到新的 id 就發 Telegram（桃奈）一次
+        json.dump({"id": time.strftime("%Y%m%d%H%M%S", time.gmtime()), "items": auto_new_listing.LAST}, open(os.path.join(ROOT, "site", "new_listing.json"), "w", encoding="utf-8"), ensure_ascii=False)
 except Exception as e:
     print("新上市櫃自動加入失敗（略過）：", type(e).__name__)

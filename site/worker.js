@@ -1850,6 +1850,15 @@ async function tgSend(env, text, us) {
   }
   return true;
 }
+let nlDone = "";                                                // 12/19 新上市櫃提醒：update.yml 發布的 /new_listing.json 有新的 id 就用桃奈發一則 Telegram（每個 id 只發一次；沒新股的日子檔案是舊的，id 已發過就不動）
+async function newListNotify(env) {
+  if (!env.ASSETS || !env.US) return;
+  const r = await env.ASSETS.fetch(new Request("https://assets.local/new_listing.json")); if (!r.ok) return;
+  const j = await r.json(); if (!j || !j.id || !(j.items || []).length || j.id === nlDone) return;
+  const key = "newlist:" + j.id; if (!(await hClaim(env, key, 30 * 86400))) { nlDone = j.id; return; }
+  const L = [`🆕 新上市櫃 ${j.items.length} 檔，已先放在「新股」待分類：`, ...j.items.map(x => `• ${x.c} ${x.n}（${x.m === "TWSE" ? "上市" : "上櫃"}）`), "", "請到對話跟我說「分類新股」，我會查業務並建議族群。"];
+  if (await tgSend(env, L.join("\n"))) nlDone = j.id; else await hUnclaim(env, key);
+}
 const HOLD_NAME = "桃奈";
 async function holdNews(codes, todayOnly) {                               // 每檔持股：今天的新聞、近 7 天重點（事件／法人）＋每天 19:00 產生的 AI 判斷（沿用，不另外耗 Gemini 額度）
   const raw = "https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/", opt = { cf: { cacheTtl: 300 } };
@@ -2359,7 +2368,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {

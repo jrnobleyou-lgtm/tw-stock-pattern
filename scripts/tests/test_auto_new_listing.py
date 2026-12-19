@@ -19,6 +19,7 @@ class T(unittest.TestCase):
             f.write("代號,名稱,官方產業別,主族群,把握度,市場,審核,備註,建議新增細族,副族群\r\n1101,台泥,水泥工業,營建/工程,U,TWSE,,,,\r\n2330,台積電,半導體業,晶圓代工,H,TWSE,,,,\r\n")
         ad = A.run({"8058": "新公司", "7001": "乙公司"}, d, g)      # 6666 查不到名稱先不加；0050 是 ETF、9103 是存託憑證不收
         self.assertEqual(ad, ["7001 乙公司", "8058 新公司"])
+        self.assertEqual(A.LAST, [{"c": "7001", "n": "乙公司", "m": "TPEX"}, {"c": "8058", "n": "新公司", "m": "TPEX"}])   # 提醒檔用
         rows = list(csv.DictReader(open(g, encoding="utf-8")))
         r = [x for x in rows if x["代號"] == "8058"][0]
         self.assertEqual((r["主族群"], r["把握度"], r["市場"], r["名稱"]), ("新上市櫃（待分類）", "U", "TPEX", "新公司"))
