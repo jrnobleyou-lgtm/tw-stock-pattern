@@ -2974,6 +2974,9 @@ class Chart{
       const top=mainH+si*(SH+SHEAD+SGAP)+SHEAD,bot=top+SH;
       o+=`<rect x="${pl}" y="${top}" width="${W-pl-pr}" height="${SH}" fill="#0000002a" stroke="#2e2a3d"/>`;
       let yy,head,body="",dots=[],o2="";
+       const isIdx=!!(this.s.idx||/大盤|台指期/.test(this.s.group||"")), ar=A=>{   /* 12/20 使用者：指數 KD／MACD 數值後加箭頭，和前一根（日＝昨天、週＝上週、月＝上月）比；差 <0.05 為 →，紅升綠降 */
+         if(!isIdx||!A||cur<1||A[cur]==null||A[cur-1]==null) return null; const d=A[cur]-A[cur-1];
+         return Math.abs(d)<0.05?["→","#9a93ad"]:d>0?["↑","#ef4444"]:["↓","#22c55e"]};
       const path=(arr,col,w=1.3)=>{let d="";for(let i=vs;i<ve;i++){const v=arr[i];if(v!=null)d+=(d?"L":"M")+x(i)+","+yy(v)}return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}"/>`:""};
       if(k==="mgb"||k==="mgk"){
         const G=this.get("mgn"), A=k==="mgb"?G.b:G.k, unit=k==="mgb"?"億":"%", dg=k==="mgb"?0:2;
@@ -3013,7 +3016,7 @@ class Chart{
       }else if(k==="kd"){
         const K=this.get("kd");yy=v=>bot-(v/100)*SH;
         const segs=kdRuns(K.K,1), seg=segs.find(g=>cur>=g.a&&cur<=g.b);
-        head=[["KD(9,3,3)","#9a93ad"],[`K ${f2(K.K[cur])}`,"#facc15"],[`D ${f2(K.D[cur])}`,"#38bdf8"]];
+        head=[["KD(9,3,3)","#9a93ad"],[`K ${f2(K.K[cur])}`,"#facc15",ar(K.K)],[`D ${f2(K.D[cur])}`,"#38bdf8",ar(K.D)]];
         if(seg) head.push([`${seg.t==="hi"?"高檔鈍化":"低檔鈍化"} ${cur-seg.a+1}${this.tf==="W"?"週":this.tf==="M"?"個月":"天"}`,seg.t==="hi"?"#ef4444":"#22c55e"]);
         let lastLab=-1e9;
         for(const g of segs){                                   // 鈍化區段：K 線與 80／20 線之間填色
@@ -3039,13 +3042,13 @@ class Chart{
       }else{
         const M=this.get("macd");let mx=1e-9;for(let i=vs;i<ve;i++)mx=Math.max(mx,Math.abs(M.hist[i]),Math.abs(M.dif[i]),Math.abs(M.dea[i]));
         yy=v=>top+SH/2-(v/mx)*(SH/2-4);
-        head=[["MACD(12,26,9)","#9a93ad"],[`DIF ${f2(M.dif[cur])}`,"#facc15"],[`MACD ${f2(M.dea[cur])}`,"#38bdf8"],[`OSC ${f2(M.hist[cur])}`,M.hist[cur]>=0?"#ef4444":"#22c55e"]];
+        head=[["MACD(12,26,9)","#9a93ad"],[`DIF ${f2(M.dif[cur])}`,"#facc15",ar(M.dif)],[`MACD ${f2(M.dea[cur])}`,"#38bdf8",ar(M.dea)],[`OSC ${f2(M.hist[cur])}`,M.hist[cur]>=0?"#ef4444":"#22c55e",ar(M.hist)]];
         body+=`<line x1="${pl}" x2="${W-pr}" y1="${yy(0)}" y2="${yy(0)}" stroke="#2e2a3d"/>`;
         for(let i=vs;i<ve;i++){const h=M.hist[i];body+=`<rect x="${x(i)-cw*.3}" y="${Math.min(yy(0),yy(h))}" width="${cw*.6}" height="${Math.max(1,Math.abs(yy(h)-yy(0)))}" fill="${h>=0?"#ef4444":"#22c55e"}" fill-opacity=".7"/>`}
         body+=path(M.dif,"#facc15")+path(M.dea,"#38bdf8"); dots=[[M.dif,"#facc15"],[M.dea,"#38bdf8"]];
       }
       let hx=pl+4;
-      o+=`<text y="${top-5}">`+head.map(([t,c])=>{const seg=`<tspan x="${hx}" style="fill:${c}">${t}</tspan>`;hx+=textW(t,11)+14;return seg}).join("")+`</text>`;
+      o+=`<text y="${top-5}">`+head.map(([t,c,a])=>{let seg=`<tspan x="${hx}" style="fill:${c}">${t}</tspan>`;hx+=textW(t,11);if(a){seg+=`<tspan style="fill:${a[1]};font-weight:700"> ${a[0]}</tspan>`;hx+=textW(" "+a[0],11)}hx+=14;return seg}).join("")+`</text>`;
       o+=body;
       if(ci!=null&&ci>=vs&&ci<ve) for(const [arr,c] of dots){const v=arr[ci];if(v!=null)o+=`<circle cx="${x(ci)}" cy="${yy(v)}" r="3.2" fill="${c}" stroke="#12101a"/>`}
     });
