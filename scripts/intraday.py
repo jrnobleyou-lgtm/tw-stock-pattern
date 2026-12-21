@@ -25,7 +25,7 @@ if os.path.exists(ap):
     adj_have = {(r["code"], r["exdate"]) for r in csv.DictReader(open(ap, encoding="utf-8"))}
 
 from oidc import auth_headers
-from intraday_carry import tw_today, load_prev, save_prev, order_codes, merge_carry, lock_price
+from intraday_carry import tw_today, load_prev, load_prev_ts, save_prev, order_codes, merge_carry, lock_price, use_backup
 
 T0 = time.time(); BUDGET = 360          # 12/16：單輪抓取最多 6 分鐘，來源不穩時抓到多少用多少
 bad_chunks = 0                           # 連續失敗的批次數：到 4 就放棄這一輪
@@ -62,6 +62,7 @@ def num(x):
 
 chs = [("tse_" if mk.get(g["代號"], "").upper().startswith("TWSE") else "otc_") + g["代號"].lower() + ".tw" for g in groups if g["代號"].isdigit() and len(g["代號"]) == 4]
 rows, adjs, tmax, dmax = [], [], "", ""
+fetched_ts = {}                         # 12/21 每檔這輪抓到的時間（備援補價比新舊用）
 got = set()
 locked = []
 def take(m):
@@ -69,6 +70,7 @@ def take(m):
     code = m.get("c", "")
     d = str(m.get("d", ""))
     got.add(code)
+    fetched_ts[code] = time.time()
     o, h, l, y = (num(m.get(k)) for k in ("o", "h", "l", "y"))
     z = num(m.get("z"))
     lp = lock_price(m)                                   # 12/18 漲停／跌停鎖死沒成交：用漲跌停價當現價與開盤價
@@ -106,6 +108,28 @@ for rnd, size in enumerate((100, 50, 25)):               # 第一輪每批 100 �
     todo = [x for x in chs if x.split("_")[1].split(".")[0] not in got]
     print(f"第 {rnd + 1} 輪後還缺 {len(todo)} 檔")
     if not todo: break
+# 12/21 備援：主來源這輪仍沒抓到的股票，改向 /api/mis2（約延遲 20 分、網址在 Worker 機密設定）補價；上一輪那筆比備援新就不蓋
+PREV_TS = load_prev_ts(tw_today())
+for k, v in PREV_TS.items():
+    fetched_ts.setdefault(k, v)
+bk_n, bk_fail, T1 = 0, 0, time.time()
+miss = [x for x in chs if x.split("_")[1].split(".")[0] not in got]
+for i in range(0, len(miss), 20):
+    if bk_fail >= 5 or time.time() - T1 > 150:
+        break
+    try:
+        req = urllib.request.Request(SITE + "/api/mis2?ex_ch=" + "%7C".join(miss[i:i + 20]), headers={"User-Agent": "Mozilla/5.0", **auth_headers()})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            arr = json.loads(r.read().decode("utf-8")).get("msgArray") or []
+        bk_fail = 0
+    except Exception as e:
+        bk_fail += 1; print("  備援失敗", repr(e)[:80]); continue
+    for m in arr:
+        c, bt = m.get("c", ""), float(m.get("bt") or 0)
+        if bt and use_backup(c, bt, PREV_ROWS, PREV_TS):
+            n0 = len(rows); take(m); fetched_ts[c] = bt
+            bk_n += len(rows) - n0
+print(f"備援補價 {bk_n} 檔（原本缺 {len(miss)} 檔）")
 if not dmax and PREV_ROWS: dmax = tw_today()                  # 整輪都抓不到（來源掛了）：用上一輪的資料，網站不要變空
 rows, carried = merge_carry(rows, PREV_ROWS) if dmax == tw_today() else (rows, 0)      # 12/17 這輪沒抓到的沿用上一輪的價，不要變成停牌
 print("沿用上一輪", carried, "檔；漲跌停鎖死補價", len(set(locked)), "檔")
@@ -116,5 +140,5 @@ with open(os.path.join(ROOT, "data", "intraday.csv"), "w", newline="", encoding=
     w = csv.writer(f); w.writerow(["date", "code", "market", "open", "high", "low", "close", "volume"]); w.writerows(rows)
 with open(os.path.join(ROOT, "data", "intraday_adjust.csv"), "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f); w.writerow(["code", "exdate", "k"]); w.writerows(adjs)
-save_prev(rows, dmax)
+save_prev(rows, dmax, ts=fetched_ts)
 json.dump({"date": dmax, "hms": tmax[:5], "n": len(rows), "carried": carried}, open(os.path.join(ROOT, "data", "intraday_meta.json"), "w"))

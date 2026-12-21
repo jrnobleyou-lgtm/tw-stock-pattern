@@ -174,6 +174,30 @@ function txRowsOk(rows) {                                                // 純�
   }
   return out;
 }
+// 12/21 備援報價：即時行情主來源整批連不上時，沒抓到的股票改用這裡補價（約延遲 20 分；網址沿用機密設定 SRC_CHART，不在程式碼寫來源）
+// 回傳格式刻意做得跟主來源的 msgArray 一樣，盤中程式的 take() 不用改；bt＝這筆資料的實際時間（秒），給盤中程式比新舊
+async function bkBatch(env, exch) {
+  if (!env.SRC_CHART) return null;
+  const want = String(exch).split("|").map(x => /^(tse|otc)_(\d{4,6}[a-z]?)\.tw$/i.exec(x.trim())).filter(Boolean).slice(0, 20);
+  const got = await Promise.all(want.map(async m => {
+    try {
+      const r = await fetch(`${env.SRC_CHART}${m[2].toUpperCase()}.${m[1].toLowerCase() === "tse" ? "TW" : "TWO"}?interval=1m&range=1d`, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000), cf: { cacheTtl: 30, cacheEverything: true } });
+      if (!r.ok) return null;
+      return bkRow((await r.json()).chart.result[0], m[2], m[1].toLowerCase());
+    } catch (e) { return null; }
+  }));
+  return got.filter(Boolean);
+}
+function bkRow(res, code, ex) {                                          // 純函式：把一檔的一分鐘走勢轉成主來源的欄位（單位：成交量＝張）
+  const mt = res.meta || {}, q = ((res.indicators || {}).quote || [{}])[0] || {};
+  const num = x => (typeof x === "number" && isFinite(x) && x > 0) ? x : null;
+  const c = num(mt.regularMarketPrice), bt = Number(mt.regularMarketTime) || 0;
+  const o = (q.open || []).map(num).find(x => x), y = num(mt.chartPreviousClose) || num(mt.previousClose);
+  if (!c || !o || !bt) return null;
+  const tw = new Date((bt + 8 * 3600) * 1000).toISOString();
+  return { c: code, ex, d: tw.slice(0, 10).replace(/-/g, ""), t: tw.slice(11, 19), o: String(o), h: String(num(mt.regularMarketDayHigh) || Math.max(o, c)), l: String(num(mt.regularMarketDayLow) || Math.min(o, c)),
+    y: y ? String(y) : "", z: String(c), v: String(Math.round((Number(mt.regularMarketVolume) || 0) / 1000)), bt };
+}
 function txWin(when) {                                                 // 純函式：現在若在「應該有即時資料」的時段，回傳該時段開始時間（ms），否則 null（與 jobsAt 的 txlive 視窗一致）
   const tw = new Date(when + 8 * 3600e3), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes(), wd = tw.getUTCDay();
   const d0 = Date.UTC(tw.getUTCFullYear(), tw.getUTCMonth(), tw.getUTCDate()) - 8 * 3600e3;
@@ -2540,6 +2564,12 @@ export default {
         if (!tok || !(await githubOidcOk(tok))) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       }
       const arr = await misBatch(u.searchParams.get("ex_ch") || "");
+      return new Response(JSON.stringify(arr ? { msgArray: arr } : { error: "unavailable" }), { status: arr ? 200 : 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    }
+    if (u.pathname === "/api/mis2") {                                    // 12/21 備援報價（同樣只給本專案 main 的工作流程）
+      const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      if (!tok || !(await githubOidcOk(tok))) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      const arr = await bkBatch(env, u.searchParams.get("ex_ch") || "");
       return new Response(JSON.stringify(arr ? { msgArray: arr } : { error: "unavailable" }), { status: arr ? 200 : 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (u.pathname === "/api/macro") {                                   // 盤後一眼看懂：匯率、原油、美債、美股指數（行情來源，公開資料，快取 60 秒）

@@ -16,11 +16,23 @@ def load_prev(today, path=PREV):
     except Exception:
         return {}
 
-def save_prev(rows, today, path=PREV):
+def save_prev(rows, today, path=PREV, ts=None):
+    """ts＝{代號: 這筆價是什麼時候抓到的（epoch 秒）}，12/21 備援補價用來比新舊"""
     try:
-        json.dump({"date": today, "rows": [r for r in rows if r[0] == today]}, open(path, "w", encoding="utf-8"))
+        json.dump({"date": today, "rows": [r for r in rows if r[0] == today], "ts": ts or {}}, open(path, "w", encoding="utf-8"))
     except Exception:
         pass
+
+def load_prev_ts(today, path=PREV):
+    try:
+        j = json.load(open(path, encoding="utf-8"))
+        return {k: float(v) for k, v in (j.get("ts") or {}).items()} if j.get("date") == today else {}
+    except Exception:
+        return {}
+
+def use_backup(code, bt, prev, prev_ts):
+    """主來源這輪沒抓到的股票，要不要改用備援價：上一輪沒有這檔，或上一輪那筆比備援資料舊才用（備援約延遲 20 分，不能蓋掉更新的價）"""
+    return code not in prev or prev_ts.get(code, 0) < bt
 
 def order_codes(chs, prev):
     """上一輪沒抓到的排前面（chs 元素像 tse_2330.tw）"""

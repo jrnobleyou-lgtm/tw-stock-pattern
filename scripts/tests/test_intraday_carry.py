@@ -1,6 +1,6 @@
 import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from intraday_carry import load_prev, save_prev, order_codes, merge_carry, lock_price
+from intraday_carry import load_prev, save_prev, load_prev_ts, use_backup, order_codes, merge_carry, lock_price
 
 R = lambda d, c: [d, c, "TWSE", 10, 11, 9, 10.5, 1000]
 
@@ -32,3 +32,20 @@ class T(unittest.TestCase):
         self.assertEqual(order_codes(chs, {"2330": 1})[0:2], ["otc_6488.tw", "tse_2317.tw"])
     def test_bad_file(self):
         self.assertEqual(load_prev("2026-12-17", "/nonexistent/x.json"), {})
+
+class TestBackup(unittest.TestCase):
+    def test_ts_roundtrip(self):
+        import tempfile, os
+        p = os.path.join(tempfile.mkdtemp(), "x.json")
+        save_prev([["2026-12-21", "2330", "TWSE", 1, 1, 1, 1, 1]], "2026-12-21", p, ts={"2330": 1000.5})
+        self.assertEqual(load_prev_ts("2026-12-21", p), {"2330": 1000.5})
+        self.assertEqual(load_prev_ts("2026-12-22", p), {})
+        self.assertEqual(load_prev_ts("2026-12-21", "/nonexistent/x.json"), {})
+
+    def test_use_backup(self):
+        prev = {"2330": ["r"]}
+        self.assertTrue(use_backup("1101", 500, prev, {}))                 # 上一輪沒這檔：用備援
+        self.assertTrue(use_backup("2330", 500, prev, {"2330": 400}))      # 上一輪那筆比備援舊：用備援
+        self.assertFalse(use_backup("2330", 500, prev, {"2330": 600}))     # 上一輪那筆比備援新：不蓋
+        self.assertTrue(use_backup("2330", 500, prev, {}))                 # 沒有時間紀錄：視為舊
+
