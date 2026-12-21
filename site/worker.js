@@ -1723,7 +1723,8 @@ function holdEval(h, q) {                                       // 回傳每檔�
     if (h.addA && pz <= h.addA) ev.push(["add", `到加碼價 ${f2(h.addA)}`]);
   }
   const pl = px && h.cost ? twSell(px, h.sh, h.code) - h.cost : null;
-  return { px, stop, tp, ev, chg: px && q.y ? (px / q.y - 1) * 100 : null, pl, plp: pl != null && h.cost ? pl / h.cost * 100 : null, gap: px && stop ? (px / stop - 1) * 100 : null };
+  const dpl = px && q.y && h.cost ? twSell(px, h.sh, h.code) - twSell(q.y, h.sh, h.code) : null;      // 12/21 損益相對前一交易日（昨收）的增減，收盤日報用
+  return { px, stop, tp, dpl, ev, chg: px && q.y ? (px / q.y - 1) * 100 : null, pl, plp: pl != null && h.cost ? pl / h.cost * 100 : null, gap: px && stop ? (px / stop - 1) * 100 : null };
 }
 const tgHtml = t => ({ text: String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/⟦b\|(.*?)⟧/g, "<b>$1</b>").replace(/⟦q⟧\n?/g, "<blockquote>").replace(/\n?⟦\/q⟧\n?/g, "</blockquote>").replace(/⟦l\|([^|]*)\|(.*?)⟧/g, (m, u, ti) => /^https:\/\//.test(u) ? `<a href="${u.replace(/"/g, "&quot;")}">${ti}</a>` : ti), parse_mode: "HTML", disable_web_page_preview: true });   // Telegram 用 HTML 模式：先跳脫，再把 ⟦l|網址|標題⟧ 換成超連結
 const ROT_N = { TW: "台", US: "美", JP: "日", KR: "韓", CN: "陸" }, rotMd = d => String(d || "").slice(5).replace("-", "/");
@@ -2050,8 +2051,9 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
   const cw = (c, t) => rich ? `⟦${c}|${t}⟧` : t, sg = v => v == null ? "" : v >= 0 ? "r" : "g", dot = v => rich || v == null ? "" : v >= 0 ? "🔴 " : "🟢 ";
   const nm = h => rich && /^[A-Z0-9]{2,6}$/.test(String(h.code).toUpperCase()) ? `⟦i|${String(h.code).toUpperCase()}|${h.name}⟧` : rich ? h.name : `⟦b|${h.name}⟧`;      // 網頁版：股名可點，開 K 線（和其他按鈕一樣）；Telegram 版股名粗體（12/10）
   const lines = [], rows = d.hold.filter(x => x.sh > 0).map(h => ({ h, e: holdEval(h, qs[h.code.toUpperCase()]) }));
-  let pl = 0, mv = 0;
-  for (const { h, e } of rows) { if (e.px) mv += e.px * h.sh; if (e.pl != null) pl += e.pl; }
+  let pl = 0, mv = 0, dpl = 0;
+  for (const { h, e } of rows) { if (e.px) mv += e.px * h.sh; if (e.pl != null) pl += e.pl; if (e.dpl != null) dpl += e.dpl; }
+  const dpS = (v, u) => v == null ? "" : `（較前一交易日 ${v >= 0 ? "+" : "-"}${Math.abs(u ? v : Math.round(v)).toLocaleString("en-US", u ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {})}${u || ""}）`;   // 12/21 使用者：收盤日報損益後面加相對前一交易日的增減（括號）
   lines.push(rich ? (kind === "snap" ? `${HOLD_NAME}盤中快照（收盤後會送正式日報）` : kind === "mid" ? `${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `${HOLD_NAME}收盤日報`) : (kind === "snap" ? `🍑 ${HOLD_NAME}盤中快照` : kind === "mid" ? `🍑 ${HOLD_NAME}午間提醒（12:10）` : kind === "ins" ? `🍑 ${HOLD_NAME}持股盤後籌碼（法人資料已出）` : `🍑 ${HOLD_NAME}收盤日報`));
   if ((kind === "ins" || kind === "close") && holdKdTxt.length) lines.push("", ...holdKdTxt);
   if (kind === "close" && !rich && holdTxhTxt.length) lines.push("", ...holdTxhTxt);       // 12/15 電金強弱翻色試跑（只有 Telegram 收盤日報）       // 12/10 使用者：大盤（加權、櫃買）週月 KD 放在最前面總結
@@ -2100,15 +2102,16 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
   if (kind === "mid") lines.push("", rich ? `持股 ${rows.length} 檔，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}` : `📊 持股 ${rows.length} 檔，估計未實現損益 ${dot(pl)}${pl >= 0 ? "+" : ""}${f2(pl)}`);
   if (kind === "close" || kind === "snap") {
     if (rich) lines.push("", `持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}（已扣預估賣出費稅，僅供參考）`);
-    else lines.push("", "📊 總覽", `• 持股 ${rows.length} 檔，估計市值 ${f2(mv)}`, `• 估計未實現損益 ${dot(pl)}${pl >= 0 ? "+" : ""}${f2(pl)}（已扣預估賣出費稅，僅供參考）`, "");
+    else lines.push("", "📊 總覽", `• 持股 ${rows.length} 檔，估計市值 ${f2(mv)}`, `• 估計未實現損益 ${dot(pl)}${pl >= 0 ? "+" : ""}${f2(pl)}${dpS(dpl)}（已扣預估賣出費稅，僅供參考）`, "");
     let fst2 = true;
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       if (!rich && !fst2) lines.push(HOLD_SEP); fst2 = false; const q1 = lines.length;
       const plp = e.pl != null && h.cost ? e.pl / h.cost * 100 : null;
       const plTxt = e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl))) + (plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`);
+      const dTxt = rich ? "" : dpS(e.dpl);
       const ucost = h.cost && h.sh ? h.cost / h.sh : null, cbTxt = ucost ? `每股成本 ${f22(ucost)}｜損益平衡價 ${f22(twBE(ucost, h.code, h.sh))}` : "";
       if (rich) lines.push(`${nm(h)} ${kind === "close" ? "收盤 " : ""}${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${plTxt}${cbTxt ? "｜" + cbTxt : ""}`);
-      else { lines.push(`${nm(h)} ${kind === "close" ? "收盤 " : ""}$${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); if (cbTxt) lines.push(`　• ${cbTxt}`); }
+      else { lines.push(`${nm(h)} ${kind === "close" ? "收盤 " : ""}$${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl)))}${dTxt}${plp == null || e.pl == null ? "" : `（${cw(sg(plp), pctS(plp))}）`}`); if (cbTxt) lines.push(`　• ${cbTxt}`); }
       const n = news && news[h.code], bl = rich ? "　" : "　• ";
       if (n) {
         for (const it of n.items) { const bs = it.d > 0 ? cw("r", "偏多") : it.d < 0 ? cw("g", "偏空") : ""; lines.push(rich ? `　📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧${bs ? " " + bs : ""}` : `${bl}📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧（${it.src}）${bs}`); }
@@ -2152,7 +2155,7 @@ function usEval(h, q) {
     if (h.tp && px >= h.tp) ev.push(["tp", `到達停利 $${f2(h.tp)}`]);
     if (h.add && px <= h.add) ev.push(["add", `到加碼價 $${f2(h.add)}`]);
   }
-  return { px, chg, ev, pl: px && h.cost ? usSell(px, h.sh) - h.cost : null };
+  return { px, chg, ev, pl: px && h.cost ? usSell(px, h.sh) - h.cost : null, dpl: px && q.prev && h.cost ? usSell(px, h.sh) - usSell(q.prev, h.sh) : null };   // 12/21 dpl＝損益相對前一交易日的增減
 }
 // 12/9 使用者：美股持股日報也附新聞（近 24 小時、有 AI 判讀的、附連結；只給站長自己的 Telegram，不寫任何紀錄）
 async function usHoldNews(env, list) {
@@ -2176,9 +2179,10 @@ function usReport(us, qs, events, day, fx, rich, news) {
   const rows = us.map(h => ({ h, e: usEval(h, qs[h.code]) })).filter(r => r.e.px), lines = [`💜 ${US_NAME}美股收盤日報（美東 ${day || "—"}）`];
   if (usKdTxt.length) lines.push("", ...usKdTxt);       // 12/10 使用者：費半、納指週月 KD 放在最前面總結
   if (events && events.length) { lines.push("", "🚨 夜間觸發的項目："); for (const t of events) lines.push("• " + t); } else lines.push("", "😌 這個交易日沒有觸發任何提醒。");
-  let pl = 0, mv = 0, cost = 0; for (const { h, e } of rows) { mv += e.px * h.sh; if (e.pl != null) { pl += e.pl; cost += h.cost; } }
+  let pl = 0, mv = 0, cost = 0, dpl = 0; for (const { h, e } of rows) { mv += e.px * h.sh; if (e.pl != null) { pl += e.pl; cost += h.cost; } if (e.dpl != null) dpl += e.dpl; }
+  const dpU = v => v == null ? "" : `（較前一交易日 ${v >= 0 ? "+" : "-"}${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD）`;   // 12/21 使用者：損益後面加相對前一交易日的增減（括號）
   const dt = v => v == null ? "" : v >= 0 ? "🔴 " : "🟢 ";
-  lines.push("", "📊 總覽", `• 持股 ${rows.length} 檔，市值約 ${f2(mv)} USD`, `• 未實現損益 ${dt(pl)}${pl >= 0 ? "+" : ""}${f2(pl)} USD（${cost ? pctS(pl / cost * 100) : "—"}，已含買進與預估賣出費用，僅供參考）`);
+  lines.push("", "📊 總覽", `• 持股 ${rows.length} 檔，市值約 ${f2(mv)} USD`, `• 未實現損益 ${dt(pl)}${pl >= 0 ? "+" : ""}${f2(pl)} USD${dpU(dpl)}（${cost ? pctS(pl / cost * 100) : "—"}，已含買進與預估賣出費用，僅供參考）`);
   const tw = v => (v >= 0 ? "+" : "-") + "NT$ " + Math.abs(Math.round(v)).toLocaleString("en-US");
   if (fx) lines.push(`• 🇹🇼 折合台幣：市值約 NT$ ${Math.round(mv * fx).toLocaleString("en-US")}，損益 ${tw(pl * fx)}（以今日匯率 ${fx.toFixed(3)} 換算，實際依買進當日匯率略有差異）`);
   lines.push("");
@@ -2186,7 +2190,7 @@ function usReport(us, qs, events, day, fx, rich, news) {
   for (const { h, e } of rows) {
     if (!rich && !fst) lines.push(HOLD_SEP); fst = false; const q0 = lines.length;
     lines.push(`${rich ? (e.chg == null ? "" : e.chg >= 0 ? "🔴 " : "🟢 ") : ""}${ic(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
-    if (e.pl != null) lines.push(`　• 損益 ${e.pl >= 0 ? "+" : ""}${f2(e.pl)} USD${fx ? `（${tw(e.pl * fx)}）` : ""}${h.cost ? `（${pctS(e.pl / h.cost * 100)}）` : ""}`);
+    if (e.pl != null) lines.push(`　• 損益 ${e.pl >= 0 ? "+" : ""}${f2(e.pl)} USD${dpU(e.dpl)}${fx ? `（${tw(e.pl * fx)}）` : ""}${h.cost ? `（${pctS(e.pl / h.cost * 100)}）` : ""}`);
     if (h.cost && h.sh) { const uc = h.cost / h.sh; lines.push(`　• 每股成本 $${f22(uc)}｜損益平衡價 $${f22(usBE(uc))}`); }
     for (const it of (news && news[h.code]) || []) lines.push(`　📰 ${it.via ? `（${it.inv ? "⚠️反向，" : ""}原股 ${it.via} 的新聞）` : ""}${it.dir > 0 ? "🔴偏多｜" : it.dir < 0 ? "🟢偏空｜" : ""}⟦l|${it.link}|${it.title}⟧${it.src ? "（" + it.src + "）" : ""}`);
     if (!rich) { lines[q0] = holdBar(e.chg) + " " + lines[q0]; lines.splice(q0, 0, "⟦q⟧"); lines.push("⟦/q⟧"); }
