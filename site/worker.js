@@ -471,17 +471,22 @@ ${rptBlk}${usRptBlk}${siteBlk}${botBlk}${cmpBlk}${arcBlk}<button type="button" c
 // GitHub Actions 的 OIDC 身分證明：只有本專案 main 分支上的工作流程能上傳，不需要把金鑰放進 GitHub
 let jwks = null, jwksAt = 0;
 const b64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+function oidcTierOf(c) {                                              // 12/21 由 claims 決定權限層（純函式，有測試；判斷式與原本完全相同，只多一層 researchtw）
+  const wr = String(c.workflow_ref || "");
+  const full = /^jrnobleyou-lgtm\/tw-stock-pattern\/\.github\/workflows\/us(_recompare|_intraday)?\.yml@/.test(wr);     // 11/19 Opus 審查：只有美股更新（us.yml）能讀寫全部；其他工作（新聞）只能碰關注清單與目標價
+  const usnews = /\/us_news\.yml@/.test(wr);                         // 12/3 美股新聞：只准讀寫 state/us_news.json（見 usIngest）
+  const rtw = /\/update\.yml@/.test(wr);                            // 12/21 研究快照（台股）：update.yml 另有一層，除了 limited 的權限，只多讀寫 research/tw/（見 researchKeyOk）
+  return full ? "full" : usnews ? "usnews" : rtw ? "researchtw" : "limited";
+}
 async function githubOidcOk(tok) {
   try {
     const [h, p, sig] = tok.split("."); const head = JSON.parse(new TextDecoder().decode(b64u(h))), c = JSON.parse(new TextDecoder().decode(b64u(p)));
     if (c.iss !== "https://token.actions.githubusercontent.com" || c.aud !== "tw-stock-us" || c.exp * 1000 < Date.now()) return false;
     if (c.repository !== "jrnobleyou-lgtm/tw-stock-pattern" || c.ref !== "refs/heads/main") return false;
-    const full = c.workflow === "us" || c.workflow === "us_recompare" || c.workflow === "us_intraday" || /\/us(_recompare|_intraday)?\.yml@/.test(String(c.workflow_ref || ""));     // 11/19 Opus 審查：只有美股更新（us.yml）能讀寫全部；其他工作（新聞）只能碰關注清單與目標價
     if (!jwks || Date.now() - jwksAt > 3600e3) { jwks = (await (await fetch("https://token.actions.githubusercontent.com/.well-known/jwks")).json()).keys; jwksAt = Date.now(); }
     const jwk = jwks.find(k => k.kid === head.kid); if (!jwk) return false;
     const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-    const usnews = /\/us_news\.yml@/.test(String(c.workflow_ref || ""));          // 12/3 美股新聞：只准讀寫 state/us_news.json（見 usIngest）
-    return (await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), enc.encode(h + "." + p))) ? (full ? "full" : usnews ? "usnews" : "limited") : false;
+    return (await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64u(sig), enc.encode(h + "." + p))) ? oidcTierOf(c) : false;
   } catch (e) { return false; }
 }
 // 11/18 使用者：法人目標價只有登入後看得到。資料在 KV state/targets_tw.json（news.py 整理），這裡驗證現價（0.3～3 倍）、近 60 天、同家只留最新、≥3 家才給最高／中位數／最低
@@ -591,6 +596,126 @@ async function targetsRoute(req, env, u) {
   return new Response(JSON.stringify(list.length ? out : null), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
 }
 
+// ── 12/21 研究快照（主流族群研究資料）：資料在 KV 的 research/ 前綴（scripts/research_snapshot.py 寫入），只有專用 Token 能讀，不用管理者 cookie、不用 US_INGEST_KEY。
+//    沒設定 RESEARCH_KEY 整組路由回 503（預設關閉）。內容原樣串流回傳、不解析 JSON（免費方案 CPU 很少）；唯一例外是很小的標頭檔與成分股查詢。
+function researchKeyOk(tier, method, key) {                          // 寫入端（GitHub 工作流程）能碰哪些 research/ 鍵
+  if (typeof key !== "string" || !/^research\/[\w\-./]+$/.test(key) || key.includes("..")) return false;
+  if (tier === "full") return true;                                    // us.yml、本機金鑰
+  if (tier === "researchtw") return (method === "GET" || method === "PUT") && key.startsWith("research/tw/");     // update.yml：只有台股前綴
+  return false;
+}
+const RS_H = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "x-content-type-options": "nosniff" };
+const rsJ = (b, status = 200) => new Response(typeof b === "string" ? b : JSON.stringify(b), { status, headers: RS_H });
+async function ctEq(a, b) {                                          // 固定時間比較（兩邊先雜湊成相同長度）
+  const [x, y] = await Promise.all([a, b].map(t => crypto.subtle.digest("SHA-256", enc.encode(String(t)))));
+  const p = new Uint8Array(x), q = new Uint8Array(y); let d = 0;
+  for (let i = 0; i < p.length; i++) d |= p[i] ^ q[i];
+  return d === 0;
+}
+const researchKeys = env => [env.RESEARCH_KEY, env.RESEARCH_KEY_2].filter(k => typeof k === "string" && k.length >= 16);
+const researchOn = env => researchKeys(env).length > 0;
+async function researchAuth(req, env) {
+  const keys = researchKeys(env);
+  if (!keys.length) return "off";
+  const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  let ok = false;
+  for (const k of keys) { if (await ctEq(tok, k)) ok = true; }           // 每把都比，不提早結束
+  return ok ? "ok" : "no";
+}
+function rsStream(parts) {                                          // parts：字串或 ReadableStream，依序串成一個回應（不把大檔讀進記憶體）
+  const te = new TextEncoder(), { readable, writable } = new TransformStream();
+  (async () => {
+    const w = writable.getWriter();
+    try {
+      for (const p of parts) {
+        if (typeof p === "string") { await w.write(te.encode(p)); continue; }
+        const r = p.getReader();
+        for (;;) { const { done, value } = await r.read(); if (done) break; await w.write(value); }
+      }
+      await w.close();
+    } catch (e) { try { await w.abort(e); } catch (_) { /* 已中斷 */ } }
+  })();
+  return new Response(readable, { status: 200, headers: RS_H });
+}
+const RS_STALE = { tw: 4, us: 4, rot: 5 };                           // 資料日距今超過幾天標 stale（日曆天，休市日只是提示、不是定論）；可由 KV research/params.json 的 completeness.stale_days 覆蓋
+async function researchRoute(req, env, u) {
+  const a = await researchAuth(req, env);
+  if (a === "off") return rsJ({ error: "off" }, 503);
+  if (a !== "ok") {
+    if (!(req.headers.get("authorization") || "")) return rsJ({}, 401);                                               // 完全沒帶憑證：不碰 Durable Object（避免被拿來燒額度）
+    if (!(await quoteAllow(env, req))) return rsJ({}, 429); return rsJ({}, 401);
+  }      // 沒帶、帶錯一律同一個 401；連續猜太多次用既有限流擋
+  if (req.method !== "GET") return rsJ({ error: "method" }, 405);
+  if (!env.US) return rsJ({ error: "off" }, 503);
+  const P = u.pathname.slice("/api/research/".length), q = u.searchParams, kv = env.US;
+  const mk = x => (/^(tw|us|rot)$/.test(x || "") ? x : null);
+  const hdr = async m => { const t = await kv.get(`research/${m}/latest.json`, "text"); if (!t) return null; try { return { t, j: JSON.parse(t) }; } catch (e) { return null; } };
+  if (P === "status") {
+    let st = RS_STALE; try { const t = await kv.get("research/params.json", "text"); if (t) st = { ...st, ...(JSON.parse(t).completeness || {}).stale_days }; } catch (e) { /* 用預設 */ }
+    const out = {};
+    for (const m of ["tw", "us", "rot"]) {
+      const h = await hdr(m);
+      if (!h) { out[m] = { present: false }; continue; }
+      const j = h.j, age = Math.floor((Date.now() - Date.parse(j.trade_date + "T00:00:00Z")) / 864e5);
+      out[m] = { present: true, trade_date: j.trade_date, generated_at: j.generated_at, status: j.status, phase: j.phase, age_days: age, stale: age > (st[m] || 4), class_version: j.class_version || null, map_version: j.map_version || null, history: j.history || null };
+    }
+    return rsJ({ markets: out, now: new Date().toISOString() });
+  }
+  if (P === "latest") {
+    const ms = (q.get("m") || "tw,us,rot").split(",").map(mk);
+    if (!ms.length || ms.some(x => !x) || new Set(ms).size !== ms.length) return rsJ({ error: "bad m" }, 400);
+    const parts = [];
+    for (const m of ms) {
+      const h = await hdr(m);
+      if (!h || !/^research\/(tw|us|rot)\/day\/\d{4}-\d\d-\d\d\.json$/.test(h.j.day_key || "")) { parts.push(`"${m}":null`); continue; }
+      const r = await kv.get(h.j.day_key, "text");
+      parts.push(`"${m}":{"header":${h.t},"record":${r || "null"}}`);        // 字串拼接，不解析大紀錄
+    }
+    return rsJ("{" + parts.join(",") + "}");
+  }
+  if (P === "day") {
+    const m = mk(q.get("m")), d = q.get("date") || "";
+    if (!m || !/^\d{4}-\d\d-\d\d$/.test(d)) return rsJ({ error: "bad request" }, 400);
+    const t = await kv.get(`research/${m}/day/${d}.json`, "text");
+    return t ? rsJ(t) : rsJ({ error: "not found" }, 404);
+  }
+  if (P === "history") {                                              // 依月分頁：最新月在前、每次最多 3 個月；回傳 next 指向更舊的月份
+    const m = mk(q.get("m")), from = q.get("from") || "", lim = Math.min(3, Math.max(1, parseInt(q.get("limit") || "1", 10) || 1)), basis = q.get("basis") || "live";
+    if (!m || (from && !/^\d{4}-(0[1-9]|1[0-2])$/.test(from))) return rsJ({ error: "bad request" }, 400);
+    if (basis !== "live") return rsJ({ error: "basis not available" }, 400);      // 回推資料暫緩，不提供
+    const h = await hdr(m);
+    if (!h) return rsJ({ error: "not found" }, 404);
+    const avail = Object.keys((h.j.history || {}).months || {}).sort().reverse(), cand = avail.filter(x => !from || x <= from), take = cand.slice(0, lim), parts = [`{"market":"${m}","available":${JSON.stringify(avail)},"months":[`];
+    for (let i = 0; i < take.length; i++) { const st = await kv.get(`research/${m}/m/${take[i]}.json`, "stream"); parts.push((i ? "," : "") + `{"month":"${take[i]}","data":`, st || "null", "}"); }      // 月分片每個約 1～2 MB：用串流轉送，不解碼、不重新編碼（免費方案 CPU 很少）
+    parts.push(`],"next":${cand[lim] ? `"${cand[lim]}"` : "null"},"complete":true}`);                  // 串流若中途斷線，客戶端會讀到被截斷、缺 complete 的 JSON（無法解析）
+    return rsStream(parts);
+  }
+  if (P === "map" || P === "params") {
+    const t = await kv.get(`research/${P}.json`, "text");
+    return t ? rsJ(t) : rsJ({ error: "not found" }, 404);
+  }
+  if (P === "members") {                                              // 完整成分股（精簡）：不帶 group＝族群清單（分頁）；帶 group（逗號分隔、最多 20 個）＝那些族群的成分股與名稱
+    const m = mk(q.get("m"));
+    if (!m || m === "rot") return rsJ({ error: "bad request" }, 400);
+    const ptr = await kv.get(`research/${m}/members/latest.json`, "text");
+    let key; try { key = JSON.parse(ptr).key; } catch (e) { return rsJ({ error: "not found" }, 404); }
+    if (!/^research\/(tw|us)\/members\/[\w.\-]+\.json$/.test(key || "")) return rsJ({ error: "not found" }, 404);
+    const t = await kv.get(key, "text");
+    if (!t) return rsJ({ error: "not found" }, 404);
+    if (t.length > 6e5) return rsJ({ error: "too large" }, 413);                                         // 解析約 1～2 ms/300KB；再大要改成預先按族群切檔
+    const d = JSON.parse(t), gs = (q.get("group") || "").split(",").map(x => x.trim()).filter(Boolean);
+    if (gs.length) {
+      if (gs.length > 20) return rsJ({ error: "too many groups" }, 400);
+      const groups = {}, stocks = {};
+      for (const g of gs) if (Object.hasOwn(d.groups, g)) { groups[g] = d.groups[g]; for (const c of d.groups[g]) if (Object.hasOwn(d.stocks, c)) stocks[c] = d.stocks[c]; }      // hasOwn：族群名叫 constructor／__proto__ 不會誤中原型
+      return rsJ({ market: m, version: d.version, date: d.date, groups, stocks });
+    }
+    const names = Object.keys(d.groups).sort(), off = Math.max(0, parseInt(q.get("offset") || "0", 10) || 0), lim = Math.min(50, Math.max(1, parseInt(q.get("limit") || "20", 10) || 20));
+    return rsJ({ market: m, version: d.version, date: d.date, total: names.length, offset: off, limit: lim, groups: names.slice(off, off + lim).map(n => ({ name: n, n: d.groups[n].length })), next: off + lim < names.length ? off + lim : null });
+  }
+  return rsJ({ error: "not found" }, 404);
+}
+
 async function usIngest(req, env, u) {          // 每日更新程式用：上傳／下載 KV。GitHub Actions 用 OIDC，手動用 X-Ingest-Key
   const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const byKey = env.US_INGEST_KEY && req.headers.get("x-ingest-key") === env.US_INGEST_KEY;
@@ -599,23 +724,28 @@ async function usIngest(req, env, u) {          // 每日更新程式用：上�
   if (oidc === "usnews") {                           // 美股新聞排程：只准讀寫一個檔案
     if ((u.searchParams.get("key") || "") !== "state/us_news.json" || (req.method !== "GET" && req.method !== "PUT")) return new Response("forbidden", { status: 403 });
   }
-  if (oidc === "limited") {                          // 新聞排程：只准讀關注清單、讀寫目標價
+  if (oidc === "limited" || oidc === "researchtw") {  // 新聞排程：只准讀關注清單、讀寫目標價；update.yml（researchtw）另外只多 research/tw/
     const lk = u.searchParams.get("key") || "";
-    const okk = req.method === "GET" ? (lk === "state/watchlist_tw" || lk === "state/targets_tw.json") : (req.method === "PUT" && lk === "state/targets_tw.json");
+    const okk = researchKeyOk(oidc, req.method, lk) || (req.method === "GET" ? (lk === "state/watchlist_tw" || lk === "state/targets_tw.json") : (req.method === "PUT" && lk === "state/targets_tw.json"));
     if (!okk) return new Response("forbidden", { status: 403 });
   }
+  if ((u.searchParams.get("key") || "").startsWith("research/") && !researchOn(env)) return new Response("research off", { status: 503 });   // 12/21：沒設 RESEARCH_KEY＝研究快照整組關閉，上傳通道也不寫
   if (req.method === "GET") {
     if (u.searchParams.get("key") === "draw-list/US")          // 分析程式讀美股畫線（只讀取、不寫入 KV）
       return new Response(JSON.stringify(await drawList(env, "US", true)), { headers: { "content-type": "application/json" } });
     const rk = u.searchParams.get("key") || "";
-    if (!/^(site|state)\/[\w\-./]+$/.test(rk) && rk !== "meta") return new Response("bad key", { status: 400 });   // 11/17 Fable：只能讀頁面與狀態檔，不能讀密碼雜湊等
+    if (!/^(site|state)\/[\w\-./]+$/.test(rk) && rk !== "meta" && !researchKeyOk(oidc, "GET", rk)) return new Response("bad key", { status: 400 });   // 11/17 Fable：只能讀頁面與狀態檔，不能讀密碼雜湊等；12/21 加 research/
     const v = await env.US.get(rk, "arrayBuffer");
     return v ? new Response(v) : new Response("not found", { status: 404 });
   }
   if (req.method === "PUT") {                       // 一次一個檔案、原始內容直接寫入（不解析，避免超過 Worker 的 CPU 上限）
     const k = u.searchParams.get("key") || "";
-    if (!/^(site|state)\/[\w\-./]+$/.test(k) && k !== "meta") return new Response("bad key", { status: 400 });
-    await env.US.put(k, await req.arrayBuffer());
+    if (!/^(site|state)\/[\w\-./]+$/.test(k) && k !== "meta" && !researchKeyOk(oidc, "PUT", k)) return new Response("bad key", { status: 400 });
+    const RS_MAX = 8388608, cl = parseInt(req.headers.get("content-length") || "0", 10);
+    if (oidc === "researchtw" && cl > RS_MAX) return new Response("too large", { status: 413 });                       // 12/21 先看標頭，不先把大內容讀進記憶體
+    const body = await req.arrayBuffer();
+    if (oidc === "researchtw" && body.byteLength > RS_MAX) return new Response("too large", { status: 413 });         // 公開專案的工作流程：單次最多 8 MB（月分片預估約 1 MB，留 8 倍餘裕）
+    await env.US.put(k, body);
     return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
   }
   const j = await req.json();
@@ -753,6 +883,14 @@ async function favRoute(req, env, u) {
 
 // ── 排程：GitHub 自己的排程常常不準時或被略過，改由 Cloudflare 每 10 分鐘檢查一次、到點就叫 GitHub 開工（需要 Worker secret GH_TOKEN）
 const REPO = "jrnobleyou-lgtm/tw-stock-pattern";
+const NEWS_NAMES = { udn: "經濟日報", ctee: "工商時報", cnyes: "鉅亨網", moneydj: "MoneyDJ", cna: "中央社", uanalyze: "優分析", technews: "科技新報", stk: "股市新聞", search: "鉅亨逐檔搜尋" };
+function newsZeroList(meta) {                                      // 純函式：meta.zero 裡連續 ≥3 輪沒抓到的來源（有測試）
+  const z = (meta && meta.zero) || {}; return Object.keys(z).filter(k => z[k] >= 3).map(k => ({ k, n: z[k], name: NEWS_NAMES[k] || k }));
+}
+async function newsZeroAlerts() {                                  // 讀新聞分支的 meta.json（和設定頁同一份，快取 5 分鐘），不寫 KV
+  const r = await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/meta.json", { cf: { cacheTtl: 300 } });
+  return r.ok ? newsZeroList(await r.json()) : [];
+}
 function jobsAt(t) {                                       // t 為 UTC 時間；回傳這個時間點要啟動的工作流程
   const d = t.getUTCDay(), hm = t.getUTCHours() * 60 + t.getUTCMinutes(), wk = d >= 1 && d <= 5, jobs = [];
   if (wk && hm === 50) jobs.push("intraday.yml");                                   // 台灣 08:50 盤中循環
@@ -871,6 +1009,7 @@ async function runSchedule(env, when) {
   try { await recmpDirtySweep(env); } catch (e) { console.log("recmp", e); }
   try { await closeSnapshot(env, when); } catch (e) { console.log("closeSnap", e); }
   try { if (env.US) for (const x of await dataLagAlerts("https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev", env, when)) if (await hClaim(env, "lag:" + x.slice(0, 14), 6 * 3600)) await tgSend(env, "⚠️ " + x); } catch (e) { console.log("lagAlert", String(e).slice(0, 80)); }   // 12/10 資料日期落後：每 6 小時最多提醒一次（計數放 Durable Object，不寫 KV）
+  try { if (env.US) for (const x of await newsZeroAlerts()) if (await hClaim(env, "newszero:" + x.k + ":" + new Date(when + 8 * 3600e3).toISOString().slice(0, 10), 24 * 3600)) await tgSend(env, `⚠️ 新聞來源「${x.name}」連續 ${x.n} 輪沒抓到文章（同一來源一天只提醒一次）`); } catch (e) { console.log("newsZero", String(e).slice(0, 80)); }   // 12/21 使用者選 B：新聞來源連續 ≥3 輪 0 篇推 Telegram
   const t = new Date(Math.round(when / 600000) * 600000), jobs = jobsAt(t); let retryN = 0;
   if (env.US && env.GH_TOKEN) {                       // 11/26 Opus 架構檢查：上一輪觸發失敗的（非新聞）這輪補觸發一次；40 分鐘內才補、補過就刪
     const rt = await env.US.get("cron/retry", "json");
@@ -2545,6 +2684,7 @@ export default {
       }
       return r;
     }
+    if (u.pathname.startsWith("/api/research/")) return researchRoute(req, env, u);      // 12/21 研究快照唯讀 API（專用 RESEARCH_KEY；沒設定整組關閉）
     if (u.pathname === "/api/us-ingest") return usIngest(req, env, u);
     if (u.pathname === "/api/txh-ingest" && req.method === "POST") {         // 只給 txlive.yml（main）的 GitHub 身分憑證
       const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");

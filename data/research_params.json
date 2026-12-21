@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "rules_version": "research-groups-1",
+  "_note": "只有數字門檻，沒有任何市場資料。強弱族群與 5 日強勢族群的預設值必須和網站現行規則相同（test_research_parity 會檢查）。主流狀態門檻先不填（state.enabled=false）。",
+  "groups": {
+    "min_n": 5, "overlap": 0.5, "top_n": 3, "group_min_valid": 0.8,
+    "strong": { "up_ratio": 0.6, "med_min": 0, "mean_min": 2.0, "limit": 8 },
+    "weak": { "dn_ratio": 0.6, "med_max": 0, "limit": 8 },
+    "strong5": { "up_ratio": 0.5, "med_min": 0, "limit": 5 }
+  },
+  "markets": {
+    "tw": { "currency": "TWD", "vol_unit": "lot_1000_shares", "min_turnover": 10000000, "g5_min_turnover": 10000000, "g5_rep_turnover": 50000000 },
+    "us": { "currency": "USD", "vol_unit": "lot_1000_shares", "min_turnover": 10000000, "g5_min_turnover": 5000000, "g5_rep_turnover": 25000000 }
+  },
+  "completeness": { "min_ratio": 0.97, "stale_days": { "tw": 4, "us": 4, "rot": 5 } },
+  "map": {
+    "window_days": 20, "min_sample": 5,
+    "high": { "sample": 8, "coverage": 0.5, "weight": 0.6 },
+    "medium": { "sample": 5, "weight": 0.5 },
+    "secondary_weight": 0.2, "secondary_min_overlap": 2, "_note": "高／中可信度的權重門檻用 Wilson 信賴區間下限（樣本小時較保守）"
+  },
+  "state": { "enabled": false, "rule_version": null, "emerging": null, "mainstream": null, "cooling": null, "resonance": null }
+}

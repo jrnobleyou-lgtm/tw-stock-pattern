@@ -119,3 +119,7 @@ jobs:
           git add -A
           git commit -q -m "build $(date -u +%FT%TZ)"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" deploy
+      - name: 研究快照（台股；內容相同就不重寫；失敗不影響發布；只存 Cloudflare 私人空間，不上傳 artifact）
+        if: steps.chg.outputs.changed == 'true'
+        continue-on-error: true
+        run: python3 scripts/research_snapshot.py tw --data site/data.js --hist-dir data/hist --store ingest

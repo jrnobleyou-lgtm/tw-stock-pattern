@@ -91,6 +91,10 @@ jobs:
       - name: 上傳到 Cloudflare（需要密碼才看得到）
         if: ${{ inputs.trial == '' }}
         run: bash scripts/quiet.sh python3 scripts/us_sync.py push
+      - name: 研究快照（美股；輸出全部丟掉；失敗不影響其他；只存 Cloudflare 私人空間，不上傳 artifact）
+        if: ${{ inputs.trial == '' }}
+        continue-on-error: true
+        run: bash scripts/quiet.sh python3 scripts/research_snapshot.py us --data site/us/data.js --store ingest
       - name: 美股個股 AI 摘要（12/4；存 KV，輸出全部丟掉；失敗不影響其他）
         if: ${{ inputs.trial == '' }}
         continue-on-error: true

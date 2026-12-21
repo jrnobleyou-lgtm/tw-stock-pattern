@@ -60,3 +60,6 @@ scripts/research/news_ft/gold_*.json
 
 # 美股 ETF 專區清單（12/13，不公開）
 data/etf_us.csv
+
+# 研究快照的本機輸出（含私人資料，不進版控）
+research_out/
