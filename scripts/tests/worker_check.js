@@ -4,7 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, "..", "..", "site", "worker.js"
 const ctx = { crypto: globalThis.crypto, TextEncoder, URL, Response, Request, fetch: () => { throw new Error("不可連網"); }, console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-vm.runInContext(src + "\nglobalThis.__F={intradayYoung,usMidDue,usMidText,misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute,usNewsRptHtml,wdLag,quoteAllow};", ctx);
+vm.runInContext(src + "\nglobalThis.__F={misBatch,misBlocked,misOk,holdQuotesMis,intradayYoung,usMidDue,usMidText,misChannel,txPick,sliceArr,joinBars,jobsAt,usAuthed,hmac,autoRecmp,recmpDirtySweep,favRoute,usNewsRptHtml,wdLag,quoteAllow};", ctx);
 const F = ctx.__F;
 let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; }, e => { console.error("失敗：" + name + "\n", e.message); process.exitCode = 1; });
 
@@ -133,6 +133,22 @@ let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; },
     assert.strictEqual(bad.status, 400);
     const us = await (await F.favRoute(mk("GET", "m=US", null, cookie), env, new URL("https://x/api/fav?m=US"))).json();
     assert.strictEqual(JSON.stringify(us), JSON.stringify({ list: [], seeded: false }));   // 美股沒有關注清單，從空的開始
+  });
+  await t("證交所熔斷（12/21）：被擋就停打，不重試、不重抓首頁；恢復後清除", async () => {
+    ctx.setTimeout = setTimeout; ctx.AbortSignal = AbortSignal;
+    const orig = ctx.fetch, calls = []; let mode = "block";
+    ctx.fetch = async (url) => { calls.push(String(url)); if (mode === "block") return new Response("因為安全性考量", { status: 502 }); if (String(url).includes("index.jsp")) return new Response("", { status: 200 }); return new Response(JSON.stringify({ msgArray: [{ c: "2330", ex: "tse", z: "1", o: "1", h: "1", l: "1", y: "1", v: "1", tv: "1", d: "20261221", t: "09:00:00", b: "", a: "" }] }), { status: 200 }); };
+    F.misOk();
+    assert.strictEqual(await F.misBatch("tse_2330.tw"), null);
+    assert.strictEqual(F.misBlocked(), true);
+    assert.strictEqual(calls.length, 1, "被擋第一次只能打 1 次上游（不重試）：" + calls.length);
+    assert.strictEqual(await F.misBatch("tse_2330.tw"), null);
+    assert.strictEqual(Object.keys(await F.holdQuotesMis([{ ex: "tse", code: "2330" }])).length, 0);
+    assert.strictEqual(calls.length, 1, "熔斷期間不可再打上游：" + calls.length);
+    F.misOk(); mode = "ok";
+    const r = await F.misBatch("tse_2330.tw");
+    assert.ok(r && r.length === 1 && F.misBlocked() === false);
+    ctx.fetch = orig;
   });
   console.log(process.exitCode ? "有失敗" : `Worker 固定檢查 ${n} 組通過`);
 })();

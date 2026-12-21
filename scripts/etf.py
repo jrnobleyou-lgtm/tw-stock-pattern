@@ -265,14 +265,17 @@ def live():
             return v if v > 0 else None
         except ValueError:
             return None
+    fails = 0                                  # 12/21：每批只試 1 次、逾時 20 秒，連 2 批失敗就放棄這一輪（來源被擋時不再狂打）
     for i in range(0, len(chs), 80):
-        for t in range(3):
-            try:
-                req = urllib.request.Request(site + "/api/mis?ex_ch=" + "%7C".join(chs[i:i + 80]), headers={"User-Agent": "Mozilla/5.0", **auth_headers()})
-                arr = json.loads(urllib.request.urlopen(req, timeout=60).read().decode("utf-8")).get("msgArray") or []
-                break
-            except Exception as e:
-                print("  ETF 即時失敗", repr(e)[:60]); arr = []; time.sleep(2 * (t + 1))
+        if fails >= 2:
+            print("ETF 即時連續失敗，停止抓取"); break
+        arr = []
+        try:
+            req = urllib.request.Request(site + "/api/mis?ex_ch=" + "%7C".join(chs[i:i + 80]), headers={"User-Agent": "Mozilla/5.0", **auth_headers()})
+            arr = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8")).get("msgArray") or []
+        except Exception as e:
+            print("  ETF 即時失敗", repr(e)[:60])
+        fails = 0 if arr else fails + 1
         for m in arr:
             c = (m.get("c") or "").upper(); d = str(m.get("d", ""))
             o, y, z = pos(m.get("o")), pos(m.get("y")), pos(m.get("z"))

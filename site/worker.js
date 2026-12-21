@@ -49,6 +49,12 @@ const MIS_URL = "https://mis.twse.com.tw/stock/";
 const MIS_AUTH = true;    // 11/27 收盤後確認盤中循環全程沒有 401，改 true：只有本專案 main 的工作流程（帶 GitHub 身分憑證）能用 /api/mis
 let misCookie = "", misCookieAt = 0, misErr = "";
 const lastGood = {};   // 每個代號最近一次成功的證交所資料（失敗時暫用，最多 90 秒）
+// 12/21 熔斷：證交所回防護頁（502／403／429／5xx 或內容含「安全性」）就暫停打它 3 分鐘，連續被擋加倍、最多 15 分鐘；暫停期間直接回失敗（不重試、不重抓首頁），盤中循環與網頁自動改走備援來源
+let misBlockUntil = 0, misBlockN = 0;
+const misBlocked = () => Date.now() < misBlockUntil;
+const misWall = st => st >= 500 || st === 403 || st === 429;
+function misNoteBlock(why) { misBlockN = Math.min(misBlockN + 1, 4); misBlockUntil = Date.now() + Math.min(180000 * 2 ** (misBlockN - 1), 900000); misErr = "blocked " + why; }
+const misOk = () => { misBlockN = 0; misBlockUntil = 0; };
 function misChannel(sym) {
   if (sym === "^TWII") return "tse_t00.tw";
   if (sym === "^TWOII") return "otc_o00.tw";
@@ -76,18 +82,21 @@ function parseMis(j) {
 }
 async function misQuote(sym) {
   const ch = misChannel(sym); if (!ch) { misErr = "nochannel"; return null; }
+  if (misBlocked()) { misErr = "blocked"; return null; }
   const now = Date.now();
   if (!misCookie || now - misCookieAt > 600000) {
-    const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" } });
+    const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) });
+    if (misWall(r0.status)) { misNoteBlock("idx " + r0.status); return null; }
     const sc = r0.headers.getSetCookie ? r0.headers.getSetCookie() : [r0.headers.get("set-cookie") || ""];
     misCookie = sc.map(x => x.split(";")[0]).filter(Boolean).join("; "); misCookieAt = now;
     misErr = "idx " + r0.status;
   }
   const r = await fetch(`${MIS_URL}api/getStockInfo.jsp?ex_ch=${ch}&json=1&delay=0&_=${now}`, {
-    headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", "cookie": misCookie, "accept": "application/json" },
+    headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", "cookie": misCookie, "accept": "application/json" }, signal: AbortSignal.timeout(10000),
   });
-  if (!r.ok) { misCookie = ""; misErr = "http " + r.status; return null; }
-  const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { misCookie = ""; misErr = "notjson " + txt.slice(0, 60).replace(/\s+/g, " "); return null; }
+  if (!r.ok) { if (misWall(r.status)) misNoteBlock("http " + r.status); else { misCookie = ""; misErr = "http " + r.status; } return null; }
+  const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { if (/安全性/.test(txt)) misNoteBlock("page"); else { misCookie = ""; misErr = "notjson " + txt.slice(0, 60).replace(/\s+/g, " "); } return null; }
+  misOk();
   const pm = parseMis(j); if (!pm) { misErr = "empty"; if (Date.now() - misCookieAt > 3000) misCookie = ""; } return pm;   // 11/26 空資料多半是連線憑證失效：換新憑證再試（原本要等 10 分鐘才換，櫃買指數因此會停在昨天收盤）；3 秒內剛換過就不再換，避免狂打證交所
 }
 
@@ -96,20 +105,29 @@ const EX = /^(tse|otc)_([0-9A-Za-z]{4,6}|t00|o00)\.tw$/;   // 11/26 ETF 代號�
 async function misBatch(ex) {
   const list = ex.split("|").filter(Boolean);
   if (!list.length || list.length > 100 || !list.every(x => EX.test(x))) return null;
+  if (misBlocked()) return null;                                       // 12/21 熔斷：被擋期間不打上游
   for (let k = 0; k < 3; k++) {
     try {
       const now = Date.now();
       if (!misCookie || now - misCookieAt > 600000) {
-        const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" } });
+        const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) });
+        if (misWall(r0.status)) { misNoteBlock("idx " + r0.status); return null; }
         const sc = r0.headers.getSetCookie ? r0.headers.getSetCookie() : [r0.headers.get("set-cookie") || ""];
         misCookie = sc.map(x => x.split(";")[0]).filter(Boolean).join("; "); misCookieAt = now;
       }
       const r = await fetch(`${MIS_URL}api/getStockInfo.jsp?ex_ch=${list.join("%7C")}&json=1&delay=0&_=${now}`, {
-        headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", "cookie": misCookie, "accept": "application/json" },
+        headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", "cookie": misCookie, "accept": "application/json" }, signal: AbortSignal.timeout(10000),
       });
-      if (r.ok) { const j = JSON.parse(await r.text()); if (j && j.msgArray) return j.msgArray.map(m => ({ c: m.c, ex: m.ex, z: m.z, o: m.o, h: m.h, l: m.l, y: m.y, v: m.v, tv: m.tv, d: m.d, t: m.t, b: m.b, a: m.a })); }
-    } catch (e) { /* 重試 */ }
-    misCookie = ""; await new Promise(r => setTimeout(r, 300));
+      if (misWall(r.status)) { misNoteBlock("http " + r.status); return null; }      // 被擋：不重試、不清憑證、不重抓首頁
+      if (r.ok) {
+        const t = await r.text();
+        if (/安全性/.test(t)) { misNoteBlock("page"); return null; }
+        const j = JSON.parse(t);
+        if (j && j.msgArray) { misOk(); return j.msgArray.map(m => ({ c: m.c, ex: m.ex, z: m.z, o: m.o, h: m.h, l: m.l, y: m.y, v: m.v, tv: m.tv, d: m.d, t: m.t, b: m.b, a: m.a })); }
+        misCookie = "";                                                // 回空資料多半是憑證失效：換新憑證再試
+      } else misCookie = "";
+    } catch (e) { /* 逾時或連線錯誤：沿用憑證重試 */ }
+    await new Promise(r => setTimeout(r, 300));
   }
   return null;
 }
@@ -1682,11 +1700,17 @@ let holdNames = {};                                              // 代號→名
 async function holdQuotesMis(h) {                               // 即時行情（含漲停價 u、跌停價 w），一次查全部持股
   const ex = [...new Set(h.map(x => `${x.ex}_${x.code.toUpperCase()}.tw`))];
   if (!ex.length) return {};
+  if (misBlocked()) return {};                                  // 12/21 熔斷：被擋期間不打
   let j; try {                                                  // 偶爾回 520 之類的非 JSON 錯誤頁：當成沒報價，不讓整個流程報錯
-  const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" } });
-  const ck = (r0.headers.getSetCookie ? r0.headers.getSetCookie() : [r0.headers.get("set-cookie") || ""]).map(x => x.split(";")[0]).filter(Boolean).join("; ");
-  const r = await fetch(`${MIS_URL}api/getStockInfo.jsp?ex_ch=${ex.join("%7C")}&json=1&delay=0&_=${Date.now()}`, { headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", cookie: ck, accept: "application/json" } });
-  j = await r.json(); } catch (e) { return {}; }
+  const now = Date.now();
+  if (!misCookie || now - misCookieAt > 600000) {              // 12/21 與其他來源共用憑證，10 分鐘才重抓首頁一次（原本每次都抓）
+    const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) });
+    if (misWall(r0.status)) { misNoteBlock("idx " + r0.status); return {}; }
+    misCookie = (r0.headers.getSetCookie ? r0.headers.getSetCookie() : [r0.headers.get("set-cookie") || ""]).map(x => x.split(";")[0]).filter(Boolean).join("; "); misCookieAt = now;
+  }
+  const r = await fetch(`${MIS_URL}api/getStockInfo.jsp?ex_ch=${ex.join("%7C")}&json=1&delay=0&_=${now}`, { headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", cookie: misCookie, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
+  if (misWall(r.status)) { misNoteBlock("http " + r.status); return {}; }
+  j = await r.json(); misOk(); } catch (e) { misCookie = ""; return {}; }
   const out = {};
   for (const m of j.msgArray || []) {
     const pos = x => { const v = num(x); return v != null && v > 0 ? v : null; }, first = s => { for (const t of String(s || "").split("_")) { const v = pos(t); if (v != null) return v; } return null; };
@@ -2570,7 +2594,7 @@ export default {
         if (!tok || !(await githubOidcOk(tok))) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       }
       const arr = await misBatch(u.searchParams.get("ex_ch") || "");
-      return new Response(JSON.stringify(arr ? { msgArray: arr } : { error: "unavailable" }), { status: arr ? 200 : 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+      return new Response(JSON.stringify(arr ? { msgArray: arr } : { error: "unavailable", blocked: misBlocked() ? 1 : 0 }), { status: arr ? 200 : 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }
     if (u.pathname === "/api/mis2") {                                    // 12/21 備援報價（同樣只給本專案 main 的工作流程）
       const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
@@ -2615,7 +2639,7 @@ export default {
     const url = `${env.SRC_CHART}${encodeURIComponent(isUS ? sym.replace(/\./g, "-") : sym)}?interval=1m&range=1d&includePrePost=${isUS && u.searchParams.get("ext") === "1" ? "true" : "false"}`;
     let out = { error: "unavailable" }, status = 502;
     let q = null;
-    for (let k = 0; k < (isUS ? 0 : 3) && !q; k++) { if (k) await new Promise(r => setTimeout(r, 300)); try { q = await misQuote(sym); } catch (e) { misCookie = ""; misErr = "exc " + String(e).slice(0, 80); } }
+    for (let k = 0; k < (isUS ? 0 : 3) && !q && !misBlocked(); k++) { if (k) await new Promise(r => setTimeout(r, 300)); try { q = await misQuote(sym); } catch (e) { misCookie = ""; misErr = "exc " + String(e).slice(0, 80); } }
     if (q) lastGood[sym] = { q, at: Date.now() };
     else if (lastGood[sym] && Date.now() - lastGood[sym].at < (/^\^TW/.test(sym) ? 600000 : 90000)) q = { ...lastGood[sym].q, stale: true };   // 指數沒有 行情來源 備援（櫃買指數 行情來源 查不到），證交所暫時失敗時沿用最近一次最多 10 分鐘   // 失敗就換新的連線 cookie 再試一次
     try { if (q) return respond(JSON.stringify(q), 200, "public, max-age=3"); } catch (e) { /* 改用 行情來源 */ }
