@@ -2208,6 +2208,7 @@ async function sumGen(env, origin, code, ip) {
     const q = await botDO(env, { op: "sumAi", day: twDay(), lim: SUM_LIM }); if (q && q.ok === false) return { s: null, why: "limit" };
     const f = await (await env.ASSETS.fetch(new Request(origin + "/f/" + code + ".json"))).json().catch(() => ({})), L = [`股票：${code} ${st.name || ""}`];
     const gl = [...new Set(st.groups || [st.group])].filter(Boolean); if (gl.length) L.push("本股在網站的族群分類：" + gl.join("、"));
+    if (st.biz) L.push("產業別／主要業務（站長提供，優先採用）：" + st.biz);
     const th = (await (await env.ASSETS.fetch(new Request(origin + "/themes.json"))).json().catch(() => ({})))[code]; if (th) L.push(`最新題材（站長提供，優先採用）：${th}`);
     const rv = (f.rev || []).slice().sort((a, b) => a[0] < b[0] ? 1 : -1);
     for (const r of rv.slice(0, 3).reverse()) L.push(`${r[0]} 月營收 ${(r[1] / 1e5).toFixed(1)} 億元` + (r[2] != null ? `，年增 ${r[2] >= 0 ? "+" : ""}${r[2]}%` : ""));
@@ -2220,6 +2221,7 @@ async function sumGen(env, origin, code, ip) {
     out.n = out.n || "無"; const body = out.r + out.n + out.j;
     for (const k of ["pu", "pd"]) out[k] = (Array.isArray(o[k]) ? o[k] : []).filter(x => typeof x === "string" && x.trim().length >= 2 && x.trim().length <= 20 && body.includes(x.trim())).map(x => x.trim()).slice(0, 4);
     const pf = String(o.p || "").trim().slice(0, 300); if (pf && !BOT_BAD.test(pf) && !/建議|買進|賣出|看漲|看跌|目標價|可望|飆/.test(pf)) out.p = pf;
+    if (!out.p && (st.biz || st.industry)) out.p = `${st.name || code}屬${st.industry || "上市櫃公司"}` + (gl.length ? `，本站歸類${gl.join("、")}` : "") + "。" + (st.biz ? `主要業務：${st.biz}。` : "");   // 12/21 保底：AI 沒寫簡介時，用產業別與族群組一句
     out.d = twDay(); const l = rv[0], pv = rv[1];
     if (l) out.rv = { m: l[0], v: Math.round(l[1] / 1e4) / 10, mom: pv && pv[1] ? Math.round((l[1] / pv[1] - 1) * 1000) / 10 : null, yoy: l[2] != null ? l[2] : null, hi: !!f.revHi, since: "" };
     await botDO(env, { op: "cput", k: ck, v: JSON.stringify(out), ttl: 86400 });

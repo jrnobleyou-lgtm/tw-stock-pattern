@@ -35,6 +35,17 @@ def _group_of():
     return m
 
 
+def _biz_of():
+    m = {}
+    try:
+        for r in csv.DictReader(open(os.path.join(ROOT, "data", "groups_tw_all.csv"), encoding="utf-8")):
+            if r.get("業務"): m[r["代號"]] = r["業務"]
+    except Exception:
+        pass
+    return m
+
+
+BIZ_OF = _biz_of()   # 12/21 試算表的產業別（這家做什麼），簡介的依據
 GROUP_OF = _group_of()   # 12/8 使用者：簡介旁的族群按鈕一律照網站自己的族群分類，不讓 AI 另外挑
 THEMES = load_json(os.path.join(ROOT, "site", "themes.json"), {})   # 12/8 使用者：公司簡介要寫市場現在看的題材；重點個股可在 site/themes.json 手動寫最新題材（優先採用）
 
@@ -44,6 +55,8 @@ def build_ctx(code, name, items, eps, rev_all, months, now):
     L = [f"股票：{code} {name}"]
     if GROUP_OF.get(code):
         L.append("本股在網站的族群分類：" + "、".join(GROUP_OF[code]))
+    if BIZ_OF.get(code):
+        L.append(f"產業別／主要業務（站長提供，優先採用）：{BIZ_OF[code]}")
     if THEMES.get(code):
         L.append(f"最新題材（站長提供，優先採用）：{THEMES[code]}")
     for ym in months:
@@ -169,6 +182,8 @@ def main(nd):
     with cf.ThreadPoolExecutor(WORKERS) as ex:
         for c, got in ex.map(one, cand):
             if got:
+                if not got.get("p") and BIZ_OF.get(c):          # 12/21 保底：AI 沒寫簡介時，用試算表的產業別與族群組一句（簡介日期 pdt 一樣記，下次摘要會重寫）
+                    got["p"] = f"{nm.get(c, c)}：{BIZ_OF[c]}" + ("；本站歸類" + "、".join(GROUP_OF[c]) if GROUP_OF.get(c) else "") + "。"
                 if got.get("p"):
                     got["pdt"] = today
                 res[c] = {**got, "d": today, "rv": rev_facts(c, rev_all)}

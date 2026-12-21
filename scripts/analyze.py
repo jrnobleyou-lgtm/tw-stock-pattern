@@ -1006,6 +1006,10 @@ def main():
             print("權值股比重略過", repr(e)[:80])
             for s_ in stocks.values():
                 s_.pop("_w", None)
+    if not us:                                   # 12/21 試算表的產業別（業務欄）存成 biz，只放有填的；AI 摘要用它寫公司簡介
+        _bz = {g_["代號"]: g_.get("業務") for g_ in groups if g_.get("業務")}
+        for _c, _s in stocks.items():
+            if _bz.get(_c): _s["biz"] = _bz[_c]
     out = {"wtm": wtm, "valDate": (val or {}).get("date"), "live": live, "asof": asof, "asofM": asof_m, "dates": all_dates, "total": total, "groups": glist, "stocks": stocks, "missing": missing, "index": index}
     if mode == "all":
         # 11/17 Fable 審查：盤中（15:00 前，這兩項資料要收盤後才公布）不重抓，沿用上次發布的；抓到新的才更新

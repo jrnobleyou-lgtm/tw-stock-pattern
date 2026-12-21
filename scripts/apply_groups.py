@@ -67,6 +67,8 @@ def apply_tw(sheet):
     fields, rows = rd.fieldnames, list(rd)
     if "副族群" not in fields:
         fields.append("副族群")
+    if "業務" not in fields:
+        fields.append("業務")                   # 12/21 試算表的「產業別」（這家做什麼）一併存起來，給 AI 摘要寫公司簡介用
     seen, changes = set(), []
     for r in rows:
         s = sheet.get(r["代號"])
@@ -78,6 +80,8 @@ def apply_tw(sheet):
         if old != new:
             changes.append(f"{r['代號']} {r['名稱']}：{'+'.join(old)} → {'+'.join(new)}")
         r["主族群"], r["副族群"] = new[0], "+".join(new[1:])
+        if s.get("產業別"):
+            r["業務"] = s["產業別"]
     w = csv.DictWriter(open(p, "w", encoding="utf-8", newline=""), fieldnames=fields, lineterminator="\r\n" if "\r\n" in raw else "\n")
     w.writeheader()
     w.writerows(rows)
