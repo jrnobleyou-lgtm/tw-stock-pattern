@@ -1,5 +1,5 @@
 # 交接文件（主檔，每次自動載入）
-最後整理 12/19 下午（12/19 完成：新聞 AI 503 回穩 16.7%、集保連 3 週已出現 3（12/19 12:01 抓到）、新股提醒上線、9 檔新股歸族群並補進試算表、儀表板排程改週一到六；鬧鐘 3 個改新對話重設）；前次 12/18 晚（鬧鐘全取消改新對話重設、已完成待辦刪除；12/17：索引合併、已完成待辦刪除、單日小檔併成 `tg-report`／`recent-*`）；舊全文 `docs/archive/archive_topics_1217.md`、`archive_handoff_*.md`。
+最後整理 12/21（12/21 改動見 `recent-1221.md`；鬧鐘 12/21 14:30、12/29 10:00 已在本對話設好（10:00 那個已驗收），換對話要自己取消並重設）；前次 12/19（新聞 AI 回穩、集保連 3 週、新股提醒、9 檔新股歸族群）；舊全文 `docs/archive/archive_topics_1217.md`、`archive_handoff_*.md`。
 
 ## 主題索引（檔案都在 `docs/topics/`；碰到才讀對應那份，不要整包讀）
 | 要處理 | 先讀 |
@@ -16,6 +16,7 @@
 | 五國聰明錢儀表板（管理者專區） | `rotation.md`、早盤／盤中對照通知 `morning-notify.md` |
 | 台指期「電金強弱（小時）」分頁、七種訊號＋盤中 Telegram、試跑看成績 | `txh-strength.md`、`txh-signal-v2.md`、`txh-signal-trial.md` |
 | 近期改動結論：12/18（盤中對照附強弱族群、漲跌停補價、來源逾時、Gemini 型號實測結論＝維持 3.5、盤中抓取調整與週一驗收）`recent-1218.md`；12/10～12/13（Opus 檢視後的保險、新聞去重、頁首、集保連續週數、停損線拿掉）；12/16～12/17（盤中「尚無成交」、美股最新 K 棒、五國／電金圖／導覽） | `recent-1210-1213.md`、`recent-1216-1217.md` |
+| 12/21：證交所行情被擋與盤中備援補價、杯柄第5點與折線兩端、產業別進網站（AI 簡介）、收盤日報「較前一交易日」、指數 KD 箭頭 | `recent-1221.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
