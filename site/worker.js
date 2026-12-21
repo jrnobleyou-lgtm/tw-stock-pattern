@@ -2101,17 +2101,17 @@ function holdReport(d, qs, kind, rich, news) {                        // kind: "
   else lines.push("", (rich ? "" : "😌 ") + "目前沒有觸發任何停損、停利、加碼或漲跌停。");
   if (kind === "mid") lines.push("", rich ? `持股 ${rows.length} 檔，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}` : `📊 持股 ${rows.length} 檔，估計未實現損益 ${dot(pl)}${pl >= 0 ? "+" : ""}${f2(pl)}`);
   if (kind === "close" || kind === "snap") {
-    if (rich) lines.push("", `持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}（已扣預估賣出費稅，僅供參考）`);
+    if (rich) lines.push("", `持股 ${rows.length} 檔，估計市值 ${f2(mv)}，估計未實現損益 ${cw(sg(pl), (pl >= 0 ? "+" : "") + f2(pl))}${dpl ? `（較前一交易日 ${cw(sg(dpl), (dpl >= 0 ? "+" : "-") + Math.abs(Math.round(dpl)).toLocaleString("en-US"))}）` : ""}（已扣預估賣出費稅，僅供參考）`);
     else lines.push("", "📊 總覽", `• 持股 ${rows.length} 檔，估計市值 ${f2(mv)}`, `• 估計未實現損益 ${dot(pl)}${pl >= 0 ? "+" : ""}${f2(pl)}${dpS(dpl)}（已扣預估賣出費稅，僅供參考）`, "");
     let fst2 = true;
     for (const { h, e } of rows.sort((a, b) => (b.e.chg || 0) - (a.e.chg || 0))) {
       if (!rich && !fst2) lines.push(HOLD_SEP); fst2 = false; const q1 = lines.length;
       const plp = e.pl != null && h.cost ? e.pl / h.cost * 100 : null;
-      const plTxt = e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl))) + (plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`);
-      const dTxt = rich ? "" : dpS(e.dpl);
+      const dTxt = e.dpl == null ? "" : rich ? `（較前一交易日 ${cw(sg(e.dpl), (e.dpl >= 0 ? "+" : "-") + Math.abs(Math.round(e.dpl)).toLocaleString("en-US"))}）` : dpS(e.dpl);   // 網頁小助手版也加（12/21 使用者），顏色同損益
+      const plTxt = e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl))) + dTxt + (plp == null ? "" : `（${cw(sg(plp), pctS(plp))}）`);
       const ucost = h.cost && h.sh ? h.cost / h.sh : null, cbTxt = ucost ? `每股成本 ${f22(ucost)}｜損益平衡價 ${f22(twBE(ucost, h.code, h.sh))}` : "";
       if (rich) lines.push(`${nm(h)} ${kind === "close" ? "收盤 " : ""}${cw(sg(e.chg), f2(e.px))} ${e.chg == null ? "" : cw(sg(e.chg), pctS(e.chg))}｜損益 ${plTxt}${cbTxt ? "｜" + cbTxt : ""}`);
-      else { lines.push(`${nm(h)} ${kind === "close" ? "收盤 " : ""}$${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${e.pl == null ? "—" : cw(sg(e.pl), (e.pl >= 0 ? "+" : "") + f2(Math.round(e.pl)))}${dTxt}${plp == null || e.pl == null ? "" : `（${cw(sg(plp), pctS(plp))}）`}`); if (cbTxt) lines.push(`　• ${cbTxt}`); }
+      else { lines.push(`${nm(h)} ${kind === "close" ? "收盤 " : ""}$${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`); lines.push(`　• 損益 ${plTxt}`); if (cbTxt) lines.push(`　• ${cbTxt}`); }
       const n = news && news[h.code], bl = rich ? "　" : "　• ";
       if (n) {
         for (const it of n.items) { const bs = it.d > 0 ? cw("r", "偏多") : it.d < 0 ? cw("g", "偏空") : ""; lines.push(rich ? `　📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧${bs ? " " + bs : ""}` : `${bl}📰 ${it.tag}｜⟦l|${it.link}|${it.title}⟧（${it.src}）${bs}`); }
