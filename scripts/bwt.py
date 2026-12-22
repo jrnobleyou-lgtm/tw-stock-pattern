@@ -2,12 +2,14 @@
 analyze.py all 呼叫 build() → data.js 的 bwt（網頁用）與 site/bwt.json（Worker 每天盤後籌碼之後發 Telegram 用）。
 個股條件（用還原價）：①60 日低比 120 日高低 30% 以上 ②收盤離 60 日低不到 20%、近 5 日沒破 60 日低 ③近 20 日報酬標準差 ≥ VOLA ④主族群是科技電子
 ⑤20 日均量 ≥200 張、近 120 日沒有 >11.5% 的缺口（沒還原到的除權）。
-近 5 個交易日內符合過就在名單：最新一天仍符合、或收盤沒高於最後符合日＝觀察中；高於＝已起漲（不移除）；之後跌破當時的 60 日低就拿掉。"""
+近 5 個交易日內符合過就在名單：最新一天仍符合、或收盤沒高於最後符合日＝觀察中；高於＝已起漲。
+已起漲的不移除（使用者 12/22）：最後符合日在 KEEP 個交易日內、收盤仍高於那天就一直留著；跌破當時的 60 日低就拿掉。"""
 import re, statistics
 
 TECH = {"PCB", "載板", "被動元件", "CCL/材料", "功率半導體", "光通訊/CPO", "封裝及測試", "散熱", "記憶體", "AI伺服器", "半導體耗材", "半導體設備", "機器人/自動化", "IC設計", "網通",
         "低軌衛星", "工業電腦", "探針卡", "電源供應", "電子零組件", "矽晶圓", "面板/光學", "玻璃基板/FOPLP", "ASIC"}
 NEW = {"機器人/自動化", "網通", "低軌衛星", "工業電腦", "光通訊/CPO", "ASIC", "IC設計"}      # 使用者 12/22 定的新族群（任一標籤在內就算）；玻璃基板、探針卡、散熱、電源供應是舊的
+KEEP = 40                                         # 已起漲留在名單的天數（＝試算的最長持有天數）
 VOLA = 0.0276                                     # 2025 年底部區樣本的 70 分位
 CODE = re.compile(r"[1-9]\d{3}$")
 
@@ -48,10 +50,10 @@ def inst10(bars, inst):
 
 
 def pick(bars, dates, groups, inst=None):
-    """一檔股票：回傳 {k 分區, n 法人占比, t 投信買超天數, up 離低點%}，不在名單回傳 None。dates＝近 5 個交易日"""
+    """一檔股票：回傳 {k 分區, n 法人占比, t 投信買超天數, up 離低點%}，不在名單回傳 None。dates＝近期交易日（舊→新）"""
     if not groups or groups[0] not in TECH or not bars or bars[-1]["d"] < dates[-2]:
         return None
-    hit = [(i, lo) for i, lo in ((i, in_base(bars, i)) for i in range(max(0, len(bars) - 5), len(bars)) if bars[i]["d"] in dates) if lo]
+    hit = [(i, lo) for i, lo in ((i, in_base(bars, i)) for i in range(max(0, len(bars) - KEEP), len(bars))) if lo]
     if not hit:
         return None
     i, low = hit[-1]
@@ -59,6 +61,8 @@ def pick(bars, dates, groups, inst=None):
         return None
     now = adj(bars[-1], "c")
     up = i < len(bars) - 1 and now > adj(bars[i], "c")
+    if not up and bars[i]["d"] < dates[-5:][0]:
+        return None                               # 沒漲起來、又超過 5 天不符合條件：不再觀察
     n, t = inst10(bars, inst) or (None, None)
     return {"k": "已起漲" if up else "新族群" if set(groups) & NEW else "老族群", "n": n, "t": t, "up": round((now / low - 1) * 100)}
 
@@ -106,7 +110,7 @@ def text(res, info, asof_m):
     tw, otc = asof_m.get("TWSE"), asof_m.get("TPEX")
     L = ["🎯 ⟦b|打底吃貨準放量⟧"]
     if tw and otc:
-        L.append(f"{md(tw)} 收盤" if tw == otc else f"股價：上市到 {md(tw)}、上櫃到 {md(otc)}")
+        L.append(f"{md(tw)} 收盤" if tw == otc else f"股價與法人占比：上市到 {md(tw)}、上櫃到 {md(otc)}")
     if lt:
         L.append(f"{'💡 大盤轉強：亮燈' if lt['on'] else '🌙 大盤轉強：還沒亮燈'}（站上 20 日線 {lt['p']}%）")
         if lt.get("ix"):
@@ -123,7 +127,7 @@ def build(by, dates, groups, insts, index, codes):
     s = {}
     for c in codes:
         if CODE.match(c) and c in by:
-            r = pick([by[c][d] for d in sorted(by[c])[-140:]], dates[-5:], groups.get(c), insts.get(c))
+            r = pick([by[c][d] for d in sorted(by[c])[-200:]], dates, groups.get(c), insts.get(c))
             if r:
                 s[c] = r
     ds = next(iter(insts.values()))["d"] if insts else []

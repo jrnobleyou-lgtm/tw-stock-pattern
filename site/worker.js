@@ -2056,7 +2056,7 @@ async function bwtNotify(env, when) {
   const r = await env.ASSETS.fetch(new Request("https://assets.local/bwt.json")); if (!r.ok) return;
   const j = await r.json(); if (!j || j.inst !== day || !j.text) return;
   const key = `bwt:${day}`; if (!(await hClaim(env, key, 172800))) { bwtDone = day; return; }
-  if (await tgSend(env, j.text)) bwtDone = day; else await hUnclaim(env, key);
+  if (await tgSend(env, j.text).catch(() => false)) bwtDone = day; else await hUnclaim(env, key);
 }
 const HOLD_NAME = "桃奈";
 async function holdNews(codes, todayOnly) {                               // 每檔持股：今天的新聞、近 7 天重點（事件／法人）＋每天 19:00 產生的 AI 判斷（沿用，不另外耗 Gemini 額度）

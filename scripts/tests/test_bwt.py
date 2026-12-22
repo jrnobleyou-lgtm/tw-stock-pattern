@@ -40,6 +40,8 @@ class Bwt(unittest.TestCase):
     def test_launched_kept_and_broken_removed(self):
         self.assertEqual(pk(mk(tail=(0.09, 0.09)))["k"], "已起漲")
         self.assertIsNone(pk(mk(tail=(-0.09, -0.09, -0.09))))
+        self.assertEqual(pk(mk(tail=(0.08,) * 12))["k"], "已起漲")      # 漲超過 5 天也不能消失
+        self.assertIsNone(pk(mk(tail=(0.25,) + (0,) * 6 + (-0.23,))))     # 漲過又跌回、超過 5 天沒符合：拿掉
 
     def test_inst_only_until_last_bar(self):
         b = mk()
