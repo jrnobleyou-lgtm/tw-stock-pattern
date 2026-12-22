@@ -332,6 +332,7 @@ html .mhead #mclose{font-size:0;padding:0;width:34px;height:30px;flex:none}html 
 .filters .btn.ivg{-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);font-weight:700;color:#fff;text-shadow:0 0 8px var(--ivc)}
 .filters .btn.ivg{border:1px solid rgba(var(--ivr),.7);background:linear-gradient(180deg,rgba(255,255,255,.26) 0%,rgba(255,255,255,.07) 46%,rgba(var(--ivr),.26) 100%),var(--ivbg);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(var(--ivr),.22),0 0 12px rgba(var(--ivr),.45),0 4px 14px rgba(0,0,0,.5)}
 .filters .btn.ivb{--ivr:239,68,68;--ivc:rgba(239,68,68,.7);--ivbg:rgba(70,12,16,.55)}.filters .btn.ivs{--ivr:34,197,94;--ivc:rgba(34,197,94,.7);--ivbg:rgba(8,56,28,.55)}.filters .btn.ivx{--ivr:245,158,11;--ivc:rgba(245,158,11,.7);--ivbg:rgba(60,38,6,.55)}.filters .btn.ivm{--ivr:236,72,153;--ivc:rgba(236,72,153,.7);--ivbg:rgba(70,10,44,.55)}   /* 12/3 使用者選 A：MACD剛翻紅＝洋紅粉毛玻璃 */
+.filters .btn.ivw{--ivr:251,146,60;--ivc:rgba(253,186,116,.8);background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.05) 46%,rgba(255,255,255,0) 100%),linear-gradient(90deg,rgba(200,30,50,.75),rgba(234,160,20,.75))}.bwt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 4px}.bwb,.bws .sortdir,.bws select{--c:251,191,36;color:#fff;font-weight:700;border:1.5px solid rgb(var(--c));border-radius:12px;text-shadow:0 1px 2px rgba(0,0,0,.55);background:linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.05) 45%,rgba(var(--c),.22) 100%),rgba(var(--c),.24);-webkit-backdrop-filter:blur(4px) saturate(1.5);backdrop-filter:blur(4px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -8px 14px rgba(var(--c),.25),0 0 14px rgba(var(--c),.55),0 4px 14px rgba(0,0,0,.5)}.bwb{padding:8px 14px;font-size:14px;cursor:pointer}.bwb small{margin-left:5px;opacity:.9}.bwb.on{outline:2px solid rgba(255,255,255,.9);outline-offset:1px}.bws{margin:0 0 0 auto}@media(max-width:900px){.bwt>b{flex-basis:100%}.bwt .bwb{padding:8px 10px;font-size:13px}.bwt .bws{flex-basis:100%;margin:4px 0;font-size:0;justify-content:flex-start}.bwt .bws{width:100%;min-width:0;flex-wrap:nowrap}.bwt .bws select{flex:1 1 0;width:0;min-width:0;max-width:none;margin:0;font-size:13px}.bwt .bws .sortdir{margin:0;font-size:13px;white-space:nowrap}}.bws .sortdir,.bws select{--c:99,130,255;padding:6px 10px}.bws select option{background:#161227;color:#fff}.bwb.b0{--c:255,80,170}.bwb.b1{--c:14,165,255}.bwb.b2{--c:255,60,80}.bwl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0;padding:10px 14px;border-radius:12px;border:1px solid rgba(251,191,36,.7);background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03)),rgba(60,38,6,.55);font-size:14px}.bwl b.t{font-size:16px;color:#fde68a}.bwl.off{border-color:rgba(148,163,184,.6);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.02)),rgba(20,24,40,.55)}.bwl.off b.t{color:#cbd5e1}
 .filters .btn.ivy{--ivr:56,189,248;--ivc:rgba(56,189,248,.7);--ivbg:rgba(10,40,70,.55)}
 .filters .btn.ivg.on{outline:2px solid rgba(255,255,255,.9);outline-offset:1px}.filters .btn.ivg small,.filters .btn.ivg.on small{color:#fff;opacity:.85}   /* 11/30 法人買賣超 6 顆：買超紅、賣超綠毛玻璃（使用者選 C） */
 .ptl{color:#E4B5FF;font-weight:700}
@@ -1126,6 +1127,7 @@ let SORTK="tv", SORTD=1;            // 列表排序方式（預設成交值）
 const VALK=/^(pelo|pemid|pehi|dyhi|pblo|pels)$/, STRK=/^(wk|td)$/;
 const SORTS=[["tv","成交值"],["close","收盤價"],["chg","漲跌幅"],["state","目前型態（強到弱）"],["tr","趨勢排名（強到弱）"],["grp","族群"]];   /* 11/18 使用者：加「依族群」排序，旁邊雙箭頭鈕切換由大到小／由小到大（SORTD） */
 const gkey=s=>String((s.groups||[s.group])[0]||"");
+function bwV(s,k){const x=BW[s.code];return x&&x[k]!=null?x[k]:-999}
 function sortList(list){
   if(!SORTS.some(x=>x[0]===SORTK)&&!(window.__sortExtra||[]).includes(SORTK)){SORTK="tv";SORTD=1}   /* 11/30 使用者：在別頁選的專屬排序（比重、5日漲幅…）帶到其他頁會讓列表亂掉（沒有該欄位全部同分＝依代號排）；這頁沒有的排序一律改回成交值 */
   const tv=s=>s.close*s.vol;
@@ -1136,6 +1138,7 @@ function sortList(list){
     w5:(a,b)=>(b.w5??-999)-(a.w5??-999)||tv(b)-tv(a),vr:(a,b)=>(b.vr??-1)-(a.vr??-1)||tv(b)-tv(a),vd:(a,b)=>(b.vd??-1)-(a.vd??-1)||tv(b)-tv(a),
     tr:(a,b)=>(b.tr??-1)-(a.tr??-1)||tv(b)-tv(a),   /* 11/25 使用者：趨勢排名也能排序（沒有排名的新股排最後） */
     ivd:(a,b)=>ivSv(b)-ivSv(a)||tv(b)-tv(a),ivf:(a,b)=>ivX(b,0)-ivX(a,0)||tv(b)-tv(a),ivt:(a,b)=>ivX(b,1)-ivX(a,1)||tv(b)-tv(a),ivs:(a,b)=>ivX(b,2)-ivX(a,2)||tv(b)-tv(a),
+    bwn:(a,b)=>bwV(b,"n")-bwV(a,"n")||tv(b)-tv(a),bwd:(a,b)=>bwV(b,"t")-bwV(a,"t")||tv(b)-tv(a),bwu:(a,b)=>bwV(b,"up")-bwV(a,"up")||tv(b)-tv(a),
     mcd:(a,b)=>((a.mc||[9])[0]-(b.mc||[9])[0])||tv(b)-tv(a),
     wt:(a,b)=>(b.wt||0)-(a.wt||0),wc:(a,b)=>Math.abs(b.wc||0)-Math.abs(a.wc||0),wcp:(a,b)=>(b.wc||0)-(a.wc||0),wcn:(a,b)=>(a.wc||0)-(b.wc||0)}[SORTK]||((a,b)=>tv(b)-tv(a));
   if(SORTK==="grp") return list.sort((a,b)=>SORTD*gkey(a).localeCompare(gkey(b),"zh-Hant")||tv(b)-tv(a));   /* 族群：依名稱排，同族群內成交值大到小 */
@@ -1353,6 +1356,7 @@ const FILTERS = [
   {k:"ivxa", m:1, name:"外賣投買", f:s=>ivOk(s,"ivxa")},
   {k:"ivst", m:1, name:"投信連買3天", f:s=>ivOk(s,"ivst")},
   {k:"ivrt", m:1, name:"法人買超占量10%", f:s=>ivOk(s,"ivrt")},
+  {k:"bwt", m:1, name:"打底吃貨準放量", f:s=>!!BW[s.code]},
 ];
 const KD_UP="KD 的 K 大於 D 或差距在 5 以內，且 K 不到 80（沒過熱）";
 const DMI_WATCH="<br><b>提醒：</b>用過去兩年資料算，前三種（即將翻多、翻多前已轉強、剛翻多）出現後平均和大盤差不多、略輸，適合先列觀察名單；真正比大盤強的是「DMI多頭趨勢」（股價突破前高）。最好搭配型態（盤整區間、底部形態）一起看。";
@@ -1367,6 +1371,7 @@ const SUBF={   /* 11/16 使用者：底部反轉可以分開看（頁內小分�
   bot:[["w","W雙重底",g=>g.kind==="雙重底"||g.kind==="雙重底（不對稱）"],["hs","頭肩底",g=>g.kind==="頭肩底"],["v","V形底",g=>g.kind==="V形底"],["isl","島型反轉底",g=>g.kind==="島型反轉底"&&g.status!=="hist"]],
   top:[["m","M雙重頂","雙重頂"],["hs","頭肩頂","頭肩頂"],["v","V形頂","V形頂"],["r","圓弧頂","圓弧頂"],["isl","島型反轉頂","島型反轉頂"],["dt","下降三角形","下降三角形"],["rw","上升楔形","上升楔形"]]
     .map(([k,n,kind])=>[k,n,g=>g.kind===kind&&g.status==="confirmed"&&g.dir==="bear"])};   /* 頂部也分開（與「頂部反轉」同條件：已跌破、看跌） */
+const BW=(D.bwt&&D.bwt.s)||{};let BWT="新族群",BWG="";const bwGo=f=>{f();const y=window.scrollY;baseRaw=null;navBack=false;route();window.scrollTo(0,y)};
 const IVSUB=[["3","近3日",0],["5","近5日",3]];   /* 法人小分類：預設近 3 日 */
 let IVW=0;
 const IVT=1e7, IVDEF={   /* f＝外資、t＝投信（累計金額，元）；[條件, 排序值（大到小）, 條件文字, 用途說明] */
@@ -1404,6 +1409,7 @@ function screener(key,mix){
     window.__wti=wtInfo(); list=list.filter(s=>window.__wti[s.code].r<=WTN);
     if(window.__lastScr!=="wt") SORTK="wt";          /* 剛進這頁預設依比重排，之後使用者自己選的排序不動 */
   }
+  if(cur.k==="bwt"&&window.__lastScr!=="bwt"){SORTK="bwn";SORTD=1}
   if(/^iv[a-z]{2}$/.test(cur.k)&&window.__lastScr!==cur.k) SORTK="ivd";   /* 剛進法人頁預設依條件排 */
   window.__lastScr=cur.k;
   window.__ptitle=cur.name;
@@ -1413,11 +1419,11 @@ function screener(key,mix){
   /* 小分類：電腦版放在所有按鈕下面（subf-o）；手機版接在被選的按鈕正下方（subf-i，11/16 使用者） */
   const ivH=c=>/^iv(st|rt)$/.test(cur.k)?"":`<div class="subf ${c}">`+IVSUB.map(([k,n,w])=>`<button class="btn ${IVW===w?"on":""}" data-k="${cur.k}.${k}">${n}<small>${all.filter(s=>ivOk(s,cur.k,w)).length}</small></button>`).join("")+`</div>`;
   const subH=c=>IVK?ivH(c):subs?`<div class="subf ${c}"><button class="btn ${sb?"":"on"}" data-k="${cur.k}">全部<small>${list.length}</small></button>`+subs.map(([k,n,f])=>`<button class="btn ${sb&&sb[0]===k?"on":""}" data-k="${cur.k}.${k}">${n}<small>${list.filter(s=>s.geo.some(f)).length}</small></button>`).join("")+`</div>`:"";
-  let h = (mix?`<p class="note" style="margin-top:0">綜合篩選：看消息與基本面（非型態）。之後會陸續放更多非技術面的條件。點股票看 K 線，切到「消息」看內容。</p>`:`<button class="btn learnb" onclick="location.hash='learn'">📖 什麼是股票型態？</button>`)+`<div class="filters">` + GF.map(x=>`<button class="btn ${x.k===cur.k?"on":""}${x.k==="wk"?" flb flbw":x.k==="td"?" flb flbd":x.k==="chup"?" chf chfu":x.k==="chdn"?" chf chfd":x.k==="bvu"?" bvg bvu":x.k==="bvd"?" bvg bvd":x.k==="bwu"?" bvg bwu":x.k==="bwd"?" bvg bwd":/^iv(fb|tb|cb|st|rt)$/.test(x.k)?" ivg ivb":/^iv(fs|ts|cs)$/.test(x.k)?" ivg ivs":x.k==="ivxa"?" ivg ivx":x.k==="mcr"?" ivg ivm":""}" data-k="${x.k}">${x.name}<small>${all.filter(x.f).length}</small></button>`+(x.k===cur.k?subH("subf-i"):"")).join("") + `</div>` + subH("subf-o");
+  let h = (mix?`<p class="note" style="margin-top:0">綜合篩選：看消息與基本面（非型態）。之後會陸續放更多非技術面的條件。點股票看 K 線，切到「消息」看內容。</p>`:`<button class="btn learnb" onclick="location.hash='learn'">📖 什麼是股票型態？</button>`)+`<div class="filters">` + GF.map(x=>`<button class="btn ${x.k===cur.k?"on":""}${x.k==="wk"?" flb flbw":x.k==="td"?" flb flbd":x.k==="chup"?" chf chfu":x.k==="chdn"?" chf chfd":x.k==="bvu"?" bvg bvu":x.k==="bvd"?" bvg bvd":x.k==="bwu"?" bvg bwu":x.k==="bwd"?" bvg bwd":/^iv(fb|tb|cb|st|rt)$/.test(x.k)?" ivg ivb":/^iv(fs|ts|cs)$/.test(x.k)?" ivg ivs":x.k==="ivxa"?" ivg ivx":x.k==="mcr"?" ivg ivm":x.k==="bwt"?" ivg ivw":""}" data-k="${x.k}">${x.name}<small>${all.filter(x.f).length}</small></button>`+(x.k===cur.k?subH("subf-i"):"")).join("") + `</div>` + subH("subf-o");
   if(sb) list=list.filter(s=>s.geo.some(sb[2]));
   const tv=s=>s.close*s.vol;            // 成交值（收盤×成交張數）
   window.__ivk=cur.k;
-  window.__sortExtra=cur.k==="rb3"||cur.k==="rb"?["score"]:IVK?["ivd","ivf","ivt","ivs"]:DMI_NOTE[cur.k]?["dmid","adx"]:cur.k==="wt"?["wt","wc","wcp","wcn"]:cur.k==="mcr"?["mcd"]:STRK.test(cur.k)?["w5","vr","vd"]:VALK.test(cur.k)?["pe","dy","pb"]:[];
+  window.__sortExtra=cur.k==="rb3"||cur.k==="rb"?["score"]:IVK?["ivd","ivf","ivt","ivs"]:DMI_NOTE[cur.k]?["dmid","adx"]:cur.k==="wt"?["wt","wc","wcp","wcn"]:cur.k==="mcr"?["mcd"]:cur.k==="bwt"?["bwn","bwd","bwu"]:STRK.test(cur.k)?["w5","vr","vd"]:VALK.test(cur.k)?["pe","dy","pb"]:[];
   sortList(list); window.__sortExtra=[];            // 預設依成交值由大到小，右上角可改排序
   if(cur.k==="rb3"||cur.k==="rb"){
     h += `<p class="note">條件：近 20 日自高點跌 10% 以上，最近 3 天內出現 20 日新低，今天收紅或收在當日區間上緣、且比昨天強、離谷底反彈 2% 以上。分數＝收紅＋K線反轉形態＋量增 1.2 倍＋收復昨日高點（≥3 分為強勢）。</p>`;
@@ -1440,6 +1446,16 @@ function screener(key,mix){
       sortBar([["ivd",X?"連買天數（多到少）":R?"占成交量（高到低）":"條件金額（預設，大到小）"],["ivf","外資金額（買多→賣多）"],["ivt","投信金額（買多→賣多）"],["ivs","外資＋投信（買多→賣多）"]])+
       `<div class="tw"><table class="stt ivt"><thead><tr><th class="sn1">${ptl()}</th><th class="chg2">股價<br>漲跌幅</th><th class="gp">族群</th>${X?'<th class="cc cx">連買天數</th>':R?'<th class="cc cx">占成交量</th>':""}<th class="cc">外資</th><th class="cc">投信</th><th class="cc">外資＋投信</th></tr></thead><tbody>`+
       list.map(s=>{const v=ivAmt(s,X||R?3:off),c=[v[0],v[1],v[0]+v[1]];return `<tr class="row" data-c="${s.code}"><td class="sn1">${fvBtn(s.code)}<b>${s.code}</b> <span class="sn">${s.name}</span><span class="tvm">成交值 ${turnover(s)}</span></td>${chgCell(s)}<td class="gp">${(s.groups||[s.group]).join("<br>")}</td>${X?`<td class="cc cx"><b>${s.ic[0]}</b> 天</td>`:R?`<td class="cc cx"><b>${s.ir}%</b></td>`:""}${c.map((x,i)=>`<td class="cc" ${cc(x)}>${wan(x)}</td>`).join("")}</tr><tr class="row ivr" data-c="${s.code}"><td colspan="20" class="ivd2">${X?`<span>連買 <b>${s.ic[0]} 天</b></span>`:R?`<span>占成交量 <b>${s.ir}%</b></span>`:""}${["外資","投信","外資＋投信"].map((n,i)=>`<span>${n} <b ${cc(c[i])}>${wan(c[i])}</b></span>`).join("")}</td></tr>`}).join("")+`</tbody></table></div>`;
+  }
+  else if(cur.k==="bwt"){
+    const LT=D.bwt&&D.bwt.light, cnt=t=>list.filter(s=>BW[s.code].k===t).length, T0=list.filter(s=>BW[s.code].k===BWT), gn={}; T0.forEach(s=>(s.groups||[s.group]).forEach(x=>gn[x]=(gn[x]||0)+1)); if(BWG&&!gn[BWG]) BWG="";
+    const L=T0.filter(s=>!BWG||(s.groups||[s.group]).includes(BWG));
+    h += (LT?`<div class="bwl${LT.on?"":" off"}"><b class="t">${LT.on?"💡 大盤轉強：亮燈":"🌙 大盤轉強：還沒亮燈"}</b><span>站上 20 日線的股票 <b>${LT.p}%</b>（10 天內最低 ${LT.lo}%）</span>${LT.ix?`<span>加權指數：<b>${LT.ixd.slice(5).replace("-","/")} ${LT.ix}</b></span>`:""}<span style="opacity:.75">${LT.d.slice(5).replace("-","/")} 資料</span></div>`:"")+
+      `<div class="note ivnote"><b>打底吃貨準放量</b>｜跌深、股性活潑的科技電子股，還沒轉強前先列出來觀察<br><b>條件：</b>①半年高點跌過 30% 以上 ②離低點漲不到 20%、最近 5 天沒破底 ③近 20 天波動大 ④科技電子族群。<br><b>怎麼用：</b>「新族群」「老族群／其他」是還在底部的觀察名單；大盤亮燈時勝算較高，沒亮燈時停損機會多。跌破底部就自動移除。<br><small>僅供參考，不構成投資建議。</small></div>`+
+      `<div class="bwt"><b>今日觀察中</b>${[["新族群","新族群"],["老族群","老族群／其他"],["已起漲","已起漲"]].map(([k,n],i)=>`<button class="bwb b${i} ${BWT===k?"on":""}" onclick="bwGo(()=>{BWT='${k}';BWG=''})">${n}<small>${cnt(k)}</small></button>`).join("")}`+
+      sortBar([["bwn","法人買超占比"],["bwd","投信買超天數"],["bwu","離低點漲幅"]]).replace('<div class="sortbar">',`<div class="sortbar bws">族群：<select onchange="bwGo(()=>{BWG=this.value})"><option value="">全部（${T0.length}）</option>${Object.entries(gn).sort((a,b)=>b[1]-a[1]).map(([g,n])=>`<option value="${g}"${g===BWG?" selected":""}>${g}（${n}）</option>`).join("")}</select>`)+`</div>`+
+      `<div class="tw"><table class="stt ivt"><thead><tr><th class="sn1">${ptl()}</th><th class="chg2">股價<br>漲跌幅</th><th class="gp">族群</th><th class="cc cx">法人買超占比<br>近10日</th><th class="cc">投信買超<br>近10日</th><th class="cc">離低點</th><th class="cc">成交值</th></tr></thead><tbody>`+
+      L.map(s=>{const x=BW[s.code],c=x.n==null?"inherit":x.n>0?"var(--up)":"var(--down)",N=x.n==null?"—":(x.n>0?"+":"")+x.n+"%";return `<tr class="row" data-c="${s.code}"><td class="sn1">${fvBtn(s.code)}<b>${s.code}</b> <span class="sn">${s.name}</span><span class="tvm">成交值 ${turnover(s)}</span></td>${chgCell(s)}<td class="gp">${(s.groups||[s.group]).join("<br>")}</td><td class="cc cx" style="color:${c}"><b>${N}</b></td><td class="cc">${x.t==null?"—":x.t+" 天"}</td><td class="cc">+${x.up}%</td><td class="cc">${turnover(s)}</td></tr><tr class="row ivr" data-c="${s.code}"><td colspan="20" class="ivd2"><span>法人占比 <b style="color:${c}">${N}</b></span><span>投信買 <b>${x.t==null?"—":x.t+" 天"}</b></span><span>離低點 <b>+${x.up}%</b></span></td></tr>`}).join("")+`</tbody></table></div>`;
   }
   else if(STRK.test(cur.k)) h += sortBar([["w5","5日漲幅"],["vr","週量比"],["vd","日量比"]])+stockTable(list,false,true,false,false,false,true);
   else if(cur.k==="mcr") h += sortBar([["mcd","翻紅天數少到多"]])+stockTable(list,false,true);

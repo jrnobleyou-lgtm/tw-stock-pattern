@@ -1022,6 +1022,19 @@ def main():
         fut = (cached("fut", None, None) if hold else None) or (lambda v: cached("fut", v, None) if v else None)(fetch_fut_foreign())
         if fut:
             out["fut"] = fut
+    if mode == "all":                            # 12/22 使用者：「打底吃貨準放量」觀察名單（scripts/bwt.py）；法人讀不到就沿用線上上次的，不影響其他頁
+        try:
+            import bwt as BWT
+            bw_ = BWT.build(by, all_dates, {c: s_["groups"] for c, s_ in stocks.items() if not s_.get("new")}, insts, (index.get("TWII") or {}).get("bars"), stocks) if insts else None
+            if bw_:
+                bw_["text"] = BWT.text(bw_, {c: (s_["name"], s_["group"]) for c, s_ in stocks.items()}, asof_m)
+            bw_ = cached("bwt", bw_, None)
+            if bw_:
+                out["bwt"] = {"s": {c: v_ for c, v_ in bw_["s"].items() if c in stocks}, "light": bw_["light"]}
+                json.dump({"inst": bw_["inst"], "text": bw_["text"]}, open(os.path.join(OUT, "bwt.json"), "w", encoding="utf-8"), ensure_ascii=False)
+                print("打底吃貨準放量", len(bw_["s"]), "檔", bw_["light"])
+        except Exception as e:
+            print("打底吃貨準放量略過", repr(e)[:80])
     if us:
         out["market"] = "US"
     if full:

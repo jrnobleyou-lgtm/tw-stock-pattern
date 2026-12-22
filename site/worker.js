@@ -2047,6 +2047,17 @@ async function newListNotify(env) {
   const L = [`🆕 新上市櫃 ${j.items.length} 檔，已先放在「新股」待分類：`, ...j.items.map(x => `• ${x.c} ${x.n}（${x.m === "TWSE" ? "上市" : "上櫃"}）`), "", "請到對話跟我說「分類新股」，我會查業務並建議族群。"];
   if (await tgSend(env, L.join("\n"))) nlDone = j.id; else await hUnclaim(env, key);
 }
+let bwtDone = "";                                               // 12/22 使用者：「打底吃貨準放量」每天一則，獨立一則、接在持股盤後籌碼後面發。文字由 scripts/bwt.py 算好放 /bwt.json（法人資料日＝今天才發，休市日自然不發）
+async function bwtNotify(env, when) {
+  if (!env.ASSETS || !env.US || !env.TG_TOKEN) return;
+  const tw = new Date(when + 8 * 3600000), wd = tw.getUTCDay(), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes(), day = tw.toISOString().slice(0, 10);
+  if (wd === 0 || wd === 6 || mn < 930 || mn > 1290 || bwtDone === day) return;
+  if (mn < 1140 && !(await hPeek(env, `hold:${day}:insdone`))) return;           // 先等盤後籌碼發完；19:00 還沒發（例如持股表讀不到）就不再等
+  const r = await env.ASSETS.fetch(new Request("https://assets.local/bwt.json")); if (!r.ok) return;
+  const j = await r.json(); if (!j || j.inst !== day || !j.text) return;
+  const key = `bwt:${day}`; if (!(await hClaim(env, key, 172800))) { bwtDone = day; return; }
+  if (await tgSend(env, j.text)) bwtDone = day; else await hUnclaim(env, key);
+}
 const HOLD_NAME = "桃奈";
 async function holdNews(codes, todayOnly) {                               // 每檔持股：今天的新聞、近 7 天重點（事件／法人）＋每天 19:00 產生的 AI 判斷（沿用，不另外耗 Gemini 額度）
   const raw = "https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/", opt = { cf: { cacheTtl: 300 } };
@@ -2561,7 +2572,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
