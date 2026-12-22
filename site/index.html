@@ -2989,7 +2989,8 @@ class Chart{
     }
     // 日期軸（獨立一條，不與 K 棒、成交量重疊）
     const step=Math.max(1,Math.ceil(vis.length/Math.max(3,Math.floor((W-pl-pr)/90))));
-    for(let k=0;k<vis.length;k+=step){const b=vis[k];o+=`<text x="${Math.max(x(vs+k),pl+28)}" y="${mainH-4}" text-anchor="middle" style="fill:#9a93ad">${this.tf==="M"?b.d.slice(0,7):b.d.slice(2)}</text>`}
+    let axX=-1e9;                                          /* 12/23 使用者：新股 K 棒少、擠在左邊，日期會疊在一起；和前一個日期不到 70px 就不印 */
+    for(let k=0;k<vis.length;k+=step){const b=vis[k],X=Math.max(x(vs+k),pl+28);if(X-axX<70)continue;axX=X;o+=`<text x="${X}" y="${mainH-4}" text-anchor="middle" style="fill:#9a93ad">${this.tf==="M"?b.d.slice(0,7):b.d.slice(2)}</text>`}
     // ── 副圖：標題列在圖外，內含隨 K 棒顯示的指標數值
     const ci=this.sel, cur=ci!=null&&ci>=0&&ci<B.length?ci:ve-1;   /* 副圖數值跟上方資訊欄同一根（點選的 K 棒在畫面外也一樣），避免兩邊日期不同 */
     const f2=v=>v==null?"—":(Math.abs(v)>=100?v.toFixed(1):v.toFixed(2));
