@@ -5,5 +5,6 @@
 - 目前內容：V3.2.0 固定版（94 筆，頁面日期 12/21），直接寫進 KV `published/current.html`。使用者已登入驗收成功；別的帳號被拒只有模擬測試。
 - 5 個 Cloudflare 機密已設；`PUBLISH_KEY` **未設**＝發布通道關閉。
 ## 待辦
-- 自動更新（使用者 12/22 要）：**直接發布，不確定的地方在頁面標「待確認」**，看到再改（他沒時間逐次審）。下一步：讀私人 repo `acceptance/` 裡 GPT 的研究引擎（目前要先 `review_summary` 才能 `publish`、狀態檔要跨次保存且不可進 Git／artifact），列出要改什麼、使用者要設什麼，**先給他看再做**。
+- 自動更新：**使用者 12/22 改定由 GPT 寫**（資料與研究進度在他那邊）；我給指令、檢查結果。指令已給：每天台灣約 10:00、直接發布、未經人工審核標「待確認」、狀態存私密 KV、併到私人 repo main 前要他同意。
+- 使用者要自己設 `PUBLISH_KEY`（Cloudflare Worker 機密＋私人 repo Actions 機密，同一串）。
 - 發布要帶 `User-Agent`（Python 預設 UA 會被 Cloudflare 擋，1010）。美股內容只能在登入後。
