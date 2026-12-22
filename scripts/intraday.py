@@ -25,7 +25,7 @@ if os.path.exists(ap):
     adj_have = {(r["code"], r["exdate"]) for r in csv.DictReader(open(ap, encoding="utf-8"))}
 
 from oidc import auth_headers
-from intraday_carry import tw_today, load_prev, load_prev_ts, save_prev, order_codes, merge_carry, lock_price, use_backup
+from intraday_carry import tw_today, load_prev, load_prev_ts, save_prev, order_codes, merge_carry, lock_price, use_backup, load_down, save_down, stale_first
 
 T0 = time.time(); BUDGET = 360          # 12/16：單輪抓取最多 6 分鐘，來源不穩時抓到多少用多少
 bad_chunks = 0                           # 連續失敗的批次數：到 4 就放棄這一輪
@@ -94,7 +94,18 @@ def take(m):
 PREV_ROWS = load_prev(tw_today())
 chs = order_codes(chs, PREV_ROWS)          # 12/17 上一輪沒抓到的先抓
 todo = chs
-for rnd, size in enumerate((100, 50, 25)):               # 第一輪每批 100 檔；沒抓到的再用小批次補抓
+skip_main = False
+if load_down(tw_today()):                  # 12/22 上一輪主來源連續失敗：先小量試 2 批，都不通就整輪改走備援
+    for i in (0, 100):
+        for m in fetch(chs[i:i + 100], tries=1):
+            take(m)
+        if got: break
+    skip_main = not got
+    if skip_main: print("主來源試探失敗，這輪直接改走備援")
+    else:
+        bad_chunks = 0
+        todo = [x for x in chs if x.split("_")[1].split(".")[0] not in got]
+for rnd, size in enumerate(() if skip_main else (100, 50, 25)):   # 第一輪每批 100 檔；沒抓到的再用小批次補抓
     for i in range(0, len(todo), size):
         if dead():                                       # 12/18：預算用完或連壞 4 批就直接跳出，不再空睡（原本剩下約 90 批每批白睡 2 秒）
             break
@@ -112,10 +123,13 @@ for rnd, size in enumerate((100, 50, 25)):               # 第一輪每批 100 �
 PREV_TS = load_prev_ts(tw_today())
 for k, v in PREV_TS.items():
     fetched_ts.setdefault(k, v)
+main_down = skip_main or dead()
+save_down(main_down, tw_today())
 bk_n, bk_fail, T1 = 0, 0, time.time()
-miss = [x for x in chs if x.split("_")[1].split(".")[0] not in got]
+BK_BUDGET = 300 if main_down else 150          # 12/22 主來源掛掉時，省下的時間留給備援補完
+miss = stale_first([x for x in chs if x.split("_")[1].split(".")[0] not in got], PREV_TS)
 for i in range(0, len(miss), 20):
-    if bk_fail >= 5 or time.time() - T1 > 150:
+    if bk_fail >= 5 or time.time() - T1 > BK_BUDGET:
         break
     try:
         req = urllib.request.Request(SITE + "/api/mis2?ex_ch=" + "%7C".join(miss[i:i + 20]), headers={"User-Agent": "Mozilla/5.0", **auth_headers()})

@@ -34,6 +34,26 @@ def use_backup(code, bt, prev, prev_ts):
     """主來源這輪沒抓到的股票，要不要改用備援價：上一輪沒有這檔，或上一輪那筆比備援資料舊才用（備援約延遲 20 分，不能蓋掉更新的價）"""
     return code not in prev or prev_ts.get(code, 0) < bt
 
+DOWN = os.path.join(tempfile.gettempdir(), "intraday_down.json")
+
+def load_down(today, path=DOWN):
+    """12/22：上一輪主來源是不是連續失敗被放棄（只認今天的紀錄）"""
+    try:
+        j = json.load(open(path, encoding="utf-8"))
+        return j.get("date") == today and bool(j.get("down"))
+    except Exception:
+        return False
+
+def save_down(down, today, path=DOWN):
+    try:
+        json.dump({"date": today, "down": bool(down)}, open(path, "w", encoding="utf-8"))
+    except Exception:
+        pass
+
+def stale_first(chs, prev_ts):
+    """12/22：備援先補最舊的（從沒抓到的當最舊），每輪輪流補到不同的股票"""
+    return sorted(chs, key=lambda x: prev_ts.get(x.split("_")[1].split(".")[0], 0))
+
 def order_codes(chs, prev):
     """上一輪沒抓到的排前面（chs 元素像 tse_2330.tw）"""
     key = lambda x: x.split("_")[1].split(".")[0] in prev
