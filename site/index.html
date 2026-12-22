@@ -603,7 +603,7 @@ html.hc header{padding:0 10px;height:34px;overflow:hidden;align-items:center}htm
 const D = window.DATA;
 const DN={"雙重底":"W雙重底","雙重底（不對稱）":"W雙重底（不對稱）","雙重頂":"M雙重頂"}, dn=k=>DN[k]||k;      // 顯示用名稱（判斷仍用原名稱）
 const STATES = ["轉強","弱轉強","型態好","盤整","走弱"];
-const CLS = {"轉強":"strong","弱轉強":"wstrong","型態好":"good","盤整":"range","走弱":"weak","新股":"new"};   /* 新股：剛上市櫃不到 40 根，不算進五種型態 */
+const CLS = {"轉強":"strong","弱轉強":"wstrong","型態好":"good","盤整":"range","走弱":"weak","新股":"new"};   /* 新股：剛上市櫃不到 25 根，不算進五種型態 */
 const $ = s => document.querySelector(s);
 const AM=D.asofM||{};
 /* 13:30 收盤後的那幾輪＝收盤價，別再寫「盤中」（官方日資料隔天早上才會換上） */

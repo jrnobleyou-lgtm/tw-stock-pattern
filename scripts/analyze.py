@@ -170,6 +170,15 @@ def prev_swing(bars, T, hi=True, w=5, look=60):
     return (max(seg) if hi else min(seg)) if seg else None
 
 
+NEW_DAYS = 25                                    # 新上市櫃滿幾根日 K 才判型態
+YOUNG_TAGS = ("3日急漲", "站回5/10日線")          # 分類時產生的標籤裡，不靠 20 日線、盤整區間就成立的
+
+
+def young_tags(tags):
+    """新股（不到 NEW_DAYS 根）只留短天期就算得準的分類標籤；均線排列、盤整區間、突破一類的拿掉。"""
+    return [t for t in tags if t.startswith(YOUNG_TAGS)]
+
+
 def dmi_tags(bars, Ks, Ds):
     """DMI 標籤（11/15 晚使用者定案，目的是找「可以先進去蹲」的股票；回測與門檻由 Fable 顧問提供）。
     多方（篩選頁）：
@@ -654,23 +663,11 @@ def main():
         if only is not None and code not in only:
             continue
         raw = [by[code][d] for d in sorted(by.get(code, {}))] if code in by else []
-        if raw and len(raw) < 40 and di.get(raw[-1]["d"], -1) >= len(all_dates) - 5 and di.get(raw[0]["d"], 0) >= len(all_dates) - 60:
-            # 11/16 使用者選 B：剛上市櫃（不到 40 根）也顯示——價格、漲跌、成交值、K 線，型態標「新股」，不算進五種型態統計；滿 40 根自動改正常分析
-            T = len(raw) - 1
-            stocks[code] = {
-                "code": code, "name": g["名稱"], "industry": g.get("產業別") or g.get("官方產業別"), "group": gl_of(g)[0], "groups": gl_of(g),
-                "conf": g.get("把握度", "U"), "market": mk.get(code), "state": "新股", "sub": None, "tags": [f"上市櫃第{T + 1}天"], "geo": [], "candle": [],
-                "close": raw[T]["c"], "pc": raw[T - 1]["c"] if T else None,
-                "r5": [r2((raw[i]["c"] / raw[i - 1]["c"] - 1) * 100) for i in range(max(1, T - 4), T + 1)],
-                "chg": r2((raw[T]["c"] / raw[T - 1]["c"] - 1) * 100) if T else 0, "vol": round(raw[T]["v"] / 1000), "new": 1}
-            rows = [[di[b["d"]], b["o"], b["h"], b["l"], b["c"], round(b["v"] / 1000), round(b.get("f", 1), 5)] for b in raw]
-            if full:
-                with open(os.path.join(OUT, "s", code + ".json"), "w") as f:
-                    json.dump({"bars": rows}, f, separators=(",", ":"))
-            else:
-                stocks[code]["bars"] = rows
-            continue
-        if len(raw) < 40 or di.get(raw[-1]["d"], -1) < len(all_dates) - 5:        # 近 5 個交易日內沒有任何成交的才略過（停牌、全額交割等）
+        # 12/23 使用者：新上市櫃滿 NEW_DAYS 根就判型態（原本 40；試算 15／20 天約一半判得和完整歷史不同，25 天 83%）；
+        # 不到 NEW_DAYS 根也走同一條路，只是型態標「新股」、只留不需要長歷史的標記（young_tags），不算進五種型態統計
+        recent = bool(raw) and di.get(raw[0]["d"], 0) >= len(all_dates) - 60
+        young = recent and len(raw) < NEW_DAYS
+        if not raw or di.get(raw[-1]["d"], -1) < len(all_dates) - 5 or (len(raw) < 40 and not recent):        # 近 5 個交易日內沒有任何成交的才略過（停牌、全額交割等）
             missing.append(code)
             continue
         # 分析一律用還原價（避免除權息缺口造成誤判）；顯示時再換回原始價
@@ -729,6 +726,11 @@ def main():
             rb = None
         for n, d in candle:
             tags.append(n)
+        if young:
+            state, sub, tags = "新股", None, young_tags(tags)
+            geo, chans, box, ev, rb = [], [], None, None, None
+        if recent and len(raw) < 40:
+            tags.insert(0, f"上市櫃第{T + 1}天" + ("" if young else "（資料較少）"))
         for dw in adm.get(code, []):
             tags.append("✏️" + (dw["name"] if isinstance(dw, dict) else dw))   # 管理者標註
         # KD(9,3,3) 高低檔鈍化：K 值連續 ≥3 日在 80 以上／20 以下（以還原價計算）
@@ -744,9 +746,9 @@ def main():
             Ks.append(k_); Ds.append(d_)
             run_hi = run_hi + 1 if k_ >= 80 else 0
             run_lo = run_lo + 1 if k_ <= 20 else 0
-        if run_hi >= 1:                              # 11/14 使用者：K 一碰到 80 以上就算高檔鈍化（不用連 3 天）
+        if run_hi >= 1 and T >= 8:                              # 11/14 使用者：K 一碰到 80 以上就算高檔鈍化（不用連 3 天）；KD 要 9 根才算得出來
             tags.append("KD高檔鈍化")
-        if run_lo >= 1:                              # K 一跌到 20 以下就算低檔鈍化
+        if run_lo >= 1 and T >= 8:                              # K 一跌到 20 以下就算低檔鈍化
             tags.append("KD低檔鈍化")
         tags += dmi_tags(bars, Ks, Ds)
         # 11/15 使用者：短線急漲又 KD 高檔＝過熱、不要追（只標在個股，不放篩選頁）：有「3日急漲」（≥20%）且 KD高檔鈍化
@@ -781,6 +783,8 @@ def main():
             "chg": r2((bars[T]["c"] / bars[T - 1]["c"] - 1) * 100) if T else 0,
             "vol": round(raw[T]["v"] / 1000),
         }
+        if young:
+            st["new"] = 1
         if us and code in usfin:
             st["fn"] = 1                                 # 有季財報資料：前端打開「消息」分頁
         if full and not us and T >= 1 and mk.get(code) == "TWSE":

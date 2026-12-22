@@ -1,4 +1,4 @@
-"""12/10 Opus 建議：新股（IPO，不到 40 根）的欄位要和一般股一致，或明確列在「允許缺少」名單。
+"""12/10 Opus 建議：新股（IPO，不到 25 根）的欄位要和一般股一致，或明確列在「允許缺少」名單。
 以後 analyze.py 幫一般股新增欄位，若新股分支沒補、也沒列進名單，這裡會失敗，提醒前端要防呆（11/16 新股沒有 candle 整頁掛掉就是這一類）。
 需要先跑過 analyze.py（site/data.js）；沒有 data.js 或沒有新股就略過。"""
 import collections, json, os, unittest

@@ -378,7 +378,7 @@ def classify(B, ma5, ma10, ma20, ma60, T, box, ev):
             break
     pullback = bool(
         ma5[T] and ma10[T] and ma20[T] and c < ma5[T] and c > ma10[T]
-        and ma10[T] > ma20[T] and ma20[T] > ma20[max(T - 5, 0)]
+        and ma10[T] > ma20[T] and ma20[max(T - 5, 0)] is not None and ma20[T] > ma20[max(T - 5, 0)]
         and retrace <= 0.5 and recent_bull(T - below5_run, 10))
 
     prior_bull = False
@@ -402,7 +402,7 @@ def classify(B, ma5, ma10, ma20, ma60, T, box, ev):
         tags.append(f"5日線下第{below5_run}天・回檔{retrace * 100:.0f}%")
     elif in_box:
         state = "盤整"
-    elif weak or (ma20[T] is not None and c < ma20[T] and ma20[T] < ma20[max(T - 3, 0)]):
+    elif weak or (ma20[T] is not None and c < ma20[T] and ma20[max(T - 3, 0)] is not None and ma20[T] < ma20[max(T - 3, 0)]):
         state, sub = "走弱", "破底走弱"            # 沒區間也不是強勢回檔：空頭走勢
         tags.append("空頭排列")
     elif (box is not None and ev and ev.get("dir") == "up" and ev.get("state") == "confirmed" and not ev.get("expired")
