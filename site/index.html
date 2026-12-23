@@ -3439,6 +3439,7 @@ function renderBase(h){
   $("#n-etf").classList.toggle("on", h==="etf"||h.startsWith("etf-"));
   $("#n-funds").classList.toggle("on", h==="funds");
   $("#n-rot").classList.toggle("on", h==="rot");
+  $("#n-rot").href="/rotation.html?from="+encodeURIComponent(location.pathname+location.hash);   /* 12/23 使用者：從哪一頁點進儀表板，就回到那一頁 */
   { const lb=h==="learn"; document.documentElement.classList.toggle("lrn",lb); ["lz1","lz2"].forEach((c,i)=>document.documentElement.classList.toggle(c,lb&&(window.LZV||2)===i+1)); ["lb1","lb2","lb3"].forEach((c,i)=>document.documentElement.classList.toggle(c,lb&&(window.LBG||1)===i+1)); const de=document.documentElement; const ltp=window.LTP||"B"; de.classList.toggle("ltA",lb&&ltp==="A"); de.classList.toggle("ltB",lb&&ltp==="B"); const lcv=window.LCV||"X"; de.classList.toggle("lcX",lb&&lcv==="X"); de.classList.toggle("lcY",lb&&lcv==="Y"); if(!lb){const d=document.getElementById("ldock");if(d)d.classList.remove("on")} de.classList.toggle("lmb2",lb&&window.LMB===2) }
   if(h.startsWith("g-")) group((D.groups[+h.slice(2)]||{}).name);
   else if(h.startsWith("find-")) finder(h.slice(5));

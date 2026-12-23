@@ -58,9 +58,12 @@ body{background:radial-gradient(ellipse at 5% 0%,#795168 0%,transparent 52%),rad
 .brB{display:flex;justify-content:center;gap:10px;margin-top:8px}.brB span{background:rgba(0,0,0,.42);border:1px solid rgba(255,146,152,.6);border-radius:10px;padding:4px 14px;font-size:14px;min-width:92px}.brB b{display:block;font-size:24px;line-height:1.15;color:#ff9298}.brB b i{font-style:normal;font-size:15px;color:#f2edf6}
 @media(max-width:1000px){.st{font-size:17px}.brB span{padding:4px 8px;min-width:80px}}
 </style></head><body>
-<header><h1>五國聰明錢儀表板</h1><span class="mu" id="asof"></span><span class="fz"><button id="fm">A-</button><button id="fp">A+</button></span><a href="/admin/">← 回美股</a></header>
+<header><h1>五國聰明錢儀表板</h1><span class="mu" id="asof"></span><span class="fz"><button id="fm">A-</button><button id="fp">A+</button></span><a id="bk" href="/admin/">← 回美股</a></header>
 <main id="app"><div class="msg mu">載入中…</div></main>
 <script>
+/* 12/23 使用者：從哪一頁點進來就回哪一頁。先看網址的 from，沒有才看上一頁；只認本站的台股頁「/」與美股頁「/admin/」，其他一律回美股 */
+function backTo(from,ref,origin){for(const x of [from,ref]){if(!x)continue;try{const u=new URL(x,origin);if(u.origin===origin&&(u.pathname==="/"||u.pathname==="/admin/"))return{href:u.pathname+u.hash,text:u.pathname==="/"?"← 回台股":"← 回美股"}}catch(_){}}return{href:"/admin/",text:"← 回美股"}}
+{const b=backTo(new URLSearchParams(location.search).get("from"),document.referrer,location.origin),a=document.getElementById("bk");a.href=b.href;a.textContent=b.text}
 (function(){const M=document.getElementById("app"),K="rotFz";let z=0;try{z=+(localStorage.getItem(K)||0)}catch(_){};z=Math.max(-3,Math.min(3,z|0));
 const ap=()=>{M.style.zoom=(1+z*0.1).toFixed(2);document.getElementById("fm").disabled=z<=-3;document.getElementById("fp").disabled=z>=3;try{localStorage.setItem(K,z)}catch(_){}};
 document.getElementById("fm").onclick=()=>{if(z>-3){z--;ap()}};document.getElementById("fp").onclick=()=>{if(z<3){z++;ap()}};ap()})();
