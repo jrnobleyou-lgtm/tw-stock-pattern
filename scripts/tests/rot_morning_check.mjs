@@ -12,7 +12,10 @@ const t = m.rotMorningText(R);
 for (const w of ['NO.1 最可能先啟動', '⟦b|甲族群⟧', '美股 12/16 先啟動，台股還沒跟上（現占 1.5%）', '累計+6.9%', '候選第 2～5 名', 'NO.2 ⟦b|乙族群⟧', '候選第一名換成「甲族群」', '台股跟上：丙族群（同一天）', '📉 丁族群：占比增加但下跌', '💤 台 未啟動', '🚀 陸股 12/16 啟動', '桃奈']) 
   if (!t.includes(w)) bad('缺：' + w);
 if (t.includes('要注意') || t.includes('尚未回測')) bad('不該有「要注意」與回測字樣（使用者 12/17 決定：蠢蠢欲動回測有用才加）');
-if (m.rotMorningText({ cands: [] }) !== null) bad('沒有 NO.1 應回傳 null（不發）');
+if (m.rotMorningText({ cands: [] }) !== null) bad('候選、已確認都沒有才回傳 null');
+const t0 = m.rotMorningText({ ...R, cands: [], confirmed: [{ s: '戊族群', tw: 2.0, order: [] }] });
+for (const w of ['今天沒有候選族群', '⟦b|戊族群⟧（台股現占 2%）', '🔔 重點提醒', '資料日：', '桃奈']) if (!t0.includes(w)) bad('沒有候選時缺：' + w);
+if (t0.includes('NO.1 最可能')) bad('沒有候選不該寫 NO.1');
 if (!m.rotMorningText({ ...R, cands: [R.cands[0]], alerts: [], drops: [] }).includes('今天沒有新變化')) bad('沒有提醒要寫「今天沒有新變化」');
 // 時間窗與去重（假的 KV／Durable Object／Telegram）
 const claims = new Map(), DO = { idFromName: () => 1, get: () => ({ fetch: async (u, o) => { const b = JSON.parse(o.body); let r = {}; if (b.op === 'claim') { if (claims.has(b.k)) r = { ok: false }; else { claims.set(b.k, 1); r = { ok: true }; } } else if (b.op === 'peek') r = { on: claims.has(b.k) }; else if (b.op === 'unclaim') { claims.delete(b.k); r = { ok: true }; } return { json: async () => r }; } }) };

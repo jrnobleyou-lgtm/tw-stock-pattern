@@ -20,7 +20,9 @@ if (!t) bad('應有文字'); else {
 }
 const t2 = nz(m.rotMidText({ ...R, cands: [{ s: '乙族群' }] }, d));
 if (!t2.includes('未達轉強') || t2.includes('✅ NO.1')) bad('沒對上要寫未達轉強');
-if (m.rotMidText({ cands: [] }, d) !== null) bad('沒有 NO.1 不發');
+if (m.rotMidText({ cands: [], confirmed: [] }, d) !== null) bad('候選、已確認都沒有才不發');
+const t3 = nz(m.rotMidText({ cands: [], confirmed: [{ s: '甲族群' }, { s: '乙族群' }, { s: '沒有的族群' }] }, d));
+for (const w of ['今天沒有候選族群', '✅ ⟦b|甲族群⟧ 強勢中', '• ⟦b|乙族群⟧', '⟦b|沒有的族群⟧ 盤中資料不足', '🔥【強勢族群】']) if (!t3.includes(w)) bad('沒有候選時缺：' + w);
 const claims = new Map(), DO = { idFromName: () => 1, get: () => ({ fetch: async (u, o) => { const b = JSON.parse(o.body); let r = {}; if (b.op === 'claim') { if (claims.has(b.k)) r = { ok: false }; else { claims.set(b.k, 1); r = { ok: true }; } } else if (b.op === 'peek') r = { ok: claims.has(b.k) }; else if (b.op === 'unclaim') { claims.delete(b.k); r = { ok: true }; } return new Response(JSON.stringify(r)); } }) };
 const env = { US: { get: async (k) => k === 'site/rot.json' ? R : k === 'hold/chat' ? '1' : null, put: async () => { } }, QUOTA: DO, TG_TOKEN: 'x', ASSETS: { fetch: async () => new Response('window.D=' + JSON.stringify(mkD())) } };
 let sent = 0, down = false; const bodies = []; globalThis.fetch = async (u, o) => down ? { ok: false, status: 500 } : (sent++, bodies.push(o && o.body), { ok: true, status: 200 });
