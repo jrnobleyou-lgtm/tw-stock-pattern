@@ -57,6 +57,11 @@ m.setKd(['📊 大盤 KD（測試）', '　• 加權　週 K1／D2｜月 K3／D
   const tg = m.tgHtml(m.usReport(us, uq, [], '2026-12-10', null, false, {})).text;
   if (barOf(tg, 'Alpha') !== '🟥' || barOf(tg, 'Beta') !== '🟩' || (tg.match(/━━━━━━━━━━/g) || []).length !== 1) bad('美股日報版面不對');
   if (tg.indexOf('費半') < 0 || tg.indexOf('費半') > tg.indexOf('Alpha')) bad('美股 KD 應在最前面');
+  // 12/23 台幣損益：總覽與每檔都要有「較前一交易日」；沒匯率就不出現台幣
+  { const one = [us.find(h => h.cost && uq[h.code] && uq[h.code].prev)], r = m.usReport(one, uq, [], '2026-12-10', 30, false, {}), L = r.split('\n'), g = x => Number(x.replace(/[^\d.-]/g, ''));
+    const u = L.find(l => l.includes('• 損益')).match(/較前一交易日 ([+-][\d,.]+) USD/), n = L.find(l => l.includes('• 台幣 ')).match(/較前一交易日 ([+-]NT\$ [\d,]+)/), s = L.find(l => l.includes('折合台幣')).match(/較前一交易日 ([+-]NT\$ [\d,]+)/);
+    if (!u || !n || !s || n[1] !== s[1] || Math.abs(g(u[1]) * 30 - g(n[1])) > 1) bad('台幣較前一交易日不對'); if (process.env.SHOW) say(r);
+    if (/NT\$/.test(m.usReport(one, uq, [], '2026-12-10', null, false, {}))) bad('沒匯率不該有台幣'); }
   m.setUsKd([]); if (m.usReport(us, uq, [], '2026-12-10', null, false, {}).includes('KD')) bad('美股沒資料時不該有 KD 區塊'); }
 // 4d) 訊息很長要分段時：每段不超過 Telegram 字數上限、股票沒有遺漏、每個股票行仍帶色塊
 { const sent = []; globalThis.fetch = async (url, o) => { sent.push(JSON.parse(o.body).text); return { ok: true, status: 200 }; };

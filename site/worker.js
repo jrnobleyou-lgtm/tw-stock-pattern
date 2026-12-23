@@ -2357,14 +2357,15 @@ function usReport(us, qs, events, day, fx, rich, news) {
   const dpU = v => v == null ? "" : `（較前一交易日 ${v >= 0 ? "+" : "-"}${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USD）`;   // 12/21 使用者：損益後面加相對前一交易日的增減（括號）
   const dt = v => v == null ? "" : v >= 0 ? "🔴 " : "🟢 ";
   lines.push("", "📊 總覽", `• 持股 ${rows.length} 檔，市值約 ${f2(mv)} USD`, `• 未實現損益 ${dt(pl)}${pl >= 0 ? "+" : ""}${f2(pl)} USD${dpU(dpl)}（${cost ? pctS(pl / cost * 100) : "—"}，已含買進與預估賣出費用，僅供參考）`);
-  const tw = v => (v >= 0 ? "+" : "-") + "NT$ " + Math.abs(Math.round(v)).toLocaleString("en-US");
-  if (fx) lines.push(`• 🇹🇼 折合台幣：市值約 NT$ ${Math.round(mv * fx).toLocaleString("en-US")}，損益 ${tw(pl * fx)}（以今日匯率 ${fx.toFixed(3)} 換算，實際依買進當日匯率略有差異）`);
+  const tw = v => (v >= 0 ? "+" : "-") + "NT$ " + Math.abs(Math.round(v)).toLocaleString("en-US"), dpT = v => v == null ? "" : `（較前一交易日 ${tw(v * fx)}）`;   // 12/23 使用者：台幣損益也寫較前一交易日（美元增減×今日匯率，不含匯差）
+  if (fx) lines.push(`• 🇹🇼 折合台幣：市值約 NT$ ${Math.round(mv * fx).toLocaleString("en-US")}，損益 ${tw(pl * fx)}${dpT(dpl)}（以今日匯率 ${fx.toFixed(3)} 換算，實際依買進當日匯率略有差異）`);
   lines.push("");
   let fst = true;
   for (const { h, e } of rows) {
     if (!rich && !fst) lines.push(HOLD_SEP); fst = false; const q0 = lines.length;
     lines.push(`${rich ? (e.chg == null ? "" : e.chg >= 0 ? "🔴 " : "🟢 ") : ""}${ic(h)} $${f2(e.px)} ${e.chg == null ? "" : (e.chg >= 0 ? "▲" : "▼") + Math.abs(e.chg).toFixed(2) + "%"}`);
-    if (e.pl != null) lines.push(`　• 損益 ${e.pl >= 0 ? "+" : ""}${f2(e.pl)} USD${dpU(e.dpl)}${fx ? `（${tw(e.pl * fx)}）` : ""}${h.cost ? `（${pctS(e.pl / h.cost * 100)}）` : ""}`);
+    if (e.pl != null) lines.push(`　• 損益 ${e.pl >= 0 ? "+" : ""}${f2(e.pl)} USD${dpU(e.dpl)}${h.cost ? `（${pctS(e.pl / h.cost * 100)}）` : ""}`);
+    if (e.pl != null && fx) lines.push(`　• 台幣 ${tw(e.pl * fx)}${dpT(e.dpl)}`);
     if (h.cost && h.sh) { const uc = h.cost / h.sh; lines.push(`　• 每股成本 $${f22(uc)}｜損益平衡價 $${f22(usBE(uc))}`); }
     for (const it of (news && news[h.code]) || []) lines.push(`　📰 ${it.via ? `（${it.inv ? "⚠️反向，" : ""}原股 ${it.via} 的新聞）` : ""}${it.dir > 0 ? "🔴偏多｜" : it.dir < 0 ? "🟢偏空｜" : ""}⟦l|${it.link}|${it.title}⟧${it.src ? "（" + it.src + "）" : ""}`);
     if (!rich) { lines[q0] = holdBar(e.chg) + " " + lines[q0]; lines.splice(q0, 0, "⟦q⟧"); lines.push("⟦/q⟧"); }
