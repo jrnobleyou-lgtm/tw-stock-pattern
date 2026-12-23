@@ -1,5 +1,5 @@
 # 交接文件（主檔，每次自動載入）
-最後整理 12/23 傍晚（盤中加速、研究室分工、GPT 每週補漏；換對話）；12/23 結論見 `recent-1223.md`；舊全文 `docs/archive/archive_topics_1217.md`、`archive_handoff_*.md`。
+最後整理 12/24 凌晨（打底吃貨訊息改版、五國沒候選也發、研究室新題材與線圖鈕；換對話）；12/23 結論見 `recent-1223.md`；舊全文 `docs/archive/archive_topics_1217.md`、`archive_handoff_*.md`。
 
 ## 主題索引（檔案都在 `docs/topics/`；碰到才讀對應那份，不要整包讀）
 | 要處理 | 先讀 |
@@ -16,8 +16,8 @@
 | 五國聰明錢儀表板（管理者專區） | `rotation.md`、早盤／盤中對照通知 `morning-notify.md` |
 | 台指期「電金強弱（小時）」分頁、七種訊號＋盤中 Telegram、試跑看成績 | `txh-strength.md`、`txh-signal-v2.md`、`txh-signal-trial.md` |
 | 打底吃貨準放量（觀察名單鈕＋每日 Telegram，`scripts/bwt.py`） | `bottom-watch.md` |
-| 研究快照（唯讀 API）；AI 產業研究室（獨立私人網站） | `research-snapshot.md`、`research-design.md`、`research-lab.md` |
-| 近期改動：12/23（盤中加速、研究室分工、GPT 補漏）`recent-1223.md`；12/21（證交所行情被擋與盤中備援補價、杯柄第 5 點與折線兩端、產業別進網站、收盤日報「較前一交易日」、指數 KD 箭頭）`recent-1221.md`；12/18（盤中抓取調整、Gemini 型號結論）`recent-1218.md`；12/10～12/13、12/16～12/17 | `recent-1210-1213.md`、`recent-1216-1217.md` |
+| 研究快照（唯讀 API）；AI 產業研究室（獨立私人網站） | `research-snapshot.md`、`research-design.md`、`research-lab.md`、`research-lab2.md`（雷達、加題材步驟、線圖鈕） |
+| 近期改動：12/23（盤中加速、研究室分工、GPT 補漏；晚上打底吃貨、五國、研究室）`recent-1223.md`；12/21（證交所行情被擋與盤中備援補價、杯柄第 5 點與折線兩端、產業別進網站、收盤日報「較前一交易日」、指數 KD 箭頭）`recent-1221.md`；12/18（盤中抓取調整、Gemini 型號結論）`recent-1218.md`；12/10～12/13、12/16～12/17 | `recent-1210-1213.md`、`recent-1216-1217.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
@@ -55,8 +55,8 @@
 - 維持：權值股門檻、本週強勢（大型）5%、KD 條件、`SIGNAL_LIFE` 20、盤後大綱法人說明不改（12/17，不要再問 inst_seen）；GitHub 資料來源歷史不清；data.js 不再瘦身；Worker `GH_TOKEN` 不換細部金鑰；毛玻璃按鈕色已選琥珀金。
 - 其他：「長榮」＝長榮航 2618；GPT 畫圖 zip 檔名與角色常對不上，看畫面對；**FinMind 對本雲端一律 402，不要再打**。
 ## 待辦（舊原文 `docs/archive/archive_handoff_1210.md`、`_1209`、`_1207`、`_1201`；12/17 前全文在 `archive_topics_1217.md`）
-### ⚠️ 新對話第一件事：讀 `docs/topics/todo-1223.md` 照做
-- 裡面有 10 個要用 `send_later` 重設的鬧鐘（舊的已取消，過時的當場做）：12/23 18:10、20:35、21:00；12/24 09:40、10:50、11:55；12/26 09:03；12/29 10:00、11:40；12/30 12:10。另有**兩個每週日重複排程**要用 `create_trigger` 重建。
+### ⚠️ 新對話第一件事：讀 `docs/topics/todo-1224.md` 照做
+- 裡面有 8 個要用 `send_later` 重設的鬧鐘（舊的已取消，過時的當場做）：12/24 09:40、10:50、11:55；12/26 09:03；12/27 16:05；12/29 10:00、11:40；12/30 12:10。另有**兩個每週日重複排程**要用 `create_trigger` 重建。
 - 研究室每天 11:25 自動收信、匯入、AI 審核、發布，退回寄信給小HaMan（`research-lab.md`）。
 - 沒鬧鐘的驗收：「當日走勢」分頁請使用者登入後截圖（`recent-1218.md`）；新股提醒下次補進新股時確認桃奈發通知（`groups-us-etf.md`）。
 ### 研究快照與研究室（12/22 都上線）

@@ -17,3 +17,6 @@
 - `0d13eb27` 盤中報價漲跌停鎖死沒成交（成交價、開盤價皆空）改用漲跌停價補（`intraday_carry.lock_price`），不再顯示「尚無成交」；循環日誌印「漲跌停鎖死補價 N 檔」。
 - 推法：乾淨工作樹只 checkout `site/worker.js`、`scripts/intraday.py`、`scripts/intraday_carry.py`、`scripts/tests/rot_mid_check.mjs`、`scripts/tests/test_intraday_carry.py`、`docs/`；跑固定檢查後推。
 
+## 12/24 沒有候選也照發（使用者：分不清是沒候選還是壞掉）
+- 候選 0 個時：早盤那段列「今天沒有候選族群」＋已確認族群＋重點提醒；台股 09:30、美股 10:00 盤中對照列已確認族群目前表現＋盤中強弱族群。候選與已確認都空才不發。
+- 早盤提醒本身一直都會發（海外行情等），以前沒候選只是少五國那段。美股沒有同名族群時寫「盤中資料不足」是正常的。
