@@ -562,6 +562,41 @@ def index_weights(stocks, shares, idx_prev, top=100):
     return {"n": len(rows), "cap": round(tot / 1e12, 2), "all": round(allc, 1), "idx": idx_prev}
 
 
+def adj_bars(raw):
+    """原始日 K → 還原價日 K（分析一律用還原價）。"""
+    return [{"d": b["d"], "o": b["o"] * b["f"], "h": b["h"] * b["f"], "l": b["l"] * b["f"], "c": b["c"] * b["f"], "v": b["v"]} for b in raw]
+
+
+_CH_BY = None
+
+
+def _chan_job(code):
+    s = _CH_BY[code]
+    bars = adj_bars([s[d] for d in sorted(s)])
+    return code, PT.detect_channels(bars, len(bars) - 1)
+
+
+def channels_parallel(by, codes, workers=None):
+    """12/23 趨勢通道占分析約四分之三時間，改成多核心一起算（計算方式不變）。回傳 {代號: 通道}；
+    只有 1 核、檔數很少或平行失敗時回傳 {}，主迴圈會照舊一檔一檔算。"""
+    global _CH_BY
+    workers = workers or min(4, os.cpu_count() or 1)
+    if workers < 2 or len(codes) < 50:
+        return {}
+    import gc, multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+    _CH_BY = by
+    gc.freeze()                                    # 子程序共用行情記憶體，不要因垃圾回收而各複製一份
+    try:
+        with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as ex:
+            return dict(ex.map(_chan_job, codes, chunksize=8))
+    except Exception as e:
+        print("通道平行計算失敗，改一檔一檔算：", type(e).__name__)      # 只印錯誤類別（美股也走這裡）
+        return {}
+    finally:
+        gc.unfreeze(); _CH_BY = None
+
+
 def main():
     # 用法：analyze.py        → 你的 207 檔（舊資料）
     #       analyze.py all    → 全市場（prices_all.csv + groups_tw_all.csv），個股 K 線拆成 site/s/<代號>.json
@@ -658,6 +693,8 @@ def main():
         except Exception as e:
             print("讀不到線上資料（只算現有畫線的股票）", repr(e)[:80])     # 11/21：只重算有畫線的股票（recompare.yml），結果存 site/partial.json
     rc_changed = []                                # 11/21：畫線讓系統結果改變的股票（寫進 recmp.json 給設定頁的「全市場比對紀錄」）
+    recent_days = set(all_dates[-5:])
+    pre_chans = channels_parallel(by, sorted({g["代號"] for g in groups if by.get(g["代號"]) and max(by[g["代號"]]) in recent_days and (only is None or g["代號"] in only)}))
     for g in groups:
         code = g["代號"]
         if only is not None and code not in only:
@@ -671,7 +708,7 @@ def main():
             missing.append(code)
             continue
         # 分析一律用還原價（避免除權息缺口造成誤判）；顯示時再換回原始價
-        bars = [{"d": b["d"], "o": b["o"] * b["f"], "h": b["h"] * b["f"], "l": b["l"] * b["f"], "c": b["c"] * b["f"], "v": b["v"]} for b in raw]
+        bars = adj_bars(raw)
         fm = {b["d"]: b["f"] for b in raw}
         R = lambda price, d: price / fm.get(d, 1.0)        # 還原價 → 原始價
         T = len(bars) - 1
@@ -688,7 +725,7 @@ def main():
                 rc_changed.append([code, g["名稱"], "拿掉 %d 個系統形態（以畫線為準）" % (n_geo - len(geo))])
         dch = drawn_channels(raw, adm[code]) if code in adm else []
         dnk = drawn_necks(raw, adm[code], geo, bars) if code in adm else []
-        chans = PT.detect_channels(bars, T)             # 趨勢通道（長、短各一）：獨立欄位，不進形態打架；和楔形／三角形同時成立只留最後碰線日期較近的（相同留通道）
+        chans = pre_chans.pop(code) if code in pre_chans else PT.detect_channels(bars, T)             # 趨勢通道（長、短各一）：獨立欄位，不進形態打架；和楔形／三角形同時成立只留最後碰線日期較近的（相同留通道）
         if dch:                                        # 11/21 使用者（台達電 2308）：畫了通道就以畫的為準，時間重疊的系統通道拿掉
             n_ch = len(chans)
             chans = [c for c in chans if bars[c["lines"][0][0]]["d"] > max(x["d1"] for x in dch)]
@@ -893,10 +930,10 @@ def main():
         if full and code in old_bars:                          # 更早的歷史：只放收盤與還原係數（由舊到新，接在 s/ 檔第一根之前），前端要看 2 年線才載入
             os.makedirs(os.path.join(OUT, "h"), exist_ok=True)
             with open(os.path.join(OUT, "h", code + ".json"), "w") as f:
-                json.dump({"c": [round(b["c"], 2) for b in old_bars[code]], "f": [round(b["f"], 5) for b in old_bars[code]]}, f, separators=(",", ":"))
+                f.write(json.dumps({"c": [round(b["c"], 2) for b in old_bars[code]], "f": [round(b["f"], 5) for b in old_bars[code]]}, separators=(",", ":")))      # 先組好再寫比 json.dump 快約 4 倍，內容相同
         if full:
             with open(os.path.join(OUT, "s", code + ".json"), "w") as f:
-                json.dump({"bars": rows, **({"geo": gfull} if not us else {})}, f, separators=(",", ":"))
+                f.write(json.dumps({"bars": rows, **({"geo": gfull} if not us else {})}, separators=(",", ":")))
             fin = dict(rv or {})                         # 消息分頁左欄：月營收近 6 個月＋單季 EPS 近 3 季
             if code in epss:
                 fin["eps"] = epss[code]
@@ -920,7 +957,7 @@ def main():
                 fin["tdcc"] = tdccs[code]
             if fin:
                 with open(os.path.join(OUT, "f", code + ".json"), "w") as f:
-                    json.dump(fin, f, ensure_ascii=False, separators=(",", ":"))
+                    f.write(json.dumps(fin, ensure_ascii=False, separators=(",", ":")))
         else:
             st["bars"] = rows
         stocks[code] = st
