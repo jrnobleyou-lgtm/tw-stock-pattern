@@ -12,3 +12,4 @@
 ## 上線前（都要使用者另外放行）
 - Opus 審 `githubOidcOk` 新層與路由 → 合併 main → 使用者在 Cloudflare 設 `RESEARCH_KEY`（Worker 機密）→ 第一次台股、美股快照（先查當天 KV 寫入量；第一輪後請使用者親自看 Actions 紀錄確認沒有外洩；記下真實紀錄、月分片、成分股大小）→ 五國排程加一步（`research_snapshot.py rot`、`map`）。
 - 設計細節（KV 鍵、冪等、官方資料到齊判斷、單位、對照層、測試）在 `research-design.md`。
+- **12/23 五國接研究室（使用者同意做，畫面確認後上線）**：`rot` 紀錄加 `dates`（各國最近 10 個資料日）；每晚五國排程多跑 `research_snapshot.py rot --rot-kv --store cf`（多寫 3 筆）。族群對照不用 `map`（五國與台美股同一套名稱，研究室端只認同名）。研究室端在私人 repo `daily/update.py` 的 `WithFive`。

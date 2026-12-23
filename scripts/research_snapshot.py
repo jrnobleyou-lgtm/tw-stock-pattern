@@ -261,6 +261,7 @@ def build_rot_record(rot, params, src=None, now=None):
         "rules_version": params["rules_version"], "units": UNITS,
         "share_semantics": "share_pct＝該族群占該國 Top100 個股成交值合計對全市場成交值的百分比；0 代表當天不在該國 Top100，不是缺資料；缺資料為 null",
         "countries": countries, "sectors": sectors,
+        "dates": {c: sorted(k.split("|")[0] for k in hist if k.endswith("|" + c))[-10:] for c in CS},      # 各國最近 10 個資料日：研究室判斷「近 3 個交易日內兩國以上啟動」要用
         "cands": rot.get("cands") or [], "confirmed": rot.get("confirmed") or [], "drops": rot.get("drops") or [], "alerts": rot.get("alerts") or [],
     }
     rec["content_hash"] = content_hash(rec)

@@ -329,6 +329,9 @@ class TestRot(unittest.TestCase):
         z = next(x for x in rec["sectors"] if x["sector"] == F.FAKE_US_GROUP); self.assertEqual(z["share_pct"]["TW"], 0.5)
         self.assertEqual(rec["countries"]["KR"]["lag_days"], 1); self.assertEqual(rec["countries"]["KR"]["status"], "ok")
         self.assertEqual(rec["cands"][0]["s"], "資安"); self.assertEqual(s["chg_pct"]["TW"], 1.5)
+        self.assertEqual(rec["dates"]["KR"], ["2026-12-18"]); self.assertEqual(rec["dates"]["JP"], [])
+        many = F.fake_rot(); many["hist"].update({f"2026-11-{d:02d}|TW": {} for d in range(1, 21)}); ds = R.build_rot_record(many, P, {}, T0)["dates"]["TW"]
+        self.assertEqual(len(ds), 10); self.assertEqual(ds[-1], "2026-12-19"); self.assertEqual(ds, sorted(ds))
 
     def test_rot_stale_country_and_idempotent_publish(self):
         rec = R.build_rot_record(F.fake_rot(kr="2026-12-10"), P, {}, T0)
