@@ -11,8 +11,6 @@
 - 事件表補充 2024-08-02、2025-04-03、2025-05-12、2026-11-05、2026-11-20，修正 2025-04-04、2026-12-04、2026-12-10 文字（Opus 顧問核對）；2023-12～2024-02 初那幾段超標沒有單一事件，不補。
 ## 測試與保護
 - `scripts/tests/test_us_etf.py`（假代號）；`worker_auth_check.js` LOCKED 加 `/admin/etf.json`、`etfk.json`、`oas.json`。
-## 待辦
-- OAS 步驟 `hyoas.py` 不包 quiet（沒有個股資料），失敗只印類別（HTTP 碼或例外名）。12/13 第一次在 GitHub 上跑失敗（約 60 秒逾時，原因未明），已改成逾時 90 秒、重試 3 次、只抓近 3 年，並**手動把 `site/oas.json` 寫進 KV 一次**（所以頁面有資料）。
-  **12/15（週二）08:10 的 us.yml 要驗收（週一不跑）**：看「高收益債 OAS 利差」步驟的 log 有沒有「OAS 786 筆」；仍失敗就看印出的失敗類別再處理（注意 `continue-on-error` 的步驟 API 結論仍顯示 success，要看 log）。
-- 推 main 後重跑一次 `us.yml`（停損線＋ETF＋OAS 一起生效），完成後請使用者登入看：ETF 專區、OAS 卡、歷史上的 OAS。
-- 第一次跑若 ETF 或 OAS 步驟失敗（log 只顯示「失敗」）：本機用假資料重現，或確認機密 `SRC_HYOAS`、`SRC_CHART`。
+## 出錯時
+- `hyoas.py` 不包 quiet（沒有個股資料），逾時 90 秒、重試 3 次、只抓近 3 年；正常時日誌印「OAS 約 780 筆」（12/23 確認正常）。`continue-on-error` 的步驟 API 結論仍顯示 success，要看日誌。
+- ETF 步驟失敗（只顯示「失敗」）：本機用假資料重現，或確認機密 `SRC_HYOAS`、`SRC_CHART`。

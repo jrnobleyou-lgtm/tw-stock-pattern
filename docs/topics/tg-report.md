@@ -20,5 +20,3 @@
 - 盤中持股通知（桃奈／嫣紫）現價後加「（今日 ±x.xx%）」（`holdTick`／`holdTickUS`）。
 ## 固定檢查
 - `scripts/tests/kd_report_check.mjs`（由 `test_kd_report.py` 呼叫；假資料含 40 檔分段、色塊只第一行、小結論在框外）；`scripts/tests/worker_check.js`（午間提醒、看門狗）。
-## 待驗收
-- **12/18 08:30**（主檔鬧鐘）：美股收盤日報的週月 KD 箭頭有沒有出現；雲端測不了，請使用者看 Telegram（沒顯示＝日線抓不到）。

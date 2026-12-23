@@ -16,7 +16,7 @@
 - news-data 分支（強制推送）：`s/<h%64>.json`、items/seen/tries/meta/daily/mops.json；發布前 `rm -f targets.json`。
 - **防清空**：先 `git ls-remote`，clone 重試 4 次仍失敗或文章數少一半以上就不推。
 - 偏多／偏空 `news_bias()`：近 7 天、只算事件＋法人、同檔同天同方向一次、差 ≥2。
-- 設定頁：各來源篇數（連 3 輪 0 篇標紅）、各型號狀況（`daily.json` 的 `api`、`dirby`）；「新聞判斷日報」＝Worker `rptBlk`。日報是否讀 `dirby` 待確認（不必問使用者）。
+- 設定頁：各來源篇數（連 3 輪 0 篇標紅）、各型號狀況（`daily.json` 的 `api`、`dirby`）；「新聞判斷日報」＝Worker `rptBlk`。
 
 ## 重訊、目標價、關注清單
 - 重訊 `scripts/mops.py`（鉅亨公告＋開放資料隔天校正）；「今天有重訊」＝上一交易日 13:30 後，連續重複只算第一次。

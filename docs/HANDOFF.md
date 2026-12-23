@@ -1,5 +1,5 @@
 # 交接文件（主檔，每次自動載入）
-最後整理 12/24 凌晨（打底吃貨訊息改版、五國沒候選也發、研究室新題材與線圖鈕、加晚間 21:00 場；01:25 再換對話）；12/23 結論見 `recent-1223.md`；舊全文 `docs/archive/archive_topics_1217.md`、`archive_handoff_*.md`。
+最後整理 12/24（合併近期改動、刪掉已完成待辦）；舊全文在 `docs/archive/`（`archive_topics_1217.md`、`archive_handoff_*.md`），更早版本看 git 紀錄。
 
 ## 主題索引（檔案都在 `docs/topics/`；碰到才讀對應那份，不要整包讀）
 | 要處理 | 先讀 |
@@ -17,7 +17,7 @@
 | 台指期「電金強弱（小時）」分頁、七種訊號＋盤中 Telegram、試跑看成績 | `txh-strength.md`、`txh-signal-v2.md`、`txh-signal-trial.md` |
 | 打底吃貨準放量（觀察名單鈕＋每日 Telegram，`scripts/bwt.py`） | `bottom-watch.md` |
 | 研究快照（唯讀 API）；AI 產業研究室（獨立私人網站） | `research-snapshot.md`、`research-design.md`、`research-lab.md`、`research-lab2.md`（雷達、加題材步驟、線圖鈕） |
-| 近期改動：12/23（盤中加速、研究室分工、GPT 補漏；晚上打底吃貨、五國、研究室）`recent-1223.md`；12/21（證交所行情被擋與盤中備援補價、杯柄第 5 點與折線兩端、產業別進網站、收盤日報「較前一交易日」、指數 KD 箭頭）`recent-1221.md`；12/18（盤中抓取調整、Gemini 型號結論）`recent-1218.md`；12/10～12/13、12/16～12/17 | `recent-1210-1213.md`、`recent-1216-1217.md` |
+| 台股盤中抓價、備援補價、證交所擋連線、盤中加速；12 月各項改動結論（畫面、當日走勢分頁、畫線、去重、產業別、研究室分工） | `intraday-data.md`、`recent-12.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
@@ -54,14 +54,14 @@
 - 不做：登入防猜密碼、美股新聞／月營收、NAAIM、CDS（12/13）；Haiku 不付費；Cloudflare 絕不付費（KV 每天寫 1000 次）；美股沒有的功能不要再問。
 - 維持：權值股門檻、本週強勢（大型）5%、KD 條件、`SIGNAL_LIFE` 20、盤後大綱法人說明不改（12/17，不要再問 inst_seen）；GitHub 資料來源歷史不清；data.js 不再瘦身；Worker `GH_TOKEN` 不換細部金鑰；毛玻璃按鈕色已選琥珀金。
 - 其他：「長榮」＝長榮航 2618；GPT 畫圖 zip 檔名與角色常對不上，看畫面對；**FinMind 對本雲端一律 402，不要再打**。
-## 待辦（舊原文 `docs/archive/archive_handoff_1210.md`、`_1209`、`_1207`、`_1201`；12/17 前全文在 `archive_topics_1217.md`）
-### ⚠️ 新對話第一件事：讀 `docs/topics/todo-1224.md` 照做
-- 裡面有 10 個要用 `send_later` 重設的鬧鐘（舊的已取消，過時的當場做）：12/24 09:40、10:50、11:55、20:25、21:45；12/26 09:03；12/27 16:05；12/29 10:00、11:40；12/30 12:10。另有**一個每週日 15:52 重複排程**要用 `create_trigger` 重建。
+## 待辦
+### ⚠️ 新對話第一件事：讀 `docs/topics/todo-1224.md`
+- 裡面是現有鬧鐘（10 個單次＋1 個每週日排程）與等使用者回覆的事。12/24 已在當時的對話設好；**換了對話才要重設**，過時的當場做。
 - 研究室每天 11:25 與 21:00 自動收信、匯入、AI 審核、發布，退回寄信給小HaMan（`research-lab.md`、`research-lab2.md`）。
-- 沒鬧鐘的驗收：「當日走勢」分頁請使用者登入後截圖（`recent-1218.md`）；新股提醒下次補進新股時確認桃奈發通知（`groups-us-etf.md`）。
-### 研究快照與研究室（12/22 都上線）
-- 快照：`RESEARCH_KEY` 已設；12/22 台股、美股第一筆都寫入、外洩檢查使用者已看過。五國 12/23 起也寫。細節 `research-snapshot.md`。
-- 新聞來源連續≥3 輪沒抓到會推 Telegram（一天一則；12/21 上線，尚未真實觸發過）。
+### 還沒做的功能（使用者同意過或等條件）
+- 美股早盤 Telegram 遇美股休市日自動略過（使用者 12/17 決定要做；做法在 `morning-notify.md`，先給文字樣本）。
+- 五國滿 20 個交易日回測、「蠢蠢欲動」段（約 1 月初，`rotation.md`、`morning-notify.md`）；打底吃貨法人一年驗證（`bottom-watch.md`）。
+- 新聞來源連續 ≥3 輪沒抓到會推 Telegram（12/21 上線，還沒真的觸發過）。
 ### 工作教訓
 - ①本專案公開、**工作分支也公開**：新資料來源網址放機密設定，程式／註解／文件不寫來源名稱（data.md 末段），推任何分支前先搜一次來源名稱與網址。②**交接檔、文件、commit 訊息一律不寫美股代號與名稱**（12/9 被擋兩次）。
 - ③使用者 12/16：對話窗口是 100 萬 token（不是 40 萬），換對話看他給的百分比（他在約 27% 時就要求換）。④整理交接檔、刪已完成待辦、設檢查都要自己做完；他說的小細節要一次做齊。

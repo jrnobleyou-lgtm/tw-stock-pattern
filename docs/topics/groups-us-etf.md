@@ -23,4 +23,4 @@
 - 小助手 emoji：電源供應 🪫、電池/綠能 🔋、散熱 ❄️（`BOT_GEM`）。強弱族群（網頁 `swGroups`、小助手 `botGroups`）強弱各最多 8 個（原 5）。
 - **12/17 新上市櫃自動加入（使用者決定：不要等他填試算表，隔天才出現也沒關係）**：`scripts/auto_new_listing.py` 由 `daily_update.py` 結尾呼叫；行情裡出現不在 `data/groups_tw_all.csv`、且「後來才新出現」（不是最近兩個月檔一開始就有）的 4 位數代號（不收 00 ETF、91 存託憑證）→ 補一列，主族群「新上市櫃（待分類）」、把握度 U、備註「自動加入」；名稱取兩市場 OpenAPI。
   `apply_groups.py tw` 只更新試算表有的代號，不會洗掉；使用者之後填試算表就改族群。`update.yml` 提交資料已加 `data/groups_tw_all.csv`。測試 `test_auto_new_listing.py`。
-- **12/19 新股提醒（使用者要求）**：`auto_new_listing.LAST`→`daily_update` 寫 `site/new_listing.json`（update.yml 有 add）→Worker `newListNotify()`（每分鐘，`scheduled()`）看到新 id 用桃奈發一次 Telegram（KV 旗標 `newlist:<id>`）。使用者說「分類新股」→查業務、建議族群、等同意再改 `data/groups_tw_all.csv`。12/19 已把 9 檔歸族群、待分類歸零。待驗收：下次有新股時 Telegram 真的收到。
+- **12/19 新股提醒（使用者要求）**：`auto_new_listing.LAST`→`daily_update` 寫 `site/new_listing.json`（update.yml 有 add）→Worker `newListNotify()`（每分鐘，`scheduled()`）看到新 id 用桃奈發一次 Telegram（KV 旗標 `newlist:<id>`）。使用者說「分類新股」→查業務、建議族群、等同意再改 `data/groups_tw_all.csv`。12/19 已把 9 檔歸族群、待分類歸零。12/22 那檔新股使用者已於 12/23 分類。
