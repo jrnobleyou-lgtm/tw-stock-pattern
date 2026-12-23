@@ -271,6 +271,21 @@ def cached(name, val, default):
             return default
 
 
+def val_same_run(live_day):
+    """12/23 使用者：本益比是收盤後資料，盤中不會變 → 盤中循環第一輪抓到就沿用，不要每輪重抓。
+    只認同一天、同一台機器剛存好的完整檔（上市＋上櫃至少 1500 檔）；不是盤中、檔案不完整就回傳 None 照舊去抓。"""
+    if not live_day:
+        return None
+    path = os.path.join(ROOT, "site", "cache", "val.json")
+    try:
+        if time.strftime("%Y-%m-%d", time.gmtime(os.path.getmtime(path) + 8 * 3600)) != live_day:
+            return None
+        v = json.load(open(path, encoding="utf-8"))
+        return v if v.get("date") and len(v["m"]) >= 1500 else None
+    except Exception:
+        return None
+
+
 def mops_today(all_dates):
     """11/16 使用者：「今天有重訊」＝上一交易日收盤（13:30）之後到現在有重訊（news-data 分支 mops.json；連續重複公告只算第一次）。"""
     import urllib.request, datetime
@@ -974,7 +989,7 @@ def main():
     if full and not us:
         try:
             import valuation, datetime
-            val = cached("val", valuation.fetch((datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y%m%d")), None)   # 抓不到就沿用線上上次那份（日期會照實顯示）
+            val = val_same_run(LIVE_DAY) or cached("val", valuation.fetch((datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%Y%m%d")), None)   # 抓不到就沿用線上上次那份（日期會照實顯示）
             if val:
                 try:
                     import eps as EPS4
