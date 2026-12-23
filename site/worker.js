@@ -2551,6 +2551,10 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
     return json({ webhook: (await r.json()).ok, bot: me.result && me.result.username, step: `到 Telegram 打開這個機器人，傳送：/start ${code}（10 分鐘內有效、只能用一次）`, code, bound: !!(await env.US.get(cfg.chat)) });
   }
   if (u.searchParams.get("ping") === "1") return json({ sent: await tgSend(env, `${cfg.name}測試通知：連線正常，之後${cfg.scope}提醒都會送到這裡。\n\n—— ${cfg.name}（AI 小助手）`, us) });
+  if (!us && u.searchParams.get("kind") === "bwt") {                                          // 12/23 使用者：小助手「打底吃貨」鈕，直接發到 Telegram（不動每天那則的旗標，按了晚上照樣會發）
+    const r = env.ASSETS ? await env.ASSETS.fetch(new Request("https://assets.local/bwt.json")).catch(() => null) : null, j = r && r.ok ? await r.json().catch(() => null) : null;
+    return j && j.text ? json({ sent: await tgSend(env, j.text).catch(() => false) }) : json({ sent: false, none: true });
+  }
   if (!us && u.searchParams.get("kind") === "ins") {
     const day = twDay();
     let fall = "";

@@ -1083,7 +1083,7 @@ def main():
             import bwt as BWT
             bw_ = BWT.build(by, all_dates, {c: s_["groups"] for c, s_ in stocks.items() if not s_.get("new")}, insts, (index.get("TWII") or {}).get("bars"), stocks) if insts else None
             if bw_:
-                bw_["text"] = BWT.text(bw_, {c: (s_["name"], s_["group"]) for c, s_ in stocks.items()}, asof_m)
+                bw_["text"] = BWT.text(bw_, {c: {"name": s_["name"], "chg": s_.get("chg"), "tv": s_["close"] * s_["vol"] / 1e5 if s_.get("close") and s_.get("vol") is not None else None} for c, s_ in stocks.items()}, asof_m, live)
             bw_ = cached("bwt", bw_, None)
             if bw_:
                 out["bwt"] = {"s": {c: v_ for c, v_ in bw_["s"].items() if c in stocks}, "light": bw_["light"]}

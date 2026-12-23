@@ -62,13 +62,32 @@ class Bwt(unittest.TestCase):
             del by[c][DAYS[39]]
         self.assertEqual(bwt.light(by, DAYS[:40], None)["d"], DAYS[38])
 
+    RES = {"s": {"1111": {"k": "新族群", "n": 5.0, "t": 0, "up": 3}, "2222": {"k": "新族群", "n": 8.0, "t": 1, "up": 3}, "3333": {"k": "老族群", "n": None, "t": None, "up": 3},
+                 "4444": {"k": "已起漲", "n": 20, "t": 1, "up": 30}, "5555": {"k": "老族群", "n": 4.9, "t": 1, "up": 3}},
+           "light": {"on": 0, "p": 20, "lo": 10, "d": "2026-12-21", "ix": "又跌破 20 日線", "ixd": "2026-12-22"}, "inst": "2026-12-22"}
+    INFO = {c: {"name": "名" + c, "chg": -1.5, "tv": 0.123} for c in RES["s"]}
+
     def test_text(self):
-        res = {"s": {"1111": {"k": "新族群", "n": 1.0, "t": 0, "up": 3}, "2222": {"k": "新族群", "n": 8.0, "t": 1, "up": 3}, "3333": {"k": "老族群", "n": None, "t": None, "up": 3}, "4444": {"k": "已起漲", "n": 2, "t": 1, "up": 30}},
-               "light": {"on": 0, "p": 20, "lo": 10, "d": "2026-12-21", "ix": "又跌破 20 日線", "ixd": "2026-12-22"}}
-        t = bwt.text(res, {c: ("名" + c, "網通") for c in res["s"]}, {"TWSE": "2026-12-21", "TPEX": "2026-12-22"})
+        t = bwt.text(self.RES, self.INFO, {"TWSE": "2026-12-21", "TPEX": "2026-12-22"})
         self.assertLess(t.index("2222"), t.index("1111"))
-        self.assertIn("今日觀察中 3 檔", t); self.assertIn("還沒亮燈", t); self.assertIn("無法人資料", t); self.assertIn("上市到 12/21、上櫃到 12/22", t)
-        self.assertNotIn("4444", t)
+        self.assertIn("2222 名2222 -1.5%｜0.12億｜法人8.0%", t)
+        self.assertIn("以上的 2 檔；觀察中全部 4 檔、已起漲 1 檔", t); self.assertIn("還沒回溫", t); self.assertIn("上市到 12/21、上櫃到 12/22", t)
+        for c in ("3333", "4444", "5555"):               # 沒法人資料、已起漲、占比不到 5% 都不列
+            self.assertNotIn(c, t)
+        self.assertLess(t.index("這是什麼"), t.index("20 日線"))
+        info = dict(self.INFO, **{"1111": {"name": "新股", "chg": None, "tv": None}})
+        self.assertIn("1111 新股 —｜—｜", bwt.text(self.RES, info, {}))
+
+    def test_text_intraday(self):
+        m = {"TWSE": "2026-12-23", "TPEX": "2026-12-23"}
+        self.assertIn("12/23 盤中 10:20（法人到 12/22）", bwt.text(self.RES, self.INFO, m, {"date": "2026-12-23", "hms": "10:20"}))
+        for lv in ({"date": "2026-12-23", "hms": "13:33"}, {"date": "2026-12-22", "hms": "10:20"}, None):
+            self.assertIn("12/23 收盤", bwt.text(self.RES, self.INFO, m, lv))
+
+    def test_light_text(self):
+        lt = dict(self.RES["light"], on=1, p=42, lo=24)
+        t = "\n".join(bwt.light_text(lt)); self.assertIn("最差那天只有 24%", t); self.assertIn("⚠️ 但加權指數 12/22 又跌破", t)
+        self.assertIn("✅ 加權指數 12/22 站在 20 日線之上", "\n".join(bwt.light_text(dict(lt, ix="站在 20 日線之上"))))
 
     def test_worker_sends_separately(self):
         r = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "bwt_tg_check.mjs")], capture_output=True, text=True, timeout=60)

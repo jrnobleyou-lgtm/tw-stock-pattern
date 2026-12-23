@@ -11,6 +11,7 @@ TECH = {"PCB", "載板", "被動元件", "CCL/材料", "功率半導體", "光�
 NEW = {"機器人/自動化", "網通", "低軌衛星", "工業電腦", "光通訊/CPO", "ASIC", "IC設計"}      # 使用者 12/22 定的新族群（任一標籤在內就算）；玻璃基板、探針卡、散熱、電源供應是舊的
 KEEP = 40                                         # 已起漲留在名單的天數（＝試算的最長持有天數）
 VOLA = 0.0276                                     # 2025 年底部區樣本的 70 分位
+HOT = 5                                           # Telegram 只列法人占比 ≥ 這個數字（％）的（12/23 使用者）
 CODE = re.compile(r"[1-9]\d{3}$")
 
 
@@ -98,27 +99,45 @@ def md(d):
     return f"{int(d[5:7])}/{int(d[8:10])}"
 
 
-def text(res, info, asof_m):
-    """Telegram 文字（⟦b|…⟧＝粗體，格式見 worker.js tgHtml）。info＝{代號:(名稱, 主族群)}"""
+def light_text(lt):
+    """大盤那段：先講多少股票站上 20 日線，再講加權指數自己站不站得穩（兩個看的東西不同，12/23 使用者看不懂原本的「亮燈」）"""
+    if lt["on"]:
+        L = [f"💡 個股回溫：{lt['p']}% 的股票站上 20 日線", f"（近 10 天最差那天只有 {lt['lo']}%）"]
+    else:
+        L = [f"🌙 個股還沒回溫：{lt['p']}% 站上 20 日線", "（要先掉到 30% 以下、再回到 40% 以上，才算回溫）"]
+    if lt.get("ix"):
+        bad = "跌破" in lt["ix"] or "之下" in lt["ix"]
+        L.append(f"{'⚠️ ' + ('但' if lt['on'] else '') if bad else '✅ '}加權指數 {md(lt['ixd'])} {lt['ix']}{'，還沒站穩' if bad else ''}")
+    return L
+
+
+def text(res, info, asof_m, live=None):
+    """Telegram 文字（⟦b|…⟧＝粗體，格式見 worker.js tgHtml）。info＝{代號:{name, chg 漲跌%, tv 成值億}}；live＝盤中報價的 {date, hms}
+    12/23 使用者：只列法人占比 ≥ HOT 的，每檔寫漲跌、成值、法人占比；開頭先介紹這則在講什麼。全部名單在網站"""
+    s = res["s"]
+    watch = [c for c, o in s.items() if o["k"] in ("新族群", "老族群")]
+
     def rows(k):
-        return sorted(((c, o) for c, o in res["s"].items() if o["k"] == k), key=lambda z: -(z[1]["n"] if z[1]["n"] is not None else -999))
+        return sorted(((c, s[c]) for c in watch if s[c]["k"] == k and s[c]["n"] is not None and s[c]["n"] >= HOT), key=lambda z: -z[1]["n"])
 
     def line(c, o):
-        n = o["n"]
-        return f"{'🔥' if n is not None and n >= 5 else '▫️'}{c} {info[c][0]} {'無法人資料' if n is None else f'{n:+.1f}%'}｜{info[c][1]}"
-    a, b, up, lt = rows("新族群"), rows("老族群"), rows("已起漲"), res.get("light")
+        x = info[c]
+        chg = "—" if x.get("chg") is None else f"{x['chg']:+.1f}%"
+        tv = "—" if x.get("tv") is None else f"{x['tv']:.2f}億"
+        return f"{c} {x['name']} {chg}｜{tv}｜法人{o['n']:.1f}%"
+    a, b, up, lt = rows("新族群"), rows("老族群"), sum(o["k"] == "已起漲" for o in s.values()), res.get("light")
     tw, otc = asof_m.get("TWSE"), asof_m.get("TPEX")
     L = ["🎯 ⟦b|打底吃貨準放量⟧"]
     if tw and otc:
-        L.append(f"{md(tw)} 收盤" if tw == otc else f"股價與法人占比：上市到 {md(tw)}、上櫃到 {md(otc)}")
+        mid = live and live.get("date") == max(tw, otc) and str(live.get("hms") or "99") < "13:30"      # 小助手按鈕盤中也能按：不能寫成收盤
+        L.append(f"{md(live['date'])} 盤中 {live['hms'][:5]}" + (f"（法人到 {md(res['inst'])}）" if res.get("inst") else "") if mid else f"{md(tw)} 收盤" if tw == otc else f"股價與法人占比：上市到 {md(tw)}、上櫃到 {md(otc)}")
+    L += ["", "📖 這是什麼", "跌深、還在底部的科技股，起漲前先列出來觀察。", f"這裡只列外資＋投信近 10 日買超占成交量 {HOT}% 以上的 {len(a) + len(b)} 檔；觀察中全部 {len(watch)} 檔、已起漲 {up} 檔，請看網站「綜合篩選」。"]
     if lt:
-        L.append(f"{'💡 大盤轉強：亮燈' if lt['on'] else '🌙 大盤轉強：還沒亮燈'}（站上 20 日線 {lt['p']}%）")
-        if lt.get("ix"):
-            L.append(f"加權指數 {md(lt['ixd'])} {lt['ix']}")
-    L += ["", f"👀 今日觀察中 {len(a) + len(b)} 檔（依法人近 10 日買超占比）"]
+        L += [""] + light_text(lt)
+    L += ["", "每檔依序：漲跌｜成值｜法人占比"]
     for name, xs in (("新族群", a), ("老族群／其他", b)):
         L += ["", f"⟦b|【{name} {len(xs)} 檔】⟧"] + ([line(*x) for x in xs] or ["目前沒有"])
-    L += ["", f"已起漲 {len(up)} 檔請看網站「綜合篩選」", "🔥＝占成交量 5% 以上。僅供參考"]
+    L += ["", "僅供參考"]
     return "\n".join(L)
 
 
