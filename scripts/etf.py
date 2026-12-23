@@ -9,6 +9,7 @@
 import csv, glob, io, json, os, re, sys, time, urllib.request, urllib.error, datetime, collections
 import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 from oidc import auth_headers
+from intraday_carry import load_down, tw_today
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIST = os.path.join(ROOT, "data", "hist_etf")
@@ -251,6 +252,13 @@ def live():
     只在盤中循環（intraday_loop.sh）用；收盤後官方資料進 data/hist_etf，當天日期就不再套用。"""
     site = os.environ.get("SITE_URL", "").rstrip("/")
     out_p = os.path.join(ROOT, "data", "etf_live.json")
+    if site and load_down(tw_today()):                       # 12/23：主來源這輪不通就不等 ETF（原本每輪白等約 1 分鐘）；今天抓到過的留著用，隔天的丟掉
+        try:
+            keep = json.load(open(out_p, encoding="utf-8")).get("date") == tw_today()
+        except Exception:
+            keep = False
+        if not keep and os.path.exists(out_p): os.remove(out_p)
+        print("ETF 即時：主來源不通，這輪不抓，" + ("沿用今天上一次的價" if keep else "用官方資料")); return
     if os.path.exists(out_p): os.remove(out_p)
     if not site or not os.path.exists(CLASS):
         return
