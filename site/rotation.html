@@ -54,6 +54,9 @@ body{background:radial-gradient(ellipse at 5% 0%,#795168 0%,transparent 52%),rad
 .cell{box-shadow:inset 0 0 0 1px #ffffff19;color:#fff}.cell i{color:#f2edf6}
 
 .low>.box,.side>.box{display:flex;flex-direction:column;justify-content:center;align-items:stretch}.side{grid-template-rows:1fr 1fr}.tr,.hl2,.note{text-align:center}
+.st{font-size:20px;font-weight:800;margin-top:4px;text-shadow:0 1px 3px rgba(0,0,0,.9)}.st.hot{color:#ff9298}.st.small{color:#ffd77a}
+.brB{display:flex;justify-content:center;gap:10px;margin-top:8px}.brB span{background:rgba(0,0,0,.42);border:1px solid rgba(255,146,152,.6);border-radius:10px;padding:4px 14px;font-size:14px;min-width:92px}.brB b{display:block;font-size:24px;line-height:1.15;color:#ff9298}.brB b i{font-style:normal;font-size:15px;color:#f2edf6}
+@media(max-width:1000px){.st{font-size:17px}.brB span{padding:4px 8px;min-width:80px}}
 </style></head><body>
 <header><h1>五國聰明錢儀表板</h1><span class="mu" id="asof"></span><span class="fz"><button id="fm">A-</button><button id="fp">A+</button></span><a href="/admin/">← 回美股</a></header>
 <main id="app"><div class="msg mu">載入中…</div></main>
@@ -71,15 +74,22 @@ const last=a=>a&&a.length?a[a.length-1]:0;
 const dl=a=>{if(!a||a.length<3)return null;const n=a.length;return{d:av(a.slice(-2))-av(a.slice(Math.max(0,n-5),n-2)),now:a[n-1]}};
 const spark=(a,col,w,h)=>{if(!a||a.length<2)return"";const mx=Math.max(...a,.01),mn=Math.min(...a),p=a.map((v,i)=>`${(i/(a.length-1)*w).toFixed(1)},${(h-2-(v-mn)/((mx-mn)||1)*(h-4)).toFixed(1)}`).join(" ");return `<svg width="${w}" height="${h}"><polyline points="${p}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/></svg>`};
 const sh0=R.share||{};
-const draw=(sh,tag)=>{
+const draw=(sh,tag,lv)=>{
+const est=s=>lv&&lv.est?lv.est[s]:null,brd=s=>lv&&lv.br?lv.br[s]:null;
+const twSt=(s,tw)=>{const e=est(s),b=brd(s),small=b&&b.lim>=3,w=lv&&lv.live?"盤中":"今日";
+ if(e&&e.hot)return{k:"hot",big:`🔥 台股${w}已轉強（估算，占 ${e.now.toFixed(1)}%）`,sm:`台 ${w}已轉強（估算占 ${e.now.toFixed(1)}%）`};
+ const n=e?`${w}估占 ${e.now.toFixed(1)}%`:`現占 ${tw}%`;
+ return small?{k:"small",big:`⚡ 台股小型股先動，占比還沒跟上（${n}）`,sm:`台 小型股先動（${n}）`}:{k:"",big:`台股還沒跟上（${n}）`,sm:`台 未啟動（${n}）`}};
+const brBig=s=>{const b=brd(s);if(!b)return"";
+ return `<div class="brB"><span><b>${b.lim}</b>漲停</span><span><b>${b.up5}</b>漲 5% 以上</span><span><b>${b.up}<i>／${b.n}</i></b>上漲</span></div>`;};
 document.getElementById("asof").textContent="資料日 "+C.map(c=>N[c]+" "+(c==="TW"&&tag?tag:md((R.asof||{})[c]))).join("、");
 const top3=c=>Object.keys(sh).map(s=>({s,q:dl(sh[s][c])})).filter(x=>x.q&&x.q.now>0.3).sort((a,b)=>b.q.d-a.q.d).slice(0,3);
 const sg=v=>(v>=0?"+":"")+v.toFixed(1);
 const ATX={no1:a=>`🥇 候選第一名換成「${a.s}」`,new:a=>`🆕 新候選：${a.s}`,follow:a=>`✅ 台股跟上：${a.s}（${a.lag?`落後 ${a.lag} 天`:"同一天"}）`,drop:a=>`⬇️ 候選退出（轉弱）：${a.s}`,start:a=>`🚀 ${N[a.c]}股「${a.s}」新啟動`};
 const tp=R.cands[0], al=R.alerts||[];
 const chip=(c,t)=>`<span class="chip"><span style="color:${CO[c]}">●</span> ${t}</span>`;
-const c25=R.cands.slice(1,5).map((x,i)=>`<div class="rk"><span class="n">NO.${i+2}</span><span class="nm">${x.s}</span><span class="mu">${N[x.order[0].c]}股 ${md(x.order[0].d)} 啟動 占 ${x.order[0].f}→${x.order[0].t}%；台 未啟動（現占 ${x.tw}%）</span></div>`).join("");
-let h=`<div class="top"><div class="lc">`+(tp?`<div class="glass"><div class="k">NO.1　最可能先啟動</div><div class="big">🔎 ${tp.s}</div><div class="sub">${N[tp.order[0].c]}股 ${md(tp.order[0].d)} 先啟動，台股還沒跟上（現占 ${tp.tw}%）</div><div>${tp.order.map(o=>chip(o.c,`${N[o.c]} ${md(o.d)} 啟動 占 ${o.f}→${o.t}%${o.g!=null?`・累計${o.g>=0?"+":""}${o.g}%`:""}`)).join("")}${chip("TW",`台 未啟動（現占 ${tp.tw}%）`)}</div><div class="c25"><div class="k2">候選第 2～5 名</div>${c25||'<span class="mu">沒有其他候選</span>'}</div></div>`:`<div class="box mu">目前沒有符合條件的候選族群。</div>`)
+const c25=R.cands.slice(1,5).map((x,i)=>`<div class="rk"><span class="n">NO.${i+2}</span><span class="nm">${x.s}</span><span class="mu">${N[x.order[0].c]}股 ${md(x.order[0].d)} 啟動 占 ${x.order[0].f}→${x.order[0].t}%；${twSt(x.s,x.tw).sm}${brd(x.s)?`・漲停 ${brd(x.s).lim} 檔`:""}</span></div>`).join("");
+let h=`<div class="top"><div class="lc">`+(tp?`<div class="glass"><div class="k">NO.1　最可能先啟動</div><div class="big">🔎 ${tp.s}</div><div class="sub">${N[tp.order[0].c]}股 ${md(tp.order[0].d)} 先啟動</div><div class="st ${twSt(tp.s,tp.tw).k}">${twSt(tp.s,tp.tw).big}</div>${brBig(tp.s)}<div>${tp.order.map(o=>chip(o.c,`${N[o.c]} ${md(o.d)} 啟動 占 ${o.f}→${o.t}%${o.g!=null?`・累計${o.g>=0?"+":""}${o.g}%`:""}`)).join("")}${chip("TW",twSt(tp.s,tp.tw).sm)}</div><div class="c25"><div class="k2">候選第 2～5 名</div>${c25||'<span class="mu">沒有其他候選</span>'}</div></div>`:`<div class="box mu">目前沒有符合條件的候選族群。</div>`)
  +`</div><div class="box"><div class="bt">🔔 重點提醒${al.length?`（${md(al[0].d)}）`:""}</div>${al.length?al.map(a=>`<div class="al ${a.t==="follow"?"":"hl"}">${(ATX[a.t]||(()=>""))(a)}</div>`).join(""):'<span class="mu">今天沒有新變化</span>'}${(R.drops||[]).map(x=>`<div class="al">📉 ${x}：占比增加但下跌，不列候選</div>`).join("")}</div></div>`;
 h+=`<div class="five">${C.map(c=>`<div class="cn" style="border-top:3px solid ${CO[c]}"><div class="ch"><b style="color:${CO[c]}">${N[c]}</b><span class="mu">${c==="TW"&&tag?tag:md(R.asof[c])}</span></div>${top3(c).map(x=>`<div class="hr"><span>${x.s}</span><span class="${x.q.d>=0?"up":"dn"}">${sg(x.q.d)}</span><span class="mu">占 ${x.q.now.toFixed(1)}%</span></div>`).join("")||'<div class="mu">—</div>'}</div>`).join("")}</div>`;
 const pick=[...new Set([...R.cands,...R.confirmed].map(x=>x.s))];
@@ -91,18 +101,27 @@ h+=`<div class="low"><div class="box"><div class="bt">熱度圖：最近 2 天�
 h+=`<p class="note">${(R.flag||[]).length?`⚠️ ${R.flag.map(c=>N[c]).join("、")} 沒有全市場總成交值，分母改用名單合計，不能和其他國家直接比。`:""}陸股前 100 名合計只占全市場成交值約 24%（台、日、韓約七到八成），占比天生偏低，請看變化不要看絕對值。日、陸、台的最新一天匯率是盤中值。族群標註來自另一邊的整理，日、韓、陸可能有出入。每天晚上約 22:30 更新（韓國資料晚一個交易日）。</p>`;
 A.innerHTML=h;};
 /* 12/16 台股欄盤中估算：用昨晚前 100 名名單（R.twmap：代號→主族群）的今日成交值加總，除以今日全市場成交值（兩者都來自公開的 /data.js）；候選與提醒仍是每晚一次的正式值 */
+/* 12/23 大卡盤中狀態：est＝套每晚同一個啟動門檻（比前 5 日均多 0.3 且 1.4 倍，或多 0.8；且族群加權漲跌為正）；br＝全部台股該族群漲停／漲 5% 以上／上漲檔數（不限前 100 名） */
+const twLive=(R,D)=>{const sh=R.share||{};
+  if(!D.asof||D.asof<((R.asof||{}).TW||""))return null;
+  const S=D.stocks||{},v=s=>s&&s.close!=null&&s.vol!=null?s.close*s.vol*1000:0;let tot=0;for(const k in S)tot+=v(S[k]);if(!(tot>0))return null;
+  const br={},lim=p=>{const x=p*1.1,k=x<10?.01:x<50?.05:x<100?.1:x<500?.5:x<1000?1:5;return Math.floor(x/k+1e-6)*k};
+  for(const k in S){const s=S[k];if(s.chg==null)continue;for(const g of new Set((s.groups&&s.groups.length?s.groups:[s.group]))){const b=br[g]||(br[g]={n:0,up:0,dn:0,up5:0,lim:0});b.n++;if(s.chg>0)b.up++;if(s.chg<0)b.dn++;if(s.chg>=5)b.up5++;if(s.pc>0&&s.chg>5&&s.close>=lim(s.pc)-1e-6)b.lim++}}
+  if(D.asof===((R.asof||{}).TW||""))return {sh,tag:"",br,live:0};
+  const est={},pw={};for(const k in R.twmap){const s=S[k],g=R.twmap[k];if(s&&s.chg!=null){const a=pw[g]||(pw[g]=[0,0]);a[0]+=s.chg*v(s);a[1]+=v(s)}}
+  const sec={};for(const k in R.twmap){const g=R.twmap[k];sec[g]=(sec[g]||0)+v(S[k])}
+  const o={};for(const g in sh){o[g]=sh[g];if(sec[g]!=null&&sh[g].TW)o[g]={...sh[g],TW:[...sh[g].TW,Math.round(sec[g]/tot*1e4)/100]}}
+  for(const g in sh){const h=(sh[g].TW||[]).slice(-5);if(!h.length||sec[g]==null)continue;const now=sec[g]/tot*100,b=av(h),d=now-b,a=pw[g];est[g]={now,hot:d>=.3&&(now>=1.4*Math.max(b,.05)||d>=.8)&&!!a&&a[1]>0&&a[0]>0}}
+  return {est,br,live:D.live?1:0,sh:o,tag:md(D.asof)+(D.live?" 盤中估算 "+String((D.live||{}).hms||"").slice(0,5):" 收盤估算")}
+};
+/* twLive 結束 */
 const calc=async()=>{
   if(!R.twmap)return null;
   const r=await fetch("/data.js",{cache:"no-store"});if(!r.ok)return null;
-  const t=await r.text(),D=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
-  if(!D.asof||D.asof<=((R.asof||{}).TW||""))return null;
-  const S=D.stocks||{},v=s=>s&&s.close!=null&&s.vol!=null?s.close*s.vol*1000:0;let tot=0;for(const k in S)tot+=v(S[k]);if(!(tot>0))return null;
-  const sec={};for(const k in R.twmap){const g=R.twmap[k];sec[g]=(sec[g]||0)+v(S[k])}
-  const o={};for(const g in sh0){o[g]=sh0[g];if(sec[g]!=null&&sh0[g].TW)o[g]={...sh0[g],TW:[...sh0[g].TW,Math.round(sec[g]/tot*1e4)/100]}}
-  return {sh:o,tag:md(D.asof)+(D.live?" 盤中估算 "+String((D.live||{}).hms||"").slice(0,5):" 收盤估算")}
+  const t=await r.text();return twLive(R,JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1)))
 };
-const run=async()=>{let x=null;try{x=await calc()}catch(_){}draw(x?x.sh:sh0,x?x.tag:"");
-  const nl=document.querySelectorAll(".note"),nt=nl[nl.length-1];if(nt&&x)nt.insertAdjacentHTML("beforeend","　台股欄目前是「估算」：用昨晚前 100 名名單加總今天的成交值，每晚 20:20 資料出來後改回正式值；候選與重點提醒仍是每晚一次。")};
+const run=async()=>{let x=null;try{x=await calc()}catch(_){}draw(x?x.sh:sh0,x?x.tag:"",x);
+  const nl=document.querySelectorAll(".note"),nt=nl[nl.length-1];if(nt&&x&&x.est)nt.insertAdjacentHTML("beforeend","　台股欄目前是「估算」：用昨晚前 100 名名單加總今天的成交值，每晚 20:20 資料出來後改回正式值；候選與重點提醒仍是每晚一次。")};
 await run();setInterval(()=>{if(!document.hidden)run()},300000);
 })();
 </script></body></html>
