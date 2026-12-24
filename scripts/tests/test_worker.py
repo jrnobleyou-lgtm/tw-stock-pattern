@@ -23,6 +23,11 @@ class TestWorker(unittest.TestCase):
         out = [p.communicate()[0] for p in ps]
         self.assertTrue(all(p.returncode == 0 for p in ps), "\n".join(out)); self.assertGreaterEqual(sum(int(re.search(r"(\d+) 組通過", o).group(1)) for o in out), 21)
     @unittest.skipUnless(shutil.which("node"), "沒有 node")
+    def test_live_front(self):
+        """12/25：網頁套用即時價的條件，算法和後端一致"""
+        r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "live_front_check.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+    @unittest.skipUnless(shutil.which("node"), "沒有 node")
     def test_tx_breaker(self):
         """台指期：訪客一律備援；登入先問主來源，連不上時 5 分鐘內直接用備援"""
         r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "tx_check.js")], capture_output=True, text=True)

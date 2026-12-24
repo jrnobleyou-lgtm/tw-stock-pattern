@@ -19,9 +19,9 @@ def over_valid():
 
 
 def intraday(now=None):
-    """12/10 Opus 建議：台灣時間週一～五 08:50–13:50 不推 main（盤中循環會用 main 的檔案）。休市日也擋，要推請走盤中例外標記。"""
+    """12/10 Opus 建議：台灣時間週一～五 08:50–14:05 不推 main（盤中循環會用 main 的檔案）。休市日也擋，要推請走盤中例外標記。"""
     now = now or datetime.now(timezone(timedelta(hours=8)))
-    return now.weekday() < 5 and (8, 50) <= (now.hour, now.minute) < (13, 50)
+    return now.weekday() < 5 and (8, 50) <= (now.hour, now.minute) < (14, 5)
 
 
 NOW = os.environ.get("GUARD_NOW")   # 測試用：指定台灣時間，例如 2026-12-10T10:00
@@ -33,7 +33,7 @@ except Exception:
 for seg in re.findall(r"git\s+(?:-C\s+\S+\s+)?push\b[^;&|\n]*", cmd):
     if re.search(r"(?:^|[\s:/])main(?:\s|$)", seg + " "):
         if intraday(datetime.fromisoformat(NOW) if NOW else None) and not over_valid():
-            sys.stderr.write("已擋下：台灣時間交易日 08:50–13:50 不推 main（盤中循環在用）。休市日或使用者明說要推，先 touch /tmp/claude-push-main-intraday-ok 再推（一次有效）。\n")
+            sys.stderr.write("已擋下：台灣時間交易日 08:50–14:05 不推 main（盤中循環在用）。休市日或使用者明說要推，先 touch /tmp/claude-push-main-intraday-ok 再推（一次有效）。\n")
             sys.exit(2)
         if os.path.exists(MARK):
             if os.path.exists(OVER):

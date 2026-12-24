@@ -23,5 +23,9 @@ const EMPTY_OK = ["/api/draw?m=US&c=AAA"];   // 讀取美股畫線沒登入時�
     const hide404 = /^\/api\/(tg|hold-test)/.test(u);   // Telegram 相關路由刻意對外人假裝不存在（回 404）；其他路由被刪掉或改名不能算通過
     if (![401, 403, 303].includes(st) && !(hide404 && st === 404)) bad.push(m + " " + u + " → " + st);
   }
+  // 電金即時補棒：訪客拿到空的＋pub 標記；自己的工作流程（身分憑證）拿得到；憑證不對等於訪客
+  vm.runInContext('githubOidcTx=async t=>t==="good"', ctx);
+  const tenv = { ...env, QUOTA: { idFromName: x => x, get: () => ({ fetch: async () => new Response('{"rows":[["a",1]],"at":5}') }) } };
+  for (const [h, want] of [[{}, '{"rows":[],"at":null,"pub":1}'], [{ authorization: "Bearer bad" }, '{"rows":[],"at":null,"pub":1}'], [{ authorization: "Bearer good" }, '{"rows":[["a",1]],"at":5}']]) { n++; const x = await (await W.fetch(new Request("https://x.test/api/txh-live", { headers: h }), tenv, cx)).text(); if (x !== want) bad.push("/api/txh-live " + JSON.stringify(h) + " → " + x); }
   if (bad.length) { console.error("失敗：下列路由沒登入卻沒被擋\n" + bad.join("\n")); process.exitCode = 1; } else console.log("管理者路由未登入檢查：" + n + " 項都被擋");
 })();

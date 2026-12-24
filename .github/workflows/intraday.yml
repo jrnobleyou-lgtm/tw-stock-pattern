@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-  id-token: write                 # 11/26：呼叫 /api/mis 時帶 GitHub 身分憑證
+  id-token: write                 # 11/26：呼叫 /api/mis2 時帶 GitHub 身分憑證
 concurrency:
   group: intraday-loop
   cancel-in-progress: false

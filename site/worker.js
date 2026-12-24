@@ -2847,8 +2847,9 @@ export default {
       if (o && b && b.blocked && typeof b.blocked === "object") for (const [d, n] of Object.entries(b.blocked).slice(0, 4)) if (/^\d{4}-\d\d-\d\d$/.test(d) && Number.isInteger(n) && n > 0 && n < 100) await botDO(env, { op: "cput", k: "txblk:" + d, v: String(n), ttl: 4 * 86400 });
       return new Response(JSON.stringify({ ok: !!o, n: rows.length, sent }), { status: o ? 200 : 502, headers: { "content-type": "application/json" } });
     }
-    if (u.pathname === "/api/txh-live") {                                   // 電金強弱小時線即時補棒：沒有備援來源，只給登入的管理者；沒登入回空的，圖上只有正式資料
-      if (!(await isAdm(req, env))) return new Response(JSON.stringify({ rows: [], at: null }), { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+    if (u.pathname === "/api/txh-live") {                                   // 電金強弱小時線即時補棒：沒有備援來源，只給登入的管理者與自己的 txlive.yml（帶 GitHub 身分憑證，算訊號要接在舊資料後面）；其他人回空的並標 pub，圖上只有正式資料
+      const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      if (!(tok ? await githubOidcTx(tok) : await isAdm(req, env))) return new Response(JSON.stringify({ rows: [], at: null, pub: 1 }), { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       const o = await botDO(env, { op: "txget" });
       return new Response(JSON.stringify({ rows: (o && o.rows) || [], at: (o && o.at) || null }), { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store" } });
     }

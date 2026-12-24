@@ -171,6 +171,16 @@ class Worker(unittest.TestCase):
         self.assertEqual(win(2026, 12, 19, 3, 0), "1218 14:55")       # 週六凌晨（週五夜盤）
         self.assertIsNone(win(2026, 12, 19, 21, 0))                   # 週六晚上
 
+    def test_pull_live(self):                          # 12/25 網站沒認出身分（pub）或連不上：回 None＝這輪不判斷訊號；真的沒資料才回空的
+        import io
+        from unittest import mock
+        def get(body, ah):
+            seen = {}
+            def uo(rq, timeout=0): seen.update(rq.headers); return io.BytesIO(body.encode())
+            with mock.patch.object(txlive.urllib.request, "urlopen", uo): return txlive.pull_live("https://x.test", ah), seen
+        self.assertEqual(get('{"rows":[["a"]],"at":1}', {"Authorization": "Bearer x"})[0], [["a"]]); self.assertEqual(get('{"rows":[["a"]]}', {"Authorization": "Bearer x"})[1]["Authorization"], "Bearer x")
+        self.assertIsNone(get('{"rows":[],"at":null,"pub":1}', {})[0]); self.assertEqual(get('{"rows":[],"at":5}', {})[0], []); self.assertIsNone(get("bad", {})[0])
+
 
 if __name__ == "__main__":
     unittest.main()
