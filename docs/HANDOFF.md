@@ -16,7 +16,7 @@
 | 五國聰明錢儀表板（管理者專區） | `rotation.md`、早盤／盤中對照通知 `morning-notify.md` |
 | 台指期「電金強弱（小時）」分頁、七種訊號＋盤中 Telegram、試跑看成績 | `txh-strength.md`、`txh-signal-v2.md`、`txh-signal-trial.md` |
 | 打底吃貨準放量（觀察名單鈕＋每日 Telegram，`scripts/bwt.py`） | `bottom-watch.md` |
-| 研究快照（唯讀 API）；AI 產業研究室（獨立私人網站） | `research-snapshot.md`、`research-design.md`、`research-lab.md`、`research-lab2.md`（雷達、加題材步驟、線圖鈕） |
+| 研究快照（唯讀 API）；AI 產業研究室（獨立私人網站） | `research-snapshot.md`、`research-design.md`、`research-lab.md`、`research-lab2.md`（雷達、加題材步驟、線圖鈕、GPT 指定查詢）、`research-home.md`（首頁四分頁、今天市場重點、最近兩次更新、怎麼測） |
 | 台股盤中抓價、備援補價、證交所擋連線、盤中加速；12 月各項改動結論（畫面、當日走勢分頁、畫線、去重、產業別、研究室分工） | `intraday-data.md`、`recent-12.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
@@ -56,7 +56,7 @@
 - 其他：「長榮」＝長榮航 2618；GPT 畫圖 zip 檔名與角色常對不上，看畫面對；**FinMind 對本雲端一律 402，不要再打**。
 ## 待辦
 ### ⚠️ 新對話第一件事：讀 `docs/topics/todo-1224.md`
-- 裡面是現有鬧鐘（10 個單次＋1 個每週日排程）。12/24 已在當時的對話設好；**換了對話才要重設**，過時的當場做。
+- 裡面有：要先推的交接文件、11 個要重設的鬧鐘與排程（舊的已取消）、等他回覆的事。
 - 研究室每天 11:25 與 21:00 自動收信、匯入、AI 審核、發布，退回寄信給小HaMan（`research-lab.md`、`research-lab2.md`）。
 ### 還沒做的功能（使用者同意過或等條件）
 - 五國滿 20 個交易日回測、「蠢蠢欲動」段（約 1 月初，`rotation.md`、`morning-notify.md`）；打底吃貨法人一年驗證（`bottom-watch.md`）。
