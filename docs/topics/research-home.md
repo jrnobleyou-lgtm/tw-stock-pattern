@@ -9,6 +9,7 @@
 - 最近兩次＝最近兩次「有新內容」的發布，標發布時間；原 94 筆一律算更新，首次納入才算新增；移除又加回、回復舊版都不算新。用發布紀錄現場算（`review-store.mjs` 的 `recent()`），不寫 KV。
 - 重點由 `daily/focus.py` 照固定規則挑，只寫數字；原因由早晚審核排程第 6-3 步寫（`ai_review.py fetch` → 查新聞 → `ai_review.py notes`），存審核儲存庫，不佔首頁次數。找不到就留空，頁面顯示「沒找到明確原因」，不可推測。
 - 台股官方資料隔天早上才到齊，所以重點是前一個交易日收盤，畫面有標日期。
+- 同一天的台美股數字事後被更正（例如白天重跑 `us.yml`）：連續天數沿用當初採用的紀錄，其他照常更新（`update.py` 的 `keep_first`；12/24 前會整次失敗）。失敗時紀錄會印錯誤代碼。
 ## 檔案與改法
 - `daily/home_page.py`（組頁）、`home.js`、`home.css`、`focus.py`、`v36_page.py`（大框與彈窗）。改了畫面要把 `v36_page.py` 的 `UI_VERSION` 加一（現在是 7），推 main → 等 Worker 部署 → 觸發 `research-daily.yml`。
 - **首頁一天最多更新 5 次，要留 1 次給 21:00**；次數存在 KV `published/state.json` 的 `writeCount`。

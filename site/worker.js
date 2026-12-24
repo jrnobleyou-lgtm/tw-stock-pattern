@@ -26,7 +26,10 @@ function parseChart(j) {
 function splitExt(j) {
   const r = j && j.chart && j.chart.result && j.chart.result[0];
   if (!r || !r.timestamp || !r.indicators || !r.indicators.quote || !r.meta || !r.meta.currentTradingPeriod) return null;
-  const tp = r.meta.currentTradingPeriod, reg = tp.regular, q = r.indicators.quote[0], ts = r.timestamp;
+  const q = r.indicators.quote[0], ts = r.timestamp, own = k => ((r.meta.tradingPeriods || {})[k] || []).flat().pop();
+  let tp = r.meta.currentTradingPeriod;
+  if (ts.length && ts[ts.length - 1] < tp.pre.start && own("pre") && own("regular") && own("post")) tp = { pre: own("pre"), regular: own("regular"), post: own("post") };   // 12/24 今天盤前還沒有成交時，整批是前一個交易日的：用資料自己的時段分，不然會全部被清掉（回 502）
+  const reg = tp.regular;
   let ext = null, regClose = null;
   const keep = [];
   for (let i = 0; i < ts.length; i++) {
