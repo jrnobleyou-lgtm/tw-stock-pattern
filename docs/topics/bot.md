@@ -1,22 +1,21 @@
-# 主題：網站 AI 小助手（嫦伊／嫣紫）＋網站使用統計
+# 主題：網站 AI 小助手（台股桃奈，舊稱嫦伊；美股嫣紫）＋網站使用統計
 11/29 上線。12/3 前原文 `docs/archive/archive_bot_1203b.md`（外觀尺寸、Gemini 參數、標記語法、警訊門檻全文）；更早 `archive_bot_1130.md`、`_1129`。
 5日強勢族群（`g5`）見 `macd-strong-groups.md`；盤後融資判讀見 `margin-mkt.md`。
 
 ## 使用者已定
 - 台股公開（每人每天聊天 10 次）；美股只有管理者能用（`m:"US"` 沒登入一律 401，一定保留）。
-- 台股粉色嫦伊、美股紫色嫣紫；去背人形站右下，名牌兩行（「AI小助手」上、名字下）；點人物或 ✕ 開關。外觀已定，改前先看 archive。
+- 台股粉色桃奈、美股紫色嫣紫；去背人形站右下，名牌兩行（「AI小助手」上、名字下）；點人物或 ✕ 開關。外觀已定，改前先看 archive。
 - 全繁中、標資料日期、不給買賣建議；查不到寫「查不到」不補 0；禁用預測字眼（止跌、落底、反轉、看漲、可望、建議、支撐、壓力…）；盤後大綱全規則式不用 Gemini。
 - Gemini 只用 `GEMINI_BOT_KEY`。月營收、重訊美股不做（按鈕隱藏）。
 - 新增網站功能同步更新使用說明 `HELP`；新增族群補 emoji 表 `BOT_GEM`（對不上用 🏷️）。
 
 ## 程式位置
-- 前端：`site/index.html` 最後的 IIFE（`#botb`／`#botp`；`__botSay`、`__botPlay`、`rich()` 只建文字節點只收 https）；圖 `site/bot-t*.webp`（嫦伊）、`bot-u*.webp`（嫣紫）（依動作分）。
+- 前端：`site/index.html` 最後的 IIFE（`#botb`／`#botp`；`__botSay`、`__botPlay`、`rich()` 只建文字節點只收 https）；圖 `site/bot-t*.webp`（桃奈；圖快取一天，換圖要換檔名）、`bot-u*.webp`（嫣紫）（依動作分）。
 - 後端：`site/worker.js` `botRoute`（`POST /api/bot`，body `{a,q,m}`）；美股讀 KV `site/data.js`、`site/idx.json`。
 - 按鈕：`groups`／`close`（盤後大綱）／`focus`／`stock`／`botRevHi`／`botMops`／`g5` 用資料算；`news`／`chat` 用 Gemini（3.5-flash→flash-lite，429 立刻停）。
 - 重訊分頁每頁法說 8＋其他 12，`botMops(d,env,origin,page)`，`q`＝頁碼 0～30。強弱族群規則同前端 `swGroups`。新聞去重 `botDedup`（標題 2-gram ≥0.6）。
 - 盤後大綱 `botIdx`／`botTrend`：ZigZag 門檻加權／那指 5%、櫃買／費半 7%（<65 根寫「資料不足」）；均線 5～240，總結只講 20 日以上且距離 ≤3%；接近交叉寫「尚未發生」；週五加對比上週五。
 - 聊天 `botSysChat`（300 字內、逾時 15 秒、不輸出網址）；訪客輸出經 `botClean`，錯誤不顯示內部原因。
-
 
 ## 限流與統計（Durable Object `Quota`，數字在 `BOT_LIM`）
 - 每人每分 20 次；聊天每人每分 2、每天 10；全站聊天每天 300；新聞 AI 全站每天 100；Gemini 429 旗標 15 分；管理者不限流。

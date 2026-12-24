@@ -1,5 +1,5 @@
 # 交接文件（主檔，每次自動載入）
-最後整理 12/24（合併近期改動、刪掉已完成待辦）；舊全文在 `docs/archive/`（`archive_topics_1217.md`、`archive_handoff_*.md`），更早版本看 git 紀錄。
+最後整理 12/24 下午（修正互相矛盾處、合併研究室重複段、待辦改一行一件）；舊全文在 `docs/archive/`（`archive_topics_1217.md`、`archive_handoff_*.md`），更早版本看 git 紀錄。
 
 ## 主題索引（檔案都在 `docs/topics/`；碰到才讀對應那份，不要整包讀）
 | 要處理 | 先讀 |
@@ -10,7 +10,7 @@
 | 新聞來源、重訊、目標價、月營收／EPS；AI 摘要、公司簡介、新聞主角 m、營收／EPS 星星；新聞判讀指令（v5.6）、Gemini 金鑰與額度 | `news-finance.md`、`news-ai-sum.md`、`news-label-lab.md` |
 | 族群試算表、每週同步、美股、ETF；美股槓桿／反向 ETF、美股摘要即時產生、`us.yml` 蓋掉族群清單的坑；美股 ETF 專區、高收益債 OAS | `groups-us-etf.md`、`us-lev-etf.md`、`us-sum-live.md`、`us-etf-oas.md` |
 | 美股新聞系統（**美股一切不可印進公開紀錄**） | `us-news.md` |
-| AI 小助手（嫦伊／嫣紫）、使用統計、排名與「推薦只給硬數據」、MACD剛翻紅篩選、5日強勢族群 | `bot.md`、`bot-rank.md`、`macd-strong-groups.md` |
+| AI 小助手（桃奈／嫣紫）、使用統計、排名與「推薦只給硬數據」、MACD剛翻紅篩選、5日強勢族群 | `bot.md`、`bot-rank.md`、`macd-strong-groups.md` |
 | 持股警示（Telegram）；日報／盤後籌碼版面、外資連買賣總結、大盤週月 KD 與箭頭 | `hold-alert.md`、`tg-report.md` |
 | 法人買賣超篩選、防呆 Hook、手機不用左右滑；大盤融資餘額／維持率 | `chips-filter.md`、`margin-mkt.md` |
 | 五國聰明錢儀表板（管理者專區） | `rotation.md`、早盤／盤中對照通知 `morning-notify.md` |
@@ -21,7 +21,7 @@
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
-- **推 main 前先單獨 `touch /tmp/claude-push-main-ok`**（細則見 CLAUDE.md 防呆 Hook；指令失敗也會消耗標記，要重 touch；被擋請使用者回「可以推 main」）。
+- 推 main 的放行標記與被擋怎麼辦見 CLAUDE.md「防呆 Hook」；推送失敗也會消耗標記，要重新 `touch`。
 - Cloudflare Workers 專案 `news-findstockpattern-swing-breakout`，Production branch `deploy`，讀 `site/wrangler.jsonc`（KV `US`、Durable Object `QUOTA`）。
 - 沒自動建置：API `POST /accounts/{acc}/builds/triggers/{trigger_uuid}/builds` 帶 `{"branch":"deploy"}`（trigger 查 `GET .../builds/workers/{script_tag}/triggers`；金鑰在雲端 network secret）。看門狗：Worker 每 10 分，建置比 deploy 舊 >4 分就補（`CF_BUILD_TOKEN`；KV `deploy/check`、`deploy/last`）。
 - 推完比對線上與 deploy，**5～10 分鐘後再 curl 線上 grep 新程式碼一次**（曾被盤中循環舊版蓋掉）；使用者說「沒變」先查線上檔。
@@ -40,11 +40,11 @@
 | `tdcc.yml` | Worker 週六 12:00 起每小時到週日 12:00 | 集保最新一週，抓到就 commit 並叫 update.yml |
 | `mgn.yml` | Worker 平日 21:40 起每 30 分到 23:40 | 大盤融資（margin-mkt.md） |
 | `txlive.yml` | Worker 每 10 分鐘（期貨交易時段，`txWin`） | 電金強弱即時訊號（txh-signal-v2.md） |
-| 摘要 | 平日 19:00 | AI 摘要（同時 2 檔、最多 220 次） |
+| 摘要 | 平日 19:00 | AI 摘要：自選＋關注清單＋成交值前 100，缺的先做（最多 220 次；`news-ai-sum.md`） |
 | `weekly-adjust.yml` | 週日 05:00 | 行情來源 核對除權息（只替換近 2 年） |
 | 族群同步 `trig_01C1hrzzY2io3gRmGr7zX3ce` | 週六 15:15 | 照 `weekly-sync` 技能（使用者建，只有他能改） |
 | 新聞日報 `trig_01Uhcg4uxGQoczg7zAGxg21B` | 每天 07:47 | Haiku，我能改；alert 第一行、第 5c 步 `/api/bot-daily` |
-- **交易日 08:50–13:50 不推 main**（盤中循環會用 main 的檔案）；Hook 已自動擋（平日 08:50–13:50，含休市日），休市日或使用者明說要推，先單獨 `touch /tmp/claude-push-main-intraday-ok` 再照常推。
+- 盤中不推的規則見 CLAUDE.md；Hook 平日 08:50–13:50 自動擋（含休市日）。休市日或使用者明說要推，先單獨 `touch /tmp/claude-push-main-intraday-ok` 再照常推。
 ## 固定檢查（上線前）
 - **美股步驟一律用 `bash scripts/quiet.sh 指令`（輸出丟掉只印成功／失敗）**，新增任何美股相關工作流程步驟都要照做（失敗只看得到「失敗」，要看原因得到本機用假資料重跑，或存 KV 看）。
 - `python3 -m unittest discover -s scripts/tests`（含 Worker 管理者路由未登入檢查、新股欄位檢查、index.html 語法檢查）；發布前 `scripts/check_output.py`（股票數 ≥ 線上 95%、日期不比線上舊）不過不發布。
@@ -56,7 +56,7 @@
 - 其他：「長榮」＝長榮航 2618；GPT 畫圖 zip 檔名與角色常對不上，看畫面對；**FinMind 對本雲端一律 402，不要再打**。
 ## 待辦
 ### ⚠️ 新對話第一件事：讀 `docs/topics/todo-1224.md`
-- 裡面有：要先推的交接文件、11 個要重設的鬧鐘與排程（舊的已取消）、等他回覆的事。
+- 一行一件：時間、做什麼、鬧鐘編號。換對話時照該檔開頭的做法把鬧鐘搬過來。
 - 研究室每天 11:25 與 21:00 自動收信、匯入、AI 審核、發布，退回寄信給小HaMan（`research-lab.md`、`research-lab2.md`）。
 ### 還沒做的功能（使用者同意過或等條件）
 - 五國滿 20 個交易日回測、「蠢蠢欲動」段（約 1 月初，`rotation.md`、`morning-notify.md`）；打底吃貨法人一年驗證（`bottom-watch.md`）。
