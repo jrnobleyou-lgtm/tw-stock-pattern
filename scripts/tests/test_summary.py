@@ -39,6 +39,55 @@ class SummaryTest(unittest.TestCase):
     def test_no_news_gives_zero(self):
         self.assertEqual(summary.build_ctx("2303", "聯電", [], {}, {}, [], 0)[1], 0)
 
+    def test_plan_missing_first_then_oldest_and_skip_unchanged(self):
+        old = {"1111": {"d": "2026-12-23", "k": summary.sig("A")}, "2222": {"d": "2026-12-20", "k": "x"}, "3333": {"d": "2026-12-23", "k": "x"},
+               "4444": {"d": "2026-12-18", "k": summary.sig("D")}}
+        t = summary.plan([("1111", "A"), ("2222", "B"), ("3333", "C"), ("4444", "D"), ("5555", "E"), ("6666", "F")], old, "2026-12-24", {"6666"})
+        self.assertEqual([c for c, _ in t], ["6666", "5555", "4444", "2222", "3333"])      # 缺的先（自選優先）→最舊；1111 沒變跳過；4444 沒變但快過期要重做
+
+    def test_sig_only_newest_news(self):
+        a = "股票：1\n消息（利多）：新\n消息（利空）：舊"
+        self.assertEqual(summary.sig(a), summary.sig("股票：1\n消息（利多）：新"))
+        self.assertNotEqual(summary.sig(a), summary.sig("股票：1\n消息（利多）：更新\n消息（利多）：新"))
+
+    def test_keep_old_drops_expired(self):
+        self.assertEqual(list(summary.keep_old({"A": {"d": "2026-12-18"}, "B": {"d": "2026-12-17"}, "C": {}}, "2026-12-24")), ["A"])
+
+    def _run(self, fn, **k):
+        import io, contextlib
+        out, slept = io.StringIO(), []
+        with contextlib.redirect_stdout(out):
+            r = summary.run("k", [(str(1000 + i), "x") for i in range(6)], "", workers=1, ask_fn=fn, sleep=slept.append, **k)
+        return r, out.getvalue(), slept
+
+    OK = '{"b":"中性","r":"x","n":"y","j":"z"}'
+
+    def test_run_daily_quota_switches_model_then_stops(self):
+        n = {"b": 0}
+        def ask(k, m, p):
+            if m == summary.MODELS[0]: raise summary.Quota(m)
+            n["b"] += 1
+            if n["b"] > 2: raise summary.Quota(m)
+            return self.OK
+        (done, calls), log, _ = self._run(ask)
+        self.assertEqual(sorted(done), ["1000", "1001"]); self.assertEqual(calls, 4)       # 主力用完換備援，備援也用完就停，不再空打
+        self.assertNotIn("1002", log)                                                      # 代號不進公開紀錄
+
+    def test_run_minute_quota_waits_and_retries(self):
+        seen = []
+        def ask(k, m, p):
+            seen.append(m)
+            if len(seen) == 1: raise summary.Quota(m, daily=False)
+            return self.OK
+        (done, _), _, slept = self._run(ask)
+        self.assertEqual(len(done), 6); self.assertIn(60, slept)
+
+    def test_run_errors_do_not_print_code_and_limits(self):
+        def ask(k, m, p): raise ValueError("1003 壞了")
+        (done, calls), log, _ = self._run(ask, max_calls=5)
+        self.assertEqual((done, calls), ({}, 5)); self.assertNotIn("1003", log)
+        self.assertEqual(self._run(lambda *a: self.OK, budget=-1)[0], ({}, 0))             # 超過時間就停
+
 
 if __name__ == "__main__":
     unittest.main()

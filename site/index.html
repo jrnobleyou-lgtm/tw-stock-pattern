@@ -1520,7 +1520,7 @@ async function sumGenFetch(code,np,s0){const nm=s0&&s0.name;
   msg("整理比較久，請稍後再點一次。");return null}
 async function loadSum(s,np){
   let x=await sumGet(s.code);
-  if(!x&&sumCanGen(s)){np.innerHTML='<div class="mute" style="padding:30px;text-align:center">✨ AI 正在整理這檔的摘要，約 10～20 秒…<br><small>（'+(D.market==="US"?"第一次點開才產生，24 小時內再點直接看得到":"第一次有人點開才產生，之後所有人都直接看得到")+'）</small></div>';x=await sumGenFetch(s.code,np,s);if(!x)return;__sumC[s.code]=Promise.resolve(x)}
+  if(!x&&sumCanGen(s)){np.innerHTML='<div class="mute" style="padding:30px;text-align:center">✨ AI 正在整理這檔的摘要，約 10～20 秒…<br><small>（'+(D.market==="US"?"第一次點開才產生，7 天內再點直接看得到":"第一次有人點開才產生，之後所有人都直接看得到")+'）</small></div>';x=await sumGenFetch(s.code,np,s);if(!x)return;__sumC[s.code]=Promise.resolve(x)}
   if(!x){np.innerHTML='<div class="mute" style="padding:30px;text-align:center">目前沒有 AI 摘要</div>';return}
   const esc=t=>String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
   const hl=t=>{   /* 11/29 使用者：重點判讀紅字（利多）綠字（利空）；片語由 AI 挑、必須原樣在文字裡，長的先配、不重疊 */

@@ -2,7 +2,7 @@
 - **美股 AI 摘要「點開才即時產生」**（只有管理者；`site/worker.js` 的 `usSumRoute`／`usSumGen`）：`/api/us-sum?c=&gen=1&n=名稱&i=產業別&g=族群` 。先看 KV `state/us_sum.json`（`us_summary.py` 批次，7 天內新鮮就直接用），沒有才即時產生。
   資料＝KV `site/fn/<h%32>.json`（SEC 季財報，`usPackSlice` 切出該檔）＋KV `state/us_news.json` 近 30 天有 AI 判讀的新聞（最多 10 則）；財報與新聞都沒有→回 `why:"na"`（前端寫「這檔不提供」、不耗額度）。
   沒新聞時 `n` 強制寫「近期無新聞，僅依財報整理」；`p`＝公司簡介（AI 憑知識寫 2～3 句事實，含看法／買進等字樣會被 `BOT_BAD` 擋掉）；前端本來就會顯示 `p` 與「👉 點我看族群」鈕。
-  額度：每天 40 次（DO `sumAi` 加 `k:"ussum:ai"` 另外計數，不吃台股 150 次）；每 IP 20 秒一次、同一檔 60 秒內一次；結果暫存 DO 24 小時。金鑰優先 Worker 機密 `GEMINI_US_KEY`（可選，沒設就用 `GEMINI_BOT_KEY`，兩者共用 429 旗標）。
+  額度：每天 40 次（DO `sumAi` 加 `k:"ussum:ai"` 另外計數，不吃台股 150 次）；每 IP 20 秒一次、同一檔 60 秒內一次；結果暫存 DO（12/24 起 7 天）。金鑰優先 Worker 機密 `GEMINI_US_KEY`（可選，沒設就用 `GEMINI_BOT_KEY`，兩者共用 429 旗標）。
   前端：`sumCanGen` 美股也成立（代號 `^[A-Z][A-Z.\-]{0,7}$`、非 ETF）→ 按鈕一律顯示。不寫任何 console.log 內容（美股鐵則）。
   **還沒做**：美股沒有 `themes.json` 題材覆蓋；簡介是 AI 憑知識寫，容易空泛，使用者看過再決定要不要調提示詞。測試是本機假 KV＋假 Gemini（`/tmp` 暫存，未進版控）。
 - **「我的畫線」清除鈕**（`index.html` 的 `myDraw`／`drClear`）：頂端「全部清除（台股＋美股）」、各市場標題旁「清除台股／美股全部」、每列「✕」；皆先 `confirm` 再逐檔 `POST /api/draw` 送 `[]`（含 `neckov`，系統頸線自動恢復；永久備份只標 `del`，設定頁可匯出）；403 時停下並提示已清幾檔。每檔約 4 次 KV 寫入。畫完隨時可刪，沒有時間限制。毛玻璃紅 `.dcb`。

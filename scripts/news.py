@@ -11,6 +11,7 @@
 AI：Gemini 免費 API（GEMINI_API_KEY），每輪向 Google 取型號清單，自動挑最新正式版 flash-lite、再 flash（新型號第一次用前先跑 8 篇自我檢查；抓不到清單退回寫死預設；全部被停用就寄信）；先 flash-lite、再 flash（11/16 實測：flash 偏樂觀；GitHub Models 已被 GitHub 停掉，Groq／Cloudflare 免費模型品質也不夠，都不用）。兩個都用完就當輪不判，等額度回來再補。
 2026-11-16 依 Fable 審查修正：編碼錯誤、AI 回傳格式防呆、股票比對（名稱／代號須出現在文中、撞名清單）、
 篇號用 A1…、限流等待、全文上限 6000 字、文章時間、先濾掉沒提到上市櫃的文章、每批存檔、同標題去重。"""
+import urllib.request
 import urllib.parse, urllib.error, concurrent.futures as cf, csv, email.utils, hashlib, html, json, os, re, subprocess, sys, time
 import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
 from datetime import datetime, timedelta, timezone
@@ -341,22 +342,25 @@ def kv(key, data=None):
         raise
 
 
+def kv_read(key):
+    """用 GitHub 身分（OIDC）或上傳金鑰，從 Worker 讀一個 KV 檔，回傳文字。"""
+    site = os.environ.get("SITE_URL", "https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev").rstrip("/")
+    h = {"User-Agent": "Mozilla/5.0"}
+    if os.environ.get("INGEST_KEY"):
+        h["X-Ingest-Key"] = os.environ["INGEST_KEY"]
+    elif os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"):
+        rq = urllib.request.Request(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=tw-stock-us", headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
+        h["Authorization"] = "Bearer " + json.loads(urllib.request.urlopen(rq, timeout=30).read())["value"]
+    else:
+        raise ValueError("沒有讀取身分（只有 GitHub Actions 上才讀得到）")
+    return urllib.request.urlopen(urllib.request.Request(site + "/api/us-ingest?key=" + key, headers=h), timeout=60).read().decode("utf-8", "replace")
+
+
 def priority_codes():
     """優先判斷的股票：使用者的關注清單（Cloudflare KV state/watchlist_tw）＋成交值前 100 名（讀線上 data.js）。11/17 使用者：全部都判，但排隊先判這些。"""
     pri = set()
     try:                                          # 11/17 關注清單不放公開的 GitHub：存在 Cloudflare KV（state/watchlist_tw），用 GitHub 身分（OIDC）從 Worker 讀
-        import urllib.request                      # us_sync.py 載入時會直接執行主程式，所以這裡自己取身分、自己讀
-        site = os.environ.get("SITE_URL", "https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev").rstrip("/")
-        h = {"User-Agent": "Mozilla/5.0"}
-        if os.environ.get("INGEST_KEY"):
-            h["X-Ingest-Key"] = os.environ["INGEST_KEY"]
-        elif os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"):
-            rq = urllib.request.Request(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"] + "&audience=tw-stock-us", headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
-            h["Authorization"] = "Bearer " + json.loads(urllib.request.urlopen(rq, timeout=30).read())["value"]
-        else:
-            raise ValueError("沒有讀取身分（只有 GitHub Actions 上才讀得到關注清單）")
-        raw = urllib.request.urlopen(urllib.request.Request(site + "/api/us-ingest?key=state/watchlist_tw", headers=h), timeout=60).read()
-        for ln in raw.decode("utf-8", "replace").splitlines():
+        for ln in kv_read("state/watchlist_tw").splitlines():
             c = ln.split("#")[0].split(",")[0].strip()
             if c:
                 pri.add(c)

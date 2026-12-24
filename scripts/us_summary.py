@@ -13,7 +13,7 @@ import us_news as UN         # 沿用 KV 讀寫身分
 import us_fin
 
 KV_SUM = "state/us_sum.json"
-MAX_CALLS, GAP = 150, 5
+MAX_CALLS = 150
 DIRW = {1: "利多", 0: "持平", -1: "利空"}
 PROMPT = ("你是美股資料整理助理。只根據下面資料，用繁體中文輸出 JSON（不要其他文字）：{\"b\":\"偏多、偏空或中性\",\"r\":\"營收與獲利趨勢，一到兩句\","
           "\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「無」\",\"j\":\"整體判斷與理由，一句話\","
@@ -82,37 +82,23 @@ def main():
     fin_all = json.load(open(os.path.join(ROOT, "data", "us", "fin.json")))
     names = {c["t"]: c["n"] for c in json.load(open(os.path.join(ROOT, "data", "us_alias.json"), encoding="utf-8"))["companies"]}
     now = time.time()
-    tickers = sorted({t for it in items for t in it.get("main", [])})
+    try:                                        # 12/24 使用者同意：我的自選也預先做
+        fav = {t for t in kv_get("fav/US") or [] if isinstance(t, str)}
+    except Exception:
+        fav = set()
+    tickers = sorted({t for it in items for t in it.get("main", [])} | (fav & set(fin_all)))
     cand = []
     for t in tickers:
         ctx, n = build_ctx(t, names.get(t, t), [it for it in items if t in it.get("main", [])], us_fin.view(fin_all[t]) if t in fin_all else None, now)
         if n > 0:
             cand.append((t, ctx))
-    old, res, calls = prev.get("s", {}), {}, 0
-    for t, ctx in cand:
-        if calls >= MAX_CALLS:
-            break
-        got = None
-        for model in S.MODELS:
-            calls += 1
-            try:
-                got = S.parse(S.ask(key, model, PROMPT + ctx))
-                time.sleep(GAP)
-                if got:
-                    break
-            except S.Quota:
-                time.sleep(GAP)
-                if model == S.MODELS[0]:
-                    calls = MAX_CALLS
-                break
-            except Exception:
-                time.sleep(GAP)
-        if got:
-            res[t] = {**got, "d": today}
-        elif t in old:
-            res[t] = old[t]
-    if cand and len(res) < len(cand) * 0.5 and old:
-        print("成功不到一半，不覆蓋舊的"); return 1
+        elif t in fav and "營收" in ctx:
+            cand.append((t, ctx + "\n（近期無新聞；n 欄請寫「近期無新聞，僅依財報整理」）"))
+    old = prev.get("s", {})
+    done, calls = S.run(key, S.plan(cand, old, today, fav), PROMPT, MAX_CALLS, 1)      # 缺的、最舊的先做；沒變的跳過（和台股同一套）
+    if cand and not done:
+        print("沒有新做成的，不覆蓋舊的"); return 0
+    res = {**S.keep_old(old, today), **{t: {**g, "d": today} for t, g in done.items()}}
     kv_put(KV_SUM, {"d": today, "s": res})
     print(f"完成：{len(res)} 檔，呼叫 {calls} 次")
     return 0

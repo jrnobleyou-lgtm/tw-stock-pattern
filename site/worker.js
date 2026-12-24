@@ -521,7 +521,7 @@ async function usSumRoute(req, env, u) {          // 12/4 美股個股 AI 摘要
   return new Response(JSON.stringify(await usSumGen(env, c, clean("n", 40), req.headers.get("cf-connecting-ip") || "", clean("i", 60), clean("g", 80))), { headers: H });
 }
 // ── 12/9 美股 AI 摘要「點開才即時產生」（只有管理者；使用者：美股一切不可印進公開紀錄 → 本函式不寫任何 console.log 內容）
-//    資料＝KV site/fn（SEC 季財報）＋state/us_news.json（近 30 天有 AI 判讀的新聞）；每天最多 US_SUM_LIM 次，金鑰優先 GEMINI_US_KEY、沒有就用 GEMINI_BOT_KEY；結果暫存 DO 24 小時
+//    資料＝KV site/fn（SEC 季財報）＋state/us_news.json（近 30 天有 AI 判讀的新聞）；每天最多 US_SUM_LIM 次，金鑰優先 GEMINI_US_KEY、沒有就用 GEMINI_BOT_KEY；結果暫存 DO 7 天
 const US_SUM_LIM = 40;
 const US_SUM_SYS = "你是美股資料整理助理。只根據使用者提供的資料，用繁體中文輸出 JSON（不要其他文字）：{\"b\":\"偏多、偏空或中性\",\"r\":\"營收與獲利趨勢，一到兩句\",\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「近期無新聞，僅依財報整理」\",\"j\":\"整體判斷與理由，一句話\",\"pu\":[\"利多、成長的重點片語\"],\"pd\":[\"利空、衰退的重點片語\"],\"p\":\"公司簡介：兩到三句，說明這家公司做什麼、主要產品或服務；只寫你確定的公開事實，不確定就寫空字串；不寫股價、不寫任何看法\"}。pu、pd 的片語必須原樣出現在 r、n、j 的文字裡，每個 12 字以內，各最多 4 個。規則：不要給買賣建議、不要預測股價、資料沒有的不要編造；b 要依營收獲利與消息的實際方向判斷，偏空就寫偏空。";
 function usPackSlice(txt, tk) {                                       // 從 32 包財報裡切出該檔（不解析整包）
@@ -530,10 +530,15 @@ function usPackSlice(txt, tk) {                                       // 從 32 
   for (; j < txt.length; j++) { const c = txt.charCodeAt(j); if (c === 123) depth++; else if (c === 125 && --depth === 0) break; }
   try { return JSON.parse(txt.slice(st, j + 1)); } catch (e) { return null; }
 }
+// 12/24 使用者同意：即時產生的摘要留 7 天。24 小時內直接給；之後有新消息或新財報才重寫，重寫不成（額度滿、忙線）就先給舊的
+const SUM_TTL = 7 * 86400;
+async function sumOld(env, ck) { const h = await botDO(env, { op: "cget", k: ck }); try { return h && h.v ? JSON.parse(h.v) : null; } catch (e) { return null; } }
+const sumAged = o => Date.now() / 1000 - (o.ts || 0) > 86400;
+const sumSame = (o, newest, fk) => !!o && o.fk === fk && !(newest > (o.nt || 0));       // nt＝上次寫的時候最新一則的時間；newest＝最新消息時間（秒）、fk＝最新一期財報
 async function usSumGen(env, c, nm, ip, ind, grp) {
-  const ck = "ussum:" + c, hit = await botDO(env, { op: "cget", k: ck }); if (hit && hit.v) { try { return { s: JSON.parse(hit.v) }; } catch (e) { /* 重做 */ } }
+  const ck = "ussum:" + c, old = await sumOld(env, ck); if (old && !sumAged(old)) return { s: old };
   const und = await usUndOf(env, c), c0 = c; if (und) c = und.t;                // 槓桿／反向 ETF：財報與新聞都用原股票
-  const L = [`股票：${c0}${nm ? " " + nm : ""}`]; let nNews = 0;
+  const L = [`股票：${c0}${nm ? " " + nm : ""}`]; let nNews = 0, newest = 0, fk = "";
   if (und) L.push(`本檔是${und.inv ? "反向" : ""}槓桿 ETF，追蹤原股票 ${c}；以下財報與消息都是原股票的，請用「原股」當主詞整理，並在 j 欄提醒槓桿${und.inv ? "反向" : ""} ETF 波動被放大、不等於原股${und.inv ? "，原股利多對本檔是利空" : ""}`);
   if (ind) L.push(`產業別：${ind}`); if (grp) L.push(`本股在網站的族群分類：${grp}`);
   const nHead = L.length;
@@ -541,6 +546,7 @@ async function usSumGen(env, c, nm, ip, ind, grp) {
     let h = 0; for (const ch of c) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
     const v = usPackSlice(await env.US.get("site/fn/" + (h % 32) + ".json"), c);
     if (v) {
+      fk = String(((v.eps || [])[0] || [])[0] || "") + "/" + String(((v.q || [])[0] || [])[0] || "");
       if ((v.eps || []).length) L.push("單季 EPS（美元，新到舊）：" + v.eps.map(e => `${e[0]} ${e[1]}`).join("、"));
       const ey = v.ey; if (ey && ey[2] != null) L.push(`${ey[0]} 年累計 EPS（Q1～Q${ey[1]}）${ey[2]}；去年同期 ${ey[3]}；去年全年 ${ey[4]}`);
       for (const r of (v.q || []).slice(0, 3)) if (r[1] != null) L.push(`${r[0]} 營收 ${(r[1] / 1e6).toFixed(1)} 十億美元，季增 ${r[2]}%，年增 ${r[3]}%；毛利率 ${r[4]}%、營益率 ${r[5]}%、淨利率 ${r[6]}%`);
@@ -553,14 +559,15 @@ async function usSumGen(env, c, nm, ip, ind, grp) {
       const j = (x.judge || []).find(k => k.code === c); if (!j || !j.why) continue;
       its.push([x.t || 0, `消息（${j.dir > 0 ? "利多" : j.dir < 0 ? "利空" : "持平"}）：${x.title_zh || x.title}｜${j.why}`]);
     }
-    its.sort((a, b) => b[0] - a[0]); for (const it of its.slice(0, 10)) { L.push(it[1]); nNews++; }
+    its.sort((a, b) => b[0] - a[0]); newest = its.length ? its[0][0] : 0; for (const it of its.slice(0, 10)) { L.push(it[1]); nNews++; }
   } catch (e) { /* 沒新聞就只靠財報 */ }
-  if (L.length <= nHead) return { s: null, why: "na" };                                   // 財報與新聞都沒有：不浪費額度
+  if (sumSame(old, newest, fk)) return { s: old };
+  if (L.length <= nHead) return { s: old, why: "na" };                                   // 財報與新聞都沒有：不浪費額度
   if (!nNews) L.push("（近期無新聞；n 欄請寫「近期無新聞，僅依財報整理」）");
-  if (!(await hClaim(env, "ussumrun:" + c, 60))) return { s: null, why: "busy" };
-  if (!(await hClaim(env, "ussumip:" + (await botSha("ussum" + ip)).slice(0, 16), 20))) { await hUnclaim(env, "ussumrun:" + c); return { s: null, why: "wait" }; }
+  if (!(await hClaim(env, "ussumrun:" + c, 60))) return { s: old, why: "busy" };
+  if (!(await hClaim(env, "ussumip:" + (await botSha("ussum" + ip)).slice(0, 16), 20))) { await hUnclaim(env, "ussumrun:" + c); return { s: old, why: "wait" }; }
   try {
-    const q = await botDO(env, { op: "sumAi", day: twDay(), lim: US_SUM_LIM, k: "ussum:ai" }); if (q && q.ok === false) return { s: null, why: "limit" };
+    const q = await botDO(env, { op: "sumAi", day: twDay(), lim: US_SUM_LIM, k: "ussum:ai" }); if (q && q.ok === false) return { s: old, why: "limit" };
     const raw = await botGemini({ ...env, GEMINI_BOT_KEY: env.GEMINI_US_KEY || env.GEMINI_BOT_KEY }, US_SUM_SYS, L.join("\n"), { max: 4000, ms: 30000 }), m = String(raw).match(/\{[\s\S]*\}/); if (!m) throw new Error("fmt");
     const o = JSON.parse(m[0]), out = {}; for (const k of ["b", "r", "n", "j"]) out[k] = String(o[k] || "").trim().slice(0, 300);
     if (!["偏多", "偏空", "中性"].includes(out.b) || !out.r || !out.j) throw new Error("bad");
@@ -568,10 +575,10 @@ async function usSumGen(env, c, nm, ip, ind, grp) {
     const body = out.r + out.n + out.j;
     for (const k of ["pu", "pd"]) out[k] = (Array.isArray(o[k]) ? o[k] : []).filter(x => typeof x === "string" && x.trim().length >= 2 && x.trim().length <= 20 && body.includes(x.trim())).map(x => x.trim()).slice(0, 4);
     const pf = String(o.p || "").trim().slice(0, 300); if (pf && !BOT_BAD.test(pf) && !/建議|買進|賣出|看漲|看跌|目標價|可望|飆/.test(pf)) out.p = pf;
-    out.d = twDay();
-    await botDO(env, { op: "cput", k: ck, v: JSON.stringify(out), ttl: 86400 });
+    out.d = twDay(); out.ts = Math.floor(Date.now() / 1000); out.fk = fk; out.nt = newest;
+    await botDO(env, { op: "cput", k: ck, v: JSON.stringify(out), ttl: SUM_TTL });
     return { s: out };
-  } catch (e) { return { s: null, why: "fail" }; } finally { await hUnclaim(env, "ussumrun:" + c); }
+  } catch (e) { return { s: old, why: "fail" }; } finally { await hUnclaim(env, "ussumrun:" + c); }
 }
 async function targetsRoute(req, env, u) {
   if (!env.US || !(await usAuthed(req, env))) return new Response("{}", { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
@@ -726,7 +733,7 @@ async function usIngest(req, env, u) {          // 每日更新程式用：上�
   }
   if (oidc === "limited" || oidc === "researchtw") {  // 新聞排程：只准讀關注清單、讀寫目標價；update.yml（researchtw）另外只多 research/tw/
     const lk = u.searchParams.get("key") || "";
-    const okk = researchKeyOk(oidc, req.method, lk) || (req.method === "GET" ? (lk === "state/watchlist_tw" || lk === "state/targets_tw.json") : (req.method === "PUT" && lk === "state/targets_tw.json"));
+    const okk = researchKeyOk(oidc, req.method, lk) || (req.method === "GET" ? (lk === "state/watchlist_tw" || (oidc === "limited" && lk === "fav/TW") || lk === "state/targets_tw.json") : (req.method === "PUT" && lk === "state/targets_tw.json"));
     if (!okk) return new Response("forbidden", { status: 403 });
   }
   if ((u.searchParams.get("key") || "").startsWith("research/") && !researchOn(env)) return new Response("research off", { status: 503 });   // 12/21：沒設 RESEARCH_KEY＝研究快照整組關閉，上傳通道也不寫
@@ -734,7 +741,7 @@ async function usIngest(req, env, u) {          // 每日更新程式用：上�
     if (u.searchParams.get("key") === "draw-list/US")          // 分析程式讀美股畫線（只讀取、不寫入 KV）
       return new Response(JSON.stringify(await drawList(env, "US", true)), { headers: { "content-type": "application/json" } });
     const rk = u.searchParams.get("key") || "";
-    if (!/^(site|state)\/[\w\-./]+$/.test(rk) && rk !== "meta" && !researchKeyOk(oidc, "GET", rk)) return new Response("bad key", { status: 400 });   // 11/17 Fable：只能讀頁面與狀態檔，不能讀密碼雜湊等；12/21 加 research/
+    if (!/^(site|state)\/[\w\-./]+$/.test(rk) && rk !== "meta" && !/^fav\/(TW|US)$/.test(rk) && !researchKeyOk(oidc, "GET", rk)) return new Response("bad key", { status: 400 });   // 11/17 Fable：只能讀頁面與狀態檔，不能讀密碼雜湊等；12/21 加 research/
     const v = await env.US.get(rk, "arrayBuffer");
     return v ? new Response(v) : new Response("not found", { status: 404 });
   }
@@ -2094,7 +2101,7 @@ async function holdNews(codes, todayOnly) {                               // 每
     const today = its.filter(x => x.t >= tw0).sort((a, b) => pri(b) - pri(a) || b.t - a.t).slice(0, 2).map(x => ({ ...x, tag: "今日" }));
     const rest = today.length || todayOnly ? [] : its.filter(x => x.t < tw0 && x.t >= now - 7 * 86400 && (x.k === "事件" || x.k === "法人" || x.k === "點名" || x.k === "財報")).sort((a, b) => pri(b) - pri(a) || b.t - a.t).slice(0, 1).map(x => ({ ...x, tag: "近期" }));
     const sm = sums[c];
-    out[c] = { items: [...today, ...rest].map(x => ({ tag: x.tag, title: clean(x.title).slice(0, 34), src: clean(x.src), link: x.link, d: x.d || 0 })), ai: sm && sm.j ? { b: sm.b || "", j: clean(sm.j).slice(0, 60) } : null };
+    out[c] = { items: [...today, ...rest].map(x => ({ tag: x.tag, title: clean(x.title).slice(0, 34), src: clean(x.src), link: x.link, d: x.d || 0, t: x.t })), ai: sm && sm.j ? { b: sm.b || "", j: clean(sm.j).slice(0, 60) } : null };
   }
   return out;
 }
@@ -2396,25 +2403,27 @@ function usReport(us, qs, events, day, fx, rich, news) {
   lines.push("", `—— ${US_NAME}（AI 小助手）`);
   return lines.join("\n");
 }
-// ── 12/8 個股 AI 摘要即時產生（使用者 12/8：開放給所有人，沒有現成摘要的股票點開分頁才產生）：全站每天最多 SUM_LIM 次、每個 IP 20 秒一次、同一檔同時只產一次，結果存 DO 快取 24 小時（不寫 KV）
+// ── 12/8 個股 AI 摘要即時產生（使用者 12/8：開放給所有人，沒有現成摘要的股票點開分頁才產生）：全站每天最多 SUM_LIM 次、每個 IP 20 秒一次、同一檔同時只產一次，結果存 DO 快取 7 天（不寫 KV）
 const SUM_LIM = 150;
 const SUM_SYS = "你是台股資料整理助理。只根據使用者提供的資料，用繁體中文輸出 JSON（不要其他文字）：{\"b\":\"偏多、偏空或中性\",\"r\":\"營收與獲利趨勢，一到兩句\",\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「無」\",\"j\":\"整體判斷與理由，一句話\",\"p\":\"公司簡介（180 字內）：①主要產品與營收主要來自哪些業務（不要寫百分比數字）；②市場現在關注這家公司的題材與成長動能（優先採用資料裡的「最新題材」與近期消息，其次是你對近期產業趨勢的認識，例如客製化 ASIC、AI 伺服器、先進封裝），不要只寫過去的舊業務；③最近轉型或新推出的產品。不確定的不要寫\",\"pu\":[\"利多、成長的重點片語\"],\"pd\":[\"利空、衰退的重點片語\"]}。pu、pd 的片語必須原樣出現在 r、n、j 的文字裡，每個 12 字以內，各最多 4 個，沒有就給空陣列。規則：不要給買賣建議、不要預測股價、資料沒有的不要編造；b 要依營收獲利與消息的實際方向判斷，偏空就寫偏空。";
 async function sumGen(env, origin, code, ip) {
   if (!/^[1-9][0-9]{3}$/.test(code)) return { s: null, why: "na" };
-  const ck = "sumod:" + code, hit = await botDO(env, { op: "cget", k: ck }); if (hit && hit.v) { try { return { s: JSON.parse(hit.v) }; } catch (e) { /* 重做 */ } }
+  const ck = "sumod:" + code, old = await sumOld(env, ck); if (old && !sumAged(old)) return { s: old };
   const d = await botData(origin, env, false), st = d.stocks[code]; if (!st || st.etf) return { s: null, why: "na" };
-  if (!(await hClaim(env, "sumrun:" + code, 60))) return { s: null, why: "busy" };                  // 同一檔正在產生，請稍後再問
-  if (!(await hClaim(env, "sumip:" + (await botSha("sum" + ip)).slice(0, 16), 20))) { await hUnclaim(env, "sumrun:" + code); return { s: null, why: "wait" }; }
+  const f = await (await env.ASSETS.fetch(new Request(origin + "/f/" + code + ".json"))).json().catch(() => ({})), nw = (await holdNews([code]).catch(() => ({})))[code];
+  const rv = (f.rev || []).slice().sort((a, b) => a[0] < b[0] ? 1 : -1), fk = ((rv[0] || [])[0] || "") + "/" + (((f.eps || [])[0] || [])[0] || "");
+  const newest = Math.max(0, ...((nw && nw.items) || []).map(x => x.t || 0));
+  if (sumSame(old, newest, fk)) return { s: old };
+  if (!(await hClaim(env, "sumrun:" + code, 60))) return { s: old, why: "busy" };                  // 同一檔正在產生，請稍後再問
+  if (!(await hClaim(env, "sumip:" + (await botSha("sum" + ip)).slice(0, 16), 20))) { await hUnclaim(env, "sumrun:" + code); return { s: old, why: "wait" }; }
   try {
-    const q = await botDO(env, { op: "sumAi", day: twDay(), lim: SUM_LIM }); if (q && q.ok === false) return { s: null, why: "limit" };
-    const f = await (await env.ASSETS.fetch(new Request(origin + "/f/" + code + ".json"))).json().catch(() => ({})), L = [`股票：${code} ${st.name || ""}`];
+    const q = await botDO(env, { op: "sumAi", day: twDay(), lim: SUM_LIM }); if (q && q.ok === false) return { s: old, why: "limit" };
+    const L = [`股票：${code} ${st.name || ""}`];
     const gl = [...new Set(st.groups || [st.group])].filter(Boolean); if (gl.length) L.push("本股在網站的族群分類：" + gl.join("、"));
     if (st.biz) L.push("產業別／主要業務（站長提供，優先採用）：" + st.biz);
     const th = (await (await env.ASSETS.fetch(new Request(origin + "/themes.json"))).json().catch(() => ({})))[code]; if (th) L.push(`最新題材（站長提供，優先採用）：${th}`);
-    const rv = (f.rev || []).slice().sort((a, b) => a[0] < b[0] ? 1 : -1);
     for (const r of rv.slice(0, 3).reverse()) L.push(`${r[0]} 月營收 ${(r[1] / 1e5).toFixed(1)} 億元` + (r[2] != null ? `，年增 ${r[2] >= 0 ? "+" : ""}${r[2]}%` : ""));
     if ((f.eps || []).length) L.push("近期單季 EPS：" + f.eps.slice(0, 4).reverse().map(e => `${e[0]} ${e[1]}`).join("、"));
-    const nw = (await holdNews([code]).catch(() => ({})))[code];
     if (nw) { for (const it of (nw.items || []).slice(0, 12)) L.push(`消息（${it.d > 0 ? "利多" : it.d < 0 ? "利空" : "持平"}）：${it.title}`); if (nw.ai) L.push(`既有判斷：${nw.ai.j}`); }
     const raw = await botGemini(env, SUM_SYS, L.join("\n"), { max: 4000, ms: 30000 }), m = String(raw).match(/\{[\s\S]*\}/); if (!m) throw new Error("fmt");
     const o = JSON.parse(m[0]), out = {}; for (const k of ["b", "r", "n", "j"]) out[k] = String(o[k] || "").trim().slice(0, 300);
@@ -2423,11 +2432,11 @@ async function sumGen(env, origin, code, ip) {
     for (const k of ["pu", "pd"]) out[k] = (Array.isArray(o[k]) ? o[k] : []).filter(x => typeof x === "string" && x.trim().length >= 2 && x.trim().length <= 20 && body.includes(x.trim())).map(x => x.trim()).slice(0, 4);
     const pf = String(o.p || "").trim().slice(0, 300); if (pf && !BOT_BAD.test(pf) && !/建議|買進|賣出|看漲|看跌|目標價|可望|飆/.test(pf)) out.p = pf;
     if (!out.p && (st.biz || st.industry)) out.p = `${st.name || code}屬${st.industry || "上市櫃公司"}` + (gl.length ? `，本站歸類${gl.join("、")}` : "") + "。" + (st.biz ? `主要業務：${st.biz}。` : "");   // 12/21 保底：AI 沒寫簡介時，用產業別與族群組一句
-    out.d = twDay(); const l = rv[0], pv = rv[1];
+    out.d = twDay(); out.ts = Math.floor(Date.now() / 1000); out.fk = fk; out.nt = newest; const l = rv[0], pv = rv[1];
     if (l) out.rv = { m: l[0], v: Math.round(l[1] / 1e4) / 10, mom: pv && pv[1] ? Math.round((l[1] / pv[1] - 1) * 1000) / 10 : null, yoy: l[2] != null ? l[2] : null, hi: !!f.revHi, since: "" };
-    await botDO(env, { op: "cput", k: ck, v: JSON.stringify(out), ttl: 86400 });
+    await botDO(env, { op: "cput", k: ck, v: JSON.stringify(out), ttl: SUM_TTL });
     return { s: out };
-  } catch (e) { return { s: null, why: "fail" }; } finally { await hUnclaim(env, "sumrun:" + code); }
+  } catch (e) { return { s: old, why: "fail" }; } finally { await hUnclaim(env, "sumrun:" + code); }
 }
 // ── 12/8 持股警示的「今天發過了沒」改放 Durable Object（讀到的一定是最新值，不吃 KV 寫入額度）；記憶體也留一份擋同一台機器的重複
 const holdMem = new Map();

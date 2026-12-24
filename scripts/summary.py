@@ -1,8 +1,9 @@
 """個股「AI 摘要」（11/29 使用者選定：K 線視窗第三分頁；沒新聞的股票不產生，前端就不顯示）。
-每天台灣 19:00 由 Worker 觸發 summary.yml：對優先名單（關注清單＋成交值前 100）裡「近 30 天有 AI 判過的新聞」的股票，
+每天台灣 19:00 由 Worker 觸發 summary.yml：對優先名單（關注清單＋成交值前 100，要有近 30 天 AI 判過的新聞）＋「我的自選」（12/24 使用者同意加入，沒新聞就只靠財報），
+先做沒有摘要的和最舊的；內容沒變、5 天內做過的跳過，把免費額度留給缺的。
 把月營收年增、累計 EPS、近期新聞判斷交給 Gemini，寫成 {b 偏多／偏空／中性, r 營收獲利, n 消息重點, j 整體判斷}，存 news-data 的 sum.json。
 用法：python3 scripts/summary.py <news-data 資料夾>；環境變數 GEMINI_API_KEY；SUM_FORCE=1 同一天也重做。"""
-import csv, json, os, re, sys, time, urllib.request, urllib.error
+import csv, hashlib, json, os, re, sys, time, urllib.request, urllib.error
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -10,6 +11,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TW = timezone(timedelta(hours=8))
 MODELS = ("gemini-3.5-flash-lite", "gemini-3.5-flash")
 MAX_CALLS, GAP, NEWS_DAYS, NEWS_MAX, WORKERS = 220, 5, 30, 10, 2      # 11/29 使用者同意從 150 提高到 220，讓 187 檔一次做完
+FRESH, KEEP = 5, 7      # 內容沒變：未滿 5 天不重做；網站上滿 7 天算過期
+BUDGET = 20 * 60        # 整批最多跑 20 分鐘（工作流程 25 分鐘會被砍掉，砍掉就什麼都沒存）
 BIAS = ("偏多", "偏空", "中性")
 PROMPT = ("你是台股資料整理助理。只根據下面資料，用繁體中文輸出 JSON（不要其他文字）：{\"b\":\"偏多、偏空或中性\",\"r\":\"營收與獲利趨勢，一到兩句，要有數字\","
           "\"n\":\"近期消息重點，利多與利空各舉一例；沒有就寫「無」\",\"j\":\"整體判斷與理由，一句話\","
@@ -115,7 +118,37 @@ def parse(txt):
 
 
 class Quota(Exception):
-    pass
+    """額度用完；daily=False 是「這一分鐘太多」，等一下就能再問。"""
+    def __init__(self, model, daily=True):
+        super().__init__(model); self.daily = daily
+
+
+def sig(ctx):
+    """這檔資料的指紋：營收、EPS、分類＋最新一則消息；沒變就不用重寫。"""
+    L = ctx.split("\n"); nw = [x for x in L if x.startswith("消息（")]
+    return hashlib.md5("\n".join([x for x in L if not x.startswith("消息（")] + nw[:1]).encode()).hexdigest()[:10]
+
+
+def age_of(x, today):
+    try:
+        return (datetime.strptime(today, "%Y-%m-%d") - datetime.strptime(x["d"], "%Y-%m-%d")).days
+    except Exception:
+        return 999
+
+
+def plan(cand, old, today, fav=()):
+    """cand＝[(代號, 資料文字)]。回傳今晚要做的，照順序：沒有摘要或快過期的 → 其餘有新內容的，都是最舊的先做，同天自選先做。"""
+    todo = []
+    for c, ctx in cand:
+        x = old.get(c) or {}; a = age_of(x, today)
+        if a < FRESH and x.get("k") == sig(ctx):
+            continue
+        todo.append(((-a, c not in fav, c), c, ctx))
+    return [(c, ctx) for _, c, ctx in sorted(todo)]
+
+
+def keep_old(old, today):
+    return {c: x for c, x in old.items() if age_of(x, today) < KEEP}
 
 
 def ask(key, model, prompt):
@@ -127,7 +160,11 @@ def ask(key, model, prompt):
         return r["candidates"][0]["content"]["parts"][0]["text"]
     except urllib.error.HTTPError as e:
         if e.code == 429:
-            raise Quota(model)
+            try:
+                body = e.read().decode("utf-8", "replace")
+            except Exception:
+                body = ""
+            raise Quota(model, not re.search(r"PerMinute", body) or "PerDay" in body)
         raise
 
 
@@ -148,52 +185,66 @@ def main(nd):
     names = sorted(f[:-5] for f in os.listdir(rd))
     rev_all = {ym: load_json(os.path.join(rd, ym + ".json"), {}) for ym in names}
     last3 = names[-3:]
-    now = time.time(); old = prev.get("s", {}); res = {}
-    cand = []
-    for c in sorted(pri):
+    now = time.time(); old = prev.get("s", {}); cand = []
+    try:                                        # 12/24 使用者同意：我的自選也預先做（只印檔數，代號不進公開紀錄）
+        fav = {c for c in json.loads(news.kv_read("fav/TW")) if re.fullmatch(r"[1-9]\d{3}", str(c))}
+    except Exception as e:
+        fav = set(); print("我的自選讀不到（略過）：", type(e).__name__, getattr(e, "code", ""))
+    for c in sorted(pri | fav):
         ctx, n = build_ctx(c, nm.get(c, ""), items, eps, rev_all, last3, now)
-        if n > 0:
+        if n > 0 or (c in fav and c in nm and ("月營收" in ctx or "累計 EPS" in ctx)):
             cand.append((c, ctx))
-    print(f"優先 {len(pri)} 檔，近 30 天有消息 {len(cand)} 檔")
-    import threading, concurrent.futures as cf
-    lock = threading.Lock(); st = {"calls": 0, "stop": False}
-
-    def one(item):                              # 11/29 使用者同意：同時問 2 檔（原本一檔一檔排隊約 25 分鐘），每個工人每次呼叫後仍等 GAP 秒，整體每分鐘次數不超過限制
-        c, ctx = item
-        got = None
-        for model in MODELS:
-            with lock:
-                if st["stop"] or st["calls"] >= MAX_CALLS:
-                    break
-                st["calls"] += 1
-            try:
-                got = parse(ask(key, model, PROMPT + ctx))
-                time.sleep(GAP)
-                if got: break
-            except Quota:                       # 11/29 使用者同意：只有主力型號（flash-lite）額度用完才全部停止；備援型號用完只放棄這一檔的備援
-                print("額度用完（429）", model)
-                if model == MODELS[0]:
-                    st["stop"] = True
-                break
-            except Exception as e:
-                print(c, model, "失敗", str(e)[:80]); time.sleep(GAP)
-        return c, got
-
-    with cf.ThreadPoolExecutor(WORKERS) as ex:
-        for c, got in ex.map(one, cand):
-            if got:
-                if not got.get("p") and BIZ_OF.get(c):          # 12/21 保底：AI 沒寫簡介時，用試算表的產業別與族群組一句（簡介日期 pdt 一樣記，下次摘要會重寫）
-                    got["p"] = f"{nm.get(c, c)}：{BIZ_OF[c]}" + ("；本站歸類" + "、".join(GROUP_OF[c]) if GROUP_OF.get(c) else "") + "。"
-                if got.get("p"):
-                    got["pdt"] = today
-                res[c] = {**got, "d": today, "rv": rev_facts(c, rev_all)}
-            elif c in old:
-                res[c] = old[c]
-    calls = st["calls"]
-    if len(res) < len(cand) * 0.5 and old:
-        print("成功不到一半，不覆蓋舊的"); return
+    todo = plan(cand, old, today, fav)
+    print(f"優先 {len(pri)} 檔、自選 {len(fav)} 檔，可做 {len(cand)} 檔；內容沒變跳過 {len(cand) - len(todo)} 檔，這次要做 {len(todo)} 檔")
+    done, calls = run(key, todo)
+    res = keep_old(old, today)
+    for c, got in done.items():
+        if not got.get("p") and BIZ_OF.get(c):          # 12/21 保底：AI 沒寫簡介時，用試算表的產業別與族群組一句（簡介日期 pdt 一樣記，下次摘要會重寫）
+            got["p"] = f"{nm.get(c, c)}：{BIZ_OF[c]}" + ("；本站歸類" + "、".join(GROUP_OF[c]) if GROUP_OF.get(c) else "") + "。"
+        if got.get("p"):
+            got["pdt"] = today
+        res[c] = {**got, "d": today, "rv": rev_facts(c, rev_all)}
+    if todo and not done:
+        print("一檔都沒做成，不覆蓋舊的"); return
     json.dump({"d": today, "s": res}, open(os.path.join(nd, "sum.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    print(f"完成：{len(res)} 檔，呼叫 {calls} 次")
+    print(f"完成：新做 {len(done)} 檔，現有共 {len(res)} 檔，呼叫 {calls} 次；可做的還缺 {sum(c not in res for c, _ in cand)} 檔")
+
+
+def run(key, todo, prompt=PROMPT, max_calls=MAX_CALLS, workers=WORKERS, ask_fn=None, sleep=time.sleep, budget=BUDGET):
+    """依序問 AI，回傳 ({代號: 摘要}, 呼叫次數)。某型號今天額度用完就只用另一個型號，全部用完才停；「一分鐘太多」等 60 秒再問（整批最多等 3 次）。"""
+    import threading, concurrent.futures as cf
+    ask_fn = ask_fn or ask; end = time.time() + budget
+    lock = threading.Lock(); st = {"calls": 0, "dead": set(), "waits": 0}
+
+    def one(item):                              # 11/29 使用者同意：同時問 2 檔，每個工人每次呼叫後仍等 GAP 秒，整體每分鐘次數不超過限制
+        c, ctx = item
+        for model in MODELS:
+            for _ in range(2):
+                with lock:
+                    if model in st["dead"]:
+                        break
+                    if st["calls"] >= max_calls or time.time() > end:
+                        return c, None
+                    st["calls"] += 1
+                try:
+                    got = parse(ask_fn(key, model, prompt + ctx)); sleep(GAP)
+                    if got:
+                        return c, {**got, "k": sig(ctx)}
+                    break
+                except Quota as q:
+                    with lock:
+                        wait = not q.daily and st["waits"] < 3
+                        if wait: st["waits"] += 1
+                        else: st["dead"].add(model)
+                    print("這分鐘太多，等 60 秒" if wait else "今天額度用完", model)
+                    if not wait: break
+                    sleep(60)
+                except Exception as e:
+                    print(model, "失敗", type(e).__name__, getattr(e, "code", "")); sleep(GAP); break
+        return c, None
+
+    with cf.ThreadPoolExecutor(workers) as ex:
+        return {c: g for c, g in ex.map(one, todo) if g}, st["calls"]
 
 
 if __name__ == "__main__":
