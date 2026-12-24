@@ -1,4 +1,4 @@
-// 登入版即時價收集器：用假時鐘把整個交易日快轉跑一遍（假資料，不連網）。執行：node scripts/tests/live_check.js
+// 登入版即時價收集器：用假時鐘把整個交易日快轉跑一遍（假資料，不連網）。執行：node scripts/tests/live_check.js [第幾份/共幾份]
 const fs = require("fs"), vm = require("vm"), path = require("path"), assert = require("assert"), nodeCrypto = globalThis.crypto;
 const src = fs.readFileSync(path.join(__dirname, "../../site/worker.js"), "utf8").replace("export class Quota", "class Quota").replace("export default", "globalThis.__W =")
   + "\nglobalThis.__F={Quota,LV,lvTick,lvRow,lvIxRow,lvPick,lvSize,lvMerge,lvStock,lvSymX,holdQuotesLv,holdQuotes,lvAlert,hmac,setBot:f=>{botData=f}};";
@@ -51,7 +51,8 @@ function world(opt = {}) {                                         // 一個假�
   return w;
 }
 const hm = ms => new Date(ms + 8 * 3600e3).toISOString().slice(11, 16), stat = w => w.obj.lv.s;
-let n = 0; const t = async (name, f) => { try { await f(); n++; } catch (e) { console.error("失敗：" + name + "\n", e.stack.split("\n").slice(0, 4).join("\n")); process.exitCode = 1; } };
+let n = 0, seq = 0; const [part, parts] = (process.argv[2] || "0/1").split("/").map(Number);                  // 「1/4」＝只跑第 1 份（分 4 份同時跑比較快）
+const t = async (name, f) => { if (seq++ % parts !== part) return; try { await f(); n++; } catch (e) { console.error("失敗：" + name + "\n", e.stack.split("\n").slice(0, 4).join("\n")); process.exitCode = 1; } };
 
 (async () => {
   await t("正常的一天：09:00 才開始、一次只問一批、間隔至少 4 秒、收盤後全部更新一遍就停", async () => {

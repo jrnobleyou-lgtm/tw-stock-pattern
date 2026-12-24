@@ -1,5 +1,5 @@
 """Worker 固定檢查：呼叫 node scripts/tests/worker_check.js（沒有 node 就略過）。"""
-import os, shutil, subprocess, unittest
+import os, re, shutil, subprocess, unittest
 
 class TestWorker(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "沒有 node")
@@ -19,8 +19,9 @@ class TestWorker(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "沒有 node")
     def test_live_collector(self):
         """12/25：登入版即時價——整個交易日快轉、被拒絕就停、訪客拿不到"""
-        r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "live_check.js")], capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        ps = [subprocess.Popen(["node", os.path.join(os.path.dirname(__file__), "live_check.js"), f"{i}/6"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for i in range(6)]      # 分 6 份同時跑
+        out = [p.communicate()[0] for p in ps]
+        self.assertTrue(all(p.returncode == 0 for p in ps), "\n".join(out)); self.assertGreaterEqual(sum(int(re.search(r"(\d+) 組通過", o).group(1)) for o in out), 21)
     @unittest.skipUnless(shutil.which("node"), "沒有 node")
     def test_tx_breaker(self):
         """台指期：訪客一律備援；登入先問主來源，連不上時 5 分鐘內直接用備援"""
