@@ -6,7 +6,7 @@
 |---|---|
 | Worker API、KV 額度、資料來源（末段：來源網址放機密設定）、法人／集保、畫線備份、長歷史 | `data.md` |
 | 型態、盤整、DMI、強勢、標籤、趨勢通道；畫線頸線／自訂頸線 | `patterns.md`、`draw-neck.md` |
-| 網頁畫面、K 線視窗、籌碼分頁、按鈕、導覽；頁首第二排指數與 10 年 K；市場情緒 CNN 恐懼貪婪 | `frontend.md`、`global-idx.md`、`cnn-fng.md` |
+| 網頁畫面、K 線視窗、籌碼分頁、按鈕、導覽；頁首第二排指數與 10 年 K；市場情緒 CNN 恐懼貪婪 | `frontend.md`、`speed.md`（開頁速度）、`global-idx.md`、`cnn-fng.md` |
 | 新聞來源、重訊、目標價、月營收／EPS；AI 摘要、公司簡介、新聞主角 m、營收／EPS 星星；新聞判讀指令（v5.6）、Gemini 金鑰與額度 | `news-finance.md`、`news-ai-sum.md`、`news-label-lab.md` |
 | 族群試算表、每週同步、美股、ETF；美股槓桿／反向 ETF、美股摘要即時產生、`us.yml` 蓋掉族群清單的坑；美股 ETF 專區、高收益債 OAS | `groups-us-etf.md`、`us-lev-etf.md`、`us-sum-live.md`、`us-etf-oas.md` |
 | 美股新聞系統（**美股一切不可印進公開紀錄**） | `us-news.md` |
