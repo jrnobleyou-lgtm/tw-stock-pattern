@@ -2013,10 +2013,29 @@ async function rotMid(env, when) {                               // 台灣平日
   if (!(await tgSend(env, text))) await hUnclaim(env, key);
 }
 const etNow = t => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { day: `${p.year}-${p.month}-${p.day}`, wd: p.weekday, em: +p.hour * 60 + +p.minute }; };   // 美東時間（夏令冬令由系統時區自動換算，不寫死台灣幾點）
+// 12/24 使用者：美股休市日（NYSE 全天休市）不發早盤提醒，只發一行說明。用規則算，不必每年補日期；臨時休市（國葬等）算不到。回傳假日名稱或空字串
+function usHoliday(day) {
+  const [y, m, d] = String(day).split("-").map(Number), wd = (mm, dd) => new Date(Date.UTC(y, mm - 1, dd)).getUTCDay(), w = wd(m, d);
+  const nth = (mm, k, n) => 1 + (k - wd(mm, 1) + 7) % 7 + 7 * (n - 1);                    // 某月第 n 個星期 k
+  const fix = (mm, dd) => { const x = wd(mm, dd), t = new Date(Date.UTC(y, mm - 1, dd + (x === 6 ? -1 : x === 0 ? 1 : 0))); return t.getUTCMonth() + 1 === m && t.getUTCDate() === d; };   // 週六提前到週五、週日延到週一
+  if (m === 1 && ((d === 1 && w > 0 && w < 6) || (d === 2 && w === 1))) return "元旦";       // 元旦遇週六不補假
+  if (m === 1 && d === nth(1, 1, 3)) return "金恩紀念日";
+  if (m === 2 && d === nth(2, 1, 3)) return "總統日";
+  if (m === 5 && w === 1 && d > 24) return "陣亡將士紀念日";
+  if (fix(6, 19)) return "六月節"; if (fix(7, 4)) return "獨立紀念日";
+  if (m === 9 && d === nth(9, 1, 1)) return "勞動節";
+  if (m === 11 && d === nth(11, 4, 4)) return "感恩節";
+  if (fix(12, 25)) return "聖誕節";
+  const g = y % 19, c = Math.floor(y / 100), h = (c - Math.floor(c / 4) - Math.floor((8 * c + 13) / 25) + 19 * g + 15) % 30, i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - g) / 11));
+  const l = i - (y + Math.floor(y / 4) + i + 2 - c + Math.floor(c / 4)) % 7, em = 3 + Math.floor((l + 40) / 44), gf = new Date(Date.UTC(y, em - 1, l + 28 - 31 * Math.floor(em / 4) - 2));   // 復活節前兩天
+  return gf.getUTCMonth() + 1 === m && gf.getUTCDate() === d ? "耶穌受難日" : "";
+}
 async function rotUs(env, when) {                                // 12/17 使用者：美股也要。美東平日 09:20（＝台灣冬令 22:20／夏令 21:20）講一遍美股頁「盤後大綱」的數據；美東 10:00 發盤中對照（候選 vs 盤中強勢族群）。嫣紫發到美股 Telegram；只在美東週一～五
   const e = etNow(when); if (!env.US || !["Mon", "Tue", "Wed", "Thu", "Fri"].includes(e.wd)) return;
   const am = e.em >= 560 && e.em < 570, mid = e.em >= 600 && e.em < 615; if (!am && !mid) return;
+  const hol = usHoliday(e.day); if (hol && !am) return;
   const key = (am ? "rotus:am:" : "rotus:mid:") + e.day; if (await hPeek(env, key)) return;
+  if (hol) { if (await hClaim(env, key, 86400) && !(await tgSend(env, `😴 今天美股休市（${hol}），早盤提醒暫停一次。\n\n—— ${US_NAME}（AI 小助手）`, true))) await hUnclaim(env, key); return; }
   let d = null; try { d = await botData("", env, true); } catch (x) { return; } if (!d || !d.groups) return;
   let text = null;
   if (am) text = botPlain(["🔎 美股早盤提醒（美東 09:20）｜盤後一眼看懂", ...(await rotMacroLines(env, true)), ...rotStrongLines(d), "", "—— " + US_NAME + "（AI 小助手）"].join("\n"));
