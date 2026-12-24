@@ -2,8 +2,8 @@
 原文 `docs/archive/archive_data_1203b.md`（12/3 前）；更早 `archive_data_1130.md`、`_b`、`_1129`。
 
 ## Worker API（檢查 `scripts/tests/worker_check.js`）
-- `/api/quote?s=`：台股 MIS（重試 3 次）再退 行情來源；美股 行情來源；`q.delay>0` 標「延遲約20分」。`misQuote` 回空 3 秒後換憑證重試；`^TWII`／`^TWOII` 失敗沿用上次最多 10 分（`stale:true`）。
-- `/api/mis`（批次現價，ETF 結尾字母大寫）、`/api/tx`（台指期，備援來源 `WTX&,WTX00`）、`/api/macro?m=US`；`/api/news?c=` 讀 raw.githubusercontent news-data（快取 300 秒）。
+- `/api/quote?s=`：台股見 `intraday-data.md`（登入即時、沒登入備援）；美股走圖表來源；`q.delay>0` 標「延遲約20分」。
+- `/api/mis2`（批次備援價，只給 main 的工作流程）、`/api/live`（登入版快照）、`/api/tx`（台指期，備援來源 `WTX&,WTX00`）、`/api/macro?m=US`；`/api/news?c=` 讀 raw.githubusercontent news-data（快取 300 秒）。
 - `/api/draw?m=&c=`（GET 公開、美股要登入；POST 管理者）、`/api/draw-list`（`span=1` 公開；`all=1` 要登入）。
 - `/admin/*`：密碼 PBKDF2 存 KV `auth`；cookie `us_auth`（HttpOnly）＋`adm=1`；設定頁 `/admin/settings`；`/admin/s/<代號>.json`、`/admin/f/<代號>.json`。Worker `page()` 也讀 localStorage `work`，改外觀兩邊都改。
 - `/api/us-ingest`：OIDC 只認 main，`githubOidcOk` 回 full（只 us.yml）或 limited（讀 `state/watchlist_tw`、讀寫 `state/targets_tw.json`）；`X-Ingest-Key`（`US_INGEST_KEY`）全權限。
