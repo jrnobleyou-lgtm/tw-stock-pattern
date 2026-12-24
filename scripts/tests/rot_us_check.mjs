@@ -2,7 +2,7 @@
 import fs from 'fs'; import os from 'os'; import path from 'path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
 const tmp = path.join(os.tmpdir(), 'rot_us_w.mjs');
-fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nexport {rotUs, etNow, usHoliday};');
+fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nexport {rotUs, etNow, usHoliday, holdTickUS};');
 const m = await import(tmp);
 let fail = 0; const bad = t => { fail++; console.log('FAIL', t); };
 const RealDate = Date; let NOW = null;
@@ -35,5 +35,10 @@ if (got.join() !== HOL.join()) bad('休市日表不符：' + JSON.stringify([got
 live = '2026-12-24'; if (await go(U(2026, 12, 25, 14, 20)) !== 1) bad('休市日要發一行說明'); else if (!body.includes('休市（聖誕節）') || body.includes('盤後一眼看懂')) bad('休市文字：' + body.slice(0, 200));
 if (await go(U(2026, 12, 25, 14, 21)) !== 0) bad('休市說明不重發'); if (await go(U(2026, 12, 25, 15, 0)) !== 0) bad('休市日不發對照');
 if (await go(U(2026, 12, 24, 14, 20)) !== 1 || !body.includes('盤後一眼看懂')) bad('提早收盤日要照常發');
+// 12/24 收盤日報：休市隔天早上只發一行；一般日子不可說休市
+const rep = async t => { NOW = t; const b = sent; body = ''; try { await m.holdTickUS({ ...env, GSA_KEY: 'x', HOLD_SHEET: 'x' }, t); } catch { /* 假資料讀不到庫存 */ } return sent - b; };
+if (await rep(U(2026, 12, 26, 0, 0)) !== 1 || !body.includes('昨晚美股休市（聖誕節）')) bad('休市隔天日報文字：' + body.slice(0, 200));
+if (await rep(U(2026, 12, 26, 0, 1)) !== 0) bad('休市日報說明不重發');
+await rep(U(2026, 12, 25, 0, 0)); if (body.includes('休市')) bad('12/24 有開盤，日報不可說休市');
 if (process.env.SHOW) { NOW = U(2026, 12, 18, 14, 20); claims.clear(); await m.rotUs(env, NOW); console.log(JSON.parse(body).text); }
 console.log(fail ? 'FAILED' : 'OK'); process.exit(fail ? 1 : 0);

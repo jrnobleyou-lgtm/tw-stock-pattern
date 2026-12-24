@@ -2461,6 +2461,8 @@ async function holdTickUS(env, when) {
   if (night) { const em = etMin(when); if (em < 570 || em > 965) return "off"; }          // 只在美東 09:30–16:05 看（夏令冬令自動對，週末與開盤前不白抓）
   if (rep && await hPeek(env, "hold:usrep:" + twDate)) return "off";
   if (!(await env.US.get("hold/chat_us"))) return "off";
+  const hol = rep ? usHoliday(etNow(when).day) : "";               // 12/24 使用者：昨晚美股休市就不重發前一天的日報，只發一行（台灣早上 08:00＝美東前一天晚上）
+  if (hol) { const key = "hold:usrep:" + twDate; if (await hClaim(env, key, 86400) && !(await tgSend(env, `😴 昨晚美股休市（${hol}），今天沒有收盤日報。\n\n—— ${US_NAME}（AI 小助手）`, true))) await hUnclaim(env, key); return; }
   const d = await loadHold(env), us = (d.us || []).filter(x => x.sh > 0); if (!us.length) return "off";
   holdUsN = us.length;
   const qs = await usQuotes(env, us), ts = Object.values(qs).map(q => q.t), tmax = ts.length ? Math.max(...ts) : 0; if (!tmax) return;
