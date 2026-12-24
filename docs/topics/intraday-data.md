@@ -5,8 +5,8 @@
 - 沒抓到的沿用上一輪價（`scripts/intraday_carry.py`，存 `/tmp/intraday_prev.json`，只在同一個長循環有效；meta 的 `carried`），下一輪先抓。盤中缺很多檔時先看 meta 的 `n`。測試 `test_intraday_carry.py`。
 - 漲跌停鎖死沒成交（成交價、開盤價皆空）用漲跌停價補（`lock_price`），日誌印「漲跌停鎖死補價 N 檔」。
 - `analyze.py`：最後一根是前一交易日＝「尚無成交」（`wait:1`，仍算 stale、不進篩選），更舊的才叫停牌。
-## 證交所擋連線（12/21 起，雲端機器與 Worker 都會遇到，不是 GitHub 問題）
-- Opus 判斷：主因是來源端加強防護，我們重試太多會讓封鎖拖長。使用者用公司網路開證交所正常。
+## 盤中來源（12/25 起改分流，做法與進度見 `intraday-split.md`）
+- 下面這幾條是分流上線前的舊做法，上線後刪掉。
 - **備援補價**：Worker `/api/mis2`（只給 main 的工作流程，OIDC 驗證；網址用機密 `SRC_CHART`；多一欄 `bt`＝資料實際時間）。主來源沒抓到的才補：一次 20 檔、150 秒預算、連 5 批失敗放棄。
 - `intraday_carry.use_backup` 比新舊，備援約延遲 20 分，不蓋較新的價。日誌印「備援補價 N 檔」；12/22、12/23 實測有效（單輪最多補 900、1,496 檔）。
 - **熔斷**：Worker `misBlockUntil`，502／403／429／5xx 或內容含「安全性」→暫停 3 分鐘，連續加倍最多 15 分；期間 `/api/mis` 回 502 加 `blocked:1`，`/api/quote` 不重試、持股提醒不打。狀態只在各 Worker 機器記憶體。

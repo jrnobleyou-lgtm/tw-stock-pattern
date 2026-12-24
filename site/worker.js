@@ -47,113 +47,118 @@ function splitExt(j) {
   return { k: ext.k, c: Math.round(ext.c * 100) / 100, pct: Math.round((ext.c / base - 1) * 10000) / 100, t: ext.t };
 }
 
-// ── 證交所即時行情（mis.twse.com.tw，幾秒延遲）：個股、加權、櫃買指數都有；失敗才退回 行情來源（約延遲 20 分）
-const MIS_URL = "https://mis.twse.com.tw/stock/";
-const MIS_AUTH = true;    // 11/27 收盤後確認盤中循環全程沒有 401，改 true：只有本專案 main 的工作流程（帶 GitHub 身分憑證）能用 /api/mis
-let misCookie = "", misCookieAt = 0, misErr = "";
-const lastGood = {};   // 每個代號最近一次成功的證交所資料（失敗時暫用，最多 90 秒）
-// 12/21 熔斷：證交所回防護頁（502／403／429／5xx 或內容含「安全性」）就暫停打它 3 分鐘，連續被擋加倍、最多 15 分鐘；暫停期間直接回失敗（不重試、不重抓首頁），盤中循環與網頁自動改走備援來源
-let misBlockUntil = 0, misBlockN = 0;
-const misBlocked = () => Date.now() < misBlockUntil;
-const misWall = st => st >= 500 || st === 403 || st === 429;
-function misNoteBlock(why) { misBlockN = Math.min(misBlockN + 1, 4); misBlockUntil = Date.now() + Math.min(180000 * 2 ** (misBlockN - 1), 900000); misErr = "blocked " + why; }
-const misOk = () => { misBlockN = 0; misBlockUntil = 0; };
-function misChannel(sym) {
-  if (sym === "^TWII") return "tse_t00.tw";
-  if (sym === "^TWOII") return "otc_o00.tw";
-  const m = sym.match(/^(\d{4,6}[A-Z]?)\.(TW|TWO)$/);
-  return m ? (m[2] === "TW" ? "tse_" : "otc_") + m[1] + ".tw" : null;
-}
+// ── 登入版即時價 ──
+// 來源網址與標頭放機密設定 LIVE_CFG（JSON：u＝個股、h＝標頭、ix＝公開版大盤、tx＝台指期），沒設定就整組關閉、全部走備援。
+// 向來源取價只由一個共用物件負責（下方 class Quota 名稱 live 的實例）：一次一小批、依快慢調整檔數、對方拒絕就停；網頁與通知都讀它的結果。
+const lvCfg = env => { try { return JSON.parse(env.LIVE_CFG || "{}") || {}; } catch (e) { return {}; } };
+const LV = { gap: 4000, to: 10000, min: 8, max: 40, init: 16, slice: 45000, req: 40, rest: 900000, from: 540, end: 830, shut: 814 };   // 時間單位毫秒；from／end／shut＝台灣時間第幾分鐘（09:00 開始、13:50 結束、13:34 起補最後一輪）
+const LV_IX = { t00: "TWII", o00: "OTC" }, LV_IXCH = ["tse_t00.tw", "otc_o00.tw"], LV_SYM = { "^TWII": "TWII", "^TWOII": "OTC" };
 const num = x => { const v = parseFloat(x); return isFinite(v) ? v : null; };
-function parseMis(j) {
-  const m = j && j.msgArray && j.msgArray[0];
-  if (!m) return null;
-  const pos = x => { const v = num(x); return v != null && v > 0 ? v : null; };      // 價格一定大於 0（"-"、0 都視為沒有）
-  const first = str => { for (const t of String(str || "").split("_")) { const v = pos(t); if (v != null) return v; } return null; };
-  const z = pos(m.z), o = pos(m.o), y = pos(m.y);
-  const c = z != null ? z : (first(m.b) != null ? first(m.b) : (first(m.a) != null ? first(m.a) : o));
-  let h = pos(m.h), l = pos(m.l);
-  if (c == null || o == null) return null;               // 還沒開盤／沒有可用價格
-  if (h == null) h = Math.max(o, c);
-  if (l == null) l = Math.min(o, c);
-  h = Math.max(h, o, c); l = Math.min(l, o, c);
-  const d = String(m.d || ""); if (d.length !== 8) return null;
-  const date = d.slice(0, 4) + "-" + d.slice(4, 6) + "-" + d.slice(6, 8);
-  const tl = m.tlong ? Math.floor(Number(m.tlong) / 1000) : 0;
-  const idx = m.c === "t00" || m.c === "o00", amt = idx && num(m.m) != null ? Math.round(num(m.m) * (m.c === "t00" ? 0.776 : 0.967)) / 1000 : null;   // 指數：m 換算成億元，再依 11/12 官方值校正（證交所即時的 m 比官方成交金額高：加權約 +29%、櫃買約 +3.5%）；收盤後以官方為準
-  return { date, o, h, l, c, amt, v: (num(m.v) || 0) * 1000, t: tl, hms: m.t || "", prev: y, delay: 0 };
+const lvPos = x => { const v = num(x); return v != null && v > 0 ? v : null; };                                    // 價格一定大於 0（"-"、0 都視為沒有）
+const lvTop = s => { for (const t of String(s || "").split("_")) { const v = lvPos(t); if (v) return v; } return null; };
+const lvTw = ms => { const t = new Date(ms + 8 * 3600e3); return { day: t.toISOString().slice(0, 10), wd: t.getUTCDay(), mn: t.getUTCHours() * 60 + t.getUTCMinutes(), hms: t.toISOString().slice(11, 19) }; };
+const lvCh = x => (x[0] === "o" ? "otc_" : "tse_") + x.slice(1) + ".tw";                                            // 名單寫法 t2330／o6488 → 查詢代號
+function lvSymX(sym) { const m = String(sym).match(/^(\d{4,6}[A-Z]?)\.(TW|TWO)$/); return m ? (m[2] === "TW" ? "t" : "o") + m[1] : null; }   // 2330.TW → t2330
+async function lvFetch(env, chs, to = LV.to) {                    // 回傳 {rows} 或 {err, wall}；wall＝對方明確拒絕，呼叫端要停下來，不可換方法再試
+  const C = lvCfg(env); if (!C.u) return { err: "off" };
+  try {
+    const r = await fetch(C.u + chs.join("%7C") + "&_=" + Date.now(), { headers: C.h || {}, signal: AbortSignal.timeout(to) });
+    const t = await r.text(), wall = r.status === 403 || r.status === 429 || /安全性/.test(t.slice(0, 2000));
+    if (wall || !r.ok) return { err: "http " + r.status, wall };
+    let j; try { j = JSON.parse(t); } catch (e) { return { err: "format" }; }
+    return Array.isArray(j.msgArray) ? { rows: j.msgArray } : { err: "empty" };
+  } catch (e) { return { err: "timeout" }; }
 }
-async function misQuote(sym) {
-  const ch = misChannel(sym); if (!ch) { misErr = "nochannel"; return null; }
-  if (misBlocked()) { misErr = "blocked"; return null; }
-  const now = Date.now();
-  if (!misCookie || now - misCookieAt > 600000) {
-    const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) });
-    if (misWall(r0.status)) { misNoteBlock("idx " + r0.status); return null; }
-    const sc = r0.headers.getSetCookie ? r0.headers.getSetCookie() : [r0.headers.get("set-cookie") || ""];
-    misCookie = sc.map(x => x.split(";")[0]).filter(Boolean).join("; "); misCookieAt = now;
-    misErr = "idx " + r0.status;
-  }
-  const r = await fetch(`${MIS_URL}api/getStockInfo.jsp?ex_ch=${ch}&json=1&delay=0&_=${now}`, {
-    headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", "cookie": misCookie, "accept": "application/json" }, signal: AbortSignal.timeout(10000),
-  });
-  if (!r.ok) { if (misWall(r.status)) misNoteBlock("http " + r.status); else { misCookie = ""; misErr = "http " + r.status; } return null; }
-  const txt = await r.text(); let j; try { j = JSON.parse(txt); } catch (e) { if (/安全性/.test(txt)) misNoteBlock("page"); else { misCookie = ""; misErr = "notjson " + txt.slice(0, 60).replace(/\s+/g, " "); } return null; }
-  misOk();
-  const pm = parseMis(j); if (!pm) { misErr = "empty"; if (Date.now() - misCookieAt > 3000) misCookie = ""; } return pm;   // 11/26 空資料多半是連線憑證失效：換新憑證再試（原本要等 10 分鐘才換，櫃買指數因此會停在昨天收盤）；3 秒內剛換過就不再換，避免狂打證交所
+// 一檔 → [現價, 參考價, 開, 高, 低, 量（張）, 成交時間（秒）, 取得時間（秒）, 漲停價, 跌停價, 這一刻的成交價]；今天還沒成交回 null
+function lvRow(m, old, at) {
+  const y = lvPos(m.y); if (String(m.d || "").length !== 8 || !y) return null;
+  const z = lvPos(m.z), b = lvTop(m.b), a = lvTop(m.a), u = lvPos(m.u), w = lvPos(m.w), v = Math.round(num(m.v) || 0), p = old ? old[0] : null;
+  let c = z;
+  if (!c && p) c = b && p < b ? b : a && p > a ? a : p;                      // 這一刻沒撮合：沿用上一筆，超出現在的買賣價才跟著移（不直接拿委買價當現價）
+  if (!c && b && u && Math.abs(b - u) < 1e-6) c = u;                        // 漲停鎖住、還沒成交
+  if (!c && !b && a && w && Math.abs(a - w) < 1e-6) c = w;                  // 跌停鎖住、還沒成交
+  if (!c && v > 0) c = b || a;
+  if (!c) return null;
+  const o = lvPos(m.o) || c;
+  return [c, y, o, Math.max(lvPos(m.h) || 0, o, c), Math.min(lvPos(m.l) || Infinity, o, c), v, m.tlong ? Math.floor(Number(m.tlong) / 1000) : at, at, u, w, z];
 }
+function lvIxRow(m, at) {                                          // 大盤 → [指數, 昨收, 開, 高, 低, 成交金額（億）, 時間, 取得時間]
+  const c = lvPos(m.z), y = lvPos(m.y), o = lvPos(m.o); if (String(m.d || "").length !== 8 || !c || !o) return null;
+  const amt = num(m.m) != null ? Math.round(num(m.m) * (m.c === "t00" ? 0.776 : 0.967)) / 1000 : null;             // 依 11/12 官方值校正；收盤後以官方為準
+  return [c, y, o, Math.max(lvPos(m.h) || 0, o, c), Math.min(lvPos(m.l) || Infinity, o, c), amt, m.tlong ? Math.floor(Number(m.tlong) / 1000) : at, at];
+}
+function lvQuote(r, d, ix) { return { date: d, o: r[2], h: r[3], l: r[4], c: r[0], amt: ix ? r[5] : null, v: ix ? 0 : r[5] * 1000, t: r[6], hms: lvTw(r[6] * 1000).hms, prev: r[1], delay: 0 }; }   // 和 /api/quote 同一種格式
+function lvSize(n, ok, sec) {                                      // 下一批要問幾檔：快就加、慢就減、失敗大減
+  if (!ok) return Math.max(LV.min, Math.floor(n * 0.6));
+  return sec < 2.5 ? Math.min(LV.max, n + 4) : sec > 6 ? Math.max(LV.min, n - 2) : n;
+}
+function lvPick(list, pri, last, now, n, since = 0) {              // 挑下一批：最久沒更新的先問，自選等一半時間就輪到；since＝只挑這個時間以後還沒問過的
+  const S = pri instanceof Set ? pri : new Set(pri || []), a = [];
+  list.forEach((x, i) => { const t = last(x); if (since && t >= since) return; a.push([t ? (now - t) * (S.has(x) ? 2 : 1) : 1e9 - i, x]); });
+  return a.sort((p, q) => q[0] - p[0]).slice(0, n).map(p => p[1]);
+}
+async function twQuote(req, env, ctx, u, sym) {                    // /api/quote 的台股部分：登入且盤中＝主來源（經收集器）；其他一律備援，10 秒共用快取。登入版的回應不進快取，不會被訪客拿到
+  const J = (o, st, cc) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json", "cache-control": cc } });
+  if (await isAdm(req, env)) { const o = await lvDO(env, { op: "lvOne", s: sym }); if (o && o.q) return J(o.q, 200, "private, no-store"); }
+  const ck = new Request(u.origin + "/__q/" + encodeURIComponent(sym) + "/b");
+  try { const hit = await caches.default.match(ck); if (hit) return hit; } catch (e) { /* 沒快取就照常 */ }
+  if (!(await quoteAllow(env, req))) return new Response(JSON.stringify({ error: "rate" }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": "30" } });
+  let q = null; try { q = LV_SYM[sym] ? await bkIndex(env, sym) : await bkQuote(env, sym); } catch (e) { /* 回傳 502 */ }
+  if (!q) return J({ error: "unavailable" }, 502, "public, max-age=5");
+  const r = J(q, 200, "public, max-age=10"); try { ctx.waitUntil(caches.default.put(ck, r.clone())); } catch (e) { /* 略過 */ } return r;
+}
+async function lvDO(env, body) {                                   // 呼叫收集器（共用物件；和限流統計那個是不同實例）
+  if (!env.QUOTA) return null;
+  try { const r = await env.QUOTA.get(env.QUOTA.idFromName("live"), { locationHint: "apac" }).fetch("https://quota/", { method: "POST", body: JSON.stringify(body) }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+}
+async function lvList(env) {                                       // 要追哪些股票：分析程式每天依成交值排好的 ll.json 前 n 檔＋我的自選
+  const r = await env.ASSETS.fetch(new Request("https://assets.local/ll.json")); if (!r.ok) return null;
+  const j = await r.json(), all = String(j.l || "").split(",").filter(x => /^[to][0-9A-Z]{4,6}$/.test(x)); if (all.length < 100) return null;
+  let fav = []; try { fav = JSON.parse((await env.US.get("fav/TW")) || "[]"); } catch (e) { /* 沒有自選就只用成交值 */ }
+  const by = new Map(all.map(x => [x.slice(1), x])), pri = (Array.isArray(fav) ? fav : []).map(c => by.get(c)).filter(Boolean);
+  return { list: [...new Set([...all.slice(0, j.n || 900), ...pri])].slice(0, 1200), pri };
+}
+async function lvTick(env, when) {                                 // 每分鐘看一次：盤中確認收集器有在跑，停了就叫起來。維護用：KV live/test 換成新的字串＝不論時段試跑幾分鐘，成績寫到 KV live/result
+  if (!lvCfg(env).u || !env.US || !env.ASSETS) return;
+  const t = lvTw(when), on = t.wd >= 1 && t.wd <= 5 && t.mn >= LV.from && t.mn < LV.end;
+  const test = !on && t.mn % 5 === 0 ? await env.US.get("live/test") : null;
+  if (!on && !test) return;
+  let r = await lvDO(env, { op: "lvKick", test });
+  if (r && r.need) { const l = await lvList(env); if (l) r = await lvDO(env, { op: "lvKick", test, ...l }); }
+  if (r && r.report && (test || t.mn % 60 === 30 || t.mn === LV.end - 1)) await env.US.put("live/result", JSON.stringify({ at: new Date(when).toISOString(), ...r.report }));   // 一天最多約 6 次寫入
+}
+// 把登入版即時價套進網站資料（給只有我看得到的通知用）。回傳新的一份，不可改到原本那份：那份訪客的小助手也在用
+function lvStock(x, r, same) {                                     // r＝[現價, 參考價, 量（張）]；same＝網站資料已經是同一天
+  const chg = Math.round((r[0] / r[1] - 1) * 10000) / 100, o = { close: r[0], pc: r[1], chg, vol: r[2] };
+  if (Array.isArray(x.r5) && x.r5.length === 5) { o.r5 = (same ? x.r5.slice(0, 4) : x.r5.slice(1)).concat(chg); o.w5 = Math.round((o.r5.reduce((p, v) => p * (1 + v / 100), 1) - 1) * 1000) / 10; }
+  return o;
+}
+function lvMerge(d, s) {
+  if (!d || !d.stocks || !s || !s.q || !s.d) return d;
+  const base = d.live ? d.live.date : d.asof; if (s.d < base || (s.d === base && (!d.live || d.live.hms >= "13:30"))) return d;      // 網站已經是收盤價就不套
+  const st = { ...d.stocks }; let n = 0;
+  for (const c in s.q) if (st[c] && s.q[c][0] > 0 && s.q[c][1] > 0) { st[c] = { ...st[c], ...lvStock(st[c], s.q[c], s.d === base), stale: undefined, wait: undefined }; n++; }
+  return n ? { ...d, stocks: st, asof: s.d, live: { date: s.d, hms: lvTw(s.at * 1000).hms.slice(0, 5), n } } : d;
+}
+async function lvData(env, d) { try { const o = await lvDO(env, { op: "lvGet" }); return o && o.v ? lvMerge(d, JSON.parse(o.v)) : d; } catch (e) { return d; } }
+const isAdm = async (req, env) => !!env.US && /(?:^|;\s*)us_auth=/.test(req.headers.get("cookie") || "") && await usAuthed(req, env).catch(() => false);
 
-// 批次：給排程程式一次取多檔（上限 100 檔），回傳證交所原始欄位
-const EX = /^(tse|otc)_([0-9A-Za-z]{4,6}|t00|o00)\.tw$/;   // 11/26 ETF 代號結尾有英文字母（00631L、00981A…），證交所要大寫才查得到，所以大小寫都收
-async function misBatch(ex) {
-  const list = ex.split("|").filter(Boolean);
-  if (!list.length || list.length > 100 || !list.every(x => EX.test(x))) return null;
-  if (misBlocked()) return null;                                       // 12/21 熔斷：被擋期間不打上游
-  for (let k = 0; k < 3; k++) {
-    try {
-      const now = Date.now();
-      if (!misCookie || now - misCookieAt > 600000) {
-        const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) });
-        if (misWall(r0.status)) { misNoteBlock("idx " + r0.status); return null; }
-        const sc = r0.headers.getSetCookie ? r0.headers.getSetCookie() : [r0.headers.get("set-cookie") || ""];
-        misCookie = sc.map(x => x.split(";")[0]).filter(Boolean).join("; "); misCookieAt = now;
-      }
-      const r = await fetch(`${MIS_URL}api/getStockInfo.jsp?ex_ch=${list.join("%7C")}&json=1&delay=0&_=${now}`, {
-        headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", "cookie": misCookie, "accept": "application/json" }, signal: AbortSignal.timeout(10000),
-      });
-      if (misWall(r.status)) { misNoteBlock("http " + r.status); return null; }      // 被擋：不重試、不清憑證、不重抓首頁
-      if (r.ok) {
-        const t = await r.text();
-        if (/安全性/.test(t)) { misNoteBlock("page"); return null; }
-        const j = JSON.parse(t);
-        if (j && j.msgArray) { misOk(); return j.msgArray.map(m => ({ c: m.c, ex: m.ex, z: m.z, o: m.o, h: m.h, l: m.l, y: m.y, v: m.v, tv: m.tv, d: m.d, t: m.t, b: m.b, a: m.a })); }
-        misCookie = "";                                                // 回空資料多半是憑證失效：換新憑證再試
-      } else misCookie = "";
-    } catch (e) { /* 逾時或連線錯誤：沿用憑證重試 */ }
-    await new Promise(r => setTimeout(r, 300));
-  }
-  return null;
-}
-
-// ── 台指期（大台近月）即時：期交所行情網站，日盤（MarketType 0）與夜盤（MarketType 1）
-let txErr = "", txDownAt = 0;                                          // 12/24 期交所連續失敗的時間：5 分鐘內直接用備援，不要每次白等兩回
+// ── 台指期（大台近月）即時：登入版用（來源在機密設定 LIVE_CFG 的 tx），日盤 MarketType 0、夜盤 MarketType 1；沒登入一律用備援 altTX()
+let txDownAt = 0;                                          // 12/24 主來源連續失敗的時間：5 分鐘內直接用備援，不要每次白等兩回
 const txLast = {};
-async function taifexList(mt, cid = "TXF") {
+async function txList(env, mt, cid = "TXF") {
+  const C = lvCfg(env).tx; if (!C || !C.u) return null;
   const lk = cid === "TXF" ? mt : mt + cid;                            // 快取分商品（大台沿用舊的 key）
   const body = JSON.stringify({ MarketType: String(mt), SymbolType: "F", KindID: "1", CID: cid, ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" });
   for (let k = 0; k < 2; k++) {
     try {
-      const r = await fetch("https://mis.taifex.com.tw/futures/api/getQuoteList", { method: "POST", body, headers: {
-        "content-type": "application/json;charset=UTF-8", "accept": "application/json, text/plain, */*",
-        "origin": "https://mis.taifex.com.tw", "referer": "https://mis.taifex.com.tw/futures/RegularSession/EquityIndices/FuturesDomestic/",
-        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" } });
+      const r = await fetch(C.u, { method: "POST", body, headers: { "content-type": "application/json;charset=UTF-8", accept: "application/json, text/plain, */*", ...(C.h || {}) }, signal: AbortSignal.timeout(8000) });
       const t = await r.text();
-      if (!r.ok) { txErr = "http " + r.status + " " + t.slice(0, 60); continue; }
+      if (!r.ok) continue;
       const j = JSON.parse(t);
       const list = j && j.RtData && j.RtData.QuoteList;
       if (list && list.length) { txLast[lk] = { list, at: Date.now() }; return list; }
-      txErr = "empty " + t.slice(0, 80);
-    } catch (e) { txErr = "exc " + String(e).slice(0, 80); }
+    } catch (e) { /* 再試一次 */ }
   }
   const c = txLast[lk];
   return c && Date.now() - c.at < 120000 ? c.list : null;       // 失敗時暫用 2 分鐘內最近一次成功的資料
@@ -195,21 +200,32 @@ function txRowsOk(rows) {                                                // 純�
   }
   return out;
 }
-// 12/21 備援報價：即時行情主來源整批連不上時，沒抓到的股票改用這裡補價（約延遲 20 分；網址沿用機密設定 SRC_CHART，不在程式碼寫來源）
-// 回傳格式刻意做得跟主來源的 msgArray 一樣，盤中程式的 take() 不用改；bt＝這筆資料的實際時間（秒），給盤中程式比新舊
+// 備援報價（約晚 20 分鐘；網址在機密設定 SRC_CHART）：公開頁的盤中資料全部用這裡，只給 main 的工作流程與 /api/quote 用
+// 回傳欄位固定為 msgArray 的寫法，盤中程式直接讀；bt＝這筆資料的實際時間（秒）
+async function bkOne(env, code, tw) {
+  const r = await fetch(`${env.SRC_CHART}${code.toUpperCase()}.${tw ? "TW" : "TWO"}?interval=1d&range=1d`, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000), cf: { cacheTtl: 30, cacheEverything: true } });
+  return r.ok ? bkRow((await r.json()).chart.result[0], code, tw ? "tse" : "otc") : null;
+}
 async function bkBatch(env, exch) {
   if (!env.SRC_CHART) return null;
-  const want = String(exch).split("|").map(x => /^(tse|otc)_(\d{4,6}[a-z]?)\.tw$/i.exec(x.trim())).filter(Boolean).slice(0, 20);
-  const got = await Promise.all(want.map(async m => {
-    try {
-      const r = await fetch(`${env.SRC_CHART}${m[2].toUpperCase()}.${m[1].toLowerCase() === "tse" ? "TW" : "TWO"}?interval=1m&range=1d`, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000), cf: { cacheTtl: 30, cacheEverything: true } });
-      if (!r.ok) return null;
-      return bkRow((await r.json()).chart.result[0], m[2], m[1].toLowerCase());
-    } catch (e) { return null; }
-  }));
+  const want = String(exch).split("|").map(x => /^(tse|otc)_(\d{4,6}[a-z]?)\.tw$/i.exec(x.trim())).filter(Boolean).slice(0, 45);      // 免費方案一次最多 50 個對外請求
+  const got = await Promise.all(want.map(m => bkOne(env, m[2], m[1].toLowerCase() === "tse").catch(() => null)));
   return got.filter(Boolean);
 }
-function bkRow(res, code, ex) {                                          // 純函式：把一檔的一分鐘走勢轉成主來源的欄位（單位：成交量＝張）
+async function bkQuote(env, sym) {                                  // 公開版個股（/api/quote 格式）。不給參考價 prev：備援的昨收沒扣除權息，網頁改用自己算好的
+  const m = String(sym).match(/^(\d{4,6}[A-Z]?)\.(TW|TWO)$/); if (!m || !env.SRC_CHART) return null;
+  const x = await bkOne(env, m[1], m[2] === "TW"); if (!x) return null;
+  return { date: x.d.replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3"), o: +x.o, h: +x.h, l: +x.l, c: +x.z, amt: null, v: +x.v * 1000, t: x.bt, hms: x.t, prev: null, delay: 20 };
+}
+async function bkIndex(env, sym) {                                  // 公開版加權／櫃買（來源在機密設定 LIVE_CFG 的 ix）
+  const C = lvCfg(env); if (!C.ix) return null;
+  const r = await fetch(C.ix, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000), cf: { cacheTtl: 15, cacheEverything: true } }); if (!r.ok) return null;
+  const x = (await r.json()).find(q => q.symbol === sym), f = k => { const v = x[k], n = Number(v && typeof v === "object" ? v.raw : v); return isFinite(n) && n > 0 ? n : null; }; if (!x) return null;
+  const c = f("price"), o = f("regularMarketOpen"), ms = Date.parse(x.regularMarketTime); if (!c || !o || !ms) return null;
+  const t = lvTw(ms), m = f("turnoverM");
+  return { date: t.day, o, h: f("regularMarketDayHigh") || Math.max(o, c), l: f("regularMarketDayLow") || Math.min(o, c), c, amt: m ? Math.round(m / 10) / 10 : null, v: 0, t: Math.floor(ms / 1000), hms: t.hms, prev: f("regularMarketPreviousClose"), delay: 0 };
+}
+function bkRow(res, code, ex) {                                          // 純函式：把一檔的當日走勢轉成 msgArray 的欄位（單位：成交量＝張）
   const mt = res.meta || {}, q = ((res.indicators || {}).quote || [{}])[0] || {};
   const num = x => (typeof x === "number" && isFinite(x) && x > 0) ? x : null;
   const c = num(mt.regularMarketPrice), bt = Number(mt.regularMarketTime) || 0;
@@ -927,11 +943,11 @@ async function deployWatchdog(env) {
   const gh = await fetch(`https://api.github.com/repos/${REPO}/commits/deploy`, {
     headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-cron" } }).then(r => r.json());
   const head = Date.parse(gh?.commit?.committer?.date || "");
-  // 11/19 使用者不看信：盤中（週一～五 09:20–13:40）deploy 超過 15 分鐘沒更新 → 記 KV intraday/stale（只在第一次寫入、恢復時刪除），登入後的網頁底部會跳紅色提醒
+  // 11/19 使用者不看信：盤中（週一～五 09:40–13:50，備援晚 20 分鐘所以第一版約 09:27 才有）deploy 超過 15 分鐘沒更新 → 記 KV intraday/stale（只在第一次寫入、恢復時刪除），登入後的網頁底部會跳紅色提醒
   if (env.US && head) {
     const tw = new Date(Date.now() + 8 * 3600e3), hm = tw.getUTCHours() * 60 + tw.getUTCMinutes(), wd = tw.getUTCDay();
     const prevS = await env.US.get("intraday/stale");
-    if (wd >= 1 && wd <= 5 && hm >= 560 && hm <= 820 && Date.now() - head > 15 * 60000) {
+    if (wd >= 1 && wd <= 5 && hm >= 580 && hm <= 830 && Date.now() - head > 15 * 60000) {
       // 11/26 Opus 架構檢查：盤中停了以前只跳紅色提醒不會重啟；現在第一次發現、之後每 30 分鐘各重啟一次（先取消卡住的那個，再重新觸發）
       const st = prevS ? JSON.parse(prevS) : null;
       if (await intradayYoung(env)) { /* 12/16：循環才開始不到 40 分鐘（第一輪遇到報價來源慢）不重啟，免得砍掉正在發布的那一輪 */ }
@@ -1307,7 +1323,7 @@ function botMgnLines(d, M) {                                                  //
 async function botClose(d, env, origin) {
   const g = botGroups(d), top = [...g.rows].sort((a, b) => b.val - a.val).slice(0, 8), IL = await botIdxLines(d, env);
   const L = [`📅 ${d.__us ? "美股（美東）" : ""}${botAsof(d)}${(d.__us ? botUsLive(d) : botIntra(d)) ? "（盤中）" : " 收盤"}｜盤後大綱`];
-  if (!d.__us && !botIntra(d)) { const pend = (d.inst && d.inst.date && d.inst.date < d.asof) || (d.fut && d.fut.date && d.fut.date < d.asof); L.push(pend ? "⏱ 收盤價與族群已更新（約 13:50 起）；法人資料還沒出來，請再稍等一下喔😓 網站約 15:10 起每 30 分鐘更新一次（最晚約 17:40 前）" : "⏱ 今天的收盤資料與法人資料都已更新"); }
+  if (!d.__us && !botIntra(d)) { const pend = (d.inst && d.inst.date && d.inst.date < d.asof) || (d.fut && d.fut.date && d.fut.date < d.asof); L.push(pend ? "⏱ 收盤價與族群已更新（約 14:00 起）；法人資料還沒出來，請再稍等一下喔😓 網站約 15:10 起每 30 分鐘更新一次（最晚約 17:40 前）" : "⏱ 今天的收盤資料與法人資料都已更新"); }
   if (IL.sum) L.push(IL.sum);
   L.push(...IL.lines, `💰【族群資金】成交值前 8 名｜中位漲跌｜漲跌家數`);
   for (const r of top) L.push(`${botGem(r.name)} ${r.name}　${Math.round(r.val)} ${d.__us ? "億美元" : "億"}　${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}`);
@@ -1670,7 +1686,7 @@ async function botRoute(req, env, u) {
     if (a === "close") {
       if (!us && botIntra(d)) {                       // 11/30 使用者：盤中按「盤後大綱」顯示前一交易日的盤後（存在 Durable Object 的 close:last，收盤後每 30 分更新一次）
         const c = await botDO(env, { op: "cget", k: "close:last" }), o = c && c.v ? (() => { try { return JSON.parse(c.v) } catch (e) { return null } })() : null, md = x => String(x).slice(5).replace("-", "/");
-        const tip = "⏰ 今天的盤後大綱約 13:50 先出（收盤價、族群）；三大法人公布後，網站約 15:10 起每 30 分鐘更新一次，最晚約 17:40 前會出現（若當天沒出，隔天早上 06:00～07:30 補上）。";
+        const tip = "⏰ 今天的盤後大綱約 14:00 先出（收盤價、族群）；三大法人公布後，網站約 15:10 起每 30 分鐘更新一次，最晚約 17:40 前會出現（若當天沒出，隔天早上 06:00～07:30 補上）。";
         if (o && o.text) return J({ text: `🕘 現在是盤中，盤後大綱要收盤後才有；以下是上一個交易日（${md(o.asof)}）的盤後大綱。\n${tip}\n\n${o.text}` });
         return J({ text: `🕘 現在是盤中，盤後大綱要收盤後才有。\n${tip}\n想看盤中情形，請按上面的「強弱族群」。` });
       }
@@ -1704,15 +1720,95 @@ async function botRoute(req, env, u) {
   }
 }
 export class Quota {                                                          // Durable Object（SQLite）：限流、每日上限、使用統計、共用快取；全站只有一個實例（idFromName("main")）
-  constructor(state) {
-    this.sql = state.storage.sql;
+  constructor(state, env) {
+    this.state = state; this.env = env; this.sql = state.storage.sql;
     for (const q of ["CREATE TABLE IF NOT EXISTS stat(day TEXT, k TEXT, n INTEGER DEFAULT 0, PRIMARY KEY(day,k))", "CREATE TABLE IF NOT EXISTS ipd(day TEXT, h TEXT, chat INTEGER DEFAULT 0, PRIMARY KEY(day,h))",
       "CREATE TABLE IF NOT EXISTS ipm(h TEXT PRIMARY KEY, mn INTEGER, n INTEGER, cmn INTEGER, cn INTEGER)", "CREATE TABLE IF NOT EXISTS cache(k TEXT PRIMARY KEY, v TEXT, exp INTEGER)", "CREATE TABLE IF NOT EXISTS uvd(day TEXT, h TEXT, PRIMARY KEY(day,h))", "CREATE TABLE IF NOT EXISTS skn(c TEXT PRIMARY KEY, n TEXT)", "DROP TABLE IF EXISTS txm", "CREATE TABLE IF NOT EXISTS txb(k TEXT PRIMARY KEY, o REAL, h REAL, l REAL, c REAL, e REAL, f REAL, ts INTEGER)"]) this.sql.exec(q);
   }
   inc(day, k, n = 1) { this.sql.exec("INSERT INTO stat(day,k,n) VALUES(?,?,?) ON CONFLICT(day,k) DO UPDATE SET n=n+?", day, k, n, n); }
   one(q, ...a) { return this.sql.exec(q, ...a).toArray()[0]; }
+  // ── 登入版即時價收集器：只有名稱 live 的實例會用到（流程見 docs/topics/intraday-data.md）
+  // lv＝{d 資料日, q 個股, ix 大盤, n 下一批檔數, s 今天的成績}；lvL＝今天要追的名單；lvAsk＝問過但沒拿到新價的時間（停牌、還沒成交的不會一直重問）
+  lvInit(now) {
+    if (!this.lv) {
+      const rd = k => { try { return JSON.parse((this.one("SELECT v FROM cache WHERE k=?", k) || {}).v || "null"); } catch (e) { return null; } }, o = rd("lv");
+      this.lv = o && o.q ? o : { d: "", q: {}, ix: {}, n: LV.init, s: {}, tst: "" }; this.lvL = rd("lvlist") || { day: "", list: [], pri: [] }; this.lvAsk = {}; this.lvF = 0; this.lvF0 = 0; this.lvBusy = 0;
+    }
+    const day = lvTw(now).day; if (this.lv.s.day !== day) this.lv.s = { day, ok: 0, ng: 0, bad: 0, wall: 0, rest: 0, sec: 0, p0: 0, pass: 0, err: "", hol: 0, fin: 0, seen: 0 };
+    return this.lv;
+  }
+  lvPut(k, v) { this.sql.exec("INSERT OR REPLACE INTO cache(k,v,exp) VALUES(?,?,?)", k, JSON.stringify(v), Date.now() + 20 * 86400e3); }
+  lvOn(now) {                                                                  // 現在可不可以向來源取價
+    const S = this.lvInit(now).s, t = lvTw(now); if (now < S.rest) return false;
+    if (now < this.lvF) return true;
+    return t.wd >= 1 && t.wd <= 5 && t.mn >= LV.from && t.mn < LV.end && !S.hol && !S.fin;
+  }
+  lvLast(x) { return Math.max((this.lv.q[x.slice(1)] || [])[7] || 0, this.lvAsk[x] || 0); }
+  lvTake(r, pick, now, sec) {                                                  // 收下一批結果；pick＝這批問了誰（單獨查詢時不調整檔數）
+    const lv = this.lv, S = lv.s, at = Math.floor(now / 1000);
+    if (!r.rows) {
+      S.ng++; S.bad++; S.err = r.err; for (const x of pick) this.lvAsk[x] = Math.max(this.lvAsk[x] || 0, at - 120);      // 沒拿到：當作兩分鐘前問過，排在前面但不馬上重問
+      if (r.wall) { S.wall++; S.rest = now + (S.wall >= 3 ? 12 * 3600e3 : LV.rest); } else if (S.bad >= 15) { S.rest = now + 180000; S.bad = 0; }      // 對方拒絕：停 15 分鐘，一天三次就停到隔天；連續拿不到：停 3 分鐘
+      return 0;
+    }
+    S.ok++; S.bad = 0; S.sec += sec; let n = 0;
+    for (const m of r.rows) {
+      const d = String(m.d || "").replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3"); if (d.length !== 10 || d < lv.d) continue;
+      if (d > lv.d) { lv.d = d; lv.q = {}; lv.ix = {}; }
+      if (d === S.day) S.seen = 1;
+      if (LV_IX[m.c]) { const x = lvIxRow(m, at); if (x) lv.ix[LV_IX[m.c]] = x; continue; }
+      const c = String(m.c || "").toUpperCase(), x = lvRow(m, lv.q[c], at); if (x) { lv.q[c] = x; n++; }
+    }
+    for (const x of pick) this.lvAsk[x] = at;
+    if (!S.seen && !this.lvF && S.ok >= 5 && lvTw(now).mn >= 565) S.hol = 1;                                       // 09:25 後還完全沒有今天的資料＝休市
+    if (!S.p0) S.p0 = at; else if (this.lvL.list.length && this.lvL.list.every(x => this.lvLast(x) >= S.p0)) { S.pass = at - S.p0; S.p0 = at; }      // 名單全部更新一遍花幾秒
+    return n;
+  }
+  async alarm() {
+    const t0 = Date.now(), lv = this.lvInit(t0); let n = 0; this.lvBusy = t0;
+    try {
+      while (this.lvOn(Date.now()) && n < LV.req && Date.now() - t0 < LV.slice) {
+        const s = Date.now(), t = lvTw(s), test = s < this.lvF, since = test ? this.lvF0 : t.mn >= LV.shut ? Date.parse(t.day + "T00:00:00Z") / 1000 - 28800 + LV.shut * 60 : 0;
+        const pick = lvPick(this.lvL.list, this.lvL.pri, x => this.lvLast(x), s / 1000, lv.n, since);
+        if (!pick.length) { if (test) this.lvF = 0; else if (since) lv.s.fin = 1; break; }                            // 收盤後每檔都更新過＝今天結束
+        const r = await lvFetch(this.env, LV_IXCH.concat(pick.map(lvCh))), sec = (Date.now() - s) / 1000; n++;
+        lv.n = lvSize(lv.n, !!r.rows, sec); this.lvTake(r, pick, Date.now(), sec);
+        const w = LV.gap - (Date.now() - s); if (w > 0) await new Promise(f => setTimeout(f, w));
+      }
+    } catch (e) { lv.s.err = String(e).slice(0, 60); }
+    this.lvBusy = 0; this.lvPut("lv", lv);
+    if (this.lvOn(Date.now())) await this.state.storage.setAlarm(Date.now() + 50);
+  }
+  async lvOp(j, now) {
+    const lv = this.lvInit(now), S = lv.s, at = Math.floor(now / 1000);
+    if (j.op === "lvGet") { const q = {}; let m = 0; for (const c in lv.q) { const r = lv.q[c]; q[c] = [r[0], r[1], r[5]]; if (r[7] > m) m = r[7]; } return { v: JSON.stringify({ d: lv.d, at: m, on: this.lvOn(now) ? 1 : 0, q }) }; }
+    if (j.op === "lvKick") {
+      if (j.list) { this.lvL = { day: S.day, list: j.list, pri: j.pri || [] }; this.lvPut("lvlist", this.lvL); }
+      if (this.lvL.day !== S.day || !this.lvL.list.length) return { need: 1 };
+      if (j.test && j.test !== lv.tst) { lv.tst = j.test; this.lvF0 = at; this.lvF = now + 480000; }                    // 維護用試跑：最多 8 分鐘，全部更新一遍就停
+      if (this.lvOn(now) && now - this.lvBusy > 90000) await this.state.storage.setAlarm(now + 20);
+      const rep = now < this.lvF || (this.lvF0 && at - this.lvF0 < 900) || !j.test;
+      return { report: rep ? { day: S.day, d: lv.d, ok: S.ok, ng: S.ng, wall: S.wall, err: S.err, avg: S.ok ? Math.round(S.sec / S.ok * 10) / 10 : null, size: lv.n, have: Object.keys(lv.q).length, list: this.lvL.list.length, pass: S.pass, hol: S.hol, fin: S.fin, rest: S.rest > now ? 1 : 0 } : null };
+    }
+    if (j.op === "lvStat") return { on: this.lvOn(now), wall: S.wall, rest: S.rest > now, hol: S.hol, fin: S.fin, last: Math.max(0, ...Object.values(lv.ix).map(r => r[7])) };
+    if (j.op === "lvOne") {                                                    // 點開的那一檔（或大盤）：夠新就直接給，不夠新才單獨問一次；不在盤中回 null，外面改用備援
+      if (!this.lvOn(now) && !(S.fin && lvTw(now).mn < LV.end)) return { q: null };
+      const k = LV_SYM[j.s], x = lvSymX(j.s), get = () => k ? lv.ix[k] : lv.q[x.slice(1)]; if (!k && !x) return { q: null };
+      let r = get();
+      if (!S.fin && !(r && at - r[7] <= (k ? 30 : 8))) { const s = Date.now(), f = await lvFetch(this.env, k ? LV_IXCH : [lvCh(x)], 6000); this.lvTake(f, k ? [] : [x], Date.now(), (Date.now() - s) / 1000); r = get(); }
+      return { q: r && lv.d === S.day && (S.fin || at - r[7] <= 600) ? lvQuote(r, lv.d, !!k) : null };
+    }
+    if (j.op === "lvMany") {                                                   // 我的持股：任一檔超過 20 秒就整批問一次
+      const L = (j.x || []).filter(x => /^[to][0-9A-Z]{4,6}$/.test(x)).slice(0, 40), on = this.lvOn(now), q = {};
+      if (on && L.some(x => at - ((lv.q[x.slice(1)] || [])[7] || 0) > 20)) { const s = Date.now(), f = await lvFetch(this.env, L.map(lvCh)); this.lvTake(f, L, Date.now(), (Date.now() - s) / 1000); }
+      for (const x of L) { const r = lv.q[x.slice(1)]; if (r && (!on || at - r[7] <= 300)) q[x.slice(1)] = r; }
+      return { d: lv.d, q };
+    }
+    return { error: "bad op" };
+  }
   async fetch(req) {
     const j = await req.json(), now = Date.now(), R = o => new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } });
+    if (/^lv[A-Z]/.test(j.op)) return R(await this.lvOp(j, now));
     if (j.op === "hit") {
       const { day, h, act } = j;
       if (j.admin) { this.inc(day, "admin"); const q = j.us ? "usme:" : "me:"; this.inc(day, q + "act:" + act); return R({ ok: true }); }
@@ -1846,36 +1942,21 @@ async function loadHold(env) {                                  // 試算表 5 �
 }
 let holdEx = {};                                                 // 代號→tse／otc（盤後籌碼：上市比加權指數、上櫃比櫃買指數）
 let holdNames = {};                                              // 代號→名稱（日報挑新聞用：標題要提到這家公司才算）
-async function holdQuotesMis(h) {                               // 即時行情（含漲停價 u、跌停價 w），一次查全部持股
-  const ex = [...new Set(h.map(x => `${x.ex}_${x.code.toUpperCase()}.tw`))];
-  if (!ex.length) return {};
-  if (misBlocked()) return {};                                  // 12/21 熔斷：被擋期間不打
-  let j; try {                                                  // 偶爾回 520 之類的非 JSON 錯誤頁：當成沒報價，不讓整個流程報錯
-  const now = Date.now();
-  if (!misCookie || now - misCookieAt > 600000) {              // 12/21 與其他來源共用憑證，10 分鐘才重抓首頁一次（原本每次都抓）
-    const r0 = await fetch(MIS_URL + "index.jsp", { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(10000) });
-    if (misWall(r0.status)) { misNoteBlock("idx " + r0.status); return {}; }
-    misCookie = (r0.headers.getSetCookie ? r0.headers.getSetCookie() : [r0.headers.get("set-cookie") || ""]).map(x => x.split(";")[0]).filter(Boolean).join("; "); misCookieAt = now;
-  }
-  const r = await fetch(`${MIS_URL}api/getStockInfo.jsp?ex_ch=${ex.join("%7C")}&json=1&delay=0&_=${now}`, { headers: { "user-agent": "Mozilla/5.0", "referer": MIS_URL + "index.jsp", cookie: misCookie, accept: "application/json" }, signal: AbortSignal.timeout(10000) });
-  if (misWall(r.status)) { misNoteBlock("http " + r.status); return {}; }
-  j = await r.json(); misOk(); } catch (e) { misCookie = ""; return {}; }
-  const out = {};
-  for (const m of j.msgArray || []) {
-    const pos = x => { const v = num(x); return v != null && v > 0 ? v : null; }, first = s => { for (const t of String(s || "").split("_")) { const v = pos(t); if (v != null) return v; } return null; };
-    const z = pos(m.z), c = z != null ? z : (first(m.b) != null ? first(m.b) : first(m.a));
-    out[String(m.c).toUpperCase()] = { c, y: pos(m.y), u: pos(m.u), w: pos(m.w), d: String(m.d || ""), t: m.t || "", z };
-  }
+async function holdQuotesLv(h, env) {                           // 持股現價（含漲停價 u、跌停價 w、這一刻的成交價 z），一次查全部；先問收集器，叫不動才自己問一次
+  const L = [...new Set(h.map(x => (x.ex === "otc" ? "o" : "t") + x.code.toUpperCase()))].slice(0, 40), out = {}; if (!L.length) return out;
+  const o = await lvDO(env, { op: "lvMany", x: L }); let q = o && o.q, d = o && o.d;
+  if (!q) { q = {}; for (const m of (await lvFetch(env, L.map(lvCh))).rows || []) { const r = lvRow(m, null, Math.floor(Date.now() / 1000)); if (r) { q[String(m.c).toUpperCase()] = r; d = String(m.d); } } }
+  for (const c in q) { const r = q[c]; out[c] = { c: r[0], y: r[1], u: r[8], w: r[9], d: String(d || "").replace(/-/g, ""), t: lvTw(r[6] * 1000).hms, z: r[10] }; }
   return out;
 }
-async function holdQuotes(h, env) {                              // 先問即時行情；盤後它常回錯誤頁（520）＝拿不到，就改用網站自己的資料（收盤價與漲跌幅，且必須是今天的資料才用）
-  const q = await holdQuotesMis(h);
-  if (Object.values(q).some(x => x && x.c)) return q;
+async function holdQuotes(h, env) {                              // 先問即時價；拿不到就改用網站自己的資料（收盤價與漲跌幅，且必須是今天的資料才用）
+  const q = await holdQuotesLv(h, env), shut = lvTw(Date.now()).mn >= LV.shut, lack = h.filter(x => !(q[x.code.toUpperCase()] || {}).c);
+  if (!lack.length || (lack.length < h.length && !shut)) return q;                                     // 盤中只缺幾檔：照舊留空（備援晚 20 分鐘，不能拿來判斷停損）；收盤後缺的才用網站資料補
   try {
     const d = await botData("https://assets.local", env, false), today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "");
     if (String(d.asof || "").replace(/\D/g, "").slice(0, 8) !== today) return q;
-    const out = {};
-    for (const x of h) { const st = d.stocks[x.code] || d.stocks[x.code.toUpperCase()]; if (st && st.close > 0) out[x.code.toUpperCase()] = { c: st.close, y: st.chg != null ? st.close / (1 + st.chg / 100) : null, u: null, w: null, d: "", t: "", z: st.close, fb: true }; }   // d 留空、fb＝來自網站資料：盤中提醒判斷「今天有成交」只認即時行情，收盤後才接受 fb
+    const out = { ...q };
+    for (const x of lack) { const st = d.stocks[x.code] || d.stocks[x.code.toUpperCase()]; if (st && st.close > 0) out[x.code.toUpperCase()] = { c: st.close, y: st.chg != null ? st.close / (1 + st.chg / 100) : null, u: null, w: null, d: "", t: "", z: st.close, fb: true }; }   // d 留空、fb＝來自網站資料：盤中提醒判斷「今天有成交」只認即時行情，收盤後才接受 fb
     return Object.keys(out).length ? out : q;
   } catch (e) { return q; }
 }
@@ -2015,7 +2096,7 @@ async function rotMid(env, when) {                               // 台灣平日
   const tw = new Date(when + 8 * 3600e3), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes(), wd = tw.getUTCDay();
   if (!(wd >= 1 && wd <= 5 && mn >= 570 && mn <= 585) || !env.US) return;
   const day = tw.toISOString().slice(0, 10), key = "rotmid:d:" + day; if (await hPeek(env, key)) return;
-  let R = null, d = null; try { R = await env.US.get("site/rot.json", "json"); d = await botData("https://assets.local", env, false); } catch (e) { return; }
+  let R = null, d = null; try { R = await env.US.get("site/rot.json", "json"); d = await lvData(env, await botData("https://assets.local", env, false)); } catch (e) { return; }
   const ds = Object.values(R && R.asof || {}).filter(Boolean).sort(), last = ds[ds.length - 1]; if (!last || (Date.parse(day) - Date.parse(last)) / 86400e3 > 5) return;
   if (!d || !d.groups || !botIntra(d) || String(d.asof) !== day) return;                 // 還不是今天的盤中資料：下一分鐘再看（窗口內一直不是＝休市，不發）
   const text0 = rotMidText(R, d), text = text0 && botPlain(text0); if (!text) { await hClaim(env, key, 86400); return; }
@@ -2197,7 +2278,7 @@ async function holdKdLoad(env) {                               // 台股：加�
 let holdG5Txt = [], holdSTxt = [];                                            // 12/16 使用者：小助手「近 5 日強勢族群」每天加發在 Telegram 收盤日報最後（和小助手 g5 同一支 botStrong5，去掉第一行資料日期）
 async function holdG5Load(env) {
   holdG5Txt = []; holdSTxt = [];
-  try { const d = await botData("https://assets.local", env, false); if (d && d.groups) { holdG5Txt = botPlain(botStrong5(d)).split("\n").slice(1); holdSTxt = botPlain(botStrong(d)).split("\n").slice(1); } } catch (e) { /* 讀不到就不顯示這段 */ }
+  try { const d = await lvData(env, await botData("https://assets.local", env, false)); if (d && d.groups) { holdG5Txt = botPlain(botStrong5(d)).split("\n").slice(1); holdSTxt = botPlain(botStrong(d)).split("\n").slice(1); } } catch (e) { /* 讀不到就不顯示這段 */ }
 }
 let holdTxhTxt = [], holdTxhRemind = "";                       // 12/15 電金強弱翻色提醒「試跑」：收盤日報加一小段（只算不推播）；試跑滿 14 天由小助手（Telegram）提醒使用者回 Claude 對話看成果
 async function holdTxhLoad(env) {
@@ -2613,7 +2694,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([lvTick(env, ev.scheduledTime).catch(() => { }), holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
@@ -2753,52 +2834,36 @@ export default {
       if (o && b && b.blocked && typeof b.blocked === "object") for (const [d, n] of Object.entries(b.blocked).slice(0, 4)) if (/^\d{4}-\d\d-\d\d$/.test(d) && Number.isInteger(n) && n > 0 && n < 100) await botDO(env, { op: "cput", k: "txblk:" + d, v: String(n), ttl: 4 * 86400 });
       return new Response(JSON.stringify({ ok: !!o, n: rows.length, sent }), { status: o ? 200 : 502, headers: { "content-type": "application/json" } });
     }
-    if (u.pathname === "/api/txh-live") {                                   // 電金強弱小時線即時補棒（公開、只有台指期／電子期／金融期）
-      const ck = new Request("https://cache.local/api/txh-live"), cache = caches.default;
-      const hit = await cache.match(ck); if (hit) return hit;
+    if (u.pathname === "/api/txh-live") {                                   // 電金強弱小時線即時補棒：沒有備援來源，只給登入的管理者；沒登入回空的，圖上只有正式資料
+      if (!(await isAdm(req, env))) return new Response(JSON.stringify({ rows: [], at: null }), { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       const o = await botDO(env, { op: "txget" });
-      const resp = new Response(JSON.stringify({ rows: (o && o.rows) || [], at: (o && o.at) || null }), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=30" } });
-      ctx.waitUntil(cache.put(ck, resp.clone())); return resp;
+      return new Response(JSON.stringify({ rows: (o && o.rows) || [], at: (o && o.at) || null }), { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store" } });
     }
-    if (u.pathname === "/api/tx") {
+    if (u.pathname === "/api/live") {                                      // 登入版即時價快照：只給登入的管理者，不進任何共用快取
+      const H = { "content-type": "application/json", "cache-control": "private, no-store" };
+      if (!(await isAdm(req, env))) return new Response("{}", { status: 401, headers: H });
+      const o = await lvDO(env, { op: "lvGet" }); return new Response(o && o.v ? o.v : "{}", { status: 200, headers: H });
+    }
+    if (u.pathname === "/api/tx") {                                        // 台指期：沒登入一律備援；登入先問主來源，拿不到才用備援。兩種結果的快取分開放
+      const adm = await isAdm(req, env), cc = adm ? "private, no-store" : "public, max-age=5";
+      const J = (o, st) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json", "cache-control": st === 200 ? cc : "no-store" } });
       try {
-        const ck = new Request("https://cache.local/api/tx"), cache = caches.default;        // 同一節點 5 秒內共用一次結果，減少對期交所的請求
-        const hit = await cache.match(ck); if (hit) return hit;
-        const probe = async () => {                                    // 期交所兩個時段都拿不到＝記下時間；拿到就清掉
-          const r = await Promise.all([taifexList(0), taifexList(1)]); txDownAt = r[0] || r[1] ? 0 : Date.now(); return r;
-        };
+        const cache = caches.default, ck = new Request("https://cache.local/api/tx" + (adm ? "-a" : "")), hit = await cache.match(ck);        // 同一節點 5 秒內共用一次結果
+        if (hit) return J(await hit.json(), 200);
+        const keep = o => { if (o.day || o.night) ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(o), { headers: { "content-type": "application/json", "cache-control": "public, max-age=5" } }))); return J(o, 200); };
+        if (!adm) { const y = await altTX(env); return y ? keep(y) : J({ error: "unavailable" }, 502); }
         const down = env.SRC_FUT && (Date.now() - txDownAt < 300000 || !!(await cache.match(new Request("https://cache.local/txdown")).catch(() => null)));
-        let y0 = null; if (down) { try { y0 = await altTX(env); } catch (e) { /* 備援也失敗就照原本流程 */ } }
-        if (y0) {
-          const resp = new Response(JSON.stringify(y0), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=5" } });
-          ctx.waitUntil(cache.put(ck, resp.clone())); return resp;
-        }
-        const [d, n] = await probe();
+        if (down) { let y0 = null; try { y0 = await altTX(env); } catch (e) { /* 備援也失敗就照原本流程 */ } if (y0) return keep(y0); }
+        const [d, n] = await Promise.all([txList(env, 0), txList(env, 1)]); txDownAt = d || n ? 0 : Date.now();                                    // 兩個時段都拿不到＝記下時間，5 分鐘內直接用備援
         if (txDownAt) ctx.waitUntil(cache.put(new Request("https://cache.local/txdown"), new Response("1", { headers: { "cache-control": "public, max-age=300" } })));
         const day = txPick(d), night = txPick(n);
         let out = { day: day.fut, night: night.fut, spot: day.spot, spotNight: night.spot };
-        if (!out.day && !out.night) {
-          const err = txErr;
-          try { const y = await altTX(env); if (y) out = y; } catch (e) { /* 兩邊都失敗 */ }
-          out.dbg = { colo: (req.cf && req.cf.colo) || "", err };
-        }
-        const resp = new Response(JSON.stringify(out), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=5" } });
-        if (out.day || out.night) ctx.waitUntil(cache.put(ck, resp.clone()));
-        return resp;
-      } catch (e) {
-        return new Response(JSON.stringify({ error: "unavailable" }), { status: 502, headers: { "content-type": "application/json" } });
-      }
+        if (!out.day && !out.night) { try { const y = await altTX(env); if (y) out = y; } catch (e) { /* 兩邊都失敗 */ } }
+        return keep(out);
+      } catch (e) { return J({ error: "unavailable" }, 502); }
     }
     if ((u.pathname === "/api/tg-setup" || u.pathname === "/api/tg-status" || u.pathname === "/api/hold-test" || u.pathname.startsWith("/api/tg/") || u.pathname === "/api/tg-us-setup" || u.pathname === "/api/hold-test-us" || u.pathname.startsWith("/api/tg-us/")) && env.TG_TOKEN && env.GSA_KEY) return holdRoute(req, env, u);
-    if (u.pathname === "/api/mis") {
-      if (MIS_AUTH) {                                                    // 11/26 Opus 架構檢查：不讓外人拿來當證交所代理；只有本專案 main 的工作流程（帶 GitHub 身分憑證）能用
-        const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-        if (!tok || !(await githubOidcOk(tok))) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-      }
-      const arr = await misBatch(u.searchParams.get("ex_ch") || "");
-      return new Response(JSON.stringify(arr ? { msgArray: arr } : { error: "unavailable", blocked: misBlocked() ? 1 : 0 }), { status: arr ? 200 : 502, headers: { "content-type": "application/json", "cache-control": "no-store" } });
-    }
-    if (u.pathname === "/api/mis2") {                                    // 12/21 備援報價（同樣只給本專案 main 的工作流程）
+    if (u.pathname === "/api/mis2") {                                    // 公開頁盤中資料用的備援報價（只給本專案 main 的工作流程，要帶 GitHub 身分憑證）
       const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       if (!tok || !(await githubOidcOk(tok))) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "content-type": "application/json", "cache-control": "no-store" } });
       const arr = await bkBatch(env, u.searchParams.get("ex_ch") || "");
@@ -2833,23 +2898,14 @@ export default {
     if (u.pathname !== "/api/quote") return new Response("Not found", { status: 404 });
     const sym = u.searchParams.get("s") || "";
     if (!SYM.test(sym)) return new Response(JSON.stringify({ error: "bad symbol" }), { status: 400, headers: { "content-type": "application/json" } });
-    const isUS = !/\.(TW|TWO)$|^\^TWII$|^\^TWOII$/.test(sym);
-    const qKey = new Request(u.origin + "/__q/" + encodeURIComponent(sym) + "/" + (u.searchParams.get("ext") === "1" ? "x" : "n"));   // 11/26 Opus 架構檢查：同一檔 3 秒內共用結果，不讓每個請求都打證交所
-    try { const hit = await caches.default.match(qKey); if (hit) return hit; } catch (e) { /* 沒快取就照常 */ }
+    if (/\.(TW|TWO)$|^\^TWII$|^\^TWOII$/.test(sym)) return twQuote(req, env, ctx, u, sym);
     if (!(await quoteAllow(env, req))) return new Response(JSON.stringify({ error: "rate" }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": "30" } });   // 12/10 連打擋掉
-    const respond = (body, status, cc) => { const r = new Response(body, { status, headers: { "content-type": "application/json", "cache-control": cc } }); if (status === 200) { try { ctx.waitUntil(caches.default.put(qKey, r.clone())); } catch (e) { /* 略過 */ } } return r; };
-    const url = `${env.SRC_CHART}${encodeURIComponent(isUS ? sym.replace(/\./g, "-") : sym)}?interval=1m&range=1d&includePrePost=${isUS && u.searchParams.get("ext") === "1" ? "true" : "false"}`;
+    const ext = u.searchParams.get("ext") === "1", url = `${env.SRC_CHART}${encodeURIComponent(sym.replace(/\./g, "-"))}?interval=1m&range=1d&includePrePost=${ext ? "true" : "false"}`;
     let out = { error: "unavailable" }, status = 502;
-    let q = null;
-    for (let k = 0; k < (isUS ? 0 : 3) && !q && !misBlocked(); k++) { if (k) await new Promise(r => setTimeout(r, 300)); try { q = await misQuote(sym); } catch (e) { misCookie = ""; misErr = "exc " + String(e).slice(0, 80); } }
-    if (q) lastGood[sym] = { q, at: Date.now() };
-    else if (lastGood[sym] && Date.now() - lastGood[sym].at < (/^\^TW/.test(sym) ? 600000 : 90000)) q = { ...lastGood[sym].q, stale: true };   // 指數沒有 行情來源 備援（櫃買指數 行情來源 查不到），證交所暫時失敗時沿用最近一次最多 10 分鐘   // 失敗就換新的連線 cookie 再試一次
-    try { if (q) return respond(JSON.stringify(q), 200, "public, max-age=3"); } catch (e) { /* 改用 行情來源 */ }
     try {
       const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0" }, cf: { cacheTtl: 20, cacheEverything: true } });
-      if (r.ok) { const jj = await r.json(); const ex = isUS && u.searchParams.get("ext") === "1" ? splitExt(jj) : null; const p = parseChart(jj); if (p && ex) p.ext = ex; if (!p && ex) { out = { ext: ex, noReg: 1 }; status = 200; } else if (p) { out = { ...p, delay: isUS ? 0 : 20, dbg: { colo: (req.cf && req.cf.colo) || "", misErr } }; status = 200; } }
+      if (r.ok) { const jj = await r.json(); const ex = ext ? splitExt(jj) : null; const p = parseChart(jj); if (p && ex) p.ext = ex; if (!p && ex) { out = { ext: ex, noReg: 1 }; status = 200; } else if (p) { out = { ...p, delay: 0 }; status = 200; } }
     } catch (e) { /* 回傳 502 */ }
-    if (status !== 200) out.dbg = { colo: (req.cf && req.cf.colo) || "", misErr };   // 失敗原因（在失敗之後才取，才是這次的結果）
     return new Response(JSON.stringify(out), { status, headers: { "content-type": "application/json", "cache-control": "public, max-age=5" } });
   },
 };
