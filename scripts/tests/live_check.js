@@ -176,6 +176,15 @@ const t = async (name, f) => { if (seq++ % parts !== part) return; try { await f
     w = world({ start: tw(MON, "08:59"), day: FRI }); await w.run(tw(MON, "10:30")); assert.strictEqual(await w.F.lvAlert(w.env, w.now), "");
     w = world({ start: tw(MON, "10:00"), cfg: false }); assert.strictEqual(await w.F.lvAlert(w.env, w.now), "");
   });
+  await t("10:00 回報出口：鑰匙對才給、內容用即時價；停擺時講明是備援；休市日不報舊資料", async () => {
+    const w = world({ start: tw(MON, "08:59") }); await w.run(tw(MON, "10:00")); const K = "k".repeat(40), g = Object.fromEntries(CODES.slice(0, 12).map((x, i) => [x.slice(1), { name: "股" + i, close: 90, pc: 100, chg: -10, vol: 5e4 }]));
+    let site = { asof: MON, live: { date: MON, hms: "09:41" }, groups: [{ name: "甲", stocks: Object.keys(g) }], stocks: g }; w.F.setBot(async () => site);
+    for (const k of ["", K]) assert.strictEqual((await w.get("/api/board?k=" + k)).status, 404, "沒設鑰匙一律關閉"); w.env.BOARD_KEY = K; assert.strictEqual((await w.get("/api/board?k=" + "x".repeat(40))).status, 404); assert.strictEqual((await w.get("/api/board")).status, 404);
+    w.price = 108; await w.run(tw(MON, "10:04")); const r = await w.get("/api/board?k=" + K), x = await r.text(); assert.strictEqual(r.status, 200); assert.ok(/no-store/.test(r.headers.get("cache-control"))); assert.strictEqual(w.cache.size, 0);
+    assert.ok(/資料時間：2026-12-28 10:0\d 即時/.test(x) && /1\. 甲 \+8\.00%（領漲 股\d+ \+8\.00%）/.test(x) && /加權 108\.00（\+8\.00，\+8\.00%）/.test(x) && /沒有族群達標（6 成下跌）/.test(x), x); assert.strictEqual((await w.get("/api/live?k=" + K)).status, 401, "這把鑰匙不可看其他東西");
+    w.mode = () => ({ ms: 50, status: 403 }); await w.run(tw(MON, "10:40")); site = { ...site, live: { date: MON, hms: "10:19" } }; const y = await (await w.get("/api/board?k=" + K)).text(); assert.ok(/10:19（即時價目前拿不到，這是約晚 20 分鐘的備援價）/.test(y) && /1\. 甲 -10\.00%（領跌/.test(y), y);
+    site = { ...site, asof: FRI, live: null }; const w2 = world({ start: tw(MON, "10:00"), day: FRI }); w2.env.BOARD_KEY = K; w2.F.setBot(async () => site); assert.ok(/還沒有盤中資料/.test(await (await w2.get("/api/board?k=" + K)).text()));
+  });
   await t("我的持股：盤中 20 秒內共用、太舊不給；收盤後給今天的最後價", async () => {
     const w = world({ start: tw(MON, "08:59") }), H = [{ ex: "tse", code: "1102" }, { ex: "otc", code: "1101" }]; await w.run(tw(MON, "10:00")); let q = await w.F.holdQuotesLv(H, w.env);
     assert.strictEqual(q["1102"].c, 100); assert.strictEqual(q["1102"].d, "20261228"); assert.strictEqual(q["1102"].u, 110); assert.strictEqual(q["1102"].t.slice(0, 5), "10:00");

@@ -145,7 +145,7 @@ function lvMerge(d, s) {
   if (s.d > base && !(s.c >= 0.8)) return d;                      // 網站還是前一個交易日：名單八成以上有今天的價才套，不然今天和昨天的漲跌會混在一起
   const st = { ...d.stocks }; let n = 0; if (s.d > base) for (const c in st) if (!s.q[c]) st[c] = { ...st[c], vol: 0 };        // 還沒有今天價格的：成交量當 0，族群統計就不會算進昨天的漲跌
   for (const c in s.q) if (st[c] && s.q[c][0] > 0 && s.q[c][1] > 0) { st[c] = { ...st[c], ...lvStock(st[c], s.q[c], s.d === base), stale: undefined, wait: undefined }; n++; }
-  return n ? { ...d, stocks: st, asof: s.d, live: { date: s.d, hms: lvTw(s.at * 1000).hms.slice(0, 5), n } } : d;
+  return n ? { ...d, stocks: st, asof: s.d, live: { date: s.d, hms: lvTw(s.at * 1000).hms.slice(0, 5), n }, lvn: n } : d;
 }
 async function lvData(env, d) { try { const o = await lvDO(env, { op: "lvGet" }); return o && o.v ? lvMerge(d, JSON.parse(o.v)) : d; } catch (e) { return d; } }
 const isAdm = async (req, env) => !!env.US && /(?:^|;\s*)us_auth=/.test(req.headers.get("cookie") || "") && await usAuthed(req, env).catch(() => false);
@@ -1349,6 +1349,26 @@ function botStrong(d) {
   const g = botGroups(d), f = r => `${botGem(r.name)} ${r.name}　中位漲跌 ${bpc(r.med, 2, -3)}　${bud(r.up, r.dn)}${WJ}（共${NB}${r.n}${NB}檔）`,
     fs = r => `${botGem(r.name)} ${r.name}　平均漲跌 ${bpc(r.mean, 2, -3)}（中位 ${bpc(r.med, 2, -3)}）　${bud(r.up, r.dn)}${WJ}（共${NB}${r.n}${NB}檔）`;
   return [botHead(d), "🔥【強勢族群】（6 成上漲、平均漲幅 ≥ +2%）", ...(g.strong.length ? g.strong.map(fs) : ["今天沒有符合條件的強勢族群"]), "🧊【弱勢族群】", ...(g.weak.length ? g.weak.map(f) : ["今天沒有符合條件的弱勢族群"])].join("\n");
+}
+// 12/25 使用者：每天 10:00 的強弱族群回報要和登入版同步。純文字出口 /api/board：族群名稱、漲跌幅、領漲領跌股、大盤；算法和首頁「強弱族群」相同，即時價停擺時明講是備援
+function boardText(d, ix, now) {
+  const T = lvTw(now), day = d.live ? d.live.date : d.asof, f = v => (v > 0 ? "+" : "") + v.toFixed(2) + "%", g = botGroups(d), L = [];
+  if (day !== T.day) return `今天（${T.day}）還沒有盤中資料，網站資料日是 ${day}。休市日也會這樣。`;
+  L.push(d.lvn ? `資料時間：${day} ${d.live.hms} 即時` : `資料時間：${day} ${d.live ? d.live.hms : ""}${d.live && d.live.hms < "13:30" ? "（即時價目前拿不到，這是約晚 20 分鐘的備援價）" : " 收盤"}`);
+  const lead = (r, s) => { const a = [...r.set].map(c => d.stocks[c]).filter(x => x && x.chg != null && bval(x) >= 1e7).sort((p, q) => s * (q.chg - p.chg))[0]; return a ? `${a.name} ${f(a.chg)}` : ""; };
+  L.push("強勢族群（平均漲幅）：", ...(g.strong.length ? g.strong.slice(0, 3).map((r, i) => `${i + 1}. ${r.name} ${f(r.mean)}（領漲 ${lead(r, 1)}）`) : ["沒有族群達標（6 成上漲、平均漲幅 +2% 以上）"]));
+  L.push("弱勢族群（中位數）：", ...(g.weak.length ? g.weak.slice(0, 5).map((r, i) => `${i + 1}. ${r.name} ${f(r.med)}（領跌 ${lead(r, -1)}）`) : ["沒有族群達標（6 成下跌）"]));
+  const I = ix.filter(x => x.q && x.q.prev > 0).map(({ n, q }) => { const c = q.c - q.prev; return `${n} ${q.c.toFixed(2)}（${c > 0 ? "+" : ""}${c.toFixed(2)}，${f(c / q.prev * 100)}）`; });
+  if (I.length) L.push("大盤：" + I.join("；"));
+  return L.join("\n");
+}
+async function boardRoute(req, env, u) {
+  const H = { "content-type": "text/plain; charset=utf-8", "cache-control": "private, no-store", "x-robots-tag": "noindex" }, key = env.BOARD_KEY, k = u.searchParams.get("k") || "";
+  const ok = (typeof key === "string" && key.length >= 32 && await botSha("b:" + k) === await botSha("b:" + key)) || await isAdm(req, env);
+  if (!ok) return new Response("Not found", { status: 404, headers: H });                                  // 沒設鑰匙＝關閉；鑰匙只能看這段文字，不能登入、看不到其他東西
+  const now = Date.now(), d = await lvData(env, await botData("https://assets.local", env, false));
+  const ix = await Promise.all([["加權", "^TWII"], ["櫃買", "^TWOII"]].map(async ([n, s]) => { const o = await lvDO(env, { op: "lvOne", s }); let q = o && o.q; if (!q) { try { q = await bkIndex(env, s); } catch (e) { /* 沒有就不寫 */ } } return { n, q: q && q.date === lvTw(now).day ? q : null }; }));
+  return new Response(boardText(d, ix, now), { status: 200, headers: H });
 }
 // 12/3 使用者：近 5 個交易日（滾動，不是本週）累計漲幅強勢族群。w5＝收盤÷5 個交易日前收盤−1（還原價，analyze.py 算，停牌與新股沒有）；
 // 規則：成交值 ≥1000 萬、至少 5 檔有 w5、上漲家數 ≥5 成、中位累計漲幅 >0，依中位數排前 5（雙族群重疊 >50% 只留一個）；代表個股＝成交值 ≥5000 萬、累計漲幅最大前 3
@@ -2863,6 +2883,7 @@ export default {
       const o = await botDO(env, { op: "txget" });
       return new Response(JSON.stringify({ rows: (o && o.rows) || [], at: (o && o.at) || null }), { status: 200, headers: { "content-type": "application/json", "cache-control": "private, no-store" } });
     }
+    if (u.pathname === "/api/board") return boardRoute(req, env, u);
     if (u.pathname === "/api/live") {                                      // 登入版即時價快照：只給登入的管理者，不進任何共用快取
       const H = { "content-type": "application/json", "cache-control": "private, no-store" };
       if (!(await isAdm(req, env))) return new Response("{}", { status: 401, headers: H });
