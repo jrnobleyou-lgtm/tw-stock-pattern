@@ -18,8 +18,8 @@ style = style.replace(".wrap{max-width:1100px;margin:0 auto;padding:0 16px 40px}
 style = style.replace("header{padding:16px;", "header{padding:16px 0;")
 style = style.replace("*{box-sizing:border-box}", "*{box-sizing:border-box}\n:root{color-scheme:dark}")
 style = style.replace("body{margin:0;", "body{margin:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));")
-bg = base64.b64encode(open(f"{R}/site/bg.jpg","rb").read()).decode()
-style = style.replace("url(bg.jpg)", "url(data:image/jpeg;base64,"+bg+")")
+bg = base64.b64encode(open(f"{R}/site/bg.webp","rb").read()).decode()
+style = style.replace("url(bg.webp)", "url(data:image/webp;base64,"+bg+")")
 out = f'''<title>每日股票型態確認</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>{style}</style>

@@ -133,7 +133,7 @@ async function misBatch(ex) {
 }
 
 // ── 台指期（大台近月）即時：期交所行情網站，日盤（MarketType 0）與夜盤（MarketType 1）
-let txErr = "";
+let txErr = "", txDownAt = 0;                                          // 12/24 期交所連續失敗的時間：5 分鐘內直接用備援，不要每次白等兩回
 const txLast = {};
 async function taifexList(mt, cid = "TXF") {
   const lk = cid === "TXF" ? mt : mt + cid;                            // 快取分商品（大台沿用舊的 key）
@@ -281,7 +281,7 @@ async function usAuthed(req, env) {
 }
 const page = (title, body, wide = false) => new Response(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="/favicon.ico">
 <script>try{if(localStorage.getItem("work")==="1"){document.documentElement.classList.add("work");document.querySelector("link[rel=icon]").href="/icon-work-32.png"}}catch(_){}</script>
-<style>html.work body{background:#07060d url(/bg-work.jpg) center/cover}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#100c1f url(/bg.jpg) center/cover;font:15px/1.6 -apple-system,"Noto Sans TC","PingFang TC",sans-serif;color:#ece8f5}
+<style>html.work body{background:#07060d url(/bg-work.jpg) center/cover}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#100c1f url(/bg.webp) center/cover;font:15px/1.6 -apple-system,"Noto Sans TC","PingFang TC",sans-serif;color:#ece8f5}
 .box{background:rgba(20,16,32,.92);border:1px solid #3a3450;border-radius:12px;padding:24px;width:min(92vw,380px);display:flex;flex-direction:column;gap:12px}
 h1{font-size:19px;margin:0}input{font:inherit;padding:9px 11px;border-radius:8px;border:1px solid #3a3450;background:#0c0a16;color:#ece8f5}
 button{font:inherit;padding:9px;border-radius:8px;border:0;background:#f0d34a;color:#241c00;font-weight:700;cursor:pointer}.m{color:#9a93ad;font-size:13px}.e{color:#fb7185;font-size:13px}a{color:#c9b6ff}
@@ -2761,7 +2761,17 @@ export default {
       try {
         const ck = new Request("https://cache.local/api/tx"), cache = caches.default;        // 同一節點 5 秒內共用一次結果，減少對期交所的請求
         const hit = await cache.match(ck); if (hit) return hit;
-        const [d, n] = await Promise.all([taifexList(0), taifexList(1)]);
+        const probe = async () => {                                    // 期交所兩個時段都拿不到＝記下時間；拿到就清掉
+          const r = await Promise.all([taifexList(0), taifexList(1)]); txDownAt = r[0] || r[1] ? 0 : Date.now(); return r;
+        };
+        const down = env.SRC_FUT && (Date.now() - txDownAt < 300000 || !!(await cache.match(new Request("https://cache.local/txdown")).catch(() => null)));
+        let y0 = null; if (down) { try { y0 = await altTX(env); } catch (e) { /* 備援也失敗就照原本流程 */ } }
+        if (y0) {
+          const resp = new Response(JSON.stringify(y0), { status: 200, headers: { "content-type": "application/json", "cache-control": "public, max-age=5" } });
+          ctx.waitUntil(cache.put(ck, resp.clone())); return resp;
+        }
+        const [d, n] = await probe();
+        if (txDownAt) ctx.waitUntil(cache.put(new Request("https://cache.local/txdown"), new Response("1", { headers: { "cache-control": "public, max-age=300" } })));
         const day = txPick(d), night = txPick(n);
         let out = { day: day.fut, night: night.fut, spot: day.spot, spotNight: night.spot };
         if (!out.day && !out.night) {
