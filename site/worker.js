@@ -57,6 +57,7 @@ const num = x => { const v = parseFloat(x); return isFinite(v) ? v : null; };
 const lvPos = x => { const v = num(x); return v != null && v > 0 ? v : null; };                                    // 價格一定大於 0（"-"、0 都視為沒有）
 const lvTop = s => { for (const t of String(s || "").split("_")) { const v = lvPos(t); if (v) return v; } return null; };
 const lvTw = ms => { const t = new Date(ms + 8 * 3600e3); return { day: t.toISOString().slice(0, 10), wd: t.getUTCDay(), mn: t.getUTCHours() * 60 + t.getUTCMinutes(), hms: t.toISOString().slice(11, 19) }; };
+const lvShutAt = d => (d ? Date.parse(d + "T13:30:00+08:00") / 1000 : Infinity);
 const lvCh = x => (x[0] === "o" ? "otc_" : "tse_") + x.slice(1) + ".tw";                                            // 名單寫法 t2330／o6488 → 查詢代號
 function lvSymX(sym) { const m = String(sym).match(/^(\d{4,6}[A-Z]?)\.(TW|TWO)$/); return m ? (m[2] === "TW" ? "t" : "o") + m[1] : null; }   // 2330.TW → t2330
 async function lvFetch(env, chs, to = LV.to) {                    // 回傳 {rows} 或 {err, wall}；wall＝對方明確拒絕，呼叫端要停下來，不可換方法再試
@@ -127,6 +128,11 @@ async function lvTick(env, when) {                                 // 每分鐘�
   if (r && r.need) { const l = await lvList(env); if (l) r = await lvDO(env, { op: "lvKick", test, ...l }); }
   if (r && r.report && (test || t.mn % 60 === 30 || t.mn === LV.end - 1)) await env.US.put("live/result", JSON.stringify({ at: new Date(when).toISOString(), ...r.report }));   // 一天最多約 6 次寫入
 }
+async function lvAlert(env, now) {                                  // 盤中收集器停擺 → 登入後的網頁底部提醒：現在看到的是備援價
+  const t = lvTw(now); if (!lvCfg(env).u || t.wd < 1 || t.wd > 5 || t.mn < LV.from + 10 || t.mn >= LV.shut) return "";
+  const s = await lvDO(env, { op: "lvStat" }); if (s && (s.hol || s.fin || (!s.rest && now / 1000 - s.last < 600))) return "";
+  return `即時價目前停擺，畫面先用備援價（約晚 20 分鐘），持股提醒也會暫停。${s && s.wall >= 3 ? "今天不會再試，下一個交易日自動恢復。" : "系統會自動再試，恢復後這行就會消失。"}`;
+}
 // 把登入版即時價套進網站資料（給只有我看得到的通知用）。回傳新的一份，不可改到原本那份：那份訪客的小助手也在用
 function lvStock(x, r, same) {                                     // r＝[現價, 參考價, 量（張）]；same＝網站資料已經是同一天
   const chg = Math.round((r[0] / r[1] - 1) * 10000) / 100, o = { close: r[0], pc: r[1], chg, vol: r[2] };
@@ -135,7 +141,7 @@ function lvStock(x, r, same) {                                     // r＝[現�
 }
 function lvMerge(d, s) {
   if (!d || !d.stocks || !s || !s.q || !s.d) return d;
-  const base = d.live ? d.live.date : d.asof; if (s.d < base || (s.d === base && (!d.live || d.live.hms >= "13:30"))) return d;      // 網站已經是收盤價就不套
+  const base = d.live ? d.live.date : d.asof; if (s.d < base || (s.d === base && (!d.live || d.live.hms >= "13:30" || lvTw(s.at * 1000).hms < d.live.hms))) return d;      // 網站已經是收盤價就不套
   const st = { ...d.stocks }; let n = 0;
   for (const c in s.q) if (st[c] && s.q[c][0] > 0 && s.q[c][1] > 0) { st[c] = { ...st[c], ...lvStock(st[c], s.q[c], s.d === base), stale: undefined, wait: undefined }; n++; }
   return n ? { ...d, stocks: st, asof: s.d, live: { date: s.d, hms: lvTw(s.at * 1000).hms.slice(0, 5), n } } : d;
@@ -1743,6 +1749,7 @@ export class Quota {                                                          //
     if (now < this.lvF) return true;
     return t.wd >= 1 && t.wd <= 5 && t.mn >= LV.from && t.mn < LV.end && !S.hol && !S.fin;
   }
+  lvShut() { return lvShutAt(this.lv.d); }                                         // 資料日 13:30（秒）：這之後拿到的就是收盤價
   lvLast(x) { return Math.max((this.lv.q[x.slice(1)] || [])[7] || 0, this.lvAsk[x] || 0); }
   lvTake(r, pick, now, sec) {                                                  // 收下一批結果；pick＝這批問了誰（單獨查詢時不調整檔數）
     const lv = this.lv, S = lv.s, at = Math.floor(now / 1000);
@@ -1781,7 +1788,11 @@ export class Quota {                                                          //
   }
   async lvOp(j, now) {
     const lv = this.lvInit(now), S = lv.s, at = Math.floor(now / 1000);
-    if (j.op === "lvGet") { const q = {}; let m = 0; for (const c in lv.q) { const r = lv.q[c]; q[c] = [r[0], r[1], r[5]]; if (r[7] > m) m = r[7]; } return { v: JSON.stringify({ d: lv.d, at: m, on: this.lvOn(now) ? 1 : 0, q }) }; }
+    if (j.op === "lvGet") {                                                    // 太久沒更新的不給（名單外、只點開過一次的）；收盤後只給 13:30 以後拿到的
+      const q = {}; let m = 0; for (const c in lv.q) m = Math.max(m, lv.q[c][7]);
+      const lo = S.fin && lv.d === S.day ? this.lvShut() : m - 900; for (const c in lv.q) { const r = lv.q[c]; if (r[7] >= lo) q[c] = [r[0], r[1], r[5]]; }
+      return { v: JSON.stringify({ d: lv.d, at: m, on: this.lvOn(now) ? 1 : 0, q }) };
+    }
     if (j.op === "lvKick") {
       if (j.list) { this.lvL = { day: S.day, list: j.list, pri: j.pri || [] }; this.lvPut("lvlist", this.lvL); }
       if (this.lvL.day !== S.day || !this.lvL.list.length) return { need: 1 };
@@ -1801,7 +1812,7 @@ export class Quota {                                                          //
     if (j.op === "lvMany") {                                                   // 我的持股：任一檔超過 20 秒就整批問一次
       const L = (j.x || []).filter(x => /^[to][0-9A-Z]{4,6}$/.test(x)).slice(0, 40), on = this.lvOn(now), q = {};
       if (on && L.some(x => at - ((lv.q[x.slice(1)] || [])[7] || 0) > 20)) { const s = Date.now(), f = await lvFetch(this.env, L.map(lvCh)); this.lvTake(f, L, Date.now(), (Date.now() - s) / 1000); }
-      for (const x of L) { const r = lv.q[x.slice(1)]; if (r && (!on || at - r[7] <= 300)) q[x.slice(1)] = r; }
+      for (const x of L) { const r = lv.q[x.slice(1)]; if (r && (at - r[7] <= 300 || r[7] >= this.lvShut())) q[x.slice(1)] = r; }      // 5 分鐘內的，或收盤後拿到的；中途停擺留下的舊價不給
       return { d: lv.d, q };
     }
     return { error: "bad op" };
@@ -1949,15 +1960,16 @@ async function holdQuotesLv(h, env) {                           // 持股現價�
   for (const c in q) { const r = q[c]; out[c] = { c: r[0], y: r[1], u: r[8], w: r[9], d: String(d || "").replace(/-/g, ""), t: lvTw(r[6] * 1000).hms, z: r[10] }; }
   return out;
 }
-async function holdQuotes(h, env) {                              // 先問即時價；拿不到就改用網站自己的資料（收盤價與漲跌幅，且必須是今天的資料才用）
-  const q = await holdQuotesLv(h, env), shut = lvTw(Date.now()).mn >= LV.shut, lack = h.filter(x => !(q[x.code.toUpperCase()] || {}).c);
-  if (!lack.length || (lack.length < h.length && !shut)) return q;                                     // 盤中只缺幾檔：照舊留空（備援晚 20 分鐘，不能拿來判斷停損）；收盤後缺的才用網站資料補
+async function holdQuotes(h, env) {                              // 先問即時價；拿不到、或網站的資料日比較新，就用網站自己的資料（收盤價與漲跌幅）
+  const q = await holdQuotesLv(h, env), T = lvTw(Date.now()), today = T.day.replace(/-/g, ""), of = x => q[x.code.toUpperCase()] || {}, lack = h.filter(x => !of(x).c || of(x).d !== today);
+  if (!lack.length || (lack.length < h.length && T.mn < LV.shut)) return q;                              // 盤中只缺幾檔：照舊留空（備援晚 20 分鐘，不能拿來判斷停損）；其他時候缺的才用網站資料補
   try {
-    const d = await botData("https://assets.local", env, false), today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10).replace(/-/g, "");
-    if (String(d.asof || "").replace(/\D/g, "").slice(0, 8) !== today) return q;
-    const out = { ...q };
-    for (const x of lack) { const st = d.stocks[x.code] || d.stocks[x.code.toUpperCase()]; if (st && st.close > 0) out[x.code.toUpperCase()] = { c: st.close, y: st.chg != null ? st.close / (1 + st.chg / 100) : null, u: null, w: null, d: "", t: "", z: st.close, fb: true }; }   // d 留空、fb＝來自網站資料：盤中提醒判斷「今天有成交」只認即時行情，收盤後才接受 fb
-    return Object.keys(out).length ? out : q;
+    const d = await botData("https://assets.local", env, false), asof = String(d.asof || "").replace(/\D/g, "").slice(0, 8), now = asof === today, out = { ...q };
+    for (const x of lack) {                                                                              // d 留空、fb＝今天的網站資料：盤中提醒判斷「今天有成交」只認即時價，收盤後才接受 fb
+      const st = d.stocks[x.code] || d.stocks[x.code.toUpperCase()]; if (!(st && st.close > 0) || !(now || (of(x).c && of(x).d < asof))) continue;
+      out[x.code.toUpperCase()] = { c: st.close, y: st.chg != null ? st.close / (1 + st.chg / 100) : null, u: null, w: null, d: now ? "" : asof, t: "", z: st.close, fb: now };
+    }
+    return out;
   } catch (e) { return q; }
 }
 const f2 = v => v == null ? "—" : (Math.round(v * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -2603,7 +2615,7 @@ async function holdTick(env, when) {
   if (!(await env.US.get("hold/chat"))) return "off";
   if (mn >= 930) return holdInsTick(env, day);
   const d = await loadHold(env), hq = d.hold.filter(x => x.sh > 0), qs = await holdQuotes(hq, env), today = day.replace(/-/g, "");
-  if (!Object.values(qs).some(q => q && q.c && (q.d === today || (mn >= 820 && q.fb)))) { if (++holdEmpty >= 20 && mn >= 570 && mn <= 810) holdClosed = day; return; }       // 今天沒有成交資料（連續 10 分鐘以上）＝休市
+  if (!Object.values(qs).some(q => q && q.c && (q.d === today || (mn >= 820 && q.fb)))) { if (Object.values(qs).some(q => q && q.fb)) return; if (++holdEmpty >= 20 && mn >= 570 && mn <= 810) holdClosed = day; return; }       // 網站有今天的資料＝有開盤、只是即時價暫停，等它恢復；兩邊都沒有（連續 10 分鐘以上）＝休市
   holdEmpty = 0;
   if (mn <= 810) {                                                 // 09:00–13:30 即時警示，同一項目一天只通知一次（先搶旗標再送，送失敗就放掉旗標下一輪補）
     const fresh = [], keys = [];
@@ -2804,6 +2816,7 @@ export default {
       if (nf) out.push(`新聞自動更新壞掉了（可能是 GitHub 的通行金鑰過期），請跟 Claude 說「新聞排程壞了」。`);
       const dc = await env.US.get("deploy/check");
       if (dc && dc !== "正常") out.push(`網站自動上線的檢查有問題（${dc}），請跟 Claude 說。`);
+      const lv = await lvAlert(env, Date.now()); if (lv) out.push(lv);
       out.push(...(await dataLagAlerts(u.origin, env)));
       return new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
     }

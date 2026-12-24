@@ -17,8 +17,13 @@ class TestWorker(unittest.TestCase):
         r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "sum_check.js")], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
     @unittest.skipUnless(shutil.which("node"), "沒有 node")
+    def test_live_collector(self):
+        """12/25：登入版即時價——整個交易日快轉、被拒絕就停、訪客拿不到"""
+        r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "live_check.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+    @unittest.skipUnless(shutil.which("node"), "沒有 node")
     def test_tx_breaker(self):
-        """12/24：期交所連不上時直接用備援，不重複白等"""
+        """台指期：訪客一律備援；登入先問主來源，連不上時 5 分鐘內直接用備援"""
         r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "tx_check.js")], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
