@@ -620,19 +620,21 @@ addEventListener("resize",()=>fitHdr());
 function liveTxt(){const d=D.live.date.slice(5),h=D.live.hms;return h>="13:30"?`型態依 ${d} 收盤價計算（官方資料隔日更新）`:`型態依 ${d} ${h} 盤中價格計算${lvTxt()||"（每 10 分更新）"}`}
 function asofBase(){const am=D.asofM||{};return (D.live?liveTxt():((am.TWSE&&am.TPEX&&am.TWSE!==am.TPEX)?`資料日期　上市 ${am.TWSE.slice(5)}・上櫃 ${am.TPEX.slice(5)}`:"資料日期 "+D.asof)+lvTxt())+usLiveTxt()}
 /* 12/25 登入版即時價：/api/live（只給登入的管理者，沒登入回 401 就不再問）。只改個股的現價、昨收、漲跌幅、量、近 5 日漲跌與權值股貢獻點數；五種型態仍照上面寫的時間計算。
-   原值留在 x._o，每次都從原值重算；網站資料已經是收盤價、或比快照新，就不套 */
+   原值留在 x._o，每次都從原值重算；網站還是前一個交易日時，名單八成以上有今天的價才套，還沒更新到的標 _old、不參加族群統計；網站資料已經是收盤價、或比快照新，就不套 */
 let lvSnap=null,lvOn=false,lvKey="",lvOff=!/(?:^|;\s*)adm=1/.test(document.cookie)||D.market==="US",lvTimer=null,lvAt=0;
 const lvHms=()=>new Date((lvSnap.at+28800)*1000).toISOString().slice(11,16);
 function lvTxt(){return lvOn?`（漲跌 ${lvHms()} 即時）`:""}
-function lvOk(){const s=lvSnap;if(!s||!s.q||!s.d||!(s.at>0))return false;const L=D.live,b=L?L.date:D.asof;return s.d>b||(s.d===b&&!!L&&L.hms<"13:30"&&lvHms()>=L.hms)}
+function lvOk(){const s=lvSnap;if(!s||!s.q||!s.d||!(s.at>0))return false;const L=D.live,b=L?L.date:D.asof;return(s.d>b&&s.c>=.8)||(s.d===b&&!!L&&L.hms<"13:30"&&lvHms()>=L.hms)}
 function lvStock(o,r,same){const chg=Math.round((r[0]/r[1]-1)*10000)/100,x={close:r[0],pc:r[1],chg,vol:r[2],r5:o.r5,w5:o.w5,wc:o.wc,stale:undefined,wait:undefined};
   if(Array.isArray(o.r5)&&o.r5.length===5){x.r5=(same?o.r5.slice(0,4):o.r5.slice(1)).concat(chg);x.w5=Math.round((x.r5.reduce((p,v)=>p*(1+v/100),1)-1)*1000)/10}return x}
 function lvApply(){
   lvOn=false;if(!lvOk())return false;
-  const s=lvSnap,same=s.d===(D.live?D.live.date:D.asof),W=D.wtm;let n=0;
+  const s=lvSnap,same=s.d===(D.live?D.live.date:D.asof),W=D.wtm,q=liveIdx.TWII&&liveIdx.TWII.date===s.d?liveIdx.TWII:null,tb=((D.index||{}).TWII||{}).bars||[];let n=0;
+  const px=same?W&&W.idx:q&&q.prev>0?q.prev:tb.length?tb[tb.length-1][4]:0;       /* 加權指數昨收：網站還是前一個交易日時，W.idx 是再前一天的 */
+  if(!same)for(const c in D.stocks)if(!s.q[c])D.stocks[c]._old=1;
   for(const c in s.q){const x=D.stocks[c],r=s.q[c];if(!x||!(r[0]>0&&r[1]>0))continue;
-    const o=x._o||(x._o={r5:x.r5,w5:x.w5,wc:x.wc});Object.assign(x,lvStock(o,r,same));if(x.wt!=null&&W&&W.idx)x.wc=Math.round(x.wt/100*x.chg/100*W.idx*10)/10;n++}
-  const q=liveIdx.TWII;if(n&&W&&W.idx&&q&&q.date===s.d&&q.c>0)W.all=Math.round((q.c-W.idx)*10)/10;       /* 權值股頁的「大盤約變動」跟著用即時指數 */
+    const o=x._o||(x._o={r5:x.r5,w5:x.w5,wc:x.wc});Object.assign(x,lvStock(o,r,same));if(x.wt!=null&&px)x.wc=Math.round(x.wt/100*x.chg/100*px*10)/10;n++}
+  if(n&&W&&px&&q&&q.c>0)W.all=Math.round((q.c-px)*10)/10;       /* 權值股頁的「大盤約變動」跟著用即時指數 */
   return lvOn=n>0;
 }
 async function lvPull(){
@@ -845,7 +847,7 @@ function swGroups(){
   const MINV=1e7, med=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length%2?b[m]:(b[m-1]+b[m])/2};
   const rows=[]; let smallG=[];
   for(const g of D.groups){
-    const L=g.stocks.map(c=>D.stocks[c]).filter(s=>s&&s.chg!=null&&s.close*s.vol*1000>=MINV);
+    const L=g.stocks.map(c=>D.stocks[c]).filter(s=>s&&!s._old&&s.chg!=null&&s.close*s.vol*1000>=MINV);
     if(L.length<5){ if(L.length>=1){const c1=L.map(s=>s.chg),bs=L.reduce((x,y)=>y.chg>x.chg?y:x),ws=L.reduce((x,y)=>y.chg<x.chg?y:x);(smallG=smallG||[]).push({name:g.name,n:L.length,med:med(c1),mean:c1.reduce((x,y)=>x+y,0)/c1.length,best:bs,worst:ws})} continue }   /* 12/10 樣本少（1～4 檔）另外收集，供「小族群大漲／大跌」用 */
     const ch=L.map(s=>s.chg), up=ch.filter(x=>x>0).length, dn=ch.filter(x=>x<0).length;
     const best=L.reduce((a,b)=>b.chg>a.chg?b:a), worst=L.reduce((a,b)=>b.chg<a.chg?b:a);
@@ -1078,7 +1080,7 @@ function gsSet(k,d){
   else {GSE=false;GSW=null}
   GSK=k;GSD=d;try{localStorage.setItem("gsk",k);localStorage.setItem("gsd",d)}catch(e){}gsRender()}
 function gAvgCell(g){   /* 11/30 使用者：族群表「檔數」左邊加族群平均漲幅（紅漲綠跌；不含新股、停牌） */
-  const a=g.stocks.map(c=>D.stocks[c]).filter(x=>x&&!x.new&&!x.stale&&x.chg!=null).map(x=>x.chg);
+  const a=g.stocks.map(c=>D.stocks[c]).filter(x=>x&&!x.new&&!x.stale&&!x._old&&x.chg!=null).map(x=>x.chg);
   if(!a.length) return '<td class="gavg mute">—</td>';
   const m=a.reduce((t,v)=>t+v,0)/a.length, r=Math.round(m*100)/100;
   return `<td class="gavg" style="color:${chgColor(r)};font-weight:700">${r>0?"+":""}${r.toFixed(2)}%</td>`;
@@ -2019,7 +2021,8 @@ function txhSetup(){
   const sp=document.createElement("div"); sp.id="txhp"; sp.style.cssText="display:none;flex:1;min-height:0;overflow:auto;padding:0 4px 6px"; ch.after(sp);
   let T=null, TB=null, view={show:0,end:0}, sel=null, C=null, raf=0, liveAt=undefined;   /* liveAt：undefined＝還沒載入；null＝沒有任何成功上傳；數字＝最後成功上傳時間（ms，含「休市沒資料」的心跳） */
   /* 12/15 即時補棒：期交所每筆成交檔隔天才有，夜盤與隔天日盤先用 /api/txh-live（Worker 每分鐘取樣）接在正式資料後面，畫成淡色；正式檔一出現就以正式為準 */
-  const liveLoad=()=>{if(!TB||!TB.t||!el.isConnected)return;fetch("/api/txh-live",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.rows||!TB)return;liveAt=j.at||null;
+  const liveLoad=()=>{if(!TB||!TB.t||!el.isConnected)return;fetch("/api/txh-live",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.rows||!TB||j.pub)return;liveAt=j.at||null;      /* pub＝沒登入，沒有即時補棒：不畫、也不顯示「中斷」 */
+    
     const gy=+String(TB.gen).slice(0,4),gm=+String(TB.gen).slice(5,7),ord=t=>{const mm=+t.slice(0,2);return((mm>gm?gy-1:gy)*10000+mm*100+ +t.slice(2,4))*100+ +t.slice(5,7)};
     const n0=TB.t.length,last=ord(TB.t[n0-1]),rows=j.rows.filter(r=>r.o!=null&&+r.k.slice(0,8)*100+ +r.k.slice(9)>last).sort((a,b)=>a.k<b.k?-1:1);
     const M={...TB,t:TB.t.slice(),tx:TB.tx.slice(),te:TB.te.slice(),tf:TB.tf.slice(),nOff:n0};

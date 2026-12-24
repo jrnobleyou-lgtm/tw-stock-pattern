@@ -23,9 +23,10 @@ let n = 0; const t = (name, f) => Promise.resolve().then(f).then(() => { n++; },
     assert.strictEqual(await F.quoteAllow({ QUOTA: { idFromName: () => 1, get: () => ({ fetch: async () => { throw new Error("DO 壞了"); } }) } }, new Request("https://x.test/")), true);
   });
   await t("看門狗：循環開始不到 40 分鐘不重啟", async () => {
-    const mk = runs => F.intradayYoung({ GH_TOKEN: "x" });
-    const orig = ctx.fetch, run = age => { ctx.fetch = async () => ({ json: async () => ({ workflow_runs: age == null ? [] : [{ created_at: new Date(Date.now() - age * 60000).toISOString() }] }) }); return F.intradayYoung({ GH_TOKEN: "x" }); };
-    assert.strictEqual(await run(20), true); assert.strictEqual(await run(60), false); assert.strictEqual(await run(null), false);
+    const orig = ctx.fetch;
+    const T = hm => Date.parse(`2026-12-28T${hm}:00+08:00`), run2 = (from, now) => { ctx.fetch = async () => ({ json: async () => ({ workflow_runs: from ? [{ created_at: new Date(T(from)).toISOString() }] : [] }) }); return F.intradayYoung({ GH_TOKEN: "x" }, T(now)); };
+    assert.strictEqual(await run2("12:00", "12:20"), true); assert.strictEqual(await run2("11:00", "12:00"), false); assert.strictEqual(await run2(null, "12:00"), false);
+    assert.strictEqual(await run2("08:50", "09:40"), true, "08:50 啟動的 09:21 才抓第一輪，09:40 不可砍掉"); assert.strictEqual(await run2("08:50", "10:10"), true, "休市日它自己會在 10:08 前結束"); assert.strictEqual(await run2("08:50", "10:12"), false); assert.strictEqual(await run2("09:50", "10:20"), true);
     ctx.fetch = orig;
   });
   await t("美股午間提醒時間（美東 13:00；提早收盤改收盤前 2 小時）", () => {

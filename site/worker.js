@@ -142,7 +142,8 @@ function lvStock(x, r, same) {                                     // r＝[現�
 function lvMerge(d, s) {
   if (!d || !d.stocks || !s || !s.q || !s.d) return d;
   const base = d.live ? d.live.date : d.asof; if (s.d < base || (s.d === base && (!d.live || d.live.hms >= "13:30" || lvTw(s.at * 1000).hms < d.live.hms))) return d;      // 網站已經是收盤價就不套
-  const st = { ...d.stocks }; let n = 0;
+  if (s.d > base && !(s.c >= 0.8)) return d;                      // 網站還是前一個交易日：名單八成以上有今天的價才套，不然今天和昨天的漲跌會混在一起
+  const st = { ...d.stocks }; let n = 0; if (s.d > base) for (const c in st) if (!s.q[c]) st[c] = { ...st[c], vol: 0 };        // 還沒有今天價格的：成交量當 0，族群統計就不會算進昨天的漲跌
   for (const c in s.q) if (st[c] && s.q[c][0] > 0 && s.q[c][1] > 0) { st[c] = { ...st[c], ...lvStock(st[c], s.q[c], s.d === base), stale: undefined, wait: undefined }; n++; }
   return n ? { ...d, stocks: st, asof: s.d, live: { date: s.d, hms: lvTw(s.at * 1000).hms.slice(0, 5), n } } : d;
 }
@@ -150,16 +151,18 @@ async function lvData(env, d) { try { const o = await lvDO(env, { op: "lvGet" })
 const isAdm = async (req, env) => !!env.US && /(?:^|;\s*)us_auth=/.test(req.headers.get("cookie") || "") && await usAuthed(req, env).catch(() => false);
 
 // ── 台指期（大台近月）即時：登入版用（來源在機密設定 LIVE_CFG 的 tx），日盤 MarketType 0、夜盤 MarketType 1；沒登入一律用備援 altTX()
+let txRest = 0, txMemo = null;                              // 對方拒絕：到這個時間前不再問；登入版 5 秒內共用的結果只放記憶體
 let txDownAt = 0;                                          // 12/24 主來源連續失敗的時間：5 分鐘內直接用備援，不要每次白等兩回
 const txLast = {};
 async function txList(env, mt, cid = "TXF") {
-  const C = lvCfg(env).tx; if (!C || !C.u) return null;
+  const C = lvCfg(env).tx; if (!C || !C.u || Date.now() < txRest) return null;
   const lk = cid === "TXF" ? mt : mt + cid;                            // 快取分商品（大台沿用舊的 key）
   const body = JSON.stringify({ MarketType: String(mt), SymbolType: "F", KindID: "1", CID: cid, ExpireMonth: "", RowSize: "全部", PageNo: "", SortColumn: "", AscDesc: "A" });
   for (let k = 0; k < 2; k++) {
     try {
       const r = await fetch(C.u, { method: "POST", body, headers: { "content-type": "application/json;charset=UTF-8", accept: "application/json, text/plain, */*", ...(C.h || {}) }, signal: AbortSignal.timeout(8000) });
       const t = await r.text();
+      if (r.status === 403 || r.status === 429) { txRest = Date.now() + LV.rest; return null; }
       if (!r.ok) continue;
       const j = JSON.parse(t);
       const list = j && j.RtData && j.RtData.QuoteList;
@@ -223,12 +226,16 @@ async function bkQuote(env, sym) {                                  // 公開版
   const x = await bkOne(env, m[1], m[2] === "TW"); if (!x) return null;
   return { date: x.d.replace(/^(\d{4})(\d\d)(\d\d)$/, "$1-$2-$3"), o: +x.o, h: +x.h, l: +x.l, c: +x.z, amt: null, v: +x.v * 1000, t: x.bt, hms: x.t, prev: null, delay: 20 };
 }
+async function bkIdxChart(env, sym) {
+  const r = await fetch(`${env.SRC_CHART}${encodeURIComponent(sym)}?interval=1m&range=1d`, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000), cf: { cacheTtl: 20, cacheEverything: true } });
+  const p = r.ok ? parseChart(await r.json()) : null; return p ? { ...p, amt: null, v: 0, hms: lvTw(p.t * 1000).hms, delay: 20 } : null;
+}
 async function bkIndex(env, sym) {                                  // 公開版加權／櫃買（來源在機密設定 LIVE_CFG 的 ix）
-  const C = lvCfg(env); if (!C.ix) return null;
+  const C = lvCfg(env); if (!C.ix) return sym === "^TWII" && env.SRC_CHART ? bkIdxChart(env, sym) : null;       // 沒設來源：加權改用走勢圖那個來源，櫃買沒有備用
   const r = await fetch(C.ix, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000), cf: { cacheTtl: 15, cacheEverything: true } }); if (!r.ok) return null;
   const x = (await r.json()).find(q => q.symbol === sym), f = k => { const v = x[k], n = Number(v && typeof v === "object" ? v.raw : v); return isFinite(n) && n > 0 ? n : null; }; if (!x) return null;
   const c = f("price"), o = f("regularMarketOpen"), ms = Date.parse(x.regularMarketTime); if (!c || !o || !ms) return null;
-  const t = lvTw(ms), m = f("turnoverM");
+  const t = lvTw(ms), m = C.ixa ? f(C.ixa) : null;
   return { date: t.day, o, h: f("regularMarketDayHigh") || Math.max(o, c), l: f("regularMarketDayLow") || Math.min(o, c), c, amt: m ? Math.round(m / 10) / 10 : null, v: 0, t: Math.floor(ms / 1000), hms: t.hms, prev: f("regularMarketPreviousClose"), delay: 0 };
 }
 function bkRow(res, code, ex) {                                          // 純函式：把一檔的當日走勢轉成 msgArray 的欄位（單位：成交量＝張）
@@ -985,10 +992,10 @@ async function deployWatchdog(env) {
 async function ghApi(env, path, init = {}) {
   return fetch(`https://api.github.com/repos/${REPO}${path}`, { ...init, headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-cron", "content-type": "application/json" } });
 }
-async function intradayYoung(env) {                               // 12/16：有盤中循環正在跑、且開始不到 40 分鐘 → true（看門狗先不重啟）；查不到一律 false（照原本規則重啟）
+async function intradayYoung(env, now = Date.now()) {             // 12/16：有盤中循環正在跑、且開始不到 40 分鐘 → true（看門狗先不重啟）；查不到一律 false（照原本規則重啟）。12/25：08:50 啟動的那個 09:21 才抓第一輪，從 09:31 起算（休市日它自己會在 10:08 前結束）
   try {
     const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/intraday.yml/runs?status=in_progress&per_page=3`, { headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-cron" } }).then(x => x.json());
-    return (r.workflow_runs || []).some(w => Date.now() - Date.parse(w.created_at) < 40 * 60000);
+    return (r.workflow_runs || []).some(w => now - Math.max(Date.parse(w.created_at), Math.min(now, Date.parse(lvTw(now).day + "T09:31:00+08:00"))) < 40 * 60000);
   } catch (e) { return false; }
 }
 async function restartIntraday(env) {            // 盤中循環卡住或沒起來：取消卡住的、重新觸發（盤中循環同時只會有一個）
@@ -1755,7 +1762,7 @@ export class Quota {                                                          //
     const lv = this.lv, S = lv.s, at = Math.floor(now / 1000);
     if (!r.rows) {
       S.ng++; S.bad++; S.err = r.err; for (const x of pick) this.lvAsk[x] = Math.max(this.lvAsk[x] || 0, at - 120);      // 沒拿到：當作兩分鐘前問過，排在前面但不馬上重問
-      if (r.wall) { S.wall++; S.rest = now + (S.wall >= 3 ? 12 * 3600e3 : LV.rest); } else if (S.bad >= 15) { S.rest = now + 180000; S.bad = 0; }      // 對方拒絕：停 15 分鐘，一天三次就停到隔天；連續拿不到：停 3 分鐘
+      if (r.wall) { if (now >= S.rest) { S.wall++; S.rest = now + (S.wall >= 3 ? 12 * 3600e3 : LV.rest); } } else if (S.bad >= 15) { S.rest = now + 180000; S.bad = 0; }      // 對方拒絕：停 15 分鐘，一天三次就停到隔天（同一時間送出的幾個一起被拒絕，只算一次）；連續拿不到：停 3 分鐘
       return 0;
     }
     S.ok++; S.bad = 0; S.sec += sec; let n = 0;
@@ -1786,12 +1793,16 @@ export class Quota {                                                          //
     this.lvBusy = 0; this.lvPut("lv", lv);
     if (this.lvOn(Date.now())) await this.state.storage.setAlarm(Date.now() + 50);
   }
+  lvSolo(k, chs, pick, to) {                                                   // 單獨查詢（點開個股、大盤、持股）：一樣的正在問就等同一個結果，不重複送
+    const F = this.lvFly || (this.lvFly = {}), s = Date.now();
+    return F[k] || (F[k] = lvFetch(this.env, chs, to).then(f => { this.lvTake(f, pick, Date.now(), (Date.now() - s) / 1000); }).finally(() => { delete F[k]; }));
+  }
   async lvOp(j, now) {
     const lv = this.lvInit(now), S = lv.s, at = Math.floor(now / 1000);
     if (j.op === "lvGet") {                                                    // 太久沒更新的不給（名單外、只點開過一次的）；收盤後只給 13:30 以後拿到的
       const q = {}; let m = 0; for (const c in lv.q) m = Math.max(m, lv.q[c][7]);
       const lo = S.fin && lv.d === S.day ? this.lvShut() : m - 900; for (const c in lv.q) { const r = lv.q[c]; if (r[7] >= lo) q[c] = [r[0], r[1], r[5]]; }
-      return { v: JSON.stringify({ d: lv.d, at: m, on: this.lvOn(now) ? 1 : 0, q }) };
+      return { v: JSON.stringify({ d: lv.d, at: m, on: this.lvOn(now) ? 1 : 0, c: this.lvL.list.length ? Math.round(this.lvL.list.filter(x => q[x.slice(1)]).length / this.lvL.list.length * 100) / 100 : 0, q }) };
     }
     if (j.op === "lvKick") {
       if (j.list) { this.lvL = { day: S.day, list: j.list, pri: j.pri || [] }; this.lvPut("lvlist", this.lvL); }
@@ -1806,12 +1817,12 @@ export class Quota {                                                          //
       if (!this.lvOn(now) && !(S.fin && lvTw(now).mn < LV.end)) return { q: null };
       const k = LV_SYM[j.s], x = lvSymX(j.s), get = () => k ? lv.ix[k] : lv.q[x.slice(1)]; if (!k && !x) return { q: null };
       let r = get();
-      if (!S.fin && !(r && at - r[7] <= (k ? 30 : 8))) { const s = Date.now(), f = await lvFetch(this.env, k ? LV_IXCH : [lvCh(x)], 6000); this.lvTake(f, k ? [] : [x], Date.now(), (Date.now() - s) / 1000); r = get(); }
+      if (!S.fin && !(r && at - r[7] <= (k ? 30 : 8))) { await this.lvSolo(k ? "ix" : x, k ? LV_IXCH : [lvCh(x)], k ? [] : [x], 6000); r = get(); }
       return { q: r && lv.d === S.day && (S.fin || at - r[7] <= 600) ? lvQuote(r, lv.d, !!k) : null };
     }
     if (j.op === "lvMany") {                                                   // 我的持股：任一檔超過 20 秒就整批問一次
       const L = (j.x || []).filter(x => /^[to][0-9A-Z]{4,6}$/.test(x)).slice(0, 40), on = this.lvOn(now), q = {};
-      if (on && L.some(x => at - ((lv.q[x.slice(1)] || [])[7] || 0) > 20)) { const s = Date.now(), f = await lvFetch(this.env, L.map(lvCh)); this.lvTake(f, L, Date.now(), (Date.now() - s) / 1000); }
+      if (on && L.some(x => at - ((lv.q[x.slice(1)] || [])[7] || 0) > 20)) await this.lvSolo("hold", L.map(lvCh), L, LV.to);
       for (const x of L) { const r = lv.q[x.slice(1)]; if (r && (at - r[7] <= 300 || r[7] >= this.lvShut())) q[x.slice(1)] = r; }      // 5 分鐘內的，或收盤後拿到的；中途停擺留下的舊價不給
       return { d: lv.d, q };
     }
@@ -1953,10 +1964,9 @@ async function loadHold(env) {                                  // 試算表 5 �
 }
 let holdEx = {};                                                 // 代號→tse／otc（盤後籌碼：上市比加權指數、上櫃比櫃買指數）
 let holdNames = {};                                              // 代號→名稱（日報挑新聞用：標題要提到這家公司才算）
-async function holdQuotesLv(h, env) {                           // 持股現價（含漲停價 u、跌停價 w、這一刻的成交價 z），一次查全部；先問收集器，叫不動才自己問一次
+async function holdQuotesLv(h, env) {                           // 持股現價（含漲停價 u、跌停價 w、這一刻的成交價 z），一次查全部；只問收集器，叫不動就當作沒有（外面改用網站資料）
   const L = [...new Set(h.map(x => (x.ex === "otc" ? "o" : "t") + x.code.toUpperCase()))].slice(0, 40), out = {}; if (!L.length) return out;
-  const o = await lvDO(env, { op: "lvMany", x: L }); let q = o && o.q, d = o && o.d;
-  if (!q) { q = {}; for (const m of (await lvFetch(env, L.map(lvCh))).rows || []) { const r = lvRow(m, null, Math.floor(Date.now() / 1000)); if (r) { q[String(m.c).toUpperCase()] = r; d = String(m.d); } } }
+  const o = await lvDO(env, { op: "lvMany", x: L }), q = (o && o.q) || {}, d = o && o.d;
   for (const c in q) { const r = q[c]; out[c] = { c: r[0], y: r[1], u: r[8], w: r[9], d: String(d || "").replace(/-/g, ""), t: lvTw(r[6] * 1000).hms, z: r[10] }; }
   return out;
 }
@@ -2862,9 +2872,9 @@ export default {
       const adm = await isAdm(req, env), cc = adm ? "private, no-store" : "public, max-age=5";
       const J = (o, st) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json", "cache-control": st === 200 ? cc : "no-store" } });
       try {
-        const cache = caches.default, ck = new Request("https://cache.local/api/tx" + (adm ? "-a" : "")), hit = await cache.match(ck);        // 同一節點 5 秒內共用一次結果
-        if (hit) return J(await hit.json(), 200);
-        const keep = o => { if (o.day || o.night) ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(o), { headers: { "content-type": "application/json", "cache-control": "public, max-age=5" } }))); return J(o, 200); };
+        const cache = caches.default, ck = new Request("https://cache.local/api/tx"), hit = adm ? null : await cache.match(ck);        // 5 秒內共用一次結果：訪客放節點快取，登入版只放這台機器的記憶體
+        if (hit) return J(await hit.json(), 200); if (adm && txMemo && Date.now() - txMemo.at < 5000) return J(txMemo.o, 200);
+        const keep = o => { if (adm) { if (o.day || o.night) txMemo = { at: Date.now(), o }; return J(o, 200); } if (o.day || o.night) ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(o), { headers: { "content-type": "application/json", "cache-control": "public, max-age=5" } }))); return J(o, 200); };
         if (!adm) { const y = await altTX(env); return y ? keep(y) : J({ error: "unavailable" }, 502); }
         const down = env.SRC_FUT && (Date.now() - txDownAt < 300000 || !!(await cache.match(new Request("https://cache.local/txdown")).catch(() => null)));
         if (down) { let y0 = null; try { y0 = await altTX(env); } catch (e) { /* 備援也失敗就照原本流程 */ } if (y0) return keep(y0); }

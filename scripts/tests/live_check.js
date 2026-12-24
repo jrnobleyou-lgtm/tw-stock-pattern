@@ -19,8 +19,8 @@ function world(opt = {}) {                                         // 一個假�
     setTimeout: (f, ms) => { w.now += ms; Promise.resolve().then(f); }, clearTimeout() {},
     fetch: async (u, o = {}) => {
       u = String(u);
-      if (u.startsWith(ALT)) { w.alt++; return new Response(JSON.stringify({ chart: { result: [{ meta: { regularMarketPrice: 95, regularMarketTime: Math.floor(w.now / 1000) - 1200, regularMarketDayHigh: 96, regularMarketDayLow: 94, regularMarketVolume: 5000000, chartPreviousClose: 97 }, indicators: { quote: [{ open: [94.5] }] } }] } })); }
-      if (u.startsWith(IX)) { w.alt++; return new Response(JSON.stringify([{ symbol: "^TWII", price: { raw: "28000" }, regularMarketOpen: { raw: "27900" }, regularMarketTime: new Date(w.now - 60000).toISOString(), regularMarketPreviousClose: { raw: "27800" }, regularMarketDayHigh: { raw: "28100" }, regularMarketDayLow: { raw: "27850" }, turnoverM: "456789" }])); }
+      if (u.startsWith(ALT)) { w.alt++; return new Response(JSON.stringify({ chart: { result: [{ timestamp: [Math.floor(w.now / 1000) - 1200], meta: { regularMarketPrice: 95, regularMarketTime: Math.floor(w.now / 1000) - 1200, regularMarketDayHigh: 96, regularMarketDayLow: 94, regularMarketVolume: 5000000, chartPreviousClose: 97 }, indicators: { quote: [{ open: [94.5], high: [96], low: [94], close: [95], volume: [5000] }] } }] } })); }
+      if (u.startsWith(IX)) { w.alt++; return new Response(JSON.stringify([{ symbol: "^TWII", price: { raw: "28000" }, regularMarketOpen: { raw: "27900" }, regularMarketTime: new Date(w.now - 60000).toISOString(), regularMarketPreviousClose: { raw: "27800" }, regularMarketDayHigh: { raw: "28100" }, regularMarketDayLow: { raw: "27850" }, amtM: "456789" }])); }
       if (!u.startsWith(LIVE)) throw new Error("不該連到這裡：" + u);
       const chs = u.slice(LIVE.length).split("&")[0].split("%7C"), n = chs.length, m = w.mode(n, w), at = w.now; w.calls.push({ at, n, chs }); w.busy++; w.maxBusy = Math.max(w.maxBusy, w.busy);
       const to = o.signal || 1e9; w.now += Math.min(m.ms, to); w.busy--;
@@ -32,7 +32,7 @@ function world(opt = {}) {                                         // 一個假�
   ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);
   const F = ctx.__F, storage = { sql, setAlarm: async t => { w.alarm = t; } };
   w.mk = () => { w.obj = new F.Quota({ storage }, w.env); };
-  w.env = { LIVE_CFG: JSON.stringify({ u: LIVE, h: {}, ix: IX }), SRC_CHART: ALT, ASSETS: { fetch: async () => new Response(JSON.stringify({ d: FRI, n: 880, l: CODES.join(",") })) },
+  w.env = { LIVE_CFG: JSON.stringify({ u: LIVE, h: {}, ix: IX, ixa: "amtM" }), SRC_CHART: ALT, ASSETS: { fetch: async () => new Response(JSON.stringify({ d: FRI, n: 880, l: CODES.join(",") })) },
     US: { get: async (k, t) => { const v = w.kv.get(k); return v == null ? null : t === "json" && typeof v === "string" ? JSON.parse(v) : v; }, put: async (k, v) => { w.kvPut.push(k); w.kv.set(k, v); }, delete: async k => { w.kv.delete(k); } },
     QUOTA: { idFromName: n => n, get: n => ({ fetch: async (u, o) => (n === "live" ? w.obj.fetch(new Request(u, o)) : new Response('{"ok":true}')) }) } };
   if (opt.cfg === false) delete w.env.LIVE_CFG;
@@ -86,6 +86,20 @@ const t = async (name, f) => { if (seq++ % parts !== part) return; try { await f
       await w.run(tw(MON, "14:00")); assert.strictEqual(w.calls.length, 3); assert.ok(w.calls[1].at - w.calls[0].at >= 900000 && w.calls[2].at - w.calls[1].at >= 900000);
       w.mode = () => ({ ms: 500 }); await w.run(tw("2026-12-29", "09:05")); assert.ok(w.calls.length > 20, "隔天要恢復"); assert.ok(w.calls[3].at >= tw("2026-12-29", "09:00"));
     });
+  await t("同時送出的幾個一起被拒絕：只算一次，15 分鐘後照常恢復", async () => {
+    const w = world({ start: tw(MON, "08:59") }); await w.run(tw(MON, "10:00")); w.now += 60000; w.mode = () => ({ ms: 50, status: 403 }); const k = w.calls.length;
+    await Promise.all([w.op({ op: "lvOne", s: "1102.TW" }), w.op({ op: "lvOne", s: "1105.TW" }), w.op({ op: "lvOne", s: "^TWII" }), w.op({ op: "lvOne", s: "^TWOII" }), w.op({ op: "lvMany", x: ["t1103"] })]);
+    assert.strictEqual(w.calls.length - k, 4, "加權和櫃買同時問要併成一次：" + (w.calls.length - k)); assert.strictEqual(stat(w).wall, 1); w.mode = () => ({ ms: 500 }); await w.run(w.now + 17 * 60000); assert.ok(w.calls.length > k + 10, "要恢復");
+  });
+  await t("快照附涵蓋率：開盤頭幾分鐘低、一輪跑完接近 100%", async () => {
+    const w = world({ start: tw(MON, "08:59"), mode: k => ({ ms: 200 * k }) }); const g = async () => JSON.parse((await w.op({ op: "lvGet" })).v).c; await w.run(tw(MON, "09:01")); const a = await g(); await w.run(tw(MON, "09:06")); const b = await g(); assert.ok(a > 0 && a < 0.8 && b >= 0.99, a + " " + b);
+  });
+  await t("持股：叫不動收集器時不自己去問來源", async () => {
+    const w = world({ start: tw(MON, "10:00") }); w.env.QUOTA = { idFromName: x => x, get: () => ({ fetch: async () => { throw new Error("DO 掛了"); } }) }; for (let i = 0; i < 5; i++) assert.strictEqual(Object.keys(await w.F.holdQuotesLv([{ ex: "tse", code: "1102" }], w.env)).length, 0); assert.strictEqual(w.calls.length, 0);
+  });
+  await t("沒設定機密：加權指數改用走勢圖來源（標延遲），櫃買沒有備用", async () => {
+    const w = world({ start: tw(MON, "10:30"), cfg: false }), g = s => w.get("/api/quote?s=" + s); let r = await g("%5ETWII"); assert.strictEqual(r.status, 200); const q = await r.json(); assert.ok(q.c > 0 && q.delay === 20 && q.hms, JSON.stringify(q)); r = await g("%5ETWOII"); assert.strictEqual(r.status, 502);
+  });
   await t("中途被拒絕：持股提醒不可拿到暫停前的舊價", async () => {
     const w = world({ start: tw(MON, "08:59") }); await w.run(tw(MON, "10:00")); w.mode = () => ({ ms: 50, status: 403 }); await w.run(tw(MON, "10:10"));
     assert.strictEqual(Object.keys((await w.op({ op: "lvMany", x: ["t1102"] })).q).length, 0); assert.strictEqual((await w.op({ op: "lvOne", s: "1102.TW" })).q, null);
@@ -131,9 +145,9 @@ const t = async (name, f) => { if (seq++ % parts !== part) return; try { await f
     assert.strictEqual(R({ z: "-", v: "0", o: "-", b: "110_", a: "-" })[0], 110); assert.strictEqual(R({ z: "-", v: "0", o: "-", b: "-", a: "90_" })[0], 90); assert.strictEqual(R({ z: "-", v: "0", o: "-", b: "99_", a: "101_" }), null); assert.strictEqual(R({ z: "100", y: "-" }), null);
   });
   await t("套進網站資料：不改原本那份（訪客也在用）、5 日漲幅重算、收盤後不套", async () => {
-    const F = world({ start: tw(MON, "10:00") }).F, st = { close: 100, chg: 1, vol: 5, r5: [1, 1, 1, 1, 1], w5: 5.1, stale: 1 }, q = { d: MON, at: tw(MON, "10:00") / 1000, q: { "1102": [110, 100, 9], "9999": [1, 1, 1] } };
-    const d = { asof: FRI, stocks: { "1102": st, "1103": { close: 1 } } }, keep = JSON.stringify(d), o = F.lvMerge(d, q);
-    assert.strictEqual(JSON.stringify(d), keep); assert.strictEqual(o.stocks["1102"].chg, 10); assert.strictEqual(o.stocks["1102"].close, 110); assert.strictEqual(JSON.stringify(o.stocks["1102"].r5), "[1,1,1,1,10]"); assert.strictEqual(o.stocks["1102"].stale, undefined); assert.strictEqual(o.stocks["1103"].close, 1); assert.ok(!o.stocks["9999"]);
+    const F = world({ start: tw(MON, "10:00") }).F, st = { close: 100, chg: 1, vol: 5, r5: [1, 1, 1, 1, 1], w5: 5.1, stale: 1 }, q = { d: MON, c: 0.97, at: tw(MON, "10:00") / 1000, q: { "1102": [110, 100, 9], "9999": [1, 1, 1] } };
+    const d = { asof: FRI, stocks: { "1102": st, "1103": { close: 1, vol: 7, chg: 3 } } }, keep = JSON.stringify(d), o = F.lvMerge(d, q);
+    assert.strictEqual(JSON.stringify(d), keep); assert.strictEqual(o.stocks["1102"].chg, 10); assert.strictEqual(o.stocks["1102"].close, 110); assert.strictEqual(JSON.stringify(o.stocks["1102"].r5), "[1,1,1,1,10]"); assert.strictEqual(o.stocks["1102"].stale, undefined); assert.strictEqual(o.stocks["1103"].close, 1); assert.strictEqual(o.stocks["1103"].vol, 0, "還沒有今天價格的不可用昨天的漲跌參加族群統計"); assert.ok(!o.stocks["9999"]); assert.strictEqual(F.lvMerge(d, { ...q, c: 0.5 }), d, "開盤初期涵蓋不夠就不套");
     assert.strictEqual(o.asof, MON); assert.strictEqual(o.live.hms, "10:00");
     assert.strictEqual(JSON.stringify(F.lvMerge({ ...d, asof: MON, live: { date: MON, hms: "09:40" }, stocks: { "1102": st } }, q).stocks["1102"].r5), "[1,1,1,1,10]");
     for (const x of [{ ...d, asof: MON }, { ...d, asof: MON, live: { date: MON, hms: "13:30" } }, { ...d, asof: "2026-12-29" }]) assert.strictEqual(F.lvMerge(x, q), x); assert.strictEqual(F.lvMerge(d, {}), d);
