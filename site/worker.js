@@ -2146,7 +2146,7 @@ async function rotMid(env, when) {                               // 台灣平日
   if (!(await tgSend(env, text))) await hUnclaim(env, key);
 }
 const etNow = t => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { day: `${p.year}-${p.month}-${p.day}`, wd: p.weekday, em: +p.hour * 60 + +p.minute }; };   // 美東時間（夏令冬令由系統時區自動換算，不寫死台灣幾點）
-// 12/24 使用者：美股休市日（NYSE 全天休市）不發早盤提醒，只發一行說明。用規則算，不必每年補日期；臨時休市（國葬等）算不到。回傳假日名稱或空字串
+// 美股休市日（NYSE 全天休市）。用規則算，不必每年補日期；臨時休市（國葬等）算不到。回傳假日名稱或空字串
 function usHoliday(day) {
   const [y, m, d] = String(day).split("-").map(Number), wd = (mm, dd) => new Date(Date.UTC(y, mm - 1, dd)).getUTCDay(), w = wd(m, d);
   const nth = (mm, k, n) => 1 + (k - wd(mm, 1) + 7) % 7 + 7 * (n - 1);                    // 某月第 n 個星期 k
@@ -2163,12 +2163,16 @@ function usHoliday(day) {
   const l = i - (y + Math.floor(y / 4) + i + 2 - c + Math.floor(c / 4)) % 7, em = 3 + Math.floor((l + 40) / 44), gf = new Date(Date.UTC(y, em - 1, l + 28 - 31 * Math.floor(em / 4) - 2));   // 復活節前兩天
   return gf.getUTCMonth() + 1 === m && gf.getUTCDate() === d ? "耶穌受難日" : "";
 }
+async function usHolNotify(env, when) {                          // 12/25 使用者：美股休市只在當天早上 08:00（台灣）發一則，晚上與隔天早上都不再發；送失敗下一分鐘補，到 09:00 為止
+  const t = new Date(when + 8 * 3600000).toISOString(), day = t.slice(0, 10); if (t.slice(11, 13) !== "08") return;
+  const hol = usHoliday(day), key = "ushol:" + day; if (!hol || await hPeek(env, key) || !(await hClaim(env, key, 86400))) return;
+  if (!(await tgSend(env, `😴 今晚美股休市（${hol}），今晚的開盤提醒和明天早上的收盤日報都暫停一次。\n\n—— ${US_NAME}（AI 小助手）`, true))) await hUnclaim(env, key);
+}
 async function rotUs(env, when) {                                // 12/17 使用者：美股也要。美東平日 09:20（＝台灣冬令 22:20／夏令 21:20）講一遍美股頁「盤後大綱」的數據；美東 10:00 發盤中對照（候選 vs 盤中強勢族群）。嫣紫發到美股 Telegram；只在美東週一～五
   const e = etNow(when); if (!env.US || !["Mon", "Tue", "Wed", "Thu", "Fri"].includes(e.wd)) return;
   const am = e.em >= 560 && e.em < 570, mid = e.em >= 600 && e.em < 615; if (!am && !mid) return;
-  const hol = usHoliday(e.day); if (hol && !am) return;
+  if (usHoliday(e.day)) return;                                   // 休市日不發；當天早上 usHolNotify 已經說過
   const key = (am ? "rotus:am:" : "rotus:mid:") + e.day; if (await hPeek(env, key)) return;
-  if (hol) { if (await hClaim(env, key, 86400) && !(await tgSend(env, `😴 今天美股休市（${hol}），早盤提醒暫停一次。\n\n—— ${US_NAME}（AI 小助手）`, true))) await hUnclaim(env, key); return; }
   let d = null; try { d = await botData("", env, true); } catch (x) { return; } if (!d || !d.groups) return;
   let text = null;
   if (am) text = botPlain(["🔎 美股早盤提醒（美東 09:20）｜盤後一眼看懂", ...(await rotMacroLines(env, true)), ...rotStrongLines(d), "", "—— " + US_NAME + "（AI 小助手）"].join("\n"));
@@ -2596,8 +2600,7 @@ async function holdTickUS(env, when) {
   if (night) { const em = etMin(when); if (em < 570 || em > 965) return "off"; }          // 只在美東 09:30–16:05 看（夏令冬令自動對，週末與開盤前不白抓）
   if (rep && await hPeek(env, "hold:usrep:" + twDate)) return "off";
   if (!(await env.US.get("hold/chat_us"))) return "off";
-  const hol = rep ? usHoliday(etNow(when).day) : "";               // 12/24 使用者：昨晚美股休市就不重發前一天的日報，只發一行（台灣早上 08:00＝美東前一天晚上）
-  if (hol) { const key = "hold:usrep:" + twDate; if (await hClaim(env, key, 86400) && !(await tgSend(env, `😴 昨晚美股休市（${hol}），今天沒有收盤日報。\n\n—— ${US_NAME}（AI 小助手）`, true))) await hUnclaim(env, key); return; }
+  if (rep && usHoliday(etNow(when).day)) return "off";            // 昨晚美股休市：不重發前一天的日報（台灣早上 08:00＝美東前一天晚上）
   const d = await loadHold(env), us = (d.us || []).filter(x => x.sh > 0); if (!us.length) return "off";
   holdUsN = us.length;
   const qs = await usQuotes(env, us), ts = Object.values(qs).map(q => q.t), tmax = ts.length ? Math.max(...ts) : 0; if (!tmax) return;
@@ -2736,7 +2739,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([lvTick(env, ev.scheduledTime).catch(() => { }), holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([lvTick(env, ev.scheduledTime).catch(() => { }), holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), usHolNotify(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
