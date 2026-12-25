@@ -299,8 +299,19 @@ async function twHolNotify(env, when) {                              // 平日 0
 // 12/25 使用者：異常改成叫醒 Claude 去查，不直接吵他。呼叫 Claude Code 排程的觸發網址，每次開一個新對話（和使用者正在用的對話無關）；鑰匙放機密 CLAUDE_FIRE，沒設或叫不醒回 false，呼叫端改發 Telegram
 const CLAUDE_FIRE_URL = "https://api.anthropic.com/v1/claude_code/routines/trig_01MzuhngiUMcWnqqQLkhZSPM/fire";
 async function claudeFire(env, text) {
-  const k = String(env.CLAUDE_FIRE || "").trim(); if (!k) return false;
-  try { const r = await fetch(CLAUDE_FIRE_URL, { method: "POST", headers: { authorization: "Bearer " + k, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(20000) }); return r.ok; } catch (e) { return false; }
+  const k = String(env.CLAUDE_FIRE || "").trim(); if (!k) return false; let code = 0;
+  try { const r = await fetch(CLAUDE_FIRE_URL, { method: "POST", headers: { authorization: "Bearer " + k, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(20000) }); code = r.status; } catch (e) { code = -1; }
+  if (env.US) await env.US.put("ops/fire", JSON.stringify({ at: new Date().toISOString(), code, text: text.slice(0, 200) }), { expirationTtl: 30 * 86400 }).catch(() => 0);      // 最後一次叫醒的結果，事後查得到
+  return code >= 200 && code < 300;
+}
+async function opsAlert(env, key, ttl, text, tg) {                       // 異常：先叫醒 Claude，沒設鑰匙或叫不醒才發 Telegram；都失敗就放掉旗標下次再試
+  if (!(await hClaim(env, key, ttl))) return;
+  if (await claudeFire(env, text) || await tgSend(env, tg)) return;
+  await hUnclaim(env, key);
+}
+async function fireTest(env) {                                           // 維護用：KV ops/firetest 寫一個新字串＝試叫一次（結果在 ops/fire）
+  const v = await env.US.get("ops/firetest"); if (!v) return;
+  await env.US.delete("ops/firetest"); await claudeFire(env, "這是設定測試，不是異常。請只回報：收到試叫，以及看不看得到 txlive.yml 最近一次的執行結果。");
 }
 async function txWatch(env, when) {                                      // 每 5 分鐘看一次：時段內太久沒有成功的上傳（含「休市沒資料」的心跳）→ 有設 CLAUDE_FIRE＝滿 60 分鐘叫醒 Claude（短暫斷線會自己好，不浪費用量）；沒設或叫不醒＝Telegram 通知站長一次，恢復再通知一次
   const mn = new Date(when + 8 * 3600e3).getUTCMinutes(); if (mn % 5 !== 0) return;
@@ -976,6 +987,14 @@ const NEWS_NAMES = { udn: "經濟日報", ctee: "工商時報", cnyes: "鉅亨�
 function newsZeroList(meta) {                                      // 純函式：meta.zero 裡連續 ≥3 輪沒抓到的來源（有測試）
   const z = (meta && meta.zero) || {}; return Object.keys(z).filter(k => z[k] >= 3).map(k => ({ k, n: z[k], name: NEWS_NAMES[k] || k }));
 }
+async function newsZeroNotify(env, when) {                         // 12/25 使用者：改成叫醒 Claude；同一輪好幾家一起壞只叫一次，同一家一天最多一次
+  const day = new Date(when + 8 * 3600e3).toISOString().slice(0, 10), L = [];
+  for (const x of await newsZeroAlerts()) if (await hClaim(env, "newszero:" + x.k + ":" + day, 24 * 3600)) L.push(x);
+  if (!L.length) return;
+  const w = L.map(x => `「${x.name}」連續 ${x.n} 輪`).join("、");
+  if (await claudeFire(env, `項目：台股新聞來源沒抓到文章：${w}（scripts/news.py 的 src_ 函式、news.yml；篇數在 news-data 分支 meta.json 的 src／zero）。先開來源網站看是改版、擋人，還是真的沒有新文章。`)) return;
+  if (!(await tgSend(env, `⚠️ 新聞來源沒抓到文章：${w}（同一來源一天只提醒一次）`))) for (const x of L) await hUnclaim(env, "newszero:" + x.k + ":" + day);
+}
 async function newsZeroAlerts() {                                  // 讀新聞分支的 meta.json（和設定頁同一份，快取 5 分鐘），不寫 KV
   const r = await fetch("https://raw.githubusercontent.com/jrnobleyou-lgtm/tw-stock-pattern/news-data/meta.json", { cf: { cacheTtl: 300 } });
   return r.ok ? newsZeroList(await r.json()) : [];
@@ -1083,22 +1102,23 @@ async function levSync(env) {                                    // 12/9 庫存�
   const csv = "代號,名稱,產業別,主族群,把握度\n" + rows.sort().map(r => r.join(",")).join("\n") + "\n";
   if ((await env.US.get("state/groups_us_lev.csv", "text")) !== csv) await env.US.put("state/groups_us_lev.csv", csv);
 }
-async function usNewsFailAlert(env, when) {                      // 12/12 美股新聞連續 2 次失敗才通知（單次失敗下一輪會補回來，不吵）；訊息只有執行編號，沒有美股內容；每個失敗編號只提醒一次
+async function usNewsFailAlert(env, when) {                      // 12/12 美股新聞連續 2 次失敗才通知（單次失敗下一輪會補回來，不吵）；訊息只有執行編號，沒有美股內容；6 小時內只提醒一次
   if (!env.GH_TOKEN) return;
   const r = await ghApi(env, "/actions/workflows/us_news.yml/runs?per_page=2"); if (!r.ok) return;
   const runs = ((await r.json()).workflow_runs || []).filter(x => x.status === "completed");
   if (runs.length < 2 || !runs.every(x => x.conclusion === "failure") || Date.parse(runs[0].created_at) < when - 3 * 3600e3) return;
-  if (await hClaim(env, "usnewsfail:" + runs[0].id, 24 * 3600)) await tgSend(env, `⚠️ 美股新聞連續 2 次失敗（最近一次執行編號 ${runs[0].id}）。到 GitHub Actions 的 us-news 看日誌最後一行 FAIL stage=… 就知道哪一步壞了。`);
+  await opsAlert(env, "usnewsfail", 6 * 3600, `項目：美股新聞（us_news.yml）連續 2 次執行失敗，最近一次執行編號 ${runs[0].id}。日誌依規定不印內容，看最後一行 FAIL stage=…；不可把任何美股內容寫進回報以外的地方。`, `⚠️ 美股新聞連續 2 次失敗（最近一次執行編號 ${runs[0].id}）。到 GitHub Actions 的 us-news 看日誌最後一行 FAIL stage=… 就知道哪一步壞了。`);      // 12/25：同一次異常 6 小時內只提醒一次（原本每個執行編號一次，一直壞會每 30 分鐘一則）
 }
 async function runSchedule(env, when) {
+  try { if (env.US) await fireTest(env); } catch (e) { console.log("fireTest", String(e).slice(0, 80)); }
   try { if (env.US) await usNewsFailAlert(env, when); } catch (e) { console.log("usnewsFail", String(e).slice(0, 80)); }
   try { if (env.US && env.HOLD_SHEET && new Date(when).getUTCMinutes() < 10) await levSync(env); } catch (e) { console.log("levSync", String(e).slice(0, 80)); }
   try { if (env.US) await archiveBackfill(env); } catch (e) {}
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
   try { await recmpDirtySweep(env); } catch (e) { console.log("recmp", e); }
   try { await closeSnapshot(env, when); } catch (e) { console.log("closeSnap", e); }
-  try { if (env.US) for (const x of await dataLagAlerts("https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev", env, when)) if (await hClaim(env, "lag:" + x.slice(0, 14), 6 * 3600)) await tgSend(env, "⚠️ " + x); } catch (e) { console.log("lagAlert", String(e).slice(0, 80)); }   // 12/10 資料日期落後：每 6 小時最多提醒一次（計數放 Durable Object，不寫 KV）
-  try { if (env.US) for (const x of await newsZeroAlerts()) if (await hClaim(env, "newszero:" + x.k + ":" + new Date(when + 8 * 3600e3).toISOString().slice(0, 10), 24 * 3600)) await tgSend(env, `⚠️ 新聞來源「${x.name}」連續 ${x.n} 輪沒抓到文章（同一來源一天只提醒一次）`); } catch (e) { console.log("newsZero", String(e).slice(0, 80)); }   // 12/21 使用者選 B：新聞來源連續 ≥3 輪 0 篇推 Telegram
+  try { if (env.US) await dataLagNotify(env, when); } catch (e) { console.log("lagAlert", String(e).slice(0, 80)); }   // 12/10 資料日期落後；12/25 起叫醒 Claude 去查
+  try { if (env.US) await newsZeroNotify(env, when); } catch (e) { console.log("newsZero", String(e).slice(0, 80)); }   // 12/21 使用者選 B：新聞來源連續 ≥3 輪 0 篇推 Telegram
   const t = new Date(Math.round(when / 600000) * 600000), jobs = jobsAt(t); let retryN = 0;
   if (env.US && env.GH_TOKEN) {                       // 11/26 Opus 架構檢查：上一輪觸發失敗的（非新聞）這輪補觸發一次；40 分鐘內才補、補過就刪
     const rt = await env.US.get("cron/retry", "json");
@@ -1149,6 +1169,10 @@ async function dataLagAlerts(origin, env, now = Date.now()) {  // 12/10 Opus 建
   try { const d = await botData(origin, env, true); const lag = wdLag(d.asof, hr >= 10 ? d1(1) : d1(2), usHoliday);
     if (lag >= 2) out.push(`美股資料停在 ${md(d.asof)}，已經落後 ${lag} 個交易日。請跟 Claude 說「美股更新壞了」。`); } catch (e) { /* 讀不到就不提醒 */ }
   return out;
+}
+async function dataLagNotify(env, when) {                             // 12/25 使用者：資料落後也改成叫醒 Claude；停在同一天的，24 小時內只叫一次
+  for (const x of await dataLagAlerts("https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev", env, when))
+    await opsAlert(env, "lag:" + x.slice(0, 14), 24 * 3600, `項目：資料落後。${x.split("。")[0]}。`, "⚠️ " + x);
 }
 async function botData(origin, env, us) {                                   // 台股：公開的 /data.js；美股：KV 裡管理者專區的 data.js（呼叫前已驗證登入）
   const c = botCache[us ? "US" : "TW"];

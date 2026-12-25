@@ -33,6 +33,6 @@
 ## 新聞小模型：12/4 已整個拿掉（使用者定），舊說明見 `docs/archive/archive_small_model_1204.md`；AI 摘要仍在（`summary.py`→news-data `sum.json`→`/api/sum?c=`；月統計 `news_month.py`）。
 ## 新聞重複標記（12/3 上線，main `e224aba`）
 - 新聞去重 `mark_dup`／`same_event`、前端 `loadNews`、12/5 下市公司不抓新聞等細節見 `docs/archive/archive_news_1208.md`。
-- 新聞來源連續 ≥3 輪沒抓到會推 Telegram（12/21 上線）。舊新聞不回頭補標，新規則只影響 12/3 21:00 之後的新聞。
+- 新聞來源連續 ≥3 輪沒抓到（`newsZeroNotify`）、美股新聞連續 2 次失敗（`usNewsFailAlert`，6 小時內一次）→ **叫醒 Claude 去查**（12/25；`claudeFire`，做法見 `txh-strength.md` 中斷提醒），叫不醒才發 Telegram。試叫：KV `ops/firetest` 寫任意字，10 分鐘內叫一次，結果在 `ops/fire`。舊新聞不回頭補標，新規則只影響 12/3 21:00 之後的新聞。
 
 - 12/6 起新增（營收／EPS 星星、AI 摘要開放、公司簡介、**新聞主角標記 m**）全搬到 `docs/topics/news-ai-sum.md`。

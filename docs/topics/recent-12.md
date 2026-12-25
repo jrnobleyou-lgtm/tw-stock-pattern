@@ -3,7 +3,7 @@
 ## 新增東西要照做
 - `us_gapcheck.py`／`us_intraday.py`／`us_wm.py` 會逐檔印，單獨跑要自己丟輸出；`quiet.sh` 不包 `cftc_funds`／`sentiment`（非個股）。
 - **新增 `/api/…` 管理者路由要加進 `scripts/tests/worker_auth_check.js` 的 `LOCKED`**。
-- 資料落後警示 `dataLagAlerts`：台股／美股落後 ≥2 個平日→網頁紅字＋Telegram（每 6 小時最多一次；12/25 起扣掉休市日，只有颱風假可能誤報）。
+- 資料落後警示 `dataLagAlerts`：台股／美股落後 ≥2 個平日→網頁紅字＋叫醒 Claude（12/25 起；停在同一天 24 小時內一次，叫不醒才發 Telegram；已扣掉休市日，只有颱風假可能誤報）。
 - 防呆 Hook 盤中例外標記 30 分鐘過期（`test_guard_hook.py`）。舊腳本在 `docs/archive/old_files/`。
 - 註解不要接在同一行程式後面（曾把後面程式吃掉）。拆 index.html、KV 寫入不必動（Opus）；載入速度 12/24 已改，見 `speed.md`。
 ## 畫面
