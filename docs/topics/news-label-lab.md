@@ -15,4 +15,4 @@
 ## Gemini 金鑰與額度（踩過的坑）
 - 免費 `gemini-3.5-flash-lite` **每天 500 次**（錯誤含 `PerDay`，約台灣 16:00 重置）；每分鐘限速另計。12/1 實驗用光額度、線上新聞被擋；`meta.quota_until` 真 429 擋 1 小時。
 - **實驗用獨立金鑰**：雲端環境 network secret（host `generativelanguage.googleapis.com`）；用完請使用者在 Google AI Studio **新專案**再申請、`request_credential` 存入。
-- **線上輪替**：`news.py providers()` 依序讀 GitHub secrets `GEMINI_API_KEY`、`_2`、`_3`（美股另有 `_4`、`_5`，見 us-news.md）；每日額度用完換下一把。`summary.py` 只認一把。測試 `test_news_fallback.py KeyRotationTest`。
+- **線上輪替**：`news.py providers()` 依序讀 GitHub secrets：台股新聞用第 1、2 把，美股新聞用 1～4，台股摘要與美股摘要共用第 5 把；每日額度用完換下一把。`summary.py` 只認一把。測試 `test_news_fallback.py KeyRotationTest`。

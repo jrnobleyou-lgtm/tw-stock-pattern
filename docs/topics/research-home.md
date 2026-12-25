@@ -1,5 +1,5 @@
 # 主題：研究室首頁新排版（12/24 上線，使用者逐項選定）
-程式都在私人專案 `ai-industry-research` 的 main（最後一版 `5a6d652`）。改畫面照舊：先出截圖給他選，他說「可以推」才推；研究室跟盤中循環無關，盤中也能推。
+程式都在私人專案 `ai-industry-research` 的 main。改畫面照舊：先出截圖給他選，他說「可以推」才推；研究室跟盤中循環無關，盤中也能推。
 ## 他選定的樣子
 - 四分頁：今天／題材／公司／說明；手機固定在最下面。原有內容一段不刪，只重新歸位。
 - **今天**：最上面「最近兩次更新」綠色透明毛玻璃大框（👆 點開看，字要大）→「今天市場在聚焦什麼」最多 4 個重點，各有「看題材」「相關公司 N 家」→ 右邊大盤漲跌家數、台美近 5 日最強。
@@ -14,6 +14,6 @@
 - `daily/home_page.py`（組頁）、`home.js`、`home.css`、`focus.py`、`v36_page.py`（大框與彈窗）。改了畫面要把 `v36_page.py` 的 `UI_VERSION` 加一（現在是 7），推 main → 等 Worker 部署 → 觸發 `research-daily.yml`。
 - **首頁一天最多更新 5 次，要留 1 次給 21:00**；次數存在 KV `published/state.json` 的 `writeCount`。
 ## 上線前檢查
-- `node --test private-worker/*.test.mjs`（39 項）、`cd daily && python3 -m unittest`（29 項）。
+- `node --test private-worker/*.test.mjs`、`cd daily && python3 -m unittest`。
 - `private-worker/acceptance/v36_browser.cjs`（80 項；要先裝 `miniflare@4` 和 `esbuild`，用法見檔頭）。再用 Playwright 點過四個分頁、所有按鈕、上一頁、重新整理。
 - 測試資料一律虛構，真實行情不進 GitHub（12/24 犯過一次）。我無法用他的帳號登入，線上真實畫面要請他看。

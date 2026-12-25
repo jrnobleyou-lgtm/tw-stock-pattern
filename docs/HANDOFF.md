@@ -1,5 +1,5 @@
 # 交接文件（主檔，每次自動載入）
-最後整理 12/25 中午（盤中價登入／公開分流上線、除權息修正、研究室新題材出口）；舊全文在 `docs/archive/`（`archive_topics_1217.md`、`archive_handoff_*.md`），更早版本看 git 紀錄。
+最後整理 12/25 下午（整套對照程式、排程、設定查過一遍，過時的已改掉）；舊全文在 `docs/archive/`，更早版本看 git 紀錄。
 
 ## 主題索引（檔案都在 `docs/topics/`；碰到才讀對應那份，不要整包讀）
 | 要處理 | 先讀 |
@@ -25,7 +25,7 @@
 - Cloudflare Workers 專案 `news-findstockpattern-swing-breakout`，Production branch `deploy`，讀 `site/wrangler.jsonc`（KV `US`、Durable Object `QUOTA`）。
 - 沒自動建置：API `POST /accounts/{acc}/builds/triggers/{trigger_uuid}/builds` 帶 `{"branch":"deploy"}`（trigger 查 `GET .../builds/workers/{script_tag}/triggers`；金鑰在雲端 network secret）。看門狗：Worker 每 10 分，建置比 deploy 舊 >4 分就補（`CF_BUILD_TOKEN`；KV `deploy/check`、`deploy/last`）。
 - 推完比對線上與 deploy，**5～10 分鐘後再 curl 線上 grep 新程式碼一次**（曾被盤中循環舊版蓋掉）；使用者說「沒變」先查線上檔。
-- 只改資料檔推 main 不一定觸發 update.yml（只含 `data/rev/**`、`data/eps_*.json`、`data/fin_meta.json`、margin、族群檔），其他要手動觸發。不能用：`gh run cancel`、`git push -f`（被擋）。
+- 推 main 會觸發 update.yml 的檔案以該檔開頭 `paths` 為準（`scripts/**`、`site/index.html`、`site/worker.js`、`data/inst/**`、`data/rev/**`、族群檔等）；**`data/hist/**`、`data/tdcc/**` 等不在內，要手動觸發**（帶 `force=true` 才會整套重建並發布）。不能用：`gh run cancel`、`git push -f`（被擋）。
 - 美股頁（存 KV）等 `us.yml` 跑完才更新：**台股改了共用版面，也要重跑一次 `us.yml`（先查當天 KV 寫入量）**；`us.yml` 同時只跑一個，新觸發取消排隊中的舊的；美股盤中不要手動跑。
 ## 2. 排程
 - 觸發主力＝Worker cron `*/10`（`jobsAt()`，secret `GH_TOKEN` 呼叫 workflow_dispatch）；KV `cron/last` 最後觸發、`cron/newsfail` 新聞失敗。`intraday.yml`、`us.yml` 的 GitHub 排程已移除（會晚 7～9 小時）；`us_intraday.yml`、`update.yml` 仍留 GitHub 排程當備援（concurrency 擋重複）。
@@ -40,7 +40,8 @@
 | `tdcc.yml` | Worker 週六 12:00 起每小時到週日 12:00 | 集保最新一週，抓到就 commit 並叫 update.yml |
 | `mgn.yml` | Worker 平日 21:40 起每 30 分到 23:40 | 大盤融資（margin-mkt.md） |
 | `txlive.yml` | Worker 每 10 分鐘（期貨交易時段，`txWin`） | 電金強弱即時訊號（txh-signal-v2.md） |
-| 摘要 | 平日 19:00 | AI 摘要：自選＋關注清單＋成交值前 100，缺的先做（最多 220 次；`news-ai-sum.md`） |
+| `us_news.yml` | Worker 每小時 :10、:40 | 美股新聞（us-news.md） |
+| `summary.yml` | 平日 19:00 | AI 摘要：自選＋關注清單＋成交值前 100，缺的先做（最多 220 次；`news-ai-sum.md`） |
 | `weekly-adjust.yml` | 週日 05:00 | 行情來源 核對除權息（只替換近 2 年） |
 | 族群同步 `trig_01C1hrzzY2io3gRmGr7zX3ce` | 週六 15:15 | 照 `weekly-sync` 技能（使用者建，只有他能改） |
 | 新聞日報 `trig_01Uhcg4uxGQoczg7zAGxg21B` | 每天 07:47 | Haiku，我能改；alert 第一行、第 5c 步 `/api/bot-daily` |
@@ -51,7 +52,7 @@
 - `python3 scripts/analyze.py all` 後 `NODE_PATH=$(npm root -g) node scripts/ui_check.js`（約 5 分、放背景；`UI_LIVE=<網址>` 讀線上個股檔），pageerror 要 0。`update.yml` 發布前自動跑精簡版 `scripts/ui_quick.js`（約 1 分鐘，網頁錯誤要 0）。截圖用 Playwright（`NODE_PATH=$(npm root -g) node`）；量間距、送圖規則見 CLAUDE.md。
 - 改 Telegram 日報版面：用 40 檔長訊息測分段（`kd_report_check.mjs`，見 tg-report.md）。
 ## 使用者已定、不要再提
-- 不做：登入防猜密碼、美股新聞／月營收、NAAIM、CDS（12/13）；Haiku 不付費；Cloudflare 絕不付費（KV 每天寫 1000 次）；美股沒有的功能不要再問。
+- 不做：登入防猜密碼、美股月營收／重訊、NAAIM、CDS（12/13）；Haiku 不付費；Cloudflare 絕不付費（KV 每天寫 1000 次）；美股沒有的功能不要再問。
 - 維持：權值股門檻、本週強勢（大型）5%、KD 條件、`SIGNAL_LIFE` 20、盤後大綱法人說明不改（12/17，不要再問 inst_seen）；GitHub 資料來源歷史不清；data.js 不再瘦身；Worker `GH_TOKEN` 不換細部金鑰；毛玻璃按鈕色已選琥珀金。
 - 其他：「長榮」＝長榮航 2618；GPT 畫圖 zip 檔名與角色常對不上，看畫面對；**FinMind 從本雲端可用**（12/25 恢復；見 `news-finance.md`）。
 ## 待辦
@@ -59,8 +60,7 @@
 - 一行一件：時間、做什麼、鬧鐘編號。換對話時照該檔開頭的做法把鬧鐘搬過來。
 - 研究室每天 11:25 與 21:00 自動收信、匯入、AI 審核、發布，退回寄信給小HaMan（`research-lab.md`、`research-lab2.md`）。
 ### 還沒做的功能（使用者同意過或等條件）
-- 五國滿 20 個交易日回測、「蠢蠢欲動」段（約 1 月初，`rotation.md`、`morning-notify.md`）；打底吃貨法人一年驗證（`bottom-watch.md`）。
-- 新聞來源連續 ≥3 輪沒抓到會推 Telegram（12/21 上線，還沒真的觸發過）。
+- 五國滿 20 個交易日回測、「蠢蠢欲動」段（約 1 月初，`rotation.md`、`morning-notify.md`）。打底吃貨法人驗證進行中（`todo-1224.md`）。
 ### 工作教訓
 - ①本專案公開、**工作分支也公開**：新資料來源網址放機密設定，程式／註解／文件不寫來源名稱（data.md 末段），推任何分支前先搜一次來源名稱與網址。②**交接檔、文件、commit 訊息一律不寫美股代號與名稱**（12/9 被擋兩次）。
 - ③整理交接檔、刪已完成待辦、設檢查都要自己做完；他說的小細節要一次做齊。
