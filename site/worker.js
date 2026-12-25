@@ -296,19 +296,33 @@ async function twHolNotify(env, when) {                              // 平日 0
   if (!why || !(await hClaim(env, key, 86400))) return;
   if (!(await tgSend(env, `😴 今天台股休市（${why}），早盤提醒和電金強弱通知都暫停一次。\n\n—— 桃奈（AI 小助手）`))) await hUnclaim(env, key);
 }
-async function txWatch(env, when) {                                      // 每 5 分鐘看一次：時段內連續 30 分鐘沒有成功的上傳（含「休市沒資料」的心跳）→ Telegram 通知站長一次；恢復再通知一次
+// 12/25 使用者：異常改成叫醒 Claude 去查，不直接吵他。呼叫 Claude Code 排程的觸發網址，每次開一個新對話（和使用者正在用的對話無關）；鑰匙放機密 CLAUDE_FIRE，沒設或叫不醒回 false，呼叫端改發 Telegram
+const CLAUDE_FIRE_URL = "https://api.anthropic.com/v1/claude_code/routines/trig_01MzuhngiUMcWnqqQLkhZSPM/fire";
+async function claudeFire(env, text) {
+  const k = String(env.CLAUDE_FIRE || "").trim(); if (!k) return false;
+  try { const r = await fetch(CLAUDE_FIRE_URL, { method: "POST", headers: { authorization: "Bearer " + k, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(20000) }); return r.ok; } catch (e) { return false; }
+}
+async function txWatch(env, when) {                                      // 每 5 分鐘看一次：時段內太久沒有成功的上傳（含「休市沒資料」的心跳）→ 有設 CLAUDE_FIRE＝滿 60 分鐘叫醒 Claude（短暫斷線會自己好，不浪費用量）；沒設或叫不醒＝Telegram 通知站長一次，恢復再通知一次
   const mn = new Date(when + 8 * 3600e3).getUTCMinutes(); if (mn % 5 !== 0) return;
   const st = txWin(when);
-  if (st == null) { if (await hPeek(env, "txwarn")) await hUnclaim(env, "txwarn"); return; }       // 時段結束：旗標靜默清掉，不發「恢復」
+  if (st == null) { for (const k of ["txwarn", "txfire"]) if (await hPeek(env, k)) await hUnclaim(env, k); return; }       // 時段結束：旗標靜默清掉，不發「恢復」
   const o = await botDO(env, { op: "txat" }); if (!o) return;
-  const last = Math.max(o.at || 0, st), stale = when - last > 30 * 60000;
+  const last = Math.max(o.at || 0, st), late = when - last, stale = late > 30 * 60000;
   if (stale) {
     const sd = twDayOf(st); if (await twClosed(env, when, sd) || !(await twTraded(env, sd))) return;      // 休市（含臨時停市）：期交所本來就沒資料
-    if (await hClaim(env, "txwarn", 43200)) {
-      const t = o.at ? "台灣 " + new Date(o.at + 8 * 3600e3).toISOString().slice(11, 16) : "這個時段還沒有成功過";
-      if (!(await tgSend(env, `⚠️ 電金強弱即時資料已超過 30 分鐘沒更新（最後成功：${t}）。\n圖上淡色 K 棒可能不是最新；隔天期交所正式資料出來後會自動補齊。\n可能原因：GitHub 的 txlive 工作沒跑起來，或期交所行情暫時連不上。`))) await hUnclaim(env, "txwarn");
+    const t = o.at ? "台灣 " + new Date(o.at + 8 * 3600e3).toISOString().slice(5, 16).replace("T", " ") : "這個時段還沒有成功過";
+    if (env.CLAUDE_FIRE) {
+      if (late <= 60 * 60000 || await hPeek(env, "txfire")) return;
+      if (!(await hClaim(env, "txfire", 43200))) return;
+      if (await claudeFire(env, `項目：電金強弱（txlive.yml → /api/txh-ingest）。${sd} ${new Date(st + 8 * 3600e3).toISOString().slice(11, 16)} 開始的時段，已超過 60 分鐘沒有成功上傳；最後成功：${t}。`)) return;      // 叫醒了：查完由 Claude 決定要不要通知使用者；叫不醒就往下發 Telegram
     }
-  } else if (await hPeek(env, "txwarn")) { await hUnclaim(env, "txwarn"); await tgSend(env, "✅ 電金強弱即時資料已恢復更新。"); }
+    if (await hClaim(env, "txwarn", 43200)) {
+      if (!(await tgSend(env, `⚠️ 電金強弱即時資料已超過 ${env.CLAUDE_FIRE ? 60 : 30} 分鐘沒更新（最後成功：${t}）。\n圖上淡色 K 棒可能不是最新；隔天期交所正式資料出來後會自動補齊。\n可能原因：GitHub 的 txlive 工作沒跑起來，或期交所行情暫時連不上。`))) await hUnclaim(env, "txwarn");
+    }
+  } else {
+    if (await hPeek(env, "txfire")) await hUnclaim(env, "txfire");
+    if (await hPeek(env, "txwarn")) { await hUnclaim(env, "txwarn"); await tgSend(env, "✅ 電金強弱即時資料已恢復更新。"); }
+  }
 }
 // ════════ 美股（需要密碼）：資料放在 Cloudflare KV（綁定名稱 US），不經過公開的 GitHub ════════
 // KV 內容：site/<路徑>＝美股頁面檔案；auth＝{salt,hash,iter}（PBKDF2-SHA256）；meta＝更新狀態；state/*＝每日更新用的歷史資料

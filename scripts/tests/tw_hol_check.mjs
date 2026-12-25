@@ -16,11 +16,12 @@ eq(m.typhParse(pg([['臺北市', '今天照常上班、停止上課。'], ['花�
 eq(m.typhParse(pg([['臺北市', '今天停止上班、停止上課。']], '更新時間：2026/08/11 下午 10:00'), D), null, '昨天的舊公告不可當成今天');
 eq(m.typhParse(pg([['臺北市', '今天停止上班、停止上課。']], '115年8月12日'), D), true, '民國年也認得'); eq(m.typhParse('<html>維護中</html>', D), null, '看不懂');
 // 假環境
-const claims = new Map(), DO = { idFromName: () => 1, get: () => ({ fetch: async (u, o) => { const b = JSON.parse(o.body); let r = {}; if (b.op === 'claim') { if (claims.has(b.k)) r = { ok: false }; else { claims.set(b.k, 1); r = { ok: true }; } } else if (b.op === 'peek') r = { ok: true, on: claims.has(b.k) }; else if (b.op === 'unclaim') { claims.delete(b.k); r = { ok: true }; } else if (b.op === 'txat') r = { ok: true, at: 0 }; return new Response(JSON.stringify(r)); } }) };
-let holOk = true, typh = none, sent = [], down = false, ix = null; const kv = {};
+const claims = new Map(), DO = { idFromName: () => 1, get: () => ({ fetch: async (u, o) => { const b = JSON.parse(o.body); let r = {}; if (b.op === 'claim') { if (claims.has(b.k)) r = { ok: false }; else { claims.set(b.k, 1); r = { ok: true }; } } else if (b.op === 'peek') r = { ok: true, on: claims.has(b.k) }; else if (b.op === 'unclaim') { claims.delete(b.k); r = { ok: true }; } else if (b.op === 'txat') r = { ok: true, at: txAt }; return new Response(JSON.stringify(r)); } }) };
+let fires = [], fireOk = true, txAt = 0; let holOk = true, typh = none, sent = [], down = false, ix = null; const kv = {};
 const env = { US: { get: async (k, t) => k === 'hold/chat' ? '1' : k === 'site/rot.json' ? { asof: { TW: '2026-12-24' }, cands: [] } : null, put: async (k, v) => { kv[k] = v; } }, QUOTA: DO, TG_TOKEN: 'x', LIVE_CFG: JSON.stringify({ ix: 'https://ix.local/' }),
   ASSETS: { fetch: async r => String(r.url).endsWith('/holidays.json') && holOk ? new Response('{"2026-12-25":"行憲紀念日"}') : new Response('', { status: 404 }) } };
 globalThis.fetch = async (u, o) => { u = String(u); if (u.includes('api.telegram.org')) { if (down) return { ok: false, status: 500 }; sent.push(JSON.parse(o.body).text); return { ok: true, status: 200 }; }
+  if (u.includes('api.anthropic.com')) { fires.push({ u, h: o.headers, t: JSON.parse(o.body).text }); return { ok: fireOk, status: fireOk ? 200 : 401 }; }
   if (u.includes('dgpa.gov.tw')) { if (typh === null) throw Error('timeout'); return new Response(typh); } if (u.includes('ix.local') && ix) return new Response(JSON.stringify([{ symbol: '^TWII', price: 100, regularMarketOpen: 99, regularMarketTime: ix }])); return new Response('', { status: 500 }); };
 const at = (s, hm) => Date.parse(`${s}T${hm}:00+08:00`), run = async (f, s, hm) => { sent = []; await f(env, at(s, hm)); return sent.length; }, clear = () => { claims.clear(); m.__reset(); };
 // 08:00 那一則
@@ -38,6 +39,13 @@ clear(); ix = '2026-12-28T01:15:00Z'; eq(await run(m.txWatch, '2026-12-28', '09:
 clear(); eq(await run(m.txWatch, '2026-12-28', '15:30'), 1, '夜盤停了要通知'); clear(); eq(await run(m.txWatch, '2026-12-29', '01:00'), 1, '跨過午夜仍算前一天的夜盤');
 clear(); ix = '2026-12-24T05:30:00Z'; for (const [s, hm] of [['2026-12-25', '09:20'], ['2026-12-25', '15:30'], ['2026-12-26', '01:00']]) eq(await run(m.txWatch, s, hm), 0, '休市日 ' + s + ' ' + hm);
 clear(); ix = '2026-12-22T05:30:00Z'; eq(await run(m.txWatch, '2026-12-23', '09:30'), 0, '臨時停市：加權當天沒有成交就不通知'); clear(); ix = null; eq(await run(m.txWatch, '2026-12-23', '09:30'), 1, '指數也讀不到時照通知');
+// 叫醒 Claude：滿 60 分鐘才叫、同一次異常只叫一次、休市不叫、叫不醒退回 Telegram、恢復後下次還會叫
+env.CLAUDE_FIRE = ' sk-test '; const F = async (s, hm) => { fires = []; const n = await run(m.txWatch, s, hm); return [fires.length, n]; };
+clear(); ix = '2026-12-28T01:15:00Z'; eq(await F('2026-12-28', '09:30'), [0, 0], '45 分鐘先不叫'); eq(await F('2026-12-28', '09:50'), [1, 0], '超過 60 分鐘叫 Claude，不發 Telegram');
+if (fires[0].h.authorization !== 'Bearer sk-test' || !fires[0].u.includes('/routines/trig_') || !fires[0].t.includes('2026-12-28 08:45')) bad('叫醒內容：' + JSON.stringify(fires[0])); if (process.env.SHOW) console.log(fires[0].t);
+eq(await F('2026-12-28', '09:55'), [0, 0], '同一次異常不重叫'); txAt = at('2026-12-28', '10:00'); eq(await F('2026-12-28', '10:05'), [0, 0], '恢復時安靜'); eq((await F('2026-12-28', '11:05'))[0], 1, '恢復後又停，要再叫'); txAt = 0;
+clear(); fireOk = false; eq(await F('2026-12-28', '09:50'), [1, 1], '叫不醒就發 Telegram'); if (!sent[0].includes('60 分鐘')) bad('文字：' + sent[0]); eq(await F('2026-12-28', '09:55'), [0, 0], '退回 Telegram 也只發一次'); fireOk = true;
+clear(); ix = '2026-12-24T05:30:00Z'; eq(await F('2026-12-25', '10:30'), [0, 0], '休市日不叫'); delete env.CLAUDE_FIRE;
 // 資料落後扣掉休市日
 const H = { '2026-12-25': '行憲紀念日' }; eq(m.wdLag('2026-12-24', '2026-12-28'), 2, '不給休市日表照舊'); eq(m.wdLag('2026-12-24', '2026-12-28', x => H[x]), 1, '台股扣掉休市'); eq(m.wdLag('2026-12-24', '2026-12-25', m.usHoliday), 0, '美股扣掉聖誕節');
 console.log(fail ? 'FAILED' : 'OK'); process.exit(fail ? 1 : 0);
