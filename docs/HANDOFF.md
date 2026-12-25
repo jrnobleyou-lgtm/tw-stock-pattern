@@ -1,5 +1,5 @@
 # 交接文件（主檔，每次自動載入）
-最後整理 12/24 下午（修正互相矛盾處、合併研究室重複段、待辦改一行一件）；舊全文在 `docs/archive/`（`archive_topics_1217.md`、`archive_handoff_*.md`），更早版本看 git 紀錄。
+最後整理 12/25 中午（盤中價登入／公開分流上線、除權息修正、研究室新題材出口）；舊全文在 `docs/archive/`（`archive_topics_1217.md`、`archive_handoff_*.md`），更早版本看 git 紀錄。
 
 ## 主題索引（檔案都在 `docs/topics/`；碰到才讀對應那份，不要整包讀）
 | 要處理 | 先讀 |
@@ -17,8 +17,7 @@
 | 台指期「電金強弱（小時）」分頁、七種訊號＋盤中 Telegram、試跑看成績 | `txh-strength.md`、`txh-signal-v2.md`、`txh-signal-trial.md` |
 | 打底吃貨準放量（觀察名單鈕＋每日 Telegram，`scripts/bwt.py`） | `bottom-watch.md` |
 | 研究快照（唯讀 API）；AI 產業研究室（獨立私人網站） | `research-snapshot.md`、`research-design.md`、`research-lab.md`、`research-lab2.md`（雷達、加題材步驟、線圖鈕、GPT 指定查詢）、`research-home.md`（首頁四分頁、今天市場重點、最近兩次更新、怎麼測） |
-| **盤中價登入／公開分流（進行中）** | `intraday-split.md` |
-| 台股盤中抓價、備援補價、盤中加速；12 月各項改動結論（畫面、當日走勢分頁、畫線、去重、產業別、研究室分工） | `intraday-data.md`、`recent-12.md` |
+| **盤中價：登入看即時、沒登入看約晚 20 分的備援**、盤中循環、除權息參考價、10:00 回報出口；12 月各項改動結論（畫面、當日走勢分頁、畫線、去重、產業別、研究室分工） | `intraday-data.md`、`recent-12.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
