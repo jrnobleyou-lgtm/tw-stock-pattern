@@ -1,0 +1,35 @@
+name: fm_inst
+# 補歷史三大法人（打底吃貨一年驗證用；12/25 使用者同意）：手動執行。只存到獨立分支 backfill-data 的 inst_fm/，不動網站、不進 main
+on:
+  workflow_dispatch:
+    inputs:
+      max: { description: '最多幾檔（先填 1 試跑）', default: '1' }
+      start: { description: '起 YYYY-MM-DD', default: '2025-01-01' }
+permissions:
+  contents: write
+concurrency: fm_inst
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      FM_KEY: ${{ secrets.FINMIND_TOKEN_1 || secrets.FINMIND_TOKEN_2 }}
+      MIN_GAP: '8.6'
+      MAX: ${{ inputs.max }}
+      START: ${{ inputs.start }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: 逐檔抓，每 50 檔存一次
+        run: |
+          git config user.name github-actions; git config user.email actions@users.noreply.github.com
+          git fetch -q --depth 1 origin backfill-data; git worktree add -q bfdata FETCH_HEAD
+          left=$MAX
+          while [ "$left" -gt 0 ]; do
+            n=$(( left < 50 ? left : 50 )); rc=0
+            python3 scripts/research/fm_inst.py bfdata/inst_fm "$n" "$START" || rc=$?
+            ( cd bfdata; git add inst_fm 2>/dev/null || true; git diff --cached --quiet || { git commit -qm "法人歷史 $(ls inst_fm | wc -l) 檔"; git push -q origin HEAD:backfill-data; } )
+            [ "$rc" = 9 ] && exit 0; [ "$rc" = 0 ] || exit "$rc"
+            left=$(( left - n ))
+          done
