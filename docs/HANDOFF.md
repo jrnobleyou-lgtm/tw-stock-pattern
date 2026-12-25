@@ -31,6 +31,7 @@
 ## 2. 排程
 - 觸發主力＝Worker cron `*/10`（`jobsAt()`，secret `GH_TOKEN` 呼叫 workflow_dispatch）；KV `cron/last` 最後觸發、`cron/newsfail` 新聞失敗。`intraday.yml`、`us.yml` 的 GitHub 排程已移除（會晚 7～9 小時）；`us_intraday.yml`、`update.yml` 仍留 GitHub 排程當備援（concurrency 擋重複）。
 - 觸發失敗（非新聞）10 分後補（`cron/retry`，最多 3 次）；盤中 deploy 15 分沒更新→看門狗重啟循環（`intraday/stale`，最多 3 次；循環開始不到 40 分不重啟；今天已有成功結束的循環＝休市不重啟）。
+- **排程失敗由網站叫醒新的 Claude 對話**（12/25，`wfWatch`，每小時 :20／:50）：研究室 `research-daily.yml` 失敗、週六 15:00 後的 `update.yml`／`us.yml` 失敗、週一～六 21:00 後五國 `rot.json` 的 `gen` 不是今天；同一次只叫一次，叫不醒才發 Telegram。KV `ops/watch` 每天記一次看不看得到（404＝`GH_TOKEN` 沒有私人專案權限）、`ops/fire` 記最後一次叫醒。測試 `scripts/tests/wf_watch_check.mjs`。
 | workflow／任務 | 台灣時間 | 內容 |
 |---|---|---|
 | `update.yml` | 上櫃 15:10–17:40、上市隔天 06:00–07:30 每 30 分；push main 也跑 | `daily_update.py`→`build_prices.py`→`inst.py`→`analyze.py all`→ETF→市場情緒→固定檢查（失敗不發布）→推 deploy |

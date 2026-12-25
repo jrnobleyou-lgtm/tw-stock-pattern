@@ -1109,9 +1109,45 @@ async function usNewsFailAlert(env, when) {                      // 12/12 美股
   if (runs.length < 2 || !runs.every(x => x.conclusion === "failure") || Date.parse(runs[0].created_at) < when - 3 * 3600e3) return;
   await opsAlert(env, "usnewsfail", 6 * 3600, `項目：美股新聞（us_news.yml）連續 2 次執行失敗，最近一次執行編號 ${runs[0].id}。日誌依規定不印內容，看最後一行 FAIL stage=…；不可把任何美股內容寫進回報以外的地方。`, `⚠️ 美股新聞連續 2 次失敗（最近一次執行編號 ${runs[0].id}）。到 GitHub Actions 的 us-news 看日誌最後一行 FAIL stage=… 就知道哪一步壞了。`);      // 12/25：同一次異常 6 小時內只提醒一次（原本每個執行編號一次，一直壞會每 30 分鐘一則）
 }
+// 12/25 使用者：研究室首頁更新、每週族群同步後的更新、五國資金輪動失敗時，比照電金強弱由網站叫醒新的 Claude 對話去查（每 30 分鐘看一次；同一次失敗只叫一次）
+const WF_WATCH = [
+  { repo: "jrnobleyou-lgtm/ai-industry-research", wf: "research-daily.yml", name: "研究室首頁更新" },
+  { repo: REPO, wf: "update.yml", name: "每週族群同步後的台股更新", sat: true },
+  { repo: REPO, wf: "us.yml", name: "每週族群同步後的美股更新", sat: true },
+];
+function wfFailed(runs, when, sat = false) {                      // 純函式（有測試）：最新一次「有結果」的執行是失敗才回傳它；之後成功過、還有新的在跑、超過 12 小時的舊事都不算；sat＝只看週六 15:00（台灣）以後開始的
+  const L = (runs || []).filter(x => x.conclusion !== "cancelled" && x.conclusion !== "skipped"), x = L[0];
+  if (!x || x.status !== "completed" || !["failure", "timed_out", "startup_failure"].includes(x.conclusion)) return null;
+  const at = Date.parse(x.created_at), tw = new Date(at + 8 * 3600e3);
+  if (!(at > when - 12 * 3600e3)) return null;
+  return sat && !(tw.getUTCDay() === 6 && tw.getUTCHours() >= 15) ? null : x;
+}
+function rotStale(gen, when) {                                    // 純函式（有測試）：週一～六 21:00 後，五國資料（gen＝UTC「YYYY-MM-DD HH:MM」）今天還沒重算過
+  const tw = new Date(when + 8 * 3600e3); if (tw.getUTCDay() === 0 || tw.getUTCHours() < 21) return false;
+  const g = Date.parse(String(gen || "").replace(" ", "T") + ":00Z"); return !(g > 0 && twDayOf(g) === twDayOf(when));
+}
+async function wfWatch(env, when) {
+  const tw = new Date(when + 8 * 3600e3), day = twDayOf(when), seen = {}; if (Math.floor(tw.getUTCMinutes() / 10) % 3 !== 2) return;
+  if (env.GH_TOKEN) for (const w of WF_WATCH) {
+    if (w.sat && tw.getUTCDay() !== 6 && !(tw.getUTCDay() === 0 && tw.getUTCHours() < 3)) continue;
+    try {
+      const r = await fetch(`https://api.github.com/repos/${w.repo}/actions/workflows/${w.wf}/runs?per_page=5`, { headers: { authorization: "Bearer " + env.GH_TOKEN, accept: "application/vnd.github+json", "user-agent": "tw-stock-pattern-cron" } });
+      seen[w.wf] = r.status; if (!r.ok) continue;
+      const x = wfFailed((await r.json()).workflow_runs, when, w.sat); if (!x) continue;
+      const t = new Date(Date.parse(x.created_at) + 8 * 3600e3).toISOString().slice(5, 16).replace("T", " ");
+      await opsAlert(env, "wf:" + x.id, 3 * 86400, `項目：${w.name}（專案 ${w.repo} 的 ${w.wf}）執行失敗，執行編號 ${x.id}，台灣 ${t} 開始。`, `⚠️ ${w.name}失敗（台灣 ${t}）。請跟 Claude 說「${w.name}壞了」。`);
+    } catch (e) { seen[w.wf] = "err"; }
+  }
+  if (tw.getUTCHours() >= 21 && tw.getUTCDay() !== 0 && !(await hPeek(env, "rotstale:" + day))) {
+    const m = /"gen":"([^"]*)"/.exec((await env.US.get("site/rot.json", "text")) || ""), gen = m ? m[1] : "";
+    if (rotStale(gen, when)) await opsAlert(env, "rotstale:" + day, 86400, `項目：五國資金輪動（排程「五國資金輪動每晚更新」，每晚 20:20）今天 ${day} 還沒更新，上次更新 ${gen || "讀不到"}（UTC）。`, `⚠️ 五國資金輪動今天還沒更新。請跟 Claude 說「五國資金輪動沒更新」。`);
+  }
+  if (Object.keys(seen).length && await hClaim(env, "wfseen:" + day, 86400)) await env.US.put("ops/watch", JSON.stringify({ at: new Date(when).toISOString(), seen }));      // 一天寫一次：查得到網站看不看得見私人專案（200＝可以、404＝鑰匙沒有權限）
+}
 async function runSchedule(env, when) {
   try { if (env.US) await fireTest(env); } catch (e) { console.log("fireTest", String(e).slice(0, 80)); }
   try { if (env.US) await usNewsFailAlert(env, when); } catch (e) { console.log("usnewsFail", String(e).slice(0, 80)); }
+  try { if (env.US) await wfWatch(env, when); } catch (e) { console.log("wfWatch", String(e).slice(0, 80)); }
   try { if (env.US && env.HOLD_SHEET && new Date(when).getUTCMinutes() < 10) await levSync(env); } catch (e) { console.log("levSync", String(e).slice(0, 80)); }
   try { if (env.US) await archiveBackfill(env); } catch (e) {}
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
