@@ -18,7 +18,14 @@ def convert(rows):
     return {d: [int(round(x / 1000.0)) for x in v] for d, v in sorted(t.items())}
 
 
+FINAL = "2026-11-27"          # 只拿這天以前的官方資料核對：11/29 回補的是定案數字；11/30 起是當天傍晚存的，上市投信事後會更正（53 檔查過：11/27 前 0 筆不同，之後 65 筆全是上市）
+
+
 def official():
+    return {k: v for k, v in all_official().items() if k <= FINAL}
+
+
+def all_official():
     return {f"{p.split(os.sep)[-2]}-{os.path.basename(p)[:2]}-{os.path.basename(p)[2:4]}": json.load(open(p, encoding="utf-8"))
             for p in glob.glob(os.path.join(ROOT, "data", "inst", "*", "[0-9]*.json"))}
 
