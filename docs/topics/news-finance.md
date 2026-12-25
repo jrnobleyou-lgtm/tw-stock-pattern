@@ -27,12 +27,12 @@
 ## 財報與估值
 - 月營收 `scripts/revenue.py`（`data/rev/<YYYY-MM>.json` 千元；1～12 號每天，其他只週日或有營收重訊）。EPS `scripts/eps.py`（`data/eps_cum.json`＋`data/eps_fm.json`）；三率 `scripts/margins.py`。
 - 不足 13 個月不標月營收創新高、36 個月不標年增新高。回補 `revenue.py`／`eps.py`／`margins.py backfill`（可續跑）。
-- **FinMind**：使用者平日白天自己在用，回補要台灣 18:00 後；Actions Secrets `FINMIND_TOKEN_1／_2`。本雲端打 FinMind 一律 402，不要打。
+- **FinMind**：使用者平日白天自己在用，回補要台灣 18:00 後；金鑰在雲端環境 network secret（代理自動帶）。11 月從雲端打一律 402，12/25 起正常；再回 402 就停，不要一直重試。GitHub Actions 沒有設這把金鑰。
 - PE／PB／殖利率 `scripts/valuation.py`：上市 `BWIBBU_d`、上櫃 `tpex_mainboard_peratio_analysis`（日期要同天）。
 
 ## 新聞小模型：12/4 已整個拿掉（使用者定），舊說明見 `docs/archive/archive_small_model_1204.md`；AI 摘要仍在（`summary.py`→news-data `sum.json`→`/api/sum?c=`；月統計 `news_month.py`）。
 ## 新聞重複標記（12/3 上線，main `e224aba`）
 - 新聞去重 `mark_dup`／`same_event`、前端 `loadNews`、12/5 下市公司不抓新聞等細節見 `docs/archive/archive_news_1208.md`。
-- 使用者說回家要構思「新聞」後續做法，等他說；之前的舊新聞不回頭補標，新規則從 12/3 21:00 起的新聞更新才生效。
+- 新聞來源連續 ≥3 輪沒抓到會推 Telegram（12/21 上線）。舊新聞不回頭補標，新規則只影響 12/3 21:00 之後的新聞。
 
 - 12/6 起新增（營收／EPS 星星、AI 摘要開放、公司簡介、**新聞主角標記 m**）全搬到 `docs/topics/news-ai-sum.md`。

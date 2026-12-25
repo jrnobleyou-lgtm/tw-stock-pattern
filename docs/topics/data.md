@@ -22,7 +22,7 @@
 - **集保** `scripts/tdcc.py`（只有最新一週）→`data/tdcc/YYYY-MM-DD.json`，`tdcc.yml` 抓到就 commit 並叫 update.yml（force）。兩者經 `analyze.py` 併進 `f/<代號>.json`，不寫 KV。
 
 ## 長歷史資料（細節 `docs/archive/archive_handoff_1129.md`）
-- 台股日K 2021-06 起、週月K 10 年（`scripts/build_wm.py`→`site/m/`）；2016～2021-05 官方資料 `data/hist_old`。FinMind 對本雲端一律 402。
+- 台股日K 2021-06 起、週月K 10 年（`scripts/build_wm.py`→`site/m/`）；2016～2021-05 官方資料 `data/hist_old`。FinMind 見 `news-finance.md`。
 - 美股週月K＋指數期貨：`scripts/us_wm.py`、`us_sync.py push-wm`，每週六 `us.yml` 重抓。回測結論 `docs/archive/archive_research_wkbt.md`。
 
 ## 畫線比對與備份

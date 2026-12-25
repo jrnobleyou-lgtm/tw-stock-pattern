@@ -8,7 +8,7 @@
 - 金鑰：GitHub `GEMINI_API_KEY`～`_4`（_4 備用），`news.py providers()` 依序輪替；`us_news.yml` 傳 1～4，台股 `news.yml` 只傳 1、2。
 - **美股 AI 摘要**：`scripts/us_summary.py`（沿用 `summary.py` 的 parse／ask；專用 `GEMINI_API_KEY_5`；資料＝KV 近 72 小時有判讀新聞＋SEC 季財報→KV `state/us_sum.json`），接在 `us.yml` 最後一步（輸出全丟、失敗不擋）；Worker `/api/us-sum?c=`（登入才給）；前端 `sumGet`；測試 `test_us_summary.py`。即時產生與公司簡介見 us-sum-live.md。
 ## 注意事項
-- SEC 要真實聯絡信箱才可能通，使用者未決定。台美共用 Gemini 金鑰，429 變多看 `cron/newsfail` 或加金鑰。
+- SEC 公告來源目前關閉（要填真實聯絡信箱才可能通，使用者沒決定要不要開）。台美共用 Gemini 金鑰，429 變多看 `cron/newsfail` 或加金鑰。
 - 只存標題、中文理由、短摘要翻譯、連結，不存全文，各媒體條款未逐一核對（非法律意見）。
 - **12/12 失敗排查**：12/11 01:10 一次失敗（單次、之後全成功）；KV 當日寫入 623／1000 排除額度。原因無法確認（日誌依鐵則全丟）。已加 `kv_retry`（KV 讀寫暫時性錯誤重試 3 次），失敗時日誌只多一行 `FAIL stage= type= http=`（無美股內容）。再失敗先看那一行。
 - **12/12 失敗防護**：`us_news.yml` 失敗會等 30 秒自動再跑一次；Worker `usNewsFailAlert`（每 10 分檢查）連續 2 次失敗發 Telegram（只含執行編號，每個編號一次）。
