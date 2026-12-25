@@ -1,7 +1,7 @@
 // 12/25 台股休市日（含颱風假）：早盤提醒、電金強弱提醒不發，當天 08:00 只發一則；資料落後警示扣掉休市日。全用假資料，不連網。用法：node scripts/tests/tw_hol_check.mjs
 import fs from 'fs'; import os from 'os'; import path from 'path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..'), tmp = path.join(os.tmpdir(), `tw_hol_w_${process.pid}.mjs`);
-fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nexport {typhParse, twClosed, twHolNotify, txWatch, rotMorning, newsZeroNotify, usNewsFailAlert, fireTest, wdLag, usHoliday, __reset};function __reset(){twHolMem={at:0,m:null};typhMem={at:0,day:"",r:null};holdMem.clear()}');
+fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nexport {typhParse, twClosed, twHolNotify, txWatch, rotMorning, newsZeroNotify, usNewsFailAlert, dataLagNotify, botCache, fireTest, wdLag, usHoliday, __reset};function __reset(){twHolMem={at:0,m:null};typhMem={at:0,day:"",r:null};holdMem.clear()}');
 const m = await import(tmp); fs.unlinkSync(tmp);
 let fail = 0; const bad = t => { fail++; console.log('FAIL', t); }, eq = (a, b, t) => { if (JSON.stringify(a) !== JSON.stringify(b)) bad(`${t}：${JSON.stringify(a)} 應為 ${JSON.stringify(b)}`); };
 // 停班公告頁
@@ -56,6 +56,10 @@ zero = {}; clear(); eq(await N(m.newsZeroNotify, '2026-12-28', '10:00'), [0, 0],
 const ur = (id, c, hm) => ({ id, status: 'completed', conclusion: c, created_at: new Date(at('2026-12-28', hm)).toISOString() }); usRuns = [ur(2, 'failure', '09:40'), ur(1, 'success', '09:10')]; eq(await N(m.usNewsFailAlert, '2026-12-28', '10:00'), [0, 0], '單次失敗不叫');
 usRuns = [ur(3, 'failure', '10:10'), ur(2, 'failure', '09:40')]; eq(await N(m.usNewsFailAlert, '2026-12-28', '10:20'), [1, 0], '連續兩次要叫'); usRuns = [ur(4, 'failure', '10:40'), ur(3, 'failure', '10:10')]; eq(await N(m.usNewsFailAlert, '2026-12-28', '10:50'), [0, 0], '一直壞不可每 30 分鐘叫一次');
 clear(); const g0 = env.US.get; let t1 = 'x'; env.US.get = async (k, t) => k === 'ops/firetest' ? t1 : g0(k, t); env.US.delete = async () => { t1 = null; }; eq((await N(m.fireTest, '2026-12-28', '10:00'))[0], 1, '試叫'); eq((await N(m.fireTest, '2026-12-28', '10:10'))[0], 0, '試叫只一次'); eq(JSON.parse(kv['ops/fire']).code, 200, '叫醒結果有記錄');
+// 資料落後：停在同一天只叫一次；連假不叫
+const put = (tw, us) => { m.botCache.TW = { at: Date.now() + 9e8, d: { asof: tw } }; m.botCache.US = { at: Date.now() + 9e8, d: { asof: us } }; };
+clear(); put('2026-12-24', '2026-12-24'); eq(await N(m.dataLagNotify, '2026-12-28', '10:10'), [0, 0], '聖誕連假不叫'); put('2026-12-22', '2026-12-28'); eq(await N(m.dataLagNotify, '2026-12-29', '10:10'), [1, 0], '台股真的落後要叫'); if (!fires[0].t.includes('台股資料停在 12/22')) bad('落後內容：' + fires[0].t); if (process.env.SHOW) console.log(fires[0].t);
+eq(await N(m.dataLagNotify, '2026-12-29', '18:10'), [0, 0], '同一天資料不重叫'); fireOk = false; clear(); eq(await N(m.dataLagNotify, '2026-12-29', '10:10'), [1, 1], '叫不醒發 Telegram'); fireOk = true;
 delete env.CLAUDE_FIRE;
 // 資料落後扣掉休市日
 const H = { '2026-12-25': '行憲紀念日' }; eq(m.wdLag('2026-12-24', '2026-12-28'), 2, '不給休市日表照舊'); eq(m.wdLag('2026-12-24', '2026-12-28', x => H[x]), 1, '台股扣掉休市'); eq(m.wdLag('2026-12-24', '2026-12-25', m.usHoliday), 0, '美股扣掉聖誕節');

@@ -1117,7 +1117,7 @@ async function runSchedule(env, when) {
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
   try { await recmpDirtySweep(env); } catch (e) { console.log("recmp", e); }
   try { await closeSnapshot(env, when); } catch (e) { console.log("closeSnap", e); }
-  try { if (env.US) for (const x of await dataLagAlerts("https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev", env, when)) if (await hClaim(env, "lag:" + x.slice(0, 14), 6 * 3600)) await tgSend(env, "⚠️ " + x); } catch (e) { console.log("lagAlert", String(e).slice(0, 80)); }   // 12/10 資料日期落後：每 6 小時最多提醒一次（計數放 Durable Object，不寫 KV）
+  try { if (env.US) await dataLagNotify(env, when); } catch (e) { console.log("lagAlert", String(e).slice(0, 80)); }   // 12/10 資料日期落後；12/25 起叫醒 Claude 去查
   try { if (env.US) await newsZeroNotify(env, when); } catch (e) { console.log("newsZero", String(e).slice(0, 80)); }   // 12/21 使用者選 B：新聞來源連續 ≥3 輪 0 篇推 Telegram
   const t = new Date(Math.round(when / 600000) * 600000), jobs = jobsAt(t); let retryN = 0;
   if (env.US && env.GH_TOKEN) {                       // 11/26 Opus 架構檢查：上一輪觸發失敗的（非新聞）這輪補觸發一次；40 分鐘內才補、補過就刪
@@ -1169,6 +1169,10 @@ async function dataLagAlerts(origin, env, now = Date.now()) {  // 12/10 Opus 建
   try { const d = await botData(origin, env, true); const lag = wdLag(d.asof, hr >= 10 ? d1(1) : d1(2), usHoliday);
     if (lag >= 2) out.push(`美股資料停在 ${md(d.asof)}，已經落後 ${lag} 個交易日。請跟 Claude 說「美股更新壞了」。`); } catch (e) { /* 讀不到就不提醒 */ }
   return out;
+}
+async function dataLagNotify(env, when) {                             // 12/25 使用者：資料落後也改成叫醒 Claude；停在同一天的，24 小時內只叫一次
+  for (const x of await dataLagAlerts("https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev", env, when))
+    await opsAlert(env, "lag:" + x.slice(0, 14), 24 * 3600, `項目：資料落後。${x.split("。")[0]}。`, "⚠️ " + x);
 }
 async function botData(origin, env, us) {                                   // 台股：公開的 /data.js；美股：KV 裡管理者專區的 data.js（呼叫前已驗證登入）
   const c = botCache[us ? "US" : "TW"];
