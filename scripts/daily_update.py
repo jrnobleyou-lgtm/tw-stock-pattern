@@ -58,12 +58,11 @@ if j:
                 new_rows.append([d, c, "TWSE", o, h, l, cl, int(num(r["TradeVolume"]) or 0)])
         print("上市新資料日", d, sum(1 for r in new_rows if r[2] == "TWSE"), "檔")
         try:                                             # 11/19：上市股除權息日當天就寫入還原係數（不必等週日 行情來源 核對）
-            import exadj
-            exj = get("https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL") or []
-            exset = {x["Code"] for x in exj if x.get("Date") and roc(x["Date"]) == d}
+            import exadj, exref
+            table = exref.twse_table(lambda: get(exref.URL))
             ap0 = os.path.join(ROOT, "data", "adjust.csv")
             have0 = {(x["code"], x["exdate"]) for x in csv.DictReader(open(ap0, encoding="utf-8"))} if os.path.exists(ap0) else set()
-            adj = exadj.twse_adjust(j, last_close, d, exset, have0)
+            adj = exadj.twse_adjust(j, last_close, d, table, have0)
             if adj:
                 with open(ap0, "a", newline="", encoding="utf-8") as f:
                     csv.writer(f).writerows(adj)

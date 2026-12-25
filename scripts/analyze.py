@@ -577,6 +577,18 @@ def index_weights(stocks, shares, idx_prev, top=100):
     return {"n": len(rows), "cap": round(tot / 1e12, 2), "all": round(allc, 1), "idx": idx_prev}
 
 
+def live_list(by, mk, codes, asof):
+    """登入版即時價要追哪些股票（site/ll.json）：依近 5 日均成交值大到小排；n＝均成交值 1,000 萬以上的檔數（強弱族群只看這些）。
+    寫法 t2330＝上市、o6488＝上櫃。"""
+    tv = {}
+    for c in codes:
+        b = [by[c][d] for d in sorted(by.get(c) or {})[-5:]]
+        if b:
+            tv[c] = sum(x["v"] * x["c"] for x in b) / len(b)
+    order = sorted(tv, key=lambda c: (-tv[c], c))
+    return {"d": asof, "n": sum(1 for c in order if tv[c] >= 1e7), "l": ",".join(("t" if mk.get(c) == "TWSE" else "o") + c for c in order)}
+
+
 def adj_bars(raw):
     """原始日 K → 還原價日 K（分析一律用還原價）。"""
     return [{"d": b["d"], "o": b["o"] * b["f"], "h": b["h"] * b["f"], "l": b["l"] * b["f"], "c": b["c"] * b["f"], "v": b["v"]} for b in raw]
@@ -1102,6 +1114,8 @@ def main():
         _d5 = next(iter(insts.values()))["d"][-5:]
         if len(_d5) == 5:
             out["ivd"] = [_d5[0], _d5[-1]]
+    if mode == "all":
+        json.dump(live_list(by, mk, stocks, asof), open(os.path.join(OUT, "ll.json"), "w", encoding="utf-8"), separators=(",", ":"))
     with open(os.path.join(OUT, "data.js"), "w", encoding="utf-8") as f:
         f.write("window.DATA=" + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";")
     print("asof", asof, "stocks", len(stocks), "missing", len(missing), ([] if us else missing[:20]))

@@ -17,7 +17,8 @@
 | 台指期「電金強弱（小時）」分頁、七種訊號＋盤中 Telegram、試跑看成績 | `txh-strength.md`、`txh-signal-v2.md`、`txh-signal-trial.md` |
 | 打底吃貨準放量（觀察名單鈕＋每日 Telegram，`scripts/bwt.py`） | `bottom-watch.md` |
 | 研究快照（唯讀 API）；AI 產業研究室（獨立私人網站） | `research-snapshot.md`、`research-design.md`、`research-lab.md`、`research-lab2.md`（雷達、加題材步驟、線圖鈕、GPT 指定查詢）、`research-home.md`（首頁四分頁、今天市場重點、最近兩次更新、怎麼測） |
-| 台股盤中抓價、備援補價、證交所擋連線、盤中加速；12 月各項改動結論（畫面、當日走勢分頁、畫線、去重、產業別、研究室分工） | `intraday-data.md`、`recent-12.md` |
+| **盤中價登入／公開分流（進行中）** | `intraday-split.md` |
+| 台股盤中抓價、備援補價、盤中加速；12 月各項改動結論（畫面、當日走勢分頁、畫線、去重、產業別、研究室分工） | `intraday-data.md`、`recent-12.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
 - 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
@@ -33,7 +34,7 @@
 | workflow／任務 | 台灣時間 | 內容 |
 |---|---|---|
 | `update.yml` | 上櫃 15:10–17:40、上市隔天 06:00–07:30 每 30 分；push main 也跑 | `daily_update.py`→`build_prices.py`→`inst.py`→`analyze.py all`→ETF→市場情緒→固定檢查（失敗不發布）→推 deploy |
-| `intraday.yml` | 交易日 08:50 起單一長循環到 13:50 | `intraday_loop.sh`：每輪 `/api/mis`→重算→推 deploy；每輪先取 origin/main 的 index.html／worker.js／rotation.html／scripts；連 10 輪無今日資料且過 09:20＝休市 |
+| `intraday.yml` | 交易日 08:50 啟動，09:21–14:03 單一長循環 | `intraday_loop.sh`：每輪 `/api/mis2`→重算→推 deploy；每輪先取 origin/main 的 index.html／worker.js／rotation.html／scripts；過 10:05 連 10 輪無今日資料＝休市 |
 | `us.yml` | 週二～六 08:10 | `us_sync.py pull`→`us_fetch.py`→`us_fin.py`→情緒→`analyze.py us`→`make_us_page.py`→`us_sync.py push`→`us_gapcheck.py` |
 | `us_intraday.yml` | Worker 平日 21:30／22:30／03:10 各叫一次 | 美股盤中每 5 分更新漲跌與強弱族群 |
 | `news.yml` | Worker 平日 06:00–23:30 每 30 分＋01:00／03:30、週末每小時；GitHub 每小時備援 | 新聞＋重訊＋目標價 |
@@ -44,7 +45,7 @@
 | `weekly-adjust.yml` | 週日 05:00 | 行情來源 核對除權息（只替換近 2 年） |
 | 族群同步 `trig_01C1hrzzY2io3gRmGr7zX3ce` | 週六 15:15 | 照 `weekly-sync` 技能（使用者建，只有他能改） |
 | 新聞日報 `trig_01Uhcg4uxGQoczg7zAGxg21B` | 每天 07:47 | Haiku，我能改；alert 第一行、第 5c 步 `/api/bot-daily` |
-- 盤中不推的規則見 CLAUDE.md；Hook 平日 08:50–13:50 自動擋（含休市日）。休市日或使用者明說要推，先單獨 `touch /tmp/claude-push-main-intraday-ok` 再照常推。
+- 盤中不推的規則見 CLAUDE.md；Hook 平日 08:50–14:05 自動擋（含休市日）。休市日或使用者明說要推，先單獨 `touch /tmp/claude-push-main-intraday-ok` 再照常推。
 ## 固定檢查（上線前）
 - **美股步驟一律用 `bash scripts/quiet.sh 指令`（輸出丟掉只印成功／失敗）**，新增任何美股相關工作流程步驟都要照做（失敗只看得到「失敗」，要看原因得到本機用假資料重跑，或存 KV 看）。
 - `python3 -m unittest discover -s scripts/tests`（含 Worker 管理者路由未登入檢查、新股欄位檢查、index.html 語法檢查）；發布前 `scripts/check_output.py`（股票數 ≥ 線上 95%、日期不比線上舊）不過不發布。

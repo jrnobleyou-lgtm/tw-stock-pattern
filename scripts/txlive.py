@@ -198,10 +198,10 @@ def live_events(rows, old_rows, now):
 LAST = {"blk": {}}
 
 
-def pull_live(site):
+def pull_live(site, ah):
     try:
-        j = json.loads(urllib.request.urlopen(urllib.request.Request(site + "/api/txh-live", headers={"user-agent": "Mozilla/5.0"}), timeout=25).read().decode())
-        return j.get("rows") or []
+        j = json.loads(urllib.request.urlopen(urllib.request.Request(site + "/api/txh-live", headers={"user-agent": "Mozilla/5.0", **ah}), timeout=25).read().decode())
+        return None if j.get("pub") else j.get("rows") or []            # pub＝沒認出身分，給的是空的：當作讀不到，不可拿來判斷訊號
     except Exception:
         return None
 
@@ -223,7 +223,7 @@ def main():
         print("取不到身分憑證，略過"); return
     events = []
     try:
-        old = pull_live(site)
+        old = pull_live(site, ah)
         if old is not None:                                                    # 讀不到之前的即時棒就不判斷（避免資料接錯位置）
             events = live_events(rows, old, now)
     except Exception as e:

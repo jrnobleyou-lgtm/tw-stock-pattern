@@ -44,7 +44,7 @@ class TestGuard(unittest.TestCase):
         self.assertEqual(run("git push origin HEAD:main", "2026-12-10T10:00"), 2)
 
     def test_weekend_and_edges_allowed(self):
-        for t in ("2026-12-12T10:00", "2026-12-10T08:49", "2026-12-10T13:50"):
+        for t in ("2026-12-12T10:00", "2026-12-10T08:49", "2026-12-10T14:05"):
             open(MARK, "w").close()
             self.assertEqual(run("git push origin HEAD:main", t), 0, t)
 

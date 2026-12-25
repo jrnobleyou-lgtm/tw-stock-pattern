@@ -18,7 +18,7 @@ env:
   SITE_URL: https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev
 permissions:
   contents: write
-  id-token: write                 # 11/26：呼叫 /api/mis 時帶 GitHub 身分憑證
+  id-token: write                 # 11/26：呼叫 /api/mis2 時帶 GitHub 身分憑證
   actions: read                   # 11/26：發布前查盤中循環有沒有在跑
 concurrency:
   group: update

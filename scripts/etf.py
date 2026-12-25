@@ -8,8 +8,8 @@
 """
 import csv, glob, io, json, os, re, sys, time, urllib.request, urllib.error, datetime, collections
 import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from srcs import base as _src
-from oidc import auth_headers
-from intraday_carry import load_down, tw_today
+import exref, live_quotes
+from intraday_carry import tw_today
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HIST = os.path.join(ROOT, "data", "hist_etf")
@@ -248,64 +248,46 @@ def alt_backfill(rng="1y"):
 
 
 def live():
-    """盤中：向網站 /api/mis（代抓證交所即時行情）取全部 ETF 現價，存 data/etf_live.json（不進版控）；build() 會把它接成「今天的暫時日 K」。
-    只在盤中循環（intraday_loop.sh）用；收盤後官方資料進 data/hist_etf，當天日期就不再套用。"""
+    """盤中：向網站取全部 ETF 報價（約晚 20 分鐘），存 data/etf_live.json（不進版控）；build() 會把它接成「今天的暫時日 K」。
+    這輪沒拿到的沿用今天上一次的；收盤後官方資料進 data/hist_etf，當天日期就不再套用。"""
     site = os.environ.get("SITE_URL", "").rstrip("/")
     out_p = os.path.join(ROOT, "data", "etf_live.json")
-    if site and load_down(tw_today()):                       # 12/23：主來源這輪不通就不等 ETF（原本每輪白等約 1 分鐘）；今天抓到過的留著用，隔天的丟掉
-        try:
-            keep = json.load(open(out_p, encoding="utf-8")).get("date") == tw_today()
-        except Exception:
-            keep = False
-        if not keep and os.path.exists(out_p): os.remove(out_p)
-        print("ETF 即時：主來源不通，這輪不抓，" + ("沿用今天上一次的價" if keep else "用官方資料")); return
-    if os.path.exists(out_p): os.remove(out_p)
     if not site or not os.path.exists(CLASS):
+        if os.path.exists(out_p): os.remove(out_p)
         return
-    mk = {}
-    for r in csv.DictReader(open(CLASS, encoding="utf-8")):
-        mk[r["代號"]] = r["市場"]
-    chs = [("tse_" if m.upper().startswith("TWSE") else "otc_") + c + ".tw" for c, m in mk.items()]      # 代號保持原樣（結尾英文字母要大寫，證交所才查得到）
-    q, dmax, tmax = {}, "", ""
-    def pos(x):
-        try:
-            v = float(str(x).replace(",", ""))
-            return v if v > 0 else None
-        except ValueError:
-            return None
-    fails = 0                                  # 12/21：每批只試 1 次、逾時 20 秒，連 2 批失敗就放棄這一輪（來源被擋時不再狂打）
-    for i in range(0, len(chs), 80):
-        if fails >= 2:
-            print("ETF 即時連續失敗，停止抓取"); break
-        arr = []
-        try:
-            req = urllib.request.Request(site + "/api/mis?ex_ch=" + "%7C".join(chs[i:i + 80]), headers={"User-Agent": "Mozilla/5.0", **auth_headers()})
-            arr = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8")).get("msgArray") or []
-        except Exception as e:
-            print("  ETF 即時失敗", repr(e)[:60])
-        fails = 0 if arr else fails + 1
-        for m in arr:
-            c = (m.get("c") or "").upper(); d = str(m.get("d", ""))
-            o, y, z = pos(m.get("o")), pos(m.get("y")), pos(m.get("z"))
-            bid = next((pos(x) for x in str(m.get("b", "")).split("_") if pos(x)), None)
-            cl = z or bid or o
-            if len(d) != 8 or not (o and cl and y) or c not in mk:
-                continue
-            h = max(pos(m.get("h")) or 0, o, cl); l = min(pos(m.get("l")) or 1e18, o, cl)
-            date = d[:4] + "-" + d[4:6] + "-" + d[6:]
-            q[c] = {"date": date, "o": o, "h": h, "l": l, "c": cl, "y": y, "v": int((pos(m.get("v")) or 0) * 1000)}
-            if date > dmax: dmax, tmax = date, ""
-            if date == dmax: tmax = max(tmax, m.get("t", ""))
-        time.sleep(1)
+    old = {}
+    try:
+        old = json.load(open(out_p, encoding="utf-8")); os.remove(out_p)
+    except Exception:
+        pass
+    old = old if old.get("date") == tw_today() else {}
+    last, mkt = {}, {}                                      # 每檔前一日收盤、每個市場最後資料日
+    for (c, d), r in read_hist().items():
+        if c not in last or d > last[c][0]: last[c] = (d, float(r["close"]))
+        mkt[r["market"]] = max(mkt.get(r["market"], ""), d)
+    mk = {r["代號"]: ("TWSE" if r["市場"].upper().startswith("TWSE") else "TPEX") for r in csv.DictReader(open(CLASS, encoding="utf-8"))}
+    now_hm = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)).strftime("%H:%M")
+    quotes = live_quotes.fetch_all(site, [("tse_" if m == "TWSE" else "otc_") + c + ".tw" for c, m in mk.items()], budget=60)
+    q, ts, ref = {}, {}, exref.load(mkt)
+    for m in quotes:
+        c, b = str(m.get("c") or "").upper(), live_quotes.bar(m)
+        if not b or c not in mk or c not in last or b[0] <= last[c][0]:
+            continue
+        date, t, o, h, l, cl, v = b
+        q[c] = {"date": date, "o": o, "h": h, "l": l, "c": cl, "y": round(last[c][1] * ref.k(c, mk[c], date, last[c][0], last[c][1], o), 4), "v": v}
+        ts[date] = max(ts.get(date, ""), t[:5])
+    dmax = max(ts, default=old.get("date", ""))
+    hms = live_quotes.cap_hms(ts.get(dmax, ""), now_hm) if dmax == tw_today() else ts.get(dmax, "")
+    if dmax == old.get("date"): q = {**(old.get("q") or {}), **q}; hms = hms or old.get("hms", "")
     if len(q) < 20:
-        print("ETF 即時資料太少（休市或來源失敗），不套用"); return
-    json.dump({"date": dmax, "hms": tmax[:5], "q": q}, open(out_p, "w"), separators=(",", ":"))
-    print("ETF 即時", len(q), "檔；", dmax, tmax)
+        print("ETF 盤中資料太少（休市或來源失敗），不套用"); return
+    json.dump({"date": dmax, "hms": hms, "q": q}, open(out_p, "w"), separators=(",", ":"))
+    print("ETF 盤中", len(q), "檔；", dmax, hms)
 
 
 def build():
     """site/etf.json（清單）＋ site/s/<代號>.json（K 線，日期用字串）。ETF 不進 data.js。"""
-    if os.environ.get("SITE_URL"):                               # 盤中循環（有 SITE_URL）每輪順便取 ETF 即時價；11/26 使用者：ETF 專區盤中要更新
+    if os.environ.get("SITE_URL"):                               # 盤中循環（有 SITE_URL）每輪順便取 ETF 盤中價；11/26 使用者：ETF 專區盤中要更新
         try:
             live()
         except Exception as e:
@@ -346,7 +328,7 @@ def build():
         vol = int(float(last["volume"]))
         rows = [[r["date"], float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]), round(int(float(r["volume"])) / 1000), 1] for r in rs[-BARS:]]
         x = lvq.get(c)
-        if x and x["date"] > last["date"]:                       # 盤中：今天的暫時日 K；漲跌用證交所的昨收參考價（除息日才對）
+        if x and x["date"] > last["date"]:                       # 盤中：今天的暫時日 K；漲跌用參考價（除息日才對）
             cl_, pc, chg, vol, last = x["c"], x["y"], round((x["c"] / x["y"] - 1) * 100, 2), x["v"], {"date": x["date"]}
             rows = (rows + [[x["date"], x["o"], x["h"], x["l"], x["c"], round(x["v"] / 1000), 1]])[-BARS:]
         items.append([c, info["名稱"], info["市場"], info["主被動"], info["分類"], cl_, chg, round(pc, 2) if pc else None, round(vol / 1000), last["date"]])

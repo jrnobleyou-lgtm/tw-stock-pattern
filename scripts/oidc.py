@@ -1,4 +1,4 @@
-"""GitHub Actions 身分憑證（11/26）：呼叫自家 Worker 的 /api/mis 時帶上，Worker 用它確認是本專案 main 分支的工作流程。
+"""GitHub Actions 身分憑證（11/26）：呼叫自家 Worker 的 /api/mis2 時帶上，Worker 用它確認是本專案 main 分支的工作流程。
 憑證約 5 分鐘到期，所以每次呼叫都重新取。不在 Actions 裡（沒有環境變數）就回空，照舊不帶。"""
 import os, urllib.request, json
 
