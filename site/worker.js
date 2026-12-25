@@ -261,18 +261,68 @@ async function txSentLog(env, day, text) {                            // 12/16 �
   const o = await botDO(env, { op: "cget", k: "txsent:" + day }); let a = []; try { a = JSON.parse((o && o.v) || "[]"); } catch (e) { a = []; }
   a.push(text); await botDO(env, { op: "cput", k: "txsent:" + day, v: JSON.stringify(a.slice(-12)), ttl: 4 * 86400 });
 }
-async function txWatch(env, when) {                                      // 每 5 分鐘看一次：時段內連續 30 分鐘沒有成功的上傳（含「休市沒資料」的心跳）→ Telegram 通知站長一次；恢復再通知一次
+// ───────── 12/25 使用者：台股休市日不發早盤提醒與電金強弱提醒，只在當天早上 08:00 發一則 ─────────
+const TYPH_URL = "https://www.dgpa.gov.tw/typh/daily/nds.html";     // 人事行政總處停班公告（政府公開資料）：臺北市全日或上午停班＝證券、期貨（含當天夜盤）休市
+let twHolMem = { at: 0, m: null }, typhMem = { at: 0, day: "", r: null };
+const twDayOf = t => new Date(t + 8 * 3600e3).toISOString().slice(0, 10);
+async function twHolidays(env) {                                    // {日期: 名稱}，scripts/tw_holidays.py 每天更新；讀不到回上一份或空的
+  if (twHolMem.m && Date.now() - twHolMem.at < 3600e3) return twHolMem.m;
+  try { const r = await env.ASSETS.fetch(new Request("https://assets.local/holidays.json")); if (r.ok) twHolMem = { at: Date.now(), m: await r.json() }; } catch (e) { /* 沿用上一份 */ }
+  return twHolMem.m || {};
+}
+function typhParse(html, day) {                                     // 回傳 true＝臺北市今天（全日或上午）停班、false＝沒有、null＝看不懂或不是今天的公告
+  const s = String(html).replace(/<(style|script)[\s\S]*?<\/\1>|<!--[\s\S]*?-->/gi, "");
+  const ds = [...s.matchAll(/(\d{3,4})\s*[年\/-]\s*(\d{1,2})\s*[月\/-]\s*(\d{1,2})/g)].map(m => `${+m[1] < 1911 ? +m[1] + 1911 : m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`);
+  if (/無停班停課訊息/.test(s)) return false;
+  if (!/停止上班上課情形/.test(s) || (ds.length && !ds.includes(day))) return null;
+  const row = (s.match(/<tr[\s\S]*?<\/tr>/gi) || []).map(x => x.replace(/<[^>]+>/g, " ").replace(/\s+/g, "")).find(x => /^[臺台]北市/.test(x));
+  return !!row && /今天(上午)?停止上班/.test(row);
+}
+async function typhoon(env, when) {
+  const day = twDayOf(when); if (typhMem.day === day && Date.now() - typhMem.at < 300e3) return typhMem.r;
+  let r = null; try { const x = await fetch(TYPH_URL, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(8000) }); if (x.ok) r = typhParse(await x.text(), day); } catch (e) { /* 讀不到＝不知道，當作沒停班 */ }
+  typhMem = { at: Date.now(), day, r }; return r;
+}
+async function twClosed(env, when, day = twDayOf(when)) {               // 這天台股休市就回傳原因，開盤或不知道回空字串
+  const h = (await twHolidays(env))[day]; if (h) return h;
+  return day === twDayOf(when) && await typhoon(env, when) === true ? "臺北市停班" : "";
+}
+async function twTraded(env, day) { try { const q = await bkIndex(env, "^TWII"); return !q || q.date === day; } catch (e) { return true; } }      // 當天加權指數有沒有成交（臨時停市的最後一道判斷）；讀不到當作有
+async function twHolNotify(env, when) {                              // 平日 08:00 起；送失敗下一分鐘補，到 09:00 為止
+  const t = new Date(when + 8 * 3600e3), day = twDayOf(when); if (t.getUTCHours() !== 8 || t.getUTCDay() % 6 === 0) return;
+  const key = "twhol:" + day; if (await hPeek(env, key)) return;
+  const why = await twClosed(env, when);
+  if (env.US && await hClaim(env, "twday:" + day, 86400)) await env.US.put("ops/twday", JSON.stringify({ day, closed: why, typh: typhMem.day === day ? typhMem.r : "未查", list: Object.keys(await twHolidays(env)).length })).catch(() => 0);      // 一天寫一次，方便事後查當天怎麼判斷的
+  if (!why || !(await hClaim(env, key, 86400))) return;
+  if (!(await tgSend(env, `😴 今天台股休市（${why}），早盤提醒和電金強弱通知都暫停一次。\n\n—— 桃奈（AI 小助手）`))) await hUnclaim(env, key);
+}
+// 12/25 使用者：異常改成叫醒 Claude 去查，不直接吵他。呼叫 Claude Code 排程的觸發網址，每次開一個新對話（和使用者正在用的對話無關）；鑰匙放機密 CLAUDE_FIRE，沒設或叫不醒回 false，呼叫端改發 Telegram
+const CLAUDE_FIRE_URL = "https://api.anthropic.com/v1/claude_code/routines/trig_01MzuhngiUMcWnqqQLkhZSPM/fire";
+async function claudeFire(env, text) {
+  const k = String(env.CLAUDE_FIRE || "").trim(); if (!k) return false;
+  try { const r = await fetch(CLAUDE_FIRE_URL, { method: "POST", headers: { authorization: "Bearer " + k, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(20000) }); return r.ok; } catch (e) { return false; }
+}
+async function txWatch(env, when) {                                      // 每 5 分鐘看一次：時段內太久沒有成功的上傳（含「休市沒資料」的心跳）→ 有設 CLAUDE_FIRE＝滿 60 分鐘叫醒 Claude（短暫斷線會自己好，不浪費用量）；沒設或叫不醒＝Telegram 通知站長一次，恢復再通知一次
   const mn = new Date(when + 8 * 3600e3).getUTCMinutes(); if (mn % 5 !== 0) return;
   const st = txWin(when);
-  if (st == null) { if (await hPeek(env, "txwarn")) await hUnclaim(env, "txwarn"); return; }       // 時段結束：旗標靜默清掉，不發「恢復」
+  if (st == null) { for (const k of ["txwarn", "txfire"]) if (await hPeek(env, k)) await hUnclaim(env, k); return; }       // 時段結束：旗標靜默清掉，不發「恢復」
   const o = await botDO(env, { op: "txat" }); if (!o) return;
-  const last = Math.max(o.at || 0, st), stale = when - last > 30 * 60000;
+  const last = Math.max(o.at || 0, st), late = when - last, stale = late > 30 * 60000;
   if (stale) {
-    if (await hClaim(env, "txwarn", 43200)) {
-      const t = o.at ? "台灣 " + new Date(o.at + 8 * 3600e3).toISOString().slice(11, 16) : "這個時段還沒有成功過";
-      if (!(await tgSend(env, `⚠️ 電金強弱即時資料已超過 30 分鐘沒更新（最後成功：${t}）。\n圖上淡色 K 棒可能不是最新；隔天期交所正式資料出來後會自動補齊。\n可能原因：GitHub 的 txlive 工作沒跑起來，或期交所行情暫時連不上。`))) await hUnclaim(env, "txwarn");
+    const sd = twDayOf(st); if (await twClosed(env, when, sd) || !(await twTraded(env, sd))) return;      // 休市（含臨時停市）：期交所本來就沒資料
+    const t = o.at ? "台灣 " + new Date(o.at + 8 * 3600e3).toISOString().slice(5, 16).replace("T", " ") : "這個時段還沒有成功過";
+    if (env.CLAUDE_FIRE) {
+      if (late <= 60 * 60000 || await hPeek(env, "txfire")) return;
+      if (!(await hClaim(env, "txfire", 43200))) return;
+      if (await claudeFire(env, `項目：電金強弱（txlive.yml → /api/txh-ingest）。${sd} ${new Date(st + 8 * 3600e3).toISOString().slice(11, 16)} 開始的時段，已超過 60 分鐘沒有成功上傳；最後成功：${t}。`)) return;      // 叫醒了：查完由 Claude 決定要不要通知使用者；叫不醒就往下發 Telegram
     }
-  } else if (await hPeek(env, "txwarn")) { await hUnclaim(env, "txwarn"); await tgSend(env, "✅ 電金強弱即時資料已恢復更新。"); }
+    if (await hClaim(env, "txwarn", 43200)) {
+      if (!(await tgSend(env, `⚠️ 電金強弱即時資料已超過 ${env.CLAUDE_FIRE ? 60 : 30} 分鐘沒更新（最後成功：${t}）。\n圖上淡色 K 棒可能不是最新；隔天期交所正式資料出來後會自動補齊。\n可能原因：GitHub 的 txlive 工作沒跑起來，或期交所行情暫時連不上。`))) await hUnclaim(env, "txwarn");
+    }
+  } else {
+    if (await hPeek(env, "txfire")) await hUnclaim(env, "txfire");
+    if (await hPeek(env, "txwarn")) { await hUnclaim(env, "txwarn"); await tgSend(env, "✅ 電金強弱即時資料已恢復更新。"); }
+  }
 }
 // ════════ 美股（需要密碼）：資料放在 Cloudflare KV（綁定名稱 US），不經過公開的 GitHub ════════
 // KV 內容：site/<路徑>＝美股頁面檔案；auth＝{salt,hash,iter}（PBKDF2-SHA256）；meta＝更新狀態；state/*＝每日更新用的歷史資料
@@ -1086,18 +1136,18 @@ async function drawList(env, m = "TW", span = false) {
 // ───────── 11/28 網站小機器人（只給登入的管理者；第一版只做台股）─────────
 // 固定按鈕（族群／盤後大綱／焦點個股／個股）完全用網站資料算，不靠 AI；只有「新聞重點」與自由提問才請 Gemini，且只能根據撈到的資料回答。
 const botCache = { TW: { at: 0, d: null }, US: { at: 0, d: null } };
-function wdLag(asof, cutoff) {                              // 12/10：asof 之後到 cutoff（含）之間有幾個平日（週一～五）；日期都用 YYYY-MM-DD
+function wdLag(asof, cutoff, hol = () => "") {              // 12/10：asof 之後到 cutoff（含）之間有幾個交易日（週一～五，12/25 起扣掉休市日）；日期都用 YYYY-MM-DD
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asof || "") || !/^\d{4}-\d{2}-\d{2}$/.test(cutoff || "")) return 0;
-  let n = 0; for (let t = Date.parse(asof + "T00:00:00Z") + 864e5, e = Date.parse(cutoff + "T00:00:00Z"); t <= e && n < 60; t += 864e5) { const w = new Date(t).getUTCDay(); if (w >= 1 && w <= 5) n++; }
+  let n = 0; for (let t = Date.parse(asof + "T00:00:00Z") + 864e5, e = Date.parse(cutoff + "T00:00:00Z"); t <= e && n < 60; t += 864e5) { const w = new Date(t).getUTCDay(); if (w >= 1 && w <= 5 && !hol(new Date(t).toISOString().slice(0, 10))) n++; }
   return n;
 }
-async function dataLagAlerts(origin, env, now = Date.now()) {  // 12/10 Opus 建議：收盤更新或美股更新壞了，資料日期會落後；落後 2 個平日以上才提醒（單日休市不吵）
+async function dataLagAlerts(origin, env, now = Date.now()) {  // 12/10 Opus 建議：收盤更新或美股更新壞了，資料日期會落後；落後 2 個交易日以上才提醒
   const out = [], tw = new Date(now + 8 * 3600e3), hr = tw.getUTCHours(), d1 = n => new Date(tw.getTime() - n * 864e5).toISOString().slice(0, 10);
   const md = x => x.slice(5).replace("-", "/");
-  try { const d = await botData(origin, env, false); const lag = wdLag(d.asof, hr >= 21 ? d1(0) : d1(1));
-    if (lag >= 2) out.push(`台股資料停在 ${md(d.asof)}，已經落後 ${lag} 個交易日。如果剛好是連假可以不用理；不是的話，請跟 Claude 說「台股收盤更新壞了」。`); } catch (e) { /* 讀不到就不提醒 */ }
-  try { const d = await botData(origin, env, true); const lag = wdLag(d.asof, hr >= 10 ? d1(1) : d1(2));
-    if (lag >= 2) out.push(`美股資料停在 ${md(d.asof)}，已經落後 ${lag} 個交易日。如果剛好是美股休市日可以不用理；不是的話，請跟 Claude 說「美股更新壞了」。`); } catch (e) { /* 讀不到就不提醒 */ }
+  try { const d = await botData(origin, env, false); const H = await twHolidays(env), lag = wdLag(d.asof, hr >= 21 ? d1(0) : d1(1), x => H[x]);
+    if (lag >= 2) out.push(`台股資料停在 ${md(d.asof)}，已經落後 ${lag} 個交易日。如果剛好遇到颱風假可以不用理；不是的話，請跟 Claude 說「台股收盤更新壞了」。`); } catch (e) { /* 讀不到就不提醒 */ }
+  try { const d = await botData(origin, env, true); const lag = wdLag(d.asof, hr >= 10 ? d1(1) : d1(2), usHoliday);
+    if (lag >= 2) out.push(`美股資料停在 ${md(d.asof)}，已經落後 ${lag} 個交易日。請跟 Claude 說「美股更新壞了」。`); } catch (e) { /* 讀不到就不提醒 */ }
   return out;
 }
 async function botData(origin, env, us) {                                   // 台股：公開的 /data.js；美股：KV 裡管理者專區的 data.js（呼叫前已驗證登入）
@@ -2044,7 +2094,7 @@ function rotMorningText(R) {                                    // 12/17 使用�
 async function rotMorning(env, when) {                          // 台灣平日 08:50–09:30 每分鐘看一次；每個資料版本（各國資料日）只發一次，失敗放掉旗標下一分鐘再試；資料太舊（>5 天）不發
   const tw = new Date(when + 8 * 3600e3), mn = tw.getUTCHours() * 60 + tw.getUTCMinutes(), wd = tw.getUTCDay();
   if (!(wd >= 1 && wd <= 5 && mn >= 530 && mn <= 570) || !env.US) return;
-  const day = tw.toISOString().slice(0, 10); if (await hPeek(env, "rotam:d:" + day)) return;
+  const day = tw.toISOString().slice(0, 10); if (await hPeek(env, "rotam:d:" + day) || await twClosed(env, when)) return;      // 休市日 08:00 已經說過
   let R = null; try { R = await env.US.get("site/rot.json", "json"); } catch (e) { return; }
   const ds = Object.values(R && R.asof || {}).filter(Boolean).sort(), last = ds[ds.length - 1]; if (!last || (Date.parse(day) - Date.parse(last)) / 86400e3 > 5) return;
   const key = "rotam:v:" + JSON.stringify(R.asof);
@@ -2146,7 +2196,7 @@ async function rotMid(env, when) {                               // 台灣平日
   if (!(await tgSend(env, text))) await hUnclaim(env, key);
 }
 const etNow = t => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { day: `${p.year}-${p.month}-${p.day}`, wd: p.weekday, em: +p.hour * 60 + +p.minute }; };   // 美東時間（夏令冬令由系統時區自動換算，不寫死台灣幾點）
-// 12/24 使用者：美股休市日（NYSE 全天休市）不發早盤提醒，只發一行說明。用規則算，不必每年補日期；臨時休市（國葬等）算不到。回傳假日名稱或空字串
+// 美股休市日（NYSE 全天休市）。用規則算，不必每年補日期；臨時休市（國葬等）算不到。回傳假日名稱或空字串
 function usHoliday(day) {
   const [y, m, d] = String(day).split("-").map(Number), wd = (mm, dd) => new Date(Date.UTC(y, mm - 1, dd)).getUTCDay(), w = wd(m, d);
   const nth = (mm, k, n) => 1 + (k - wd(mm, 1) + 7) % 7 + 7 * (n - 1);                    // 某月第 n 個星期 k
@@ -2163,12 +2213,16 @@ function usHoliday(day) {
   const l = i - (y + Math.floor(y / 4) + i + 2 - c + Math.floor(c / 4)) % 7, em = 3 + Math.floor((l + 40) / 44), gf = new Date(Date.UTC(y, em - 1, l + 28 - 31 * Math.floor(em / 4) - 2));   // 復活節前兩天
   return gf.getUTCMonth() + 1 === m && gf.getUTCDate() === d ? "耶穌受難日" : "";
 }
+async function usHolNotify(env, when) {                          // 12/25 使用者：美股休市只在當天早上 08:00（台灣）發一則，晚上與隔天早上都不再發；送失敗下一分鐘補，到 09:00 為止
+  const t = new Date(when + 8 * 3600000).toISOString(), day = t.slice(0, 10); if (t.slice(11, 13) !== "08") return;
+  const hol = usHoliday(day), key = "ushol:" + day; if (!hol || await hPeek(env, key) || !(await hClaim(env, key, 86400))) return;
+  if (!(await tgSend(env, `😴 今晚美股休市（${hol}），今晚的開盤提醒和明天早上的收盤日報都暫停一次。\n\n—— ${US_NAME}（AI 小助手）`, true))) await hUnclaim(env, key);
+}
 async function rotUs(env, when) {                                // 12/17 使用者：美股也要。美東平日 09:20（＝台灣冬令 22:20／夏令 21:20）講一遍美股頁「盤後大綱」的數據；美東 10:00 發盤中對照（候選 vs 盤中強勢族群）。嫣紫發到美股 Telegram；只在美東週一～五
   const e = etNow(when); if (!env.US || !["Mon", "Tue", "Wed", "Thu", "Fri"].includes(e.wd)) return;
   const am = e.em >= 560 && e.em < 570, mid = e.em >= 600 && e.em < 615; if (!am && !mid) return;
-  const hol = usHoliday(e.day); if (hol && !am) return;
+  if (usHoliday(e.day)) return;                                   // 休市日不發；當天早上 usHolNotify 已經說過
   const key = (am ? "rotus:am:" : "rotus:mid:") + e.day; if (await hPeek(env, key)) return;
-  if (hol) { if (await hClaim(env, key, 86400) && !(await tgSend(env, `😴 今天美股休市（${hol}），早盤提醒暫停一次。\n\n—— ${US_NAME}（AI 小助手）`, true))) await hUnclaim(env, key); return; }
   let d = null; try { d = await botData("", env, true); } catch (x) { return; } if (!d || !d.groups) return;
   let text = null;
   if (am) text = botPlain(["🔎 美股早盤提醒（美東 09:20）｜盤後一眼看懂", ...(await rotMacroLines(env, true)), ...rotStrongLines(d), "", "—— " + US_NAME + "（AI 小助手）"].join("\n"));
@@ -2596,8 +2650,7 @@ async function holdTickUS(env, when) {
   if (night) { const em = etMin(when); if (em < 570 || em > 965) return "off"; }          // 只在美東 09:30–16:05 看（夏令冬令自動對，週末與開盤前不白抓）
   if (rep && await hPeek(env, "hold:usrep:" + twDate)) return "off";
   if (!(await env.US.get("hold/chat_us"))) return "off";
-  const hol = rep ? usHoliday(etNow(when).day) : "";               // 12/24 使用者：昨晚美股休市就不重發前一天的日報，只發一行（台灣早上 08:00＝美東前一天晚上）
-  if (hol) { const key = "hold:usrep:" + twDate; if (await hClaim(env, key, 86400) && !(await tgSend(env, `😴 昨晚美股休市（${hol}），今天沒有收盤日報。\n\n—— ${US_NAME}（AI 小助手）`, true))) await hUnclaim(env, key); return; }
+  if (rep && usHoliday(etNow(when).day)) return "off";            // 昨晚美股休市：不重發前一天的日報（台灣早上 08:00＝美東前一天晚上）
   const d = await loadHold(env), us = (d.us || []).filter(x => x.sh > 0); if (!us.length) return "off";
   holdUsN = us.length;
   const qs = await usQuotes(env, us), ts = Object.values(qs).map(q => q.t), tmax = ts.length ? Math.max(...ts) : 0; if (!tmax) return;
@@ -2736,7 +2789,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([lvTick(env, ev.scheduledTime).catch(() => { }), holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([lvTick(env, ev.scheduledTime).catch(() => { }), holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), usHolNotify(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), twHolNotify(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
