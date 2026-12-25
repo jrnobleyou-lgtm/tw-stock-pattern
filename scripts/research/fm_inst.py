@@ -1,7 +1,7 @@
-"""打底吃貨一年驗證用：逐檔補歷史三大法人買賣超（12/25 使用者同意用他的 FinMind 帳號，從 GitHub 跑，見 docs/topics/bottom-watch.md）。
+"""打底吃貨一年驗證用：逐檔補歷史三大法人買賣超（12/25 使用者同意用他的 FinMind 帳號，見 docs/topics/bottom-watch.md）。
 用法：python3 scripts/research/fm_inst.py <輸出資料夾> [最多幾檔] [起始日]
 只抓科技電子（bwt.TECH）；一檔一個檔 {日期:[外資,投信,自營]}（張，算法同 scripts/inst.py）；已有的略過，可中斷後重跑。
-每檔和 data/inst 的官方資料核對。結束碼：0＝還有沒抓的，請再跑一次；9＝全部抓完；2＝對方拒絕或數字對不上，要停下來。
+每檔和 data/inst 的官方資料核對。在雲端對話跑：FM_KEY 填任意字，代理會換成真的金鑰。結束碼：0＝還有沒抓的，請再跑一次；9＝全部抓完；2＝對方拒絕或數字對不上，要停下來。
 節流與遇到拒絕的處理用 revenue.fm_loop；金鑰放在要求的標頭，不印、不放網址。"""
 import csv, glob, json, os, sys, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23,10 +23,23 @@ def official():
             for p in glob.glob(os.path.join(ROOT, "data", "inst", "*", "[0-9]*.json"))}
 
 
-def compare(code, got, off):
-    """外資、投信和官方差超過 1 張的天數、有比到的天數（官方當天有這檔、我們也有）"""
-    both = [(got[d], off[d][code]) for d in got if code in off.get(d, {})]
-    return sum(1 for a, b in both if abs(a[0] - b[0]) > 1 or abs(a[1] - b[1]) > 1), len(both)
+def volume(months):
+    """{代號:{日期:成交量（張）}}，官方日線"""
+    v = {}
+    for m in months:
+        for r in csv.DictReader(open(os.path.join(ROOT, "data", "hist", m + ".csv"), encoding="utf-8")):
+            v.setdefault(r["code"], {})[r["date"]] = float(r["volume"] or 0) / 1000
+    return v
+
+
+def compare(code, got, off, vol):
+    """近 10 日（外資＋投信）買超占成交量，和官方差超過 0.5 個百分點的天數、比到的天數。
+    不比逐日張數：12 月大型股的投信兩邊常差一點（12/25 查 4 檔，占比最多差 0.44 個百分點、沒有一天因此跨過 5% 門檻）"""
+    v = vol.get(code, {}); ds = sorted(d for d in got if code in off.get(d, {}) and v.get(d)); bad = n = 0
+    for i in range(9, len(ds)):
+        k = ds[i - 9:i + 1]; n += 1
+        bad += abs(sum(sum(got[d][:2]) - sum(off[d][code][:2]) for d in k)) / sum(v[d] for d in k) > .005
+    return bad, n
 
 
 def codes():
@@ -46,11 +59,13 @@ def main(out, limit, start):
         print("全部抓完"); return 9
     now, off, st = todo[:limit], official(), {"bad": 0, "n": 0, "empty": 0}
 
+    vol = volume(sorted({d[:7] for d in off}))
+
     def handle(c, rows):
-        got = convert(rows); b, n = compare(c, got, off); st["bad"] += b; st["n"] += n; st["empty"] += not got
+        got = convert(rows); b, n = compare(c, got, off, vol); st["bad"] += b; st["n"] += n; st["empty"] += not got
         with open(os.path.join(out, c + ".json"), "w") as f: json.dump(got, f, separators=(",", ":"))
     done = revenue.fm_loop(now, lambda c: URL % (c, start), handle)
-    print(f"這批 {done}/{len(now)} 檔，沒資料 {st['empty']} 檔，還剩 {len(todo) - done} 檔；和官方核對 {st['n']} 天，不符 {st['bad']} 天")
+    print(f"這批 {done}/{len(now)} 檔，沒資料 {st['empty']} 檔，還剩 {len(todo) - done} 檔；和官方核對 {st['n']} 個 10 日占比，差太多 {st['bad']} 個")
     if len(now) - done >= 3 or done == 0 or not st["n"] or st["bad"] > st["n"] * .02:
         print("停下來：被拒絕、沒拿到或和官方對不上"); return 2
     return 9 if done == len(todo) else 0

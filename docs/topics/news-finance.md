@@ -27,7 +27,7 @@
 ## 財報與估值
 - 月營收 `scripts/revenue.py`（`data/rev/<YYYY-MM>.json` 千元；1～12 號每天，其他只週日或有營收重訊）。EPS `scripts/eps.py`（`data/eps_cum.json`＋`data/eps_fm.json`）；三率 `scripts/margins.py`。
 - 不足 13 個月不標月營收創新高、36 個月不標年增新高。回補 `revenue.py`／`eps.py`／`margins.py backfill`（可續跑）。
-- **FinMind**：使用者平日白天自己在用，回補要台灣 18:00 後；Actions Secrets `FINMIND_TOKEN_1／_2`。本雲端打 FinMind 一律 402，不要打。
+- **FinMind**：使用者平日白天自己在用，回補要台灣 18:00 後；金鑰在雲端環境 network secret（代理自動帶）。11 月從雲端打一律 402，12/25 起正常；再回 402 就停，不要一直重試。GitHub Actions 沒有設這把金鑰。
 - PE／PB／殖利率 `scripts/valuation.py`：上市 `BWIBBU_d`、上櫃 `tpex_mainboard_peratio_analysis`（日期要同天）。
 
 ## 新聞小模型：12/4 已整個拿掉（使用者定），舊說明見 `docs/archive/archive_small_model_1204.md`；AI 摘要仍在（`summary.py`→news-data `sum.json`→`/api/sum?c=`；月統計 `news_month.py`）。

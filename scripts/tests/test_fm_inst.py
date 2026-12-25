@@ -5,6 +5,9 @@ R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sys.path[:0] = 
 import fm_inst as F, revenue
 
 
+DS = [f"2026-12-{i:02d}" for i in range(13, 25)]
+
+
 def row(name, buy, sell, d="2026-12-24"): return {"date": d, "name": name, "buy": buy, "sell": sell}
 
 
@@ -15,16 +18,17 @@ class T(unittest.TestCase):
         with self.assertRaises(KeyError): F.convert([row("沒看過", 1, 0)])
 
     def test_compare(self):
-        off = {"2026-12-24": {"1": [6, -2, 0]}, "2026-12-23": {"1": [50, 0, 0]}}
-        self.assertEqual(F.compare("1", {"2026-12-24": [7, -2, 9], "2026-12-23": [10, 0, 0], "2026-12-22": [1, 1, 1]}, off), (1, 2))
+        ds = [f"2026-12-{i:02d}" for i in range(1, 13)]; off = {d: {"1": [50, 0, 0]} for d in ds}; vol = {"1": {d: 1000 for d in ds}}
+        self.assertEqual(F.compare("1", {d: [50, 4, 99] for d in ds}, off, vol), (0, 3), "差 0.4 個百分點算符合，自營不比")
+        self.assertEqual(F.compare("1", {d: [50, 6, 0] for d in ds}, off, vol), (3, 3)); self.assertEqual(F.compare("2", {d: [1, 1, 1] for d in ds}, off, vol), (0, 0))
 
     def go(self, out, ok, val=6):
         def loop(todo, url, handle):
             got = [c for c in todo if ok(c)]
-            for c in got: handle(c, [row("Foreign_Investor", val * 1000, 0)])
+            for c in got: handle(c, [row("Foreign_Investor", val * 1000, 0, d) for d in DS])
             return len(got)
         b = io.StringIO()
-        with mock.patch.object(F, "codes", lambda: list("ABCDE")), mock.patch.object(F, "official", lambda: {"2026-12-24": {c: [6, 0, 0] for c in "ABCDE"}}), \
+        with mock.patch.object(F, "codes", lambda: list("ABCDE")), mock.patch.object(F, "official", lambda: {d: {c: [6, 0, 0] for c in "ABCDE"} for d in DS}), mock.patch.object(F, "volume", lambda m: {c: {d: 1000 for d in DS} for c in "ABCDE"}), \
                 mock.patch.object(revenue, "fm_loop", loop), mock.patch.dict(os.environ, {"FM_KEY": "secret-x"}), mock.patch("urllib.request.install_opener"), contextlib.redirect_stdout(b):
             r = F.main(out, 3, "2025-01-01")
         self.assertNotIn("secret-x", b.getvalue()); return r
@@ -33,7 +37,7 @@ class T(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(self.go(d, lambda c: c != "B"), 0); self.assertEqual(sorted(os.listdir(d)), ["A.json", "C.json"])
             self.assertEqual(self.go(d, lambda c: True), 9); self.assertEqual(len(os.listdir(d)), 5); self.assertEqual(self.go(d, lambda c: True), 9)
-            self.assertEqual(json.load(open(os.path.join(d, "A.json"))), {"2026-12-24": [6, 0, 0]})
+            self.assertEqual(json.load(open(os.path.join(d, "A.json"))), {d: [6, 0, 0] for d in DS})
 
     def test_stop(self):
         with tempfile.TemporaryDirectory() as d: self.assertEqual(self.go(d, lambda c: False), 2, "全被拒絕要停")
