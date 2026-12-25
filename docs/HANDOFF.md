@@ -20,8 +20,9 @@
 | **盤中價：登入看即時、沒登入看約晚 20 分的備援**、盤中循環、除權息參考價、10:00 回報出口；12 月各項改動結論（畫面、當日走勢分頁、畫線、去重、產業別、研究室分工） | `intraday-data.md`、`recent-12.md` |
 ## 1. 部署與分支
 - 網址 `https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/`；GitHub `jrnobleyou-lgtm/tw-stock-pattern`（公開）。`main`＝程式＋台股資料，`deploy`＝自動產生（只有 `site/`）。讀碼、推送一律以 `origin/main` 為準（工作分支可能含未上線改動）。
-- 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout 要上線的檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
-- 推 main 的放行標記與被擋怎麼辦見 CLAUDE.md「防呆 Hook」；推送失敗也會消耗標記，要重新 `touch`。
+- 推 main 用乾淨工作樹：`git worktree add /tmp/mainwt origin/main`（**先確認成功再往下**，11/29 失敗過、commit 錯落工作分支），只 checkout **自己改過的**檔案、commit、`git push origin HEAD:main`；不要在工作分支 `pull --rebase`。
+- 上線檔案要自己列，不可拿兩邊差異整批帶過去（12/25 差點用舊的 `data/`、`site/*.json` 蓋掉 main 較新的資料）；推前看一次 `git show --stat`。
+- 推 main 的放行標記與被擋怎麼辦見 CLAUDE.md「防呆 Hook」；推送失敗也會消耗標記，要重新 `touch`。寫文件時內容含推送指令也會被誤擋，改用寫檔工具。
 - Cloudflare Workers 專案 `news-findstockpattern-swing-breakout`，Production branch `deploy`，讀 `site/wrangler.jsonc`（KV `US`、Durable Object `QUOTA`）。
 - 沒自動建置：API `POST /accounts/{acc}/builds/triggers/{trigger_uuid}/builds` 帶 `{"branch":"deploy"}`（trigger 查 `GET .../builds/workers/{script_tag}/triggers`；金鑰在雲端 network secret）。看門狗：Worker 每 10 分，建置比 deploy 舊 >4 分就補（`CF_BUILD_TOKEN`；KV `deploy/check`、`deploy/last`）。
 - 推完比對線上與 deploy，**5～10 分鐘後再 curl 線上 grep 新程式碼一次**（曾被盤中循環舊版蓋掉）；使用者說「沒變」先查線上檔。

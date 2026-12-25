@@ -18,7 +18,7 @@
 - 台股日 K：證交所／櫃買 OpenAPI。除權息 `scripts/exadj.py`（`daily_update.py` 呼叫）寫 `adjust.csv`；週日 行情來源 補漏；減資 2024-11-11 前由 `data/adjust_cap.csv`。
 - 大盤法人 `fetch_inst()`（BFI82U）、外資台指期 `fetch_fut_foreign()`；平日 15:00 前不重抓（`site/cache/inst.json`、`fut.json`），抓不到不可放舊數字。權值股 `fetch_shares()`、`index_weights()`；`analyze.py cached()` 抓不到讀線上 `/cache/<名稱>.json`。「今天」一律台灣日期。
 - 不碰 mops.twse.com.tw／mopsov；證交所 mis `all_etf` 本環境被擋。網站不公開寫資料來源。ETF 盤中 `etf.py live()`→`data/etf_live.json`。
-- **個股法人** `scripts/inst.py`（T86＋櫃買，張）→`data/inst/YYYY/MMDD.json`，update.yml 每輪補缺日、兩邊都有才存，證交所間隔 6 秒。
+- **個股法人** `scripts/inst.py`（T86＋櫃買，張）→`data/inst/YYYY/MMDD.json`，update.yml 每輪補缺日、兩邊都有才存，間隔 6 秒。**當天傍晚存的還沒定案**（上市投信事後會更正），記在 `_prelim.json`，隔天早上重抓換掉（12/25，`test_inst.py`）。
 - **集保** `scripts/tdcc.py`（只有最新一週）→`data/tdcc/YYYY-MM-DD.json`，`tdcc.yml` 抓到就 commit 並叫 update.yml（force）。兩者經 `analyze.py` 併進 `f/<代號>.json`，不寫 KV。
 
 ## 長歷史資料（細節 `docs/archive/archive_handoff_1129.md`）
