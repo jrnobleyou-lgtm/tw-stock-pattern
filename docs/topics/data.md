@@ -10,8 +10,8 @@
 - `/api/targets`、`/api/alerts`（要登入）：KV `intraday/stale`、`cron/newsfail`、`deploy/check` 非正常就紅字；前端 `alertPoll()` 只在 `adm=1` 每 5 分。
 
 ## KV 與額度
-- 免費每天寫 1000 次（台灣 08:00 重置），超過錯 1101（us.yml 上傳全 500）。**美股失敗重跑一天 ≤2～3 次**，推前先查用量：Cloudflare GraphQL `kvOperationsAdaptiveGroups`（accountTag＋datetime，actionType=write）。
-- 美股 K 線 `scripts/us_store.py`：底包 `site/sh/<h%256>`＋近期包 `site/rc/<h%16>`；週六約 285 筆、平日約 28 筆；`check_cap()` >400 筆就停。
+- 免費**整個帳號合計**每天寫 1000 次（台灣 08:00 重置；研究室與使用者的遊戲專案 `monster-home` 共用，查用量不要只篩本站的命名空間），超過錯 1101（us.yml 上傳全 500）。**美股失敗重跑一天 ≤2～3 次**，推前先查用量：Cloudflare GraphQL `kvOperationsAdaptiveGroups`（accountTag＋datetime，actionType=write）。
+- 美股 K 線 `scripts/us_store.py`：底包 `site/sh/<h%256>`＋近期包 `site/rc/<h%16>`；`check_cap()` >400 筆就停。`us.yml` 只寫有變動的：12/24～26 實測 08:10 那輪平日約 300 次、週六約 420 次，**同一天重跑約 50 次**。
 - 鍵：`site/*`、`state/*`、`draw/`、`drawarc/`、`auth`、`meta`、`cron/*`、`deploy/*`、`recmp/*`、`fav/*`。美股頁存 KV，前端改動等下次 us.yml；`site/.assetsignore` 排除 `us`。
 
 ## 資料來源與限制
