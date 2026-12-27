@@ -10,9 +10,9 @@
 - `/api/targets`、`/api/alerts`（要登入）：KV `intraday/stale`、`cron/newsfail`、`deploy/check` 非正常就紅字；前端 `alertPoll()` 只在 `adm=1` 每 5 分。
 
 ## KV 與額度
-- 免費**整個帳號合計**每天寫 1000 次（台灣 08:00 重置；研究室與使用者的遊戲專案 `monster-home` 共用，查用量不要只篩本站的命名空間），超過錯 1101（us.yml 上傳全 500）。**美股失敗重跑一天 ≤2～3 次**，推前先查用量：Cloudflare GraphQL `kvOperationsAdaptiveGroups`（accountTag＋datetime，actionType=write）。
-- **額度通知（12/27，`kvq*`）**：990 次、用完各發一次 Telegram，隔天補完再發一次；週日／一前一天 `us.yml` 失敗會補跑；用完到隔天 09:00 不叫醒 Claude 查失敗。查用量用 `CF_BUILD_TOKEN`，結果看 KV `ops/kvq`。
-- 美股 K 線 `scripts/us_store.py`：底包 `site/sh/<h%256>`＋近期包 `site/rc/<h%16>`；`check_cap()` >400 筆就停。`us.yml` 只寫有變動的：12/24～26 實測 08:10 那輪平日約 300 次、週六約 420 次，**同一天重跑約 50 次**。
+- 免費**整個帳號合計**每天寫 1000 次（台灣 08:00 重置；研究室、遊戲 `monster-home` 共用，查用量別只篩本站），超過錯 1101（us.yml 上傳全 500）。用完沒關係，隔天補（12/27 使用者）。查用量：GraphQL `kvOperationsAdaptiveGroups`（actionType=write）。
+- **額度通知（12/27，`kvq*`）**：990 次、用完各發一次 Telegram，隔天補完再發一次；週日／一會補跑前一天失敗的 `us.yml`；用完到隔天 09:00 失敗不叫醒 Claude。查不查得到用量看 KV `ops/kvq`。
+- 美股 K 線 `scripts/us_store.py`：底包 `site/sh/<h%256>`＋近期包 `site/rc/<h%16>`；`check_cap()` >400 筆就停。`us.yml` 只寫有變動的：08:10 那輪平日約 300 次、週六約 420 次，同一天重跑約 50 次。
 - 鍵：`site/*`、`state/*`、`draw/`、`drawarc/`、`auth`、`meta`、`cron/*`、`deploy/*`、`recmp/*`、`fav/*`。美股頁存 KV，前端改動等下次 us.yml；`site/.assetsignore` 排除 `us`。
 
 ## 資料來源與限制
