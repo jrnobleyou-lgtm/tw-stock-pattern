@@ -16,14 +16,14 @@ description: 每週六 15:15 同步台美股族群與台股關注清單（關注
 ## 2. 套用族群
 在**乾淨的 origin/main 工作樹**操作（`git fetch origin main`；`git worktree add /tmp/mainwt origin/main`；不要在工作分支 `pull --rebase`，會衝突），然後：
 - `python3 scripts/apply_groups.py tw tw.json`；有變動就 commit（訊息「每週族群同步」）並 push 到 main。
-- `python3 scripts/apply_groups.py us us.json --upload`（直接寫 Cloudflare KV，**美股清單絕不能進 GitHub**）。美股有變動就執行 `gh api -X POST repos/jrnobleyou-lgtm/tw-stock-pattern/actions/workflows/us.yml/dispatches -f ref=main`。
+- `python3 scripts/apply_groups.py us us.json --upload`（直接寫 Cloudflare KV，**美股清單絕不能進 GitHub**）。**存好就好，不要觸發 `us.yml`**（使用者 2026-12-27：六日美股只有週六早上那次更新，省 KV 寫入額度）；新族群等下一次固定更新（週二 08:10）才會出現在美股頁。他說急著看，才先查當天 KV 寫入量再手動跑一次。
 
 ## 2b. 同步關注清單（不進公開的 GitHub，存 Cloudflare KV）
 用 `get_values` 讀台股試算表的「關注股票_台股!A1:B500」，原封不動存成 `wl.json`（二維陣列），執行 `python3 scripts/apply_watchlist.py wl.json`（直接寫 Cloudflare KV `state/watchlist_tw`；少於 20 檔會自己拒絕、不動舊清單）。**不要把關注清單寫進專案檔案或 commit。** 回報裡寫程式印出的「新增／移除」。讀不到就略過並回報。
 （美股「關注股票_美股」不處理。）
 
 ## 2c. 同步美股 ETF 專區清單（12/13；存 Cloudflare KV，美股資料不外露）
-用 `get_values` 讀美股試算表的「ETF清單_美股!A1:E300」，原封不動存成 `etf.json`（二維陣列，欄位：代號、名稱、分類），執行 `python3 scripts/apply_etf_us.py etf.json`（寫 KV `state/etf_us.csv`；少於 30 檔會拒絕、不動舊清單）。回報只寫「新增／移除幾檔」，**不要把代號寫進回報、commit 或任何檔案**。有新增或移除時，下一次 `us.yml`（步驟 2 已會觸發）就會更新專區。
+用 `get_values` 讀美股試算表的「ETF清單_美股!A1:E300」，原封不動存成 `etf.json`（二維陣列，欄位：代號、名稱、分類），執行 `python3 scripts/apply_etf_us.py etf.json`（寫 KV `state/etf_us.csv`；少於 30 檔會拒絕、不動舊清單）。回報只寫「新增／移除幾檔」，**不要把代號寫進回報、commit 或任何檔案**。有新增或移除時，下一次 `us.yml`（週二 08:10）就會更新專區。
 
 ## 2d. 核對研究室分類（使用者 12/24 同意，取代 GPT 的「核對研究室台美股分類」）
 步驟 1 用 `get_values` 讀完兩份試算表後，直接執行 `python3 scripts/lab_groups.py`（自動取用本對話剛讀到的內容，拿線上研究室的「主族群、產業別」逐家比對；只比對、不改任何東西）。
@@ -32,7 +32,7 @@ description: 每週六 15:15 同步台美股族群與台股關注清單（關注
 - 只比原有名單；後來新納入的公司在研究室只有題材、沒有這兩欄。輸出含美股代號，只能留在對話裡，不寫進 commit、檔案或公開紀錄。
 
 ## 3. 確認上線
-約 10 分鐘後確認 https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/data.js 的族群有沒有更新、`us.yml` 有沒有成功。
+約 10 分鐘後確認 https://news-findstockpattern-swing-breakout.news-stockpatten.workers.dev/data.js 的族群有沒有更新。美股不用等，回報寫「美股新族群週二早上更新後才看得到」。
 
 ## 4. 寫異動紀錄
 用 `append_values` 在兩個試算表的「異動紀錄!A1」各加一列：`[日期, "網站同步", 變動內容（代號 名稱 舊族群 → 新族群，多檔用；分隔；沒變動寫「沒有變動」）, 失敗或備註]`。
@@ -41,7 +41,7 @@ description: 每週六 15:15 同步台美股族群與台股關注清單（關注
 白話回報：台股、美股各變動哪些股票、關注清單新增／移除哪幾檔、研究室分類有沒有差異、有沒有失敗。沒有變動就說「這週族群與關注清單沒有變動」。
 
 ## 6. 程式出錯自己查修，有上限（使用者 2026-12-25 同意）
-步驟 3 的 `us.yml`、`update.yml` 失敗**不用在這裡查**：網站會自動叫醒新的對話處理，回報寫一行「更新失敗，網站會叫醒新對話去查」即可。
+步驟 3 的 `update.yml` 失敗**不用在這裡查**：網站會自動叫醒新的對話處理，回報寫一行「更新失敗，網站會叫醒新對話去查」即可。
 只有**這個對話裡的程式**（步驟 2～2d）報錯、重跑一次仍失敗才做，其他步驟先做完。族群有變動、試算表讀不到、筆數太少被程式拒絕，都照原本方式回報，不算程式出錯。
 - 查原因最多 15 分鐘，查不出來就停。對方網站暫時連不上就不修，寫明原因。
 - 是程式的問題就修，只試 1 次：最小修改，跑 `python3 -m unittest discover -s scripts/tests`。通過就推到 `claude/fix-日期` 分支，**不推 main**；沒通過就停，不試第二種改法。分支也是公開的，美股代號與名稱不可寫進去。
