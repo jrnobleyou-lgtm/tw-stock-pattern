@@ -15,6 +15,7 @@
 ## 匯入自動重試
 - `ai_review.py` 的 `put()`：入口回 503「… off」（臨時金鑰還沒生效）每 3 秒重送、最多 8 次；其他錯誤不重送。
 ## 晚間場（使用者 12/24 定，目的是不要漏新聞）
+- **12/27 使用者：審核改到早上，21:00 排程已停用（沒刪，要恢復就 `update_trigger` 開啟）**；20:05 派發信照寄，小HaMan 晚上回的信由隔天 11:25 那場一起收。
 - 約 20:05 Apps Script 寄「研究室晚間派發」（同專案 `HAMAN-EVENING.gs`，備份在研究室專案 `apps-script/haman_evening.gs`）→ 小HaMan 回「研究室晚間研究」、代號結尾 `-PM` → 21:00 排程 `trig_01WGLJ1gsbWCoRuWr8GqJt8E`（獨立對話）更新首頁、審核、發布。
 - 晚間派發信沿用 `HAMAN-DAILY.gs` 的內文再換句子：題材只要改一處；**改 `HAMAN-DAILY.gs` 其他句子時，被換的句子不見了晚間就會停止不寄**。
 - Apps Script 專案只開了 `gmail.send`：寄信用 `Gmail.Users.Messages.send`，不能用 `MailApp`。
