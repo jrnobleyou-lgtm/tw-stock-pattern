@@ -1,5 +1,5 @@
 # 主題：排程資料與後端
-原文 `docs/archive/archive_data_1203b.md`（12/3 前）；更早 `archive_data_1130.md`、`_b`、`_1129`。
+原文 `docs/archive/archive_data_1203b.md`、更早同名 `_1130`、`_1129`。
 
 ## Worker API（檢查 `scripts/tests/worker_check.js`）
 - `/api/quote?s=`：台股見 `intraday-data.md`（登入即時、沒登入備援）；美股走圖表來源；`q.delay>0` 標「延遲約20分」。
@@ -10,8 +10,8 @@
 - `/api/targets`、`/api/alerts`（要登入）：KV `intraday/stale`、`cron/newsfail`、`deploy/check` 非正常就紅字；前端 `alertPoll()` 只在 `adm=1` 每 5 分。
 
 ## KV 與額度
-- 免費**整個帳號合計**每天寫 1000 次（台灣 08:00 重置；研究室、遊戲 `monster-home` 共用，查用量別只篩本站），超過錯 1101（us.yml 上傳全 500）。用完沒關係，隔天補（12/27 使用者）。查用量：GraphQL `kvOperationsAdaptiveGroups`（actionType=write）。
-- **額度通知（12/27，`kvq*`）**：990 次、用完各發一次 Telegram，隔天補完再發一次；週日／一會補跑前一天失敗的 `us.yml`；用完到隔天 09:00 失敗不叫醒 Claude。查不查得到用量看 KV `ops/kvq`。
+- 免費**整個帳號合計**每天寫 1000 次（08:00 重置；研究室、遊戲 `monster-home` 共用，查用量別只篩本站），超過錯 1101。用完沒關係，隔天補（12/27 使用者）。查用量：GraphQL `kvOperationsAdaptiveGroups`（actionType=write）。
+- **額度通知（12/27，`kvq*`）**：990 次、用完各發一次 Telegram，隔天補完再發一次；週日／一會補跑前一天失敗的 `us.yml`；用完到隔天 09:00 失敗不叫醒 Claude。狀態看 KV `ops/kvq`。
 - 美股 K 線 `scripts/us_store.py`：底包 `site/sh/<h%256>`＋近期包 `site/rc/<h%16>`；`check_cap()` >400 筆就停。`us.yml` 只寫有變動的：08:10 那輪平日約 300 次、週六約 420 次，同一天重跑約 50 次。
 - 鍵：`site/*`、`state/*`、`draw/`、`drawarc/`、`auth`、`meta`、`cron/*`、`deploy/*`、`recmp/*`、`fav/*`。美股頁存 KV，前端改動等下次 us.yml；`site/.assetsignore` 排除 `us`。
 
