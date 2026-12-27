@@ -1144,10 +1144,77 @@ async function wfWatch(env, when) {
   }
   if (Object.keys(seen).length && await hClaim(env, "wfseen:" + day, 86400)) await env.US.put("ops/watch", JSON.stringify({ at: new Date(when).toISOString(), seen }));      // 一天寫一次：查得到網站看不看得見私人專案（200＝可以、404＝鑰匙沒有權限）
 }
+// ── 12/27 使用者：每日免費寫入額度用完發一次 Telegram；隔天 08:00 重置、更新補完後再發一次。旗標放 Durable Object（額度用完時 KV 寫不進去）
+const KVQ_RE = /exceeded[\s\S]*(day|daily|midnight)|daily[\s\S]*(limit|exceeded)/i, utcDay = t => new Date(t).toISOString().slice(0, 10), kvqWrapped = new WeakMap();
+const twHM = t => new Date(t + 8 * 3600e3).toISOString().slice(11, 16);
+async function kvqHit(env, now = Date.now()) {                    // 同一個額度日（UTC 日）只通知一次
+  const key = "kvq:hit:" + utcDay(now); if (!(await hClaim(env, key, 3 * 86400))) return;
+  if (!(await tgSend(env, `🪫 今天的免費寫入額度用完了（${twHM(now)}）\n\n明天早上 08:00 重置後會自動接著更新，補完再通知你。\n這段時間台股照常更新；美股新聞先停住，畫線和最愛可能存不進去。`))) await hUnclaim(env, key);
+}
+function kvqEnv(env) {                                            // 包住 KV 的寫入：遇到「當天額度用完」就通知，錯誤照樣往外丟，其他行為不變
+  if (!env.US || !env.QUOTA) return env;
+  let w = kvqWrapped.get(env.US);
+  if (!w) {
+    const kv = env.US;
+    w = new Proxy(kv, { get(t, k) {
+      if (k === "put") return async (...a) => { try { return await t.put(...a); } catch (e) { if (KVQ_RE.test(String((e && e.message) || e))) await kvqHit({ ...env, US: t }).catch(() => { }); throw e; } };
+      const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
+    } });
+    kvqWrapped.set(kv, w);
+  }
+  return { ...env, US: w };
+}
+let kvqMem = { day: "", n: 0, acc: "" };
+async function kvqCount(env, when) {                              // 今天整個帳號（含遊戲、研究室）寫了幾次；讀不到丟錯誤
+  const cf = (path, body) => fetch("https://api.cloudflare.com/client/v4" + path, { method: body ? "POST" : "GET", body, headers: { authorization: "Bearer " + env.CF_BUILD_TOKEN, "content-type": "application/json" }, signal: AbortSignal.timeout(15000) }).then(x => x.json());
+  if (!kvqMem.acc) kvqMem.acc = (await cf("/accounts")).result?.[0]?.id || "";
+  if (!kvqMem.acc) throw new Error("讀不到帳號");
+  const j = await cf("/graphql", JSON.stringify({ query: "query($a:String!,$d:Date!){viewer{accounts(filter:{accountTag:$a}){k:kvOperationsAdaptiveGroups(limit:50,filter:{date:$d,actionType:\"write\"}){sum{requests}}}}}", variables: { a: kvqMem.acc, d: utcDay(when) } }));
+  const g = j.data?.viewer?.accounts?.[0]?.k; if (!g || j.errors?.length) throw new Error(String(j.errors?.[0]?.message || "沒有資料").slice(0, 120));
+  return g.reduce((a, x) => a + (x.sum?.requests || 0), 0);
+}
+async function kvqNear(env, when, minute = false) {               // 每 10 分鐘查一次用量，≥900 改每分鐘查；到 990 通知一次，到 1000 就當用完（統計會晚幾分鐘、一次寫很多時可能直接跳過 990）
+  if (!env.US || !env.CF_BUILD_TOKEN) return;
+  const day = utcDay(when); if (minute && !(kvqMem.day === day && kvqMem.n >= 900 && kvqMem.n < 1000)) return;
+  let n = -1, why = ""; try { n = await kvqCount(env, when); } catch (e) { why = String((e && e.message) || e).slice(0, 120); }
+  if (await hClaim(env, `kvq:st:${day}:${n >= 0 ? 1 : 0}`, 86400)) await env.US.put("ops/kvq", JSON.stringify({ at: new Date(when).toISOString(), n, why })).catch(() => 0);      // 一天記一次查不查得到，方便事後看
+  if (n < 0) return;
+  kvqMem.day = day; kvqMem.n = n;
+  if (n >= 1000) return kvqHit(env, when);
+  const key = "kvq:near:" + day; if (n < 990 || await hPeek(env, "kvq:hit:" + day) || !(await hClaim(env, key, 86400))) return;
+  if (!(await tgSend(env, `⚠️ 今天的免費寫入額度快用完了：${n}／1000 次（${twHM(when)}）\n\n用完後，要等明天早上 08:00 才能再寫入。`))) await hUnclaim(env, key);
+}
+async function kvqQuiet(env, when) {                              // 額度用完到隔天 09:00：更新失敗的原因已知，不必叫醒 Claude 去查
+  return await hPeek(env, "kvq:hit:" + utcDay(when)) || (new Date(when).getUTCHours() < 1 && await hPeek(env, "kvq:hit:" + utcDay(when - 86400e3)));
+}
+async function kvqBack(env, when) {                               // 重置後每 10 分鐘看一次：更新補完就通知一次；4 小時還沒補完也講清楚
+  const t0 = Date.parse(utcDay(when)), prev = t0 - 86400e3, done = "kvq:back:" + utcDay(prev);
+  if (!env.GH_TOKEN || !(await hPeek(env, "kvq:hit:" + utcDay(prev))) || await hPeek(env, done)) return;
+  const runs = async wf => { const r = await ghApi(env, `/actions/workflows/${wf}/runs?per_page=10`); if (!r.ok) throw new Error("gh " + r.status); return ((await r.json()).workflow_runs || []).filter(x => x.conclusion !== "cancelled"); };
+  const us = await runs("us.yml"), wd = new Date(t0).getUTCDay(), at = x => Date.parse(x.created_at), today = us.filter(x => at(x) >= t0), late = when - t0 > 4 * 3600e3;
+  let need = wd >= 2 || today.length > 0;                         // 週二～六 08:10 固定會跑；週日、週一只有昨天失敗才補跑一次
+  if (!need && us[0] && at(us[0]) >= prev && us[0].status === "completed" && us[0].conclusion !== "success") {
+    const rk = "kvq:rerun:" + utcDay(when);
+    if (await hClaim(env, rk, 86400)) { const r = await ghApi(env, "/actions/workflows/us.yml/dispatches", { method: "POST", body: JSON.stringify({ ref: "main" }) }); if (r.status !== 204) await hUnclaim(env, rk); }
+    need = true;
+  }
+  const okUs = today.find(x => x.conclusion === "success"), nw = (await runs("us_news.yml")).find(x => at(x) >= t0 && x.conclusion === "success");
+  if (!(nw && (!need || okUs)) && !late) return;
+  const L = [];
+  if (need) L.push(okUs ? `✅ 美股頁：${twHM(Date.parse(okUs.updated_at || okUs.created_at))} 更新好了` : "⚠️ 美股頁：還沒更新成功");
+  L.push(nw ? "✅ 美股新聞：恢復更新" : "⚠️ 美股新聞：還沒恢復");
+  const m = /"gen":"([^"]*)"/.exec((await env.US.get("site/rot.json", "text")) || "");
+  if (rotStale(m ? m[1] : "", prev + 14 * 3600e3)) L.push(`⏳ 五國資金：昨晚沒更新到，${wd === 0 ? "週一" : "今天"} 20:20 會補上`);
+  if (!(await hClaim(env, done, 3 * 86400))) return;
+  if (!(await tgSend(env, `${L.some(x => x[0] === "⚠") ? "🔋 寫入額度恢復了，但還有沒補完的" : "🔋 寫入額度恢復了，更新也補好了"}\n\n${L.join("\n")}`))) await hUnclaim(env, done);
+}
 async function runSchedule(env, when) {
+  let quiet = false; try { quiet = !!env.US && await kvqQuiet(env, when); } catch (e) { }
+  try { await kvqNear(env, when); } catch (e) { console.log("kvqNear", String(e).slice(0, 80)); }
+  try { if (env.US) await kvqBack(env, when); } catch (e) { console.log("kvqBack", String(e).slice(0, 80)); }
   try { if (env.US) await fireTest(env); } catch (e) { console.log("fireTest", String(e).slice(0, 80)); }
-  try { if (env.US) await usNewsFailAlert(env, when); } catch (e) { console.log("usnewsFail", String(e).slice(0, 80)); }
-  try { if (env.US) await wfWatch(env, when); } catch (e) { console.log("wfWatch", String(e).slice(0, 80)); }
+  try { if (env.US && !quiet) await usNewsFailAlert(env, when); } catch (e) { console.log("usnewsFail", String(e).slice(0, 80)); }
+  try { if (env.US && !quiet) await wfWatch(env, when); } catch (e) { console.log("wfWatch", String(e).slice(0, 80)); }
   try { if (env.US && env.HOLD_SHEET && new Date(when).getUTCMinutes() < 10) await levSync(env); } catch (e) { console.log("levSync", String(e).slice(0, 80)); }
   try { if (env.US) await archiveBackfill(env); } catch (e) {}
   try { await deployWatchdog(env); } catch (e) { console.log("watchdog", e); }
@@ -2849,8 +2916,9 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([lvTick(env, ev.scheduledTime).catch(() => { }), holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), usHolNotify(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), twHolNotify(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { env = kvqEnv(env); if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([lvTick(env, ev.scheduledTime).catch(() => { }), kvqNear(env, ev.scheduledTime, true).catch(() => { }), holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), usHolNotify(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), twHolNotify(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
+    env = kvqEnv(env);
     const u = new URL(req.url);
     if (u.pathname === "/api/draw-list") {
       // 預設：台股（公開，分析程式用）；?all=1：管理者的「我的畫線」，台股＋美股（美股要登入）

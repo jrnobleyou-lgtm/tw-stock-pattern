@@ -11,11 +11,12 @@
 
 ## KV 與額度
 - 免費**整個帳號合計**每天寫 1000 次（台灣 08:00 重置；研究室與使用者的遊戲專案 `monster-home` 共用，查用量不要只篩本站的命名空間），超過錯 1101（us.yml 上傳全 500）。**美股失敗重跑一天 ≤2～3 次**，推前先查用量：Cloudflare GraphQL `kvOperationsAdaptiveGroups`（accountTag＋datetime，actionType=write）。
+- **額度通知（12/27，`kvq*`）**：990 次、用完各發一次 Telegram，隔天補完再發一次；週日／一前一天 `us.yml` 失敗會補跑；用完到隔天 09:00 不叫醒 Claude 查失敗。查用量用 `CF_BUILD_TOKEN`，結果看 KV `ops/kvq`。
 - 美股 K 線 `scripts/us_store.py`：底包 `site/sh/<h%256>`＋近期包 `site/rc/<h%16>`；`check_cap()` >400 筆就停。`us.yml` 只寫有變動的：12/24～26 實測 08:10 那輪平日約 300 次、週六約 420 次，**同一天重跑約 50 次**。
 - 鍵：`site/*`、`state/*`、`draw/`、`drawarc/`、`auth`、`meta`、`cron/*`、`deploy/*`、`recmp/*`、`fav/*`。美股頁存 KV，前端改動等下次 us.yml；`site/.assetsignore` 排除 `us`。
 
 ## 資料來源與限制
-- 台股日 K：證交所／櫃買 OpenAPI。除權息 `scripts/exadj.py`（`daily_update.py` 呼叫）寫 `adjust.csv`；週日 行情來源 補漏；減資 2024-11-11 前由 `data/adjust_cap.csv`。
+- 台股日 K：證交所／櫃買 OpenAPI。除權息 `scripts/exadj.py`（`daily_update.py` 呼叫）寫 `adjust.csv`；週日 行情來源 只補缺、不刪不改（`adjmerge.py`）；減資 2024-11-11 前由 `data/adjust_cap.csv`。
 - 大盤法人 `fetch_inst()`（BFI82U）、外資台指期 `fetch_fut_foreign()`；平日 15:00 前不重抓（`site/cache/inst.json`、`fut.json`），抓不到不可放舊數字。權值股 `fetch_shares()`、`index_weights()`；`analyze.py cached()` 抓不到讀線上 `/cache/<名稱>.json`。「今天」一律台灣日期。
 - 不碰 mops.twse.com.tw／mopsov；證交所 mis `all_etf` 本環境被擋。網站不公開寫資料來源。ETF 盤中 `etf.py live()`→`data/etf_live.json`。
 - **個股法人** `scripts/inst.py`（T86＋櫃買，張）→`data/inst/YYYY/MMDD.json`，update.yml 每輪補缺日、兩邊都有才存，間隔 6 秒。**當天傍晚存的還沒定案**（上市投信事後會更正），記在 `_prelim.json`，隔天早上重抓換掉（12/25，`test_inst.py`）。

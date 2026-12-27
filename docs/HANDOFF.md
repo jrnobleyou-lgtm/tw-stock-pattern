@@ -44,7 +44,7 @@
 | `txlive.yml` | Worker 每 10 分鐘（期貨交易時段，`txWin`） | 電金強弱即時訊號（txh-signal-v2.md） |
 | `us_news.yml` | Worker 每小時 :10、:40 | 美股新聞（us-news.md） |
 | `summary.yml` | 平日 19:00 | AI 摘要：自選＋關注清單＋成交值前 100，缺的先做（最多 220 次；`news-ai-sum.md`） |
-| `weekly-adjust.yml` | 週日 05:00 | 行情來源 核對除權息（只替換近 2 年） |
+| `weekly-adjust.yml` | 週日 05:00 | 行情來源 核對除權息（只補缺，對不上的列在紀錄；現金增資除權它不收） |
 | 族群同步 `trig_01C1hrzzY2io3gRmGr7zX3ce` | 週六 15:15 | 照 `weekly-sync` 技能（使用者建，只有他能改） |
 | 新聞日報 `trig_01Uhcg4uxGQoczg7zAGxg21B` | 每天 07:47 | Haiku，我能改；alert 第一行、第 5c 步 `/api/bot-daily` |
 - 盤中不推的規則見 CLAUDE.md；Hook 平日 08:50–14:05 自動擋（含休市日）。休市日或使用者明說要推，先單獨 `touch /tmp/claude-push-main-intraday-ok` 再照常推。
