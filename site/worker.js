@@ -100,11 +100,12 @@ function lvPick(list, pri, last, now, n, since = 0) {              // 挑下一�
 }
 async function twQuote(req, env, ctx, u, sym) {                    // /api/quote 的台股部分：登入且盤中＝主來源（經收集器）；其他一律備援，10 秒共用快取。登入版的回應不進快取，不會被訪客拿到
   const J = (o, st, cc) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json", "cache-control": cc } });
-  if (await isAdm(req, env)) { const o = await lvDO(env, { op: "lvOne", s: sym }); if (o && o.q) return J(o.q, 200, "private, no-store"); }
+  if (await isAdm(req, env)) { const o = await lvDO(env, { op: "lvOne", s: sym }); if (o && o.q) return J(o.q, 200, "private, no-store");
+    if (LV_SYM[sym]) { try { const q = await bkIndex(env, sym); if (q) return J(q, 200, "private, no-store"); } catch (e) { /* 改給訪客版 */ } } }
   const ck = new Request(u.origin + "/__q/" + encodeURIComponent(sym) + "/b");
   try { const hit = await caches.default.match(ck); if (hit) return hit; } catch (e) { /* 沒快取就照常 */ }
   if (!(await quoteAllow(env, req))) return new Response(JSON.stringify({ error: "rate" }), { status: 429, headers: { "content-type": "application/json", "cache-control": "no-store", "retry-after": "30" } });
-  let q = null; try { q = LV_SYM[sym] ? await bkIndex(env, sym) : await bkQuote(env, sym); } catch (e) { /* 回傳 502 */ }
+  let q = null; try { q = LV_SYM[sym] ? await pubIndex(env, sym, Date.now()) : await bkQuote(env, sym); } catch (e) { /* 回傳 502 */ }
   if (!q) return J({ error: "unavailable" }, 502, "public, max-age=5");
   const r = J(q, 200, "public, max-age=10"); try { ctx.waitUntil(caches.default.put(ck, r.clone())); } catch (e) { /* 略過 */ } return r;
 }
@@ -286,6 +287,27 @@ async function typhoon(env, when) {
 async function twClosed(env, when, day = twDayOf(when)) {               // 這天台股休市就回傳原因，開盤或不知道回空字串
   const h = (await twHolidays(env))[day]; if (h) return h;
   return day === twDayOf(when) && await typhoon(env, when) === true ? "臺北市停班" : "";
+}
+// ── 12/29 使用者選「沒登入的大盤、櫃買、台指期也晚約 20 分，和個股一致」：每分鐘把備援值存進共用物件，訪客只拿成交時間滿 20 分鐘的那一筆；沒有就回 null，絕不改給即時的
+const PUB = 1200;
+function pubTrim(a, x, now) {                                       // 純函式：接上新的一筆，只留最近 40 分鐘，另外保留更早的最後一筆（收盤價）
+  if (!x || !(x.t > 0) || (a.length && x.t <= a[a.length - 1].t)) return a;
+  const b = [...a, x], cut = now / 1000 - 2400, i = b.findIndex(y => y.t >= cut); return i > 0 ? b.slice(i - 1) : i < 0 ? b.slice(-1) : b;
+}
+const pubPick = (a, now) => { for (let i = a.length - 1; i >= 0; i--) if (now / 1000 - a[i].t >= PUB) return a[i].q; return null; };
+async function pubTick(env, when) {
+  const t = lvTw(when), put = (k, x, q) => (q && x ? lvDO(env, { op: "lvPubPut", k, x: { t: x, q } }) : null);
+  if (t.wd >= 1 && t.wd <= 5 && t.mn >= 540 && t.mn <= 840) for (const s of Object.keys(LV_SYM)) { try { const q = await bkIndex(env, s); if (q && !q.delay) await put(s, q.t, q); } catch (e) { /* 下一分鐘再存 */ } }
+  if (txWin(when) != null || txWin(when - 900e3) != null) { try { const q = await altTX(env); if (q) await put("tx", Math.floor(q.at / 1000), q); } catch (e) { /* 下一分鐘再存 */ } }
+}
+async function pubLate(env, k) { const o = await lvDO(env, { op: "lvPubGet", k }); return o && o.q ? { ...o.q, delay: 20 } : null; }
+async function pubIndex(env, sym, now) {                             // 訪客版大盤：最新值本身已經超過 20 分鐘（收盤後）就直接給，否則給存下來的舊值
+  let q = null; try { q = await bkIndex(env, sym); } catch (e) { /* 用存下來的 */ }
+  return q && (q.delay || now / 1000 - q.t >= PUB) ? q : pubLate(env, sym);
+}
+async function pubTX(env, now) {
+  let q = null; try { q = await altTX(env); } catch (e) { /* 用存下來的 */ }
+  return q && now - q.at >= PUB * 1000 ? q : pubLate(env, "tx");
 }
 async function twTraded(env, day) { try { const q = await bkIndex(env, "^TWII"); return !q || q.date === day; } catch (e) { return true; } }      // 當天加權指數有沒有成交（臨時停市的最後一道判斷）；讀不到當作有
 async function twHolNotify(env, when) {                              // 平日 08:00 起；送失敗下一分鐘補，到 09:00 為止
@@ -873,7 +895,7 @@ async function altTX(env) {
   const q = { id: "WTX&", name: f.symbolName, date: ymd8, time: hms6, o: raw(f.regularMarketOpen), h: raw(f.regularMarketDayHigh), l: raw(f.regularMarketDayLow),
               c: raw(f.price), ref: raw(f.regularMarketPreviousClose), v: Number(f.volume) || 0, oi: Number(f.openInterest) || null };
   const spot = sp ? { c: raw(sp.price), ref: raw(sp.regularMarketPreviousClose) } : null;
-  return isDay ? { day: q, night: null, spot, spotNight: null } : { day: null, night: q, spot: null, spotNight: spot ? { ref: spot.c } : null };
+  return { at: t.getTime(), ...(isDay ? { day: q, night: null, spot, spotNight: null } : { day: null, night: q, spot: null, spotNight: spot ? { ref: spot.c } : null }) };
 }
 
 // ── 11/21 使用者：「全市場型態比對」按鈕（只有登入的管理者）。畫了線不用等下一次排程：按一下叫 GitHub 立刻重算一輪，重算時會把畫線拿去和系統形態比對。
@@ -2001,6 +2023,11 @@ export class Quota {                                                          //
       const lo = S.fin && lv.d === S.day ? this.lvShut() : m - 900; for (const c in lv.q) { const r = lv.q[c]; if (r[7] >= lo) q[c] = [r[0], r[1], r[5]]; }
       return { v: JSON.stringify({ d: lv.d, at: m, on: this.lvOn(now) ? 1 : 0, c: this.lvL.list.length ? Math.round(this.lvL.list.filter(x => q[x.slice(1)]).length / this.lvL.list.length * 100) / 100 : 0, q }) };
     }
+    if (j.op === "lvPubPut" || j.op === "lvPubGet") {                              // 訪客版大盤、台指期：存最近 40 分鐘，只給滿 20 分鐘的
+      const M = this.pub || (this.pub = {}), key = "pub:" + j.k; if (!M[j.k]) { try { M[j.k] = JSON.parse((this.one("SELECT v FROM cache WHERE k=?", key) || {}).v || "[]"); } catch (e) { M[j.k] = []; } }
+      if (j.op === "lvPubGet") return { q: pubPick(M[j.k], now) };
+      const a = pubTrim(M[j.k], j.x, now); if (a !== M[j.k]) { M[j.k] = a; this.lvPut(key, a); } return { n: a.length };
+    }
     if (j.op === "lvKick") {
       if (j.list) { this.lvL = { day: S.day, list: j.list, pri: j.pri || [] }; this.lvPut("lvlist", this.lvL); }
       if (this.lvL.day !== S.day || !this.lvL.list.length) return { need: 1 };
@@ -2916,7 +2943,7 @@ async function holdRoute0(req, env, u) {                         // /api/tg-setu
 }
 
 export default {
-  async scheduled(ev, env, ctx) { env = kvqEnv(env); if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([lvTick(env, ev.scheduledTime).catch(() => { }), kvqNear(env, ev.scheduledTime, true).catch(() => { }), holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), usHolNotify(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), twHolNotify(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
+  async scheduled(ev, env, ctx) { env = kvqEnv(env); if (ev.cron === "* * * * *") ctx.waitUntil(Promise.all([lvTick(env, ev.scheduledTime).catch(() => { }), pubTick(env, ev.scheduledTime).catch(() => { }), kvqNear(env, ev.scheduledTime, true).catch(() => { }), holdTwTwice(env, ev.scheduledTime), rotMid(env, ev.scheduledTime), rotUs(env, ev.scheduledTime).catch(() => { }), usHolNotify(env, ev.scheduledTime).catch(() => { }), holdUsTwice(env, ev.scheduledTime), txWatch(env, ev.scheduledTime).catch(() => { }), twHolNotify(env, ev.scheduledTime).catch(() => { }), rotMorning(env, ev.scheduledTime).catch(() => { }), newListNotify(env).catch(() => { }), bwtNotify(env, ev.scheduledTime).catch(() => { })])); else ctx.waitUntil(runSchedule(env, ev.scheduledTime)); },
   async fetch(req, env, ctx) {
     env = kvqEnv(env);
     const u = new URL(req.url);
@@ -3070,14 +3097,14 @@ export default {
       if (!(await isAdm(req, env))) return new Response("{}", { status: 401, headers: H });
       const o = await lvDO(env, { op: "lvGet" }); return new Response(o && o.v ? o.v : "{}", { status: 200, headers: H });
     }
-    if (u.pathname === "/api/tx") {                                        // 台指期：沒登入一律備援；登入先問主來源，拿不到才用備援。兩種結果的快取分開放
+    if (u.pathname === "/api/tx") {                                        // 台指期：沒登入一律備援、晚約 20 分（pubTX）；登入先問主來源，拿不到才用備援。兩種結果的快取分開放
       const adm = await isAdm(req, env), cc = adm ? "private, no-store" : "public, max-age=5";
       const J = (o, st) => new Response(JSON.stringify(o), { status: st, headers: { "content-type": "application/json", "cache-control": st === 200 ? cc : "no-store" } });
       try {
         const cache = caches.default, ck = new Request("https://cache.local/api/tx"), hit = adm ? null : await cache.match(ck);        // 5 秒內共用一次結果：訪客放節點快取，登入版只放這台機器的記憶體
         if (hit) return J(await hit.json(), 200); if (adm && txMemo && Date.now() - txMemo.at < 5000) return J(txMemo.o, 200);
         const keep = o => { if (adm) { if (o.day || o.night) txMemo = { at: Date.now(), o }; return J(o, 200); } if (o.day || o.night) ctx.waitUntil(cache.put(ck, new Response(JSON.stringify(o), { headers: { "content-type": "application/json", "cache-control": "public, max-age=5" } }))); return J(o, 200); };
-        if (!adm) { const y = await altTX(env); return y ? keep(y) : J({ error: "unavailable" }, 502); }
+        if (!adm) { const y = await pubTX(env, Date.now()); return y ? keep(y) : J({ error: "unavailable" }, 502); }
         const down = env.SRC_FUT && (Date.now() - txDownAt < 300000 || !!(await cache.match(new Request("https://cache.local/txdown")).catch(() => null)));
         if (down) { let y0 = null; try { y0 = await altTX(env); } catch (e) { /* 備援也失敗就照原本流程 */ } if (y0) return keep(y0); }
         const [d, n] = await Promise.all([txList(env, 0), txList(env, 1)]); txDownAt = d || n ? 0 : Date.now();                                    // 兩個時段都拿不到＝記下時間，5 分鐘內直接用備援

@@ -702,10 +702,10 @@ function txBar(j,mode){           // 由即時資料組今天（交易日）的 
 }
 function txQuote(j){              // 標籤用：目前時段的最新價、漲跌與價差
   const ses=txSession(), nOk=j.night&&j.night.c>0&&j.night.date, nNewer=nOk&&(!j.day||!j.day.date||j.night.date>=j.day.date);      // 休市時：夜盤比日盤新（例：週五夜盤收在週六凌晨 5 點）就顯示夜盤收盤
-  const useN=ses==="night"||(!ses&&nNewer), q=useN?j.night:j.day;
+  const useN=j.delay?!!j.night:ses==="night"||(!ses&&nNewer), q=useN?j.night:j.day;
   if(!q||!(q.c>0)) return null;
   const spot=useN?(j.spotNight&&j.spotNight.ref):(j.spot&&(j.spot.c||j.spot.ref));
-  return {c:q.c,ref:q.ref,ses:useN?"夜盤":"日盤",time:hms(q.time),basis:spot?q.c-spot:null,id:q.id};
+  return {c:q.c,ref:q.ref,ses:useN?"夜盤":"日盤",time:hms(q.time),late:j.delay>0,basis:spot?q.c-spot:null,id:q.id};
 }
 /* 12/2 使用者：加權／櫃買指數圖多「融資餘額」「融資維持率」兩個副圖（資料 site/mgn.json，由 scripts/mgn_mkt.py 每晚抓證交所／櫃買官方資料；維持率只有證交所整體＝上市） */
 const MGN_CALL=120;     /* 追繳線（%），要改這裡 */
@@ -804,13 +804,13 @@ function renderIdx(){
     const b=ix.TX.bars,l=b[b.length-1],q=txLive&&txQuote(txLive);
     const price=q?q.c:l[4], ref=q&&q.ref?q.ref:b[b.length-2][4], ch=price-ref, pc=ch/ref*100;
     const basis=q&&q.basis!=null?`<span class="mute" style="font-size:11px">　價差 ${q.basis>0?"+":""}${q.basis.toFixed(0)}</span>`:"";
-    const lv=q?` <small style="color:#f0d34a">${txSession()?q.ses:q.ses+"收盤"}</small>`:"";
+    const lv=q?` <small style="color:#f0d34a">${q.late?q.ses+"延遲":txSession()?q.ses:q.ses+"收盤"}</small>`:"";
     txh=`<button class="ichip" data-i="TX" title="${q?q.ses+" "+q.time:l[0]}"><span class="mute">台指期</span> <b>${price.toLocaleString(undefined,{maximumFractionDigits:0})}</b>${lv}<br><span style="color:${chgColor(ch)}">${ch>0?"▲":ch<0?"▼":""}${Math.abs(ch).toFixed(0)}（${pc>0?"+":""}${pc.toFixed(2)}%）</span>${basis}</button>`;
   }
   el.innerHTML=txh+["TWII","OTC"].filter(k=>ix[k]&&ix[k].bars.length>1).map(k=>{
     const b=ix[k].bars,l=b[b.length-1],p=b[b.length-2],q=liveIdx[k];
     let price=l[4],ch=l[4]-p[4],base=p[4],tip=l[0],lv="";
-    if(q&&q.date>=l[0]){ price=q.c; base=q.date>l[0]?l[4]:(q.prev||p[4]); ch=price-base; tip=q.date+" "+(q.hms||""); lv=` <small style="color:#f0d34a">${twMarketOpen()?"盤中":"即時"}</small>`}
+    if(q&&q.date>=l[0]){ price=q.c; base=q.date>l[0]?l[4]:(q.prev||p[4]); ch=price-base; tip=q.date+" "+(q.hms||""); lv=` <small style="color:#f0d34a">${q.delay>0?"延遲":twMarketOpen()?"盤中":"即時"}</small>`}
     const pc=ch/base*100;
     return `<button class="ichip" data-i="${k}" title="${tip}"><span class="mute">${ix[k].name}</span> <b>${price.toLocaleString(undefined,{maximumFractionDigits:2})}</b>${lv}<br><span style="color:${chgColor(ch)}">${ch>0?"▲":ch<0?"▼":""}${Math.abs(ch).toFixed(2)}（${pc>0?"+":""}${pc.toFixed(2)}%）</span></button>`}).join("");
   el.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const k=b.dataset.i,ses=txSession();location.hash="i-"+(k==="TX"?(ses==="night"?"TXN":ses==="day"?"TXD":"TX"):k)});
@@ -823,12 +823,12 @@ async function pollIdx(){
   const ask=twMarketOpen()||Date.now()-idxAt>=110000; if(ask) idxAt=Date.now();      /* 收盤後大盤 2 分鐘問一次就好，10 秒一次只留給台指期 */
   await Promise.all((ask?[["TWII","^TWII"],["OTC","^TWOII"]]:[]).filter(([k])=>ix[k]).map(async([k,sym])=>{
     try{const r=await tfetch("/api/quote?s="+encodeURIComponent(sym));if(!r.ok)return;const q=await r.json();
-      const b=ix[k].bars,l=b[b.length-1]; if(q&&q.date&&q.c>0&&q.date>=l[0]&&(q.date>l[0]||twMarketOpen())) liveIdx[k]=q}catch(_){}
+      const b=ix[k].bars,l=b[b.length-1]; if(q&&q.date&&q.c>0&&q.date>=l[0]&&(q.date>l[0]||(twMarketOpen()&&!(q.delay>0&&q.date<twNow().date)))) liveIdx[k]=q}catch(_){}
   }));
   renderIdx();                         /* 12/24 加權、櫃買先畫，不等台指期 */
   if(ix.TX){await fetchTX();renderIdx()}
   const t=Object.values(liveIdx).map(q=>q.t).filter(Boolean).sort().pop(), q0=liveIdx.TWII||liveIdx.OTC;
-  $("#asof").innerHTML=asofBase()+(window.__idxT=q0?`<span style="color:#f0d34a">　${twMarketOpen()?"盤中":"即時"} ${q0.hms||q0.date.slice(5)}</span>`:"");hdrDone1("a");
+  $("#asof").innerHTML=asofBase()+(window.__idxT=q0?`<span style="color:#f0d34a">　${twMarketOpen()||q0.delay>0?"盤中":"即時"} ${q0.hms||q0.date.slice(5)}${q0.delay>0?"（約晚20分）":""}</span>`:"");hdrDone1("a");
   }catch(_){}
   idxTimer=setTimeout(pollIdx,(twMarketOpen()||txSession())?10000:120000);   /* 不管上面哪裡出錯，一定排下一次 */
 }
@@ -1877,7 +1877,7 @@ function usMarketOpen(){
   const m=(+p.hour%24)*60+ +p.minute; return !/Sat|Sun/.test(p.weekday)&&m>=570&&m<=965;      // 美東 09:30–16:05
 }
 function startLive(c,sym,isIndex,gl){   /* gl＝台股頁首第二排的海外指數（SOXX／韓國／日經）：開盤時間與成交量另算 */
-  const US=D.market==="US", isOpen=gl?gl.open:US?usMarketOpen:isIndex?twMarketOpen:twTailOpen;
+  const US=D.market==="US", isOpen=gl?gl.open:US?usMarketOpen:twTailOpen;
   clearTimeout(liveTimer);
   const tag=()=>modalEl&&modalEl.querySelector("#livetag");
   const run=async()=>{
@@ -1885,12 +1885,13 @@ function startLive(c,sym,isIndex,gl){   /* gl＝台股頁首第二排的海外�
     try{
       const r=await fetch(gl&&gl.url?gl.url:"/api/quote?s="+encodeURIComponent(sym),{cache:"no-store"}); if(!r.ok) throw 0;
       const q=await r.json(); if(chart!==c||!q||!q.date||!(q.o>0&&q.h>0&&q.l>0&&q.c>0&&q.h>=q.l)) return;   // 價格不合理（0、缺值）就不採用
+      if(isIndex&&!US&&!gl&&q.delay>0&&q.date<twNow().date) return;      /* 剛開盤：晚 20 分的大盤還是昨天的 */
       const last=c.raw[c.raw.length-1];
       const open=isOpen();
       if(last&&q.date<last.d) return;
       if(last&&q.date===last.d&&!open&&!(D.live&&D.live.date===q.date)) return;   // 收盤後，若靜態資料是官方收盤資料就不覆蓋；若是盤中暫時價（D.live）就用最後的即時價更新
       c.setLive({p:q.prev>0?q.prev:0,d:q.date,o:q.o,h:q.h,l:q.l,c:q.c,v:gl?(q.v||0):isIndex?(US?(q.v||0):(q.amt||0)):US?q.v*q.c:Math.round(q.v/1000),f:1});
-      const t=tag(); if(t){const hm=q.hms||(US?new Date(q.t*1000).toLocaleTimeString("zh-TW",{timeZone:"America/New_York",hour12:false,hour:"2-digit",minute:"2-digit"})+" 美東":new Date((q.t+28800)*1000).toISOString().slice(11,16));const still=open&&(US||gl||isIndex||twMarketOpen()||hm.slice(0,5)<"13:30"); t.style.display="";t.textContent=still?("盤中 "+hm+(q.delay>0?"（延遲約20分）":"")):("收盤 "+(US?hm:hm.slice(0,5))+(US?"":isIndex?"・稍後更新":sym.endsWith(".TWO")?"・今天 15:10 更新":"・明天 06:00 更新"))}
+      const t=tag(); if(t){const hm=q.hms||(US?new Date(q.t*1000).toLocaleTimeString("zh-TW",{timeZone:"America/New_York",hour12:false,hour:"2-digit",minute:"2-digit"})+" 美東":new Date((q.t+28800)*1000).toISOString().slice(11,16));const still=open&&(US||gl||twMarketOpen()||hm.slice(0,5)<"13:30"); t.style.display="";t.textContent=still?("盤中 "+hm+(q.delay>0?"（延遲約20分）":"")):("收盤 "+(US?hm:hm.slice(0,5))+(US?"":isIndex?"・稍後更新":sym.endsWith(".TWO")?"・今天 15:10 更新":"・明天 06:00 更新"))}
     }catch(_){}
     if(chart===c&&isOpen()) liveTimer=setTimeout(run,10000);
   };
@@ -1906,11 +1907,11 @@ function startLiveTX(c,mode){
       if(bar&&bar.h>=bar.l&&!(last&&(bar.d<last.d||(bar.d===last.d&&(mode==="day"?ses!=="day":mode==="night"?ses!=="night":!ses))))){   // 同一天：日盤只在日盤時段更新，全盤在任何交易時段更新
         c.setLive(bar);
         const q=txQuote(j),t=modalEl&&modalEl.querySelector("#livetag");
-        if(t&&q){t.style.display="";t.textContent=(ses?q.ses+" ":"即時 ")+q.time+(q.basis!=null?`　價差 ${q.basis>0?"+":""}${q.basis.toFixed(0)}`:"")}
+        if(t&&q){t.style.display="";t.textContent=(ses?q.ses+" ":"即時 ")+q.time+(q.late?"（延遲約20分）":"")+(q.basis!=null?`　價差 ${q.basis>0?"+":""}${q.basis.toFixed(0)}`:"")}
       }
       renderIdx();
     }
-    if(chart===c&&txSession()) liveTimer=setTimeout(run,10000);
+    if(chart===c&&(txSession()||j&&j.delay>0)) liveTimer=setTimeout(run,10000);
   };
   run();
 }
