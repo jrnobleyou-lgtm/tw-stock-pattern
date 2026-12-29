@@ -1,8 +1,8 @@
 // 登入版即時價收集器：用假時鐘把整個交易日快轉跑一遍（假資料，不連網）。執行：node scripts/tests/live_check.js [第幾份/共幾份]
 const fs = require("fs"), vm = require("vm"), path = require("path"), assert = require("assert"), nodeCrypto = globalThis.crypto;
 const src = fs.readFileSync(path.join(__dirname, "../../site/worker.js"), "utf8").replace("export class Quota", "class Quota").replace("export default", "globalThis.__W =")
-  + "\nglobalThis.__F={Quota,LV,lvTick,lvRow,lvIxRow,lvPick,lvSize,lvMerge,lvStock,lvSymX,holdQuotesLv,holdQuotes,lvAlert,hmac,setBot:f=>{botData=f}};";
-const tw = (day, hm) => Date.parse(`${day}T${hm}:00+08:00`), MON = "2026-12-28", FRI = "2026-12-25", LIVE = "https://live.local/q?x=", ALT = "https://alt.local/c/", IX = "https://alt.local/ix";
+  + "\nglobalThis.__F={Quota,LV,lvTick,lvRow,lvIxRow,lvPick,lvSize,lvMerge,lvStock,lvSymX,holdQuotesLv,holdQuotes,lvAlert,pubTick,pubTrim,pubPick,hmac,setBot:f=>{botData=f}};";
+const tw = (day, hm) => Date.parse(`${day}T${hm}:00+08:00`), MON = "2026-12-28", FRI = "2026-12-25", LIVE = "https://live.local/q?x=", ALT = "https://alt.local/c/", IX = "https://alt.local/ix", FUT = "https://alt.local/fut";
 const CODES = Array.from({ length: 900 }, (_, i) => (i % 3 ? "t" : "o") + (1101 + i));
 
 function world(opt = {}) {                                         // 一個假的世界：時鐘、來源、KV、收集器
@@ -20,7 +20,8 @@ function world(opt = {}) {                                         // 一個假�
     fetch: async (u, o = {}) => {
       u = String(u);
       if (u.startsWith(ALT)) { w.alt++; return new Response(JSON.stringify({ chart: { result: [{ timestamp: [Math.floor(w.now / 1000) - 1200], meta: { regularMarketPrice: 95, regularMarketTime: Math.floor(w.now / 1000) - 1200, regularMarketDayHigh: 96, regularMarketDayLow: 94, regularMarketVolume: 5000000, chartPreviousClose: 97 }, indicators: { quote: [{ open: [94.5], high: [96], low: [94], close: [95], volume: [5000] }] } }] } })); }
-      if (u.startsWith(IX)) { w.alt++; return new Response(JSON.stringify([{ symbol: "^TWII", price: { raw: "28000" }, regularMarketOpen: { raw: "27900" }, regularMarketTime: new Date(w.now - 60000).toISOString(), regularMarketPreviousClose: { raw: "27800" }, regularMarketDayHigh: { raw: "28100" }, regularMarketDayLow: { raw: "27850" }, amtM: "456789" }])); }
+      if (u.startsWith(FUT)) { const p = { raw: Math.floor(w.txt() / 1000) - 1e9 }; return new Response(JSON.stringify(["WTX&", "WTX00"].map(symbol => ({ symbol, symbolName: "台指期", regularMarketTime: new Date(w.txt()).toISOString(), price: p, regularMarketOpen: p, regularMarketDayHigh: p, regularMarketDayLow: p, regularMarketPreviousClose: p })))); }
+      if (u.startsWith(IX)) { w.alt++; return new Response(JSON.stringify([{ symbol: "^TWII", price: { raw: w.ixp ? String(w.ixp()) : "28000" }, regularMarketOpen: { raw: "27900" }, regularMarketTime: new Date(w.ixt ? w.ixt() : w.now - 60000).toISOString(), regularMarketPreviousClose: { raw: "27800" }, regularMarketDayHigh: { raw: "28100" }, regularMarketDayLow: { raw: "27850" }, amtM: "456789" }])); }
       if (!u.startsWith(LIVE)) throw new Error("不該連到這裡：" + u);
       const chs = u.slice(LIVE.length).split("&")[0].split("%7C"), n = chs.length, m = w.mode(n, w), at = w.now; w.calls.push({ at, n, chs }); w.busy++; w.maxBusy = Math.max(w.maxBusy, w.busy);
       const to = o.signal || 1e9; w.now += Math.min(m.ms, to); w.busy--;
@@ -133,7 +134,20 @@ const t = async (name, f) => { if (seq++ % parts !== part) return; try { await f
     q = await (await w.get("/api/quote?s=1102.TW")).json(); assert.strictEqual(q.c, 95); assert.strictEqual(q.delay, 20); assert.strictEqual(q.prev, null);
     q = await (await w.get("/api/quote?s=1102.TW", ck)).json(); assert.strictEqual(q.c, 100, "訪客的快取不可蓋掉登入版");
     q = await (await w.get("/api/quote?s=1102.TW")).json(); assert.strictEqual(q.c, 95); assert.strictEqual(w.alt, 1, "訪客第二次走快取");
-    q = await (await w.get("/api/quote?s=%5ETWII", ck)).json(); assert.strictEqual(q.c, 100); q = await (await w.get("/api/quote?s=%5ETWII")).json(); assert.strictEqual(q.c, 28000); assert.strictEqual(q.amt, 4567.9);
+    q = await (await w.get("/api/quote?s=%5ETWII", ck)).json(); assert.strictEqual(q.c, 100); assert.strictEqual((await w.get("/api/quote?s=%5ETWII")).status, 502, "還沒有滿 20 分鐘的大盤：訪客拿不到，也不可改給即時的");
+  });
+  await t("訪客的大盤、台指期一律晚 20 分；登入照舊即時；收盤滿 20 分鐘給收盤價", async () => {
+    const w = world({ start: tw(MON, "08:58") }), FRI1330 = tw(FRI, "13:30"), op = tw(MON, "09:00"), cl = tw(MON, "13:30"), txo = tw(MON, "08:45"), txc = tw(MON, "13:45"), nt = tw(MON, "15:00");
+    const px = ms => Math.floor(ms / 1000) - 1e9;                      // 價格直接用成交時間代替，才驗得出拿到哪一刻的
+    w.ixt = () => (w.now < op ? FRI1330 : Math.min(w.now - 5000, cl)); w.ixp = () => px(w.ixt()); w.txt = () => (w.now < txo ? tw(MON, "05:00") : w.now >= nt ? w.now - 3000 : Math.min(w.now - 3000, txc)); w.env.SRC_FUT = FUT;
+    const step = async to => { while (w.now < tw(MON, to)) { await w.F.pubTick(w.env, w.now); w.now += 60000; } }, ix = async () => { w.cache.clear(); const r = await w.get("/api/quote?s=%5ETWII"); return r.status === 200 ? r.json() : null; }, tx = async () => { w.cache.clear(); const r = await w.get("/api/tx"); return r.status === 200 ? r.json() : null; };
+    let q = await ix(); assert.strictEqual(q.date, FRI, "開盤前給上一個交易日的收盤"); await step("09:10"); q = await ix(); assert.ok(!q || q.date === FRI, "開盤 20 分鐘內不可看到今天的");
+    let seen = 0, late = 0;
+    for (const hm of ["09:25", "10:00", "11:37", "13:20", "13:32", "13:45"]) { await step(hm); q = await ix(); const d = w.now / 1000 - q.t; assert.ok(d >= 1200 && d <= 1290, hm + " 大盤晚 " + d); assert.strictEqual(q.c, px(q.t * 1000)); assert.strictEqual(q.delay, 20); const x = await tx(), e = w.now - x.at; assert.ok(e >= 1200e3 && e <= 1290e3, hm + " 台指期晚 " + e); assert.strictEqual(x.day.c, px(x.at)); assert.strictEqual(x.delay, 20); seen++; late = d; }
+    await step("13:55"); q = await ix(); assert.strictEqual(q.t, cl / 1000, "收盤滿 20 分鐘就是收盤價"); assert.strictEqual(q.delay, 0); await step("14:10"); let x = await tx(); assert.strictEqual(x.at, txc); assert.ok(!x.delay);
+    await step("15:10"); x = await tx(); assert.ok(x.day && !x.night, "夜盤開盤 20 分鐘內仍是日盤收盤"); assert.strictEqual(x.at, txc); await step("15:40"); x = await tx(); assert.ok(x.night && !x.day && w.now - x.at >= 1200e3);
+    w.mk(); x = await tx(); assert.ok(x.night, "共用物件重新啟動後資料還在"); w.env.QUOTA = { idFromName: n => n, get: () => ({ fetch: async () => { throw new Error("掛了"); } }) }; assert.strictEqual(await tx(), null, "存的地方掛了：寧可沒有，不可給即時的");
+    assert.ok(seen === 6 && late); assert.strictEqual(w.kvPut.length, 0, "不可用到 KV 額度");
   });
   await t("點開個股：8 秒內共用上一次結果，不會每次都去問", async () => {
     const w = world({ start: tw(MON, "08:59") }); await w.run(tw(MON, "10:00")); w.now += 9000; const k = w.calls.length;
