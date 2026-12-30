@@ -2505,9 +2505,14 @@ function kdWord(bars, prevBars) {                              // 一根週 K �
   const tag = run >= 3 ? zone + "鈍化" : zone;
   return `K${k.toFixed(1)}${ak}／D${d.toFixed(1)}${ad}（${tag}${cross ? "・" + cross : ""}・${k >= d ? "K>D" : "K<D"}）`;
 }
+function maLine(daily) {                                      // 12/30 使用者：週月 KD 下面多一行月線（20 日均線）。方向和小助手「大盤走勢」（botTrend）相同：跟 5 個交易日前比，差不到 0.1% 算走平
+  const c = daily.map(b => b.c), k = c.length - 1; if (k < 24) return "";
+  const ma = i => c.slice(i - 19, i + 1).reduce((a, b) => a + b, 0) / 20, m = ma(k), r = m / ma(k - 5) - 1, bias = (c[k] / m - 1) * 100, out = c[k] / c[k - 19] - 1;      // out＝今天收盤比「下一個交易日會被拿掉的那個收盤」高或低多少；1% 以內隔日方向不好說
+  return `月線${Math.abs(r) < 0.001 ? "走平" : r > 0 ? "上揚" : "下彎"}｜收在線${bias >= 0 ? "上" : "下"} ${Math.abs(bias).toFixed(1)}%｜隔日${Math.abs(out) < 0.01 ? "未定" : out > 0 ? "偏上" : "偏下"}`;
+}
 function kdLine(name, daily) {                                 // daily＝[{d,h,l,c}]；回傳一行「• 名稱 週 …｜月 …」，算不出來回傳空字串
-  const pv = daily.slice(0, -1), w = kdWord(kdAgg(daily, "W"), kdAgg(pv, "W")), m = kdWord(kdAgg(daily, "M"), kdAgg(pv, "M"));
-  return w || m ? `　• ${name}\n　　週 ${w || "—"}\n　　月 ${m || "—"}` : "";      // 12/17 使用者：一行太長手機會跨行，週、月各一行
+  const pv = daily.slice(0, -1), w = kdWord(kdAgg(daily, "W"), kdAgg(pv, "W")), m = kdWord(kdAgg(daily, "M"), kdAgg(pv, "M")), ml = maLine(daily);
+  return w || m ? `　• ${name}\n　　週 ${w || "—"}\n　　月 ${m || "—"}${ml ? "\n　　" + ml : ""}` : "";      // 12/17 使用者：一行太長手機會跨行，週、月各一行
 }
 function kdTitle(head, eff) {                                  // 12/11 使用者：週五收盤後週 K 已收線，標題不能再寫「還沒收完」；eff＝最新一個交易日 YYYY-MM-DD
   const t = new Date(eff + "T00:00:00Z"), wd = t.getUTCDay(), wDone = wd === 5 || wd === 6 || wd === 0;
