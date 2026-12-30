@@ -2509,7 +2509,7 @@ function maLine(daily) {                                      // 12/30 使用者
   const c = daily.map(b => b.c), k = c.length - 1; if (k < 24) return "";
   const ma = i => c.slice(i - 19, i + 1).reduce((a, b) => a + b, 0) / 20, m = ma(k), r = m / ma(k - 5) - 1, bias = (c[k] / m - 1) * 100, out = c[k] / c[k - 19] - 1;      // out＝今天收盤比「下一個交易日會被拿掉的那個收盤」高或低多少；1% 以內月線隔日幾乎不動，寫接近走平
   const od = c[k - 19], ot = od.toLocaleString("en-US", od >= 1000 ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `今日月線${Math.abs(r) < 0.001 ? "走平" : r > 0 ? "上揚" : "下彎"}｜收盤在線${bias >= 0 ? "上" : "下"} ${Math.abs(bias).toFixed(1)}%\n　　隔日扣抵 ${ot}，預計${Math.abs(out) < 0.01 ? "接近走平" : out > 0 ? "偏上揚" : "偏下彎"}`;      // 扣抵另起一行，手機才不會跨行
+  return `今日月線${Math.abs(r) < 0.001 ? "走平" : r > 0 ? "上揚" : "下彎"}｜收盤在月線${bias >= 0 ? "上方" : "下方"} ${Math.abs(bias).toFixed(1)}%\n　　隔日扣抵 ${ot}，預計${Math.abs(out) < 0.01 ? "接近走平" : out > 0 ? "偏上揚" : "偏下彎"}`;      // 扣抵另起一行，手機才不會跨行
 }
 function kdLine(name, daily) {                                 // daily＝[{d,h,l,c}]；回傳一行「• 名稱 週 …｜月 …」，算不出來回傳空字串
   const pv = daily.slice(0, -1), w = kdWord(kdAgg(daily, "W"), kdAgg(pv, "W")), m = kdWord(kdAgg(daily, "M"), kdAgg(pv, "M")), ml = maLine(daily);
