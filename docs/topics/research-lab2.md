@@ -5,7 +5,7 @@
 - Apps Script 用「上端」部署：改程式存檔就生效，不用再執行 `setup`。
 ## 加題材要改的地方
 - 研究室專案：`private-worker/topic-model.mjs`、`private-worker/intake.mjs` 的 `TOPIC_RULES`、`daily/find_leads.py` 的 `SUBJECTS`／`TAGS`、`daily/scan_news.py`、`apps-script/weekly_radar.gs`、`apps-script/GPT_WEEKLY.md`、`daily/home.js` 的 `TOPIC_GROUP`（題材對應哪個市場族群，漏了首頁的公司數會少算）。
-- 使用者自己改：Apps Script「小HaMan 研究橋接器」的 `HAMAN-DAILY.gs` 第 15 行題材清單（12/30 發現先前沒存到「AI代理測試」，跟兩個新題材一起補；同專案 `程式碼.gs` 是舊測試檔，不要動）、GPT 排程整段。**要等 main 部署好才改**，否則匯入會被擋。他可用 Chrome 的 Claude 擴充功能改，我寫好指令給他貼；雲端對話接不到他的瀏覽器。
+- 使用者自己改：Apps Script「小HaMan 研究橋接器」的 `HAMAN-DAILY.gs` 第 15 行題材清單（12/30 補 3 題材；同專案 `程式碼.gs` 是舊測試檔，不要動）、GPT 排程整段。**要等 main 部署好才改**，否則匯入會被擋。他可用 Chrome 的 Claude 擴充功能改，我寫好指令給他貼；雲端對話接不到他的瀏覽器。
 - 步驟：推 main → 等 Worker 部署（查 `deployments`；原始碼中文是 \u 編碼，直接 grep 中文找不到）→ `ai_review.py import`／`fetch`／`submit` → 手動跑 `research-daily.yml` 重產頁面 → 新公司補進試算表「研究室_已有公司清單」。
 - 題材清單也寫在 `apps-script/GPT_LOOKUP.md`，加題材時一起改。
 - 只收台股、美股；其他市場上市的公司放不進去。
