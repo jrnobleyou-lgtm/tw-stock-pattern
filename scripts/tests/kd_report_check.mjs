@@ -25,14 +25,15 @@ if (m.kdWord(up.slice(0, 5)) !== '') bad('資料不到 12 根不應顯示');
 // 3b) 12/30 月線一行：方向（和小助手大盤走勢 botTrend 同一套）、收在線上／線下、隔日偏上／偏下
 { const mk = cs => cs.map(c => ({ d: '2025-01-01', h: c, l: c, c })), flat = Array(30).fill(100);
   const eq = (cs, want) => { const g = m.maLine(mk(cs)); if (g !== want) bad(`月線應為「${want}」，實際「${g}」`); };
-  eq(up.map(x => x.c), '月線上揚｜收在線上 25.3%'.replace('25.3', ((245 / 197.5 - 1) * 100).toFixed(1)) + '｜隔日偏上');
-  eq(dn.map(x => x.c), '月線下彎｜收在線下 ' + ((1 - 355 / 402.5) * 100).toFixed(1) + '%｜隔日偏下');
-  eq(flat, '月線走平｜收在線上 0.0%｜隔日未定');
-  eq([...flat.slice(0, 10), ...Array(5).fill(120), ...Array(15).fill(110)], '月線上揚｜收在線下 2.2%｜隔日偏下');      // 月線還在上揚、但明天拿掉的是高價
+  eq(up.map(x => x.c), '今日月線上揚｜收盤在線上 ' + ((245 / 197.5 - 1) * 100).toFixed(1) + '%\n　　隔日扣抵 150.00，預計偏上揚');
+  eq(dn.map(x => x.c), '今日月線下彎｜收盤在線下 ' + ((1 - 355 / 402.5) * 100).toFixed(1) + '%\n　　隔日扣抵 450.00，預計偏下彎');
+  eq(flat, '今日月線走平｜收盤在線上 0.0%\n　　隔日扣抵 100.00，預計接近走平');
+  eq(flat.map(x => x * 412.5201), '今日月線走平｜收盤在線上 0.0%\n　　隔日扣抵 41,252，預計接近走平');
+  eq([...flat.slice(0, 10), ...Array(5).fill(120), ...Array(15).fill(110)], '今日月線上揚｜收盤在線下 2.2%\n　　隔日扣抵 120.00，預計偏下彎');      // 月線還在上揚、但隔日拿掉的是高價
   eq(Array(24).fill(100), ''); 
   const DIR = { 向上: '上揚', 向下: '下彎', 走平: '走平' };
-  for (let n = 70; n <= bars.length; n += 7) { const b = bars.slice(0, n), T = m.botTrend(b.map(x => [x.d, x.c, x.h, x.l, x.c, 1]), 0.05), g = m.maLine(b); if (T && T.SL && !g.startsWith('月線' + DIR[T.SL[20]])) bad('月線方向和小助手大盤走勢不一致 @' + n); if (T && !T.SL) { bad('botTrend 沒有 SL'); break; } }
-  const kl = m.kdLine('加權', bars).split('\n'); if (kl.length !== 4 || !kl[3].startsWith('　　月線')) bad('月線應接在週、月 KD 下一行：' + kl.join('/')); }
+  for (let n = 70; n <= bars.length; n += 7) { const b = bars.slice(0, n), T = m.botTrend(b.map(x => [x.d, x.c, x.h, x.l, x.c, 1]), 0.05), g = m.maLine(b); if (T && T.SL && !g.startsWith('今日月線' + DIR[T.SL[20]])) bad('月線方向和小助手大盤走勢不一致 @' + n); if (T && !T.SL) { bad('botTrend 沒有 SL'); break; } }
+  const kl = m.kdLine('加權', bars).split('\n'); if (kl.length !== 5 || !kl[3].startsWith('　　今日月線') || !kl[4].startsWith('　　隔日扣抵')) bad('月線應接在週、月 KD 下一行：' + kl.join('/')); }
 // 4) 報表：Telegram 版每檔一個引用框、股名粗體、檔與檔之間有分隔線、KD 在最前面；網頁版不能有 Telegram 標記
 const d = { hold: [{ code: '1111', name: '甲公司', sh: 1000, cost: 100000, stopA: 0, stopB: 0, tpA: 0, tpB: 0, addA: 0 }, { code: '2222', name: '乙公司', sh: 2000, cost: 200000 }, { code: '3333', name: '丙公司', sh: 3000, cost: 300000 }], mkt: { state: '', act: '' } };
 const qs = { 1111: { c: 105, z: 105, y: 100 }, 2222: { c: 95, z: 95, y: 100 }, 3333: { c: 101, z: 101, y: 100 } };
