@@ -2521,13 +2521,26 @@ function kdTitle(head, eff) {                                  // 12/11 使用�
   return `${head}（${wDone && mDone ? "週、月 K 皆已收線" : wDone ? "週 K 已收線；月 K 還沒收完，是進行中的值" : mDone ? "月 K 已收線；週 K 還沒收完，是進行中的值" : "週、月 K 還沒收完，是進行中的值"}）`;
 }
 let holdKdTxt = [], usKdTxt = [];                              // 報表最前面總結用；每次產生報表前由 holdKdLoad／usKdLoad 更新
-async function holdKdLoad(env) {                               // 台股：加權、櫃買（網站自己的 data.js 裡的指數日 K，不呼叫外部、不寫 KV）
+const lvIsShut = q => !!(q && q.date && q.t >= lvShutAt(q.date));      // 這筆報價是不是當天收盤後的
+function holdKdBuild(ix, qs, td) {                             // 純函式：ix＝data.js 的 index、qs＝{TWII,OTC} 今天的指數報價（可為 null）、td＝今天。12/31：盤中循環不更新指數日 K，13:40 的日報會少今天，這裡補上收盤；補不到就標明資料日期
+  const lb = [], one = (nm, k) => {
+    const b = ((ix[k] || {}).bars || []).filter(x => x[2] > 0 && x[3] > 0 && x[4] > 0).map(x => ({ d: x[0], h: x[2], l: x[3], c: x[4] })), q = qs[k]; if (!b.length) return "";
+    if (lvIsShut(q) && q.date > b[b.length - 1].d && q.h >= q.c && q.c >= q.l && q.l > 0) b.push({ d: q.date, h: q.h, l: q.l, c: q.c });
+    const d = b[b.length - 1].d, md = `${+d.slice(5, 7)}/${+d.slice(8, 10)}`, s = kdLine(nm, b), old = q ? q.date > d : !!td && td > d; if (s) lb.push(d);      // 報價日＝日 K 最後一天（休市、週末）代表沒有更新的，不用標
+    return s && old ? s.replace(`• ${nm}`, `• ${nm}（資料到 ${md}）`).replace("今日月線", `${md} 月線`) : s;
+  };
+  const a = one("加權", "TWII"), b = one("櫃買", "OTC"); return a || b ? [kdTitle("📊 大盤 KD", lb.sort()[0]), a, b].filter(Boolean) : [];
+}
+async function holdIxShut(env, sym) {                          // 今天的指數收盤：收集器有收盤後的就用，否則用備援；都沒有回 null
+  let q = null; try { q = (await lvDO(env, { op: "lvOne", s: sym }) || {}).q || null; } catch (e) { /* 改用備援 */ }
+  if (!lvIsShut(q)) { try { q = (await bkIndex(env, sym)) || q; } catch (e) { /* 沒有就標明資料日期 */ } }
+  return q;
+}
+async function holdKdLoad(env) {                               // 台股：加權、櫃買（網站自己的 data.js 裡的指數日 K＋今天收盤，不寫 KV）
   holdKdTxt = [];
   try {
-    const d = await botData("https://assets.local", env, false), ix = (d && d.index) || {}, one = (nm, k) => kdLine(nm, ((ix[k] || {}).bars || []).filter(b => b[2] > 0 && b[3] > 0 && b[4] > 0).map(b => ({ d: b[0], h: b[2], l: b[3], c: b[4] })));
-    const a = one("加權", "TWII"), b = one("櫃買", "OTC");
-    if (a || b) { const lb = (((ix.TWII || {}).bars || []).filter(x => x[4] > 0).slice(-1)[0] || [])[0], tw = new Date(Date.now() + 8 * 3600e3), td = tw.toISOString().slice(0, 10), ok = ![0, 6].includes(tw.getUTCDay()) && tw.getUTCHours() * 60 + tw.getUTCMinutes() >= 13 * 60 + 30;
-      holdKdTxt = [kdTitle("📊 大盤 KD", ok ? td : (lb || td)), a, b].filter(Boolean); }
+    const [d, TWII, OTC] = await Promise.all([botData("https://assets.local", env, false), holdIxShut(env, "^TWII"), holdIxShut(env, "^TWOII")]);
+    holdKdTxt = holdKdBuild((d && d.index) || {}, { TWII, OTC }, lvTw(Date.now()).day);
   } catch (e) { /* 讀不到就不顯示這段 */ }
   await holdTxhLoad(env); await holdG5Load(env);
 }

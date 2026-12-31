@@ -2,7 +2,7 @@
 import fs from 'fs'; import os from 'os'; import path from 'path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
 const tmp = path.join(os.tmpdir(), 'kd_report_w.mjs');
-fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nconst setKd = a => { holdKdTxt = a; }, setUsKd = a => { usKdTxt = a; }, setBar = v => { holdBarUp = v; };\nexport { setBar, tgSend, kdAgg, kdCalc, kdWord, kdLine, maLine, botTrend, holdReport, usReport, tgHtml, setKd, setUsKd };');
+fs.writeFileSync(tmp, fs.readFileSync(path.join(root, 'site/worker.js'), 'utf8') + '\nconst setKd = a => { holdKdTxt = a; }, setUsKd = a => { usKdTxt = a; }, setBar = v => { holdBarUp = v; };\nexport { holdKdBuild, setBar, tgSend, kdAgg, kdCalc, kdWord, kdLine, maLine, botTrend, holdReport, usReport, tgHtml, setKd, setUsKd };');
 const m = await import(tmp);
 let fail = 0; const say = (...a) => console.log(...a), bad = (t) => { fail++; say('FAIL', t); };
 // 1) 假的日 K：隨機漫步（固定亂數）
@@ -34,6 +34,19 @@ if (m.kdWord(up.slice(0, 5)) !== '') bad('資料不到 12 根不應顯示');
   const DIR = { 向上: '上揚', 向下: '下彎', 走平: '走平' };
   for (let n = 70; n <= bars.length; n += 7) { const b = bars.slice(0, n), T = m.botTrend(b.map(x => [x.d, x.c, x.h, x.l, x.c, 1]), 0.05), g = m.maLine(b); if (T && T.SL && !g.startsWith('今日月線' + DIR[T.SL[20]])) bad('月線方向和小助手大盤走勢不一致 @' + n); if (T && !T.SL) { bad('botTrend 沒有 SL'); break; } }
   const kl = m.kdLine('加權', bars).split('\n'); if (kl.length !== 5 || !kl[3].startsWith('　　今日月線') || !kl[4].startsWith('　　隔日扣抵')) bad('月線應接在週、月 KD 下一行：' + kl.join('/')); }
+// 3c) 12/31 收盤日報（13:40）時指數日 K 還沒有當天：要補上今天的收盤再算；拿不到今天收盤就標明資料日期，標題也不能寫成今天已收線
+{ const row = b => [b.d, b.c, b.h, b.l, b.c, 1, 1], B = bars.filter(b => b.d <= '2025-12-31'), T = B[B.length - 1], old = B.slice(0, -1), Y = old[old.length - 1], at = hm => Date.parse(T.d + 'T' + hm + ':00+08:00') / 1000;
+  const q = (hm, x = {}) => ({ date: T.d, o: T.c, h: T.h, l: T.l, c: T.c, t: at(hm), ...x }), ix = a => ({ TWII: { bars: a.map(row) }, OTC: { bars: a.map(row) } }), want = m.kdLine('加權', B), md = s => +s.slice(5, 7) + '/' + +s.slice(8, 10);
+  if (T.d !== '2025-12-31') bad('假資料最後一天應為 12/31');
+  const g = m.holdKdBuild(ix(old), { TWII: q('13:31'), OTC: q('13:31') });
+  if (g[1] !== want) bad('補今天收盤後應和完整日 K 算的一樣：' + g[1]);
+  if (!g[0].includes('月 K 已收線')) bad('有今天收盤，月底最後一天標題應寫月 K 已收線：' + g[0]);
+  const full = m.holdKdBuild(ix(B), { TWII: q('13:31'), OTC: null }); if (full[1] !== want || full[2] !== m.kdLine('櫃買', B)) bad('日 K 已有今天，不能重複加、也不該標日期');
+  for (const [nm, qq] of [['報價抓不到', null], ['還沒收盤', q('11:00')], ['價格不合理', q('13:31', { h: 0 })]]) { const r = m.holdKdBuild(ix(old), { TWII: qq, OTC: qq }, T.d);
+    if (!r[1].startsWith(`　• 加權（資料到 ${md(Y.d)}）`) || !r[1].includes(`${md(Y.d)} 月線`) || r[1].includes('今日月線')) bad(nm + '：應標明資料日期：' + r[1]); if (r[0].includes('月 K 已收線')) bad(nm + '：標題不能寫月 K 已收線'); }
+  const one = m.holdKdBuild(ix(old), { TWII: q('13:31'), OTC: null }, T.d); if (one[1] !== want || !one[2].includes('櫃買（資料到 ') || one[0].includes('月 K 已收線')) bad('只有一個指數拿到時，另一個要標日期，標題照較舊的寫');
+  const hol = m.holdKdBuild(ix(old), { TWII: q('13:31', { date: Y.d }), OTC: q('13:31', { date: Y.d }) }, T.d); if (hol[1] !== m.kdLine('加權', old)) bad('休市日報價和日 K 同一天，不用標日期');
+  if (m.holdKdBuild({}, {}, T.d).length) bad('沒有指數資料就不顯示這段'); }
 // 4) 報表：Telegram 版每檔一個引用框、股名粗體、檔與檔之間有分隔線、KD 在最前面；網頁版不能有 Telegram 標記
 const d = { hold: [{ code: '1111', name: '甲公司', sh: 1000, cost: 100000, stopA: 0, stopB: 0, tpA: 0, tpB: 0, addA: 0 }, { code: '2222', name: '乙公司', sh: 2000, cost: 200000 }, { code: '3333', name: '丙公司', sh: 3000, cost: 300000 }], mkt: { state: '', act: '' } };
 const qs = { 1111: { c: 105, z: 105, y: 100 }, 2222: { c: 95, z: 95, y: 100 }, 3333: { c: 101, z: 101, y: 100 } };
